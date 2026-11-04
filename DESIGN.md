@@ -4,9 +4,9 @@
 
 Status: Active design contract; mockups are drafts until reviewed. Version: 0.1. Date: 2026-11-04.
 
-사용자 선택: 밝고 간결한 일정 도구, 게임 커버와 카카오 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
+사용자 선택: 밝고 간결한 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
 
-이 문서가 디자인 결정의 기준이다. [제품 요구사항](docs/requirements.md)과 [개발 아키텍처](docs/architecture.md)는 동작과 서버 규칙의 기준이다. [공통 컴포넌트 명세](docs/design/components.md)는 이 문서를 구체적인 조합·상태로 연결한다. 실제 React 컴포넌트는 아직 구현하지 않았다.
+이 문서가 디자인 결정의 기준이다. [제품 요구사항](docs/requirements.md)과 [개발 아키텍처](docs/architecture.md)는 동작과 서버 규칙의 기준이다. [공통 컴포넌트 명세](docs/design/components.md)는 이 문서를 구체적인 조합·상태로 연결한다. T02의 기본 React 컴포넌트는 구현됐고, 제품 전체 화면은 이후 작업에서 완성한다.
 
 `design/tokens.css`와 `.stitch/DESIGN.md`는 이 문서에서 생성한다. 두 파일은 직접 수정하지 않는다. `python3 scripts/sync_design.py`로 갱신하고 `python3 scripts/sync_design.py --check`로 불일치를 검사한다. Stitch 원본 HTML은 시각 참고 자료이며 제품 컴포넌트의 원본이 아니다.
 
@@ -25,6 +25,12 @@ Status: Active design contract; mockups are drafts until reviewed. Version: 0.1.
 
 성공 판단: 사용성 확인에서 사용자가 현재 일정과 자기 응답 상태를 설명하고, 도움 없이 가능 시간 제출·동의·거절을 마친다. 아직 사용성 시험을 수행하지 않았으며 완료율을 주장하지 않는다.
 
+## Complete web experience
+
+웹에서 초대/가입·수신 설정·관리자 초대 관리·모집/참가·시간 입력/제안/동의·캘린더·재모집/충원·일정 변경·방장 양도를 모두 완결한다. Discord 명령을 쓰도록 유도하는 비활성 버튼으로 웹 기능을 대신하지 않는다. 표면별 범위와 상세 품질 기준은 [surfaces.md](docs/surfaces.md), 종합 검증은 W01이 소유한다.
+
+각 기능은 성공 화면과 함께 로딩·빈 결과·실패·만료·이전 제안·권한 거부·재시도를 설계한다. 모바일/PC·키보드·직접 시간 입력, 저장 실패 후 초안 보존과 명확한 다음 행동을 검증한다. T02 기본 요소 구현과 전체 제품 완성은 구분한다.
+
 ## Personas and jobs
 
 참가자는 단톡·DM 링크로 들어와 참가하거나 요청에 응답한다. 방장은 모집을 만들고 마감·시간 제안·양도를 진행한다. 관리자는 친구 초대와 접근 권한을 관리한다. PC에서 모집을 탐색하고 휴대폰에서 짧게 응답하는 상황을 모두 고려한다.
@@ -42,8 +48,8 @@ Status: Active design contract; mockups are drafts until reviewed. Version: 0.1.
 | `/parties/$partyId/availability` | 시간 입력 | 기간·기한·필요 시간 → 내 구간 → 제출 |
 | `/parties/$partyId/proposals/$proposalId` | 잠정 일정 응답 | 정확한 시간 → 동의 진행 → 동의·거절 |
 | `/calendar` | 공용 캘린더 | 최종 확정 일정의 월·목록 보기 |
-| `/settings` | 내 설정 | 카카오 표시 프로필·Discord 연결·수신 테스트 |
-| `/invite/$token` | 초대 가입 | 초대 확인 → 카카오 로그인 → 회원 활성화 |
+| `/settings` | 내 설정 | Discord 표시 프로필·수신 동의/철회·수신 테스트 |
+| `/invite/$token` | 초대 가입 | 초대 확인 → Discord 로그인 → 회원 활성화 |
 
 경로는 구현 전 계약 초안이다. 지난 제안 링크는 현재 제안으로 안내하며 이전 제안에 동의를 받지 않는다. 초대 링크 원문은 로그·분석·공유 이미지에 노출하지 않는다.
 
@@ -138,7 +144,7 @@ Use a 4px rhythm: 4/8/12/16/24/32/48px. Mobile gutters 20px; card gaps 16px; sec
 | 캘린더 연결 | AvailabilityEditor, TimeRangeField, AvailabilityLegend, CommonWindowList | `src/components/scheduling/` |
 | 페이지 조합 | 데이터 로딩과 현재 상태에 맞는 컴포넌트 조합 | `src/routes/` |
 
-기본 UI는 shadcn/ui를 출발점으로 하며 프로젝트 토큰으로 통일한다. 제품 공통 UI가 원시 데이터나 서버 권한을 결정하지 않도록 한다. React props는 표시 데이터와 동작 콜백으로 구성하고, 불가능한 상태를 만드는 여러 boolean 대신 의미 있는 variant를 사용한다. 같은 상태 문구와 표시 매핑은 한 모듈이 소유한다.
+기본 UI는 T02에서 검증한 로컬 Button/Field/Card/Badge/Avatar/Dialog와 프로젝트 토큰을 재사용한다. 제품 공통 UI가 원시 데이터나 서버 권한을 결정하지 않도록 한다. React props는 표시 데이터와 동작 콜백으로 구성하고, 불가능한 상태를 만드는 여러 boolean 대신 의미 있는 variant를 사용한다. 같은 상태 문구와 표시 매핑은 한 모듈이 소유한다.
 
 FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳에서 관리한다. 페이지마다 라이브러리 CSS를 덮어쓰거나 자체 칸·버튼을 복제하지 않는다. 시안의 캘린더는 FullCalendar로 구현할 수 있는 일·주 시간표 모양을 기준으로 한다.
 
@@ -182,7 +188,7 @@ FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳�
 
 ## Implementation constraints
 
-TanStack Start(React), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar Standard를 기준으로 한다. 화면·컴포넌트는 서버 세션이나 방장 권한을 추측해 확정하지 않는다. 공통 데이터와 명령은 [아키텍처](docs/architecture.md)를 따른다.
+TanStack Start(React), TypeScript, Tailwind CSS, 로컬 공통 UI, FullCalendar Standard를 기준으로 한다. 화면·컴포넌트는 서버 세션이나 방장 권한을 추측해 확정하지 않는다. 공통 데이터와 명령은 [아키텍처](docs/architecture.md)를 따른다.
 
 Stitch에 전달하는 디자인 설명은 `.stitch/DESIGN.md`로 생성하고 동일한 프로젝트 디자인 시스템을 세 화면에 적용한다. 생성 프롬프트에는 레이아웃·콘텐츠·동작만 적고 테마 토큰을 중복 지시하지 않는다. Stitch가 만든 HTML을 화면마다 복사해 실제 앱을 만들지 않는다. 구현에서는 공통 컴포넌트로 재조합한다.
 
@@ -201,6 +207,6 @@ Stitch에 전달하는 디자인 설명은 `.stitch/DESIGN.md`로 생성하고 �
 
 - [ ] 서비스 이름과 로고: 사용자 결정. 작업명과 간단한 아이콘으로 진행할 수 있다.
 - [ ] 세 화면의 실제 시각 시안 검토: 사용자 및 구현 담당. 현재 테마 선택은 확정했지만 시안은 별도 검토 대상이다.
-- [ ] 카카오톡 내부 브라우저의 시간 선택 조작: 구현 담당, 실제 기기 검증 후 조정한다.
+- [ ] Discord 내장 브라우저의 로그인 복귀·시간 선택 조작: 구현 담당, 실제 기기 검증 후 조정한다.
 
 미확정 항목 때문에 초안 생성이나 공통 컴포넌트 정의를 중단하지 않는다.

@@ -1,17 +1,17 @@
-# TDD — Discord 연결·DM 수신 준비
+# TDD — Discord 수신 동의·DM 확인
 
 - **작업**: issue-4-discord-readiness
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-4-discord-readiness` · 커밋 — · PR —
-- **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md)
+- **관련**: 브랜치 `feature/issue-4-discord-delivery` · 커밋 — · PR —
+- **입력 문서**: [PRD.md](PRD.md) · [ADR-0003](ADR-0003-consent-generation.md)
 
 ## 1. 개요 / 범위 (Overview)
 
-설정 화면, 명시적 계정 연결·수신 동의, 최소 DM 클라이언트, 일회용 수신 확인, 수신 준비 상태.
+현재 Discord 회원의 설정·수신 동의·직접 테스트 DM·일회용 확인·ready 상태. 별도 계정 연결은 제거한다.
 
 ## 2. 기술 목표 (Goals)
 
-- Kakao 로그인 회원의 명시적 연결만 허용하고 수신 동의와 일회용 테스트 링크 확인을 모두 통과해야 모집·참가할 수 있게 한다.
+로그인 신원과 수신 준비를 구분하고 본인 DM 확인을 마친 현재 동의 세대만 생성/참가에 사용할 수 있게 한다.
 
 ## 3. 배경 / 제약 (Context)
 
@@ -19,25 +19,33 @@
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
-active member → link intent → identify OAuth → 연결 회차 → 동의 → 테스트 DM → 본인 링크 확인 → ready.
+Discord active member → 수신 동의 generation → hash-only challenge/직접 DM → 본인 POST 확인 → ready.
 
 ## 5. 핵심 모듈 / 컴포넌트 (Key Modules)
 
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
-| `src/modules/identity/discord*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/modules/notifications/discord-client*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/settings*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/notifications/confirm*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `drizzle/` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/identity/discord*` | Discord 수신 동의·DM 확인의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/notifications/discord-client*` | Discord 수신 동의·DM 확인의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/routes/settings*` | Discord 수신 동의·DM 확인의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/routes/notifications/confirm*` | Discord 수신 동의·DM 확인의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `drizzle/` | Discord 수신 동의·DM 확인의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 
-Discord ID 유일성, 현재 연결 revision, consentAt, confirmedAt과 확인 토큰 해시/만료를 저장한다. 연결 변경은 기존 확인을 무효화한다. 테스트 링크는 30분 유효하고 1회 사용하며 본인 세션과 일치해야 한다.
+회원별 delivery preference에 generation, consentAt, confirmedAt, 안전한 전송 실패/시각을 저장한다. Discord subject는 T03 신원에서 얻고 별도 link/relink account가 소유하지 않는다. generation은 동의 상태의 실제 변경마다 증가하며 기존 확인/미소비 challenge를 원자적으로 무효화한다. 동일 동의 값 반복은 no-op이다.
+
+challenge는 32바이트 난수의 hash, member ID, generation, 30분 만료, 소비 시각을 저장한다. raw token은 생성 요청 메모리와 해당 DM URL에만 사용하며 outbox/로그/웹 DTO에 보존하지 않는다. 새 테스트는 이전 미소비 challenge를 교체한다. 전송 결과는 해당 challenge ID/generation 조건으로 기록해 늦은 과거 응답이 새 상태를 바꾸지 못하게 한다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
-직접 Discord 가입/로그인을 서버에서 거절한다. Kakao profile은 유지한다. Discord bot HTTPS client는 제한시간·429·50007을 구분하며 T06이 재사용한다.
+웹 `/settings`에서 Discord 표시 프로필과 수신 준비를 조회하고 동의/철회·테스트 재시도를 실행한다. 모든 서버 함수는 현재 active 세션을 확인한다. 상태는 미동의/미확인/준비완료/전송실패와 설정누락을 구분한다. 계정 연결 버튼/intent와 관련 endpoint는 제공하지 않는다.
+
+회원 → preference → challenge 순서로 잠근다. 동의 변경과 확인 무효화는 하나의 transaction이며 테스트 생성/확인/결과 기록도 같은 순서를 지킨다. 현재 generation·member·만료·일회 사용을 확인하고 본인 POST 동작으로만 ready를 만든다. GET/loader/prefetch는 소비하지 않는다. 확인 링크의 로그인 복귀는 T03의 안전한 returnTo를 사용한다.
+
+bot token으로 DM 채널 생성 후 메시지를 전송하고 allowed_mentions.parse=[]를 지정한다. 두 HTTP는 전체 8초 deadline을 공유한다. JSON error code 50007, 429 retry_after/global, 401,403,timeout/network/5xx를 구분한다. HTTP는 transaction 밖이며 API 수락만으로 ready가 되지 않는다. T06의 공용 gateway가 나중에 provider 전역 제한/중단을 공유한다. 직접 확인 DM은 hash-only 경계 때문에 outbox로 옮기지 않는다.
+
+생성/참가는 웹/Discord 어디서나 현재 ready를 재검사한다. 조회·탈퇴·동의 응답 등 기존 회원의 다른 웹 기능은 준비 미완료만으로 모두 차단하지 않는다. 계정 변경/합치기는 범위 밖이다.
 
 ## 8. 보안 · 성능 고려 (Security / Performance)
 
@@ -45,10 +53,9 @@ Discord ID 유일성, 현재 연결 revision, consentAt, confirmedAt과 확인 �
 
 ## 9. 테스트 전략 (Testing)
 
-실제 PG 중복 연결/이전 확인/타회원 확인 거부와 OAuth endpoint 우회, HTTP 오류 기록을 검사한다. 승인된 개인 계정으로 실제 DM을 받기 전에는 실수신 AC를 완료하지 않는다.
+실제 PG와 외부 Discord HTTP 대역으로 API 수락≠ready, 동의 generation 변경/동일값 멱등, 타회원/만료/이전세대/중복 확인 거부, HTTP 뒤 늦은 실패의 fencing, 동의 철회와 확인 경합, hash-only 저장을 확인한다. 429/50007/timeout/설정누락을 실제 웹 상태까지 연결해 시험한다. 정상 UI·세션/서버 함수 우회·로그인 복귀도 검사한다.
 
-- PRD 원래 AC 전체는 TASKS T04a(로컬 구현/자동 검증)와 T04b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
-- 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
+T04b는 실제 승인된 계정의 DM 수신 후 본인 링크 확인, 철회/재동의와 차단 실패를 기록한다. PRD AC1–AC4는 TASKS a+b에 대응한다. 과거 link/relink 시험으로 새 generation 정책을 검증했다고 주장하지 않는다.
 
 ## 10. 범위 밖 (Out of Scope)
 

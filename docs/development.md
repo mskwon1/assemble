@@ -17,7 +17,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-`http://localhost:3000`에서 서버 시간 표시가 보이면 웹과 server function이 모두 동작한 것이다. 외부 제공자 값은 아직 비워 둬도 된다.
+`http://localhost:3000/status`에서 서버 시간 표시를 확인한다. 홈(`/`)은 로그인 전 `/login`으로 이동한다. 외부 제공자 값이 비어 있으면 로그인 설정 안내를 보여 주며 대체 로그인은 제공하지 않는다. 현재 main은 과거 Kakao 인증 코드다. [Discord 전환 계획](notes/issue-20-discord-first-plan/README.md)은 아직 구현하지 않았다. [연동 안내](integrations.md)의 Discord 설정·관리자 CLI는 T03 전환 후 사용할 목표 계약이며 현행 Kakao 코드에 그대로 적용하지 않는다.
 
 ## 작업자와 데이터베이스
 

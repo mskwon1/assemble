@@ -1,24 +1,24 @@
-# PRD — Discord 연결·DM 수신 준비
+# PRD — Discord 수신 동의·DM 확인
 
 - **작업**: issue-4-discord-readiness
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-4-discord-readiness` · 커밋 — · PR — · Dooray 업무 — · [GitHub #4](https://github.com/mskwon1/game-schedule-arrange/issues/4)
+- **관련**: 브랜치 `feature/issue-4-discord-delivery` · 커밋 — · PR — · Dooray 업무 — · [GitHub #4](https://github.com/mskwon1/game-schedule-arrange/issues/4)
 
 ## 1. 문제 (Problem)
 
-모집·참가에 앞서 본인의 Discord 계정과 실제 수신 가능 여부를 확인한다.
+Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다.
 
 ## 2. 배경 / 현재 동작 (Context)
 
-[검토된 MVP 계획](../20261104-mvp-delivery/TASKS.md)의 T04를 독립 이슈로 실행한다. 문서 작성 시점에는 앱 구현 전이며 선행 작업은 #3다. 선행 작업의 구현 근거는 해당 이슈 노트에서 확인한다.
+계획 변경 #20에서 현재 목표를 전환했다. 이전 Kakao/별도 연결 계약은 history/에 보존하고 기존 구현·검증 결과는 과거 근거로만 사용한다. 이번 갱신은 구현 완료를 뜻하지 않는다.
 
 ## 3. 목표 (Goals)
 
-- 모집·참가에 앞서 본인의 Discord 계정과 실제 수신 가능 여부를 확인한다.
+Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다.
 
 ## 4. 비목표 (Non-goals)
 
-- 모집 알림·예약 리마인더·DM 안에서의 일정 응답.
+Kakao 로그인, 다른 로그인 계정 연결·자동 병합·이메일 인증/복구. 모집/일정 업무 기능은 해당 후속 작업이 소유한다.
 
 ## 5. 대상 사용자 / 페르소나 (Target / Personas)
 
@@ -31,16 +31,16 @@
 
 ## 7. 요구사항 / UX (Requirements · Before → After)
 
-| 구분 | Before | After |
-| --- | --- | --- |
-| T04 | 해당 기능과 검증 근거가 없음 | 모집·참가에 앞서 본인의 Discord 계정과 실제 수신 가능 여부를 확인한다. |
+| Before | After |
+| --- | --- |
+| Kakao 로그인과 별도 Discord 연결 | Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. |
 
 ## 8. 수용 기준 (Acceptance)
 
-- [ ] AC1: 실제 Discord 테스트 DM을 수신하고 로그인한 본인이 해당 링크로 확인한 뒤에만 준비 상태가 된다. 메시지 API의 수락만으로 수신 확인을 완료하지 않는다.
-- [ ] AC2: Discord 단독 가입·이메일 자동 계정 합치기·다른 회원에 연결된 계정 재사용을 차단하며 카카오 표시 프로필을 유지한다.
-- [ ] AC3: 연결 변경 시 이전 확인 링크가 무효가 되고 새 수신 확인을 요구한다. 미연결·미동의·미확인 상태를 서버에서 판별할 수 있다.
-- [ ] AC4: DM 차단·실패를 웹에 표시하고 설정 재확인·테스트 재시도를 제공한다.
+- [ ] AC1: Discord 로그인 회원이 웹에서 수신 동의·테스트 DM·본인 확인을 마친 뒤에만 ready가 된다. API 수락이나 slash 명령 성공만으로 ready가 되지 않는다.
+- [ ] AC2: 동의 상태 변경은 generation을 증가시키고 이전 확인과 미소비 challenge를 무효화한다. 동일 값 재요청은 멱등이다. 별도 Discord 계정 연결/재연결 화면과 endpoint를 제공하지 않는다.
+- [ ] AC3: 확인 token은 hash-only·30분·본인·현재 generation·1회 사용에 묶는다. 다른 회원·이전 세대·만료·중복 확인과 늦은 이전 전송 결과가 새 상태를 바꾸지 않는다.
+- [ ] AC4: 설정 누락·429·DM 차단·timeout을 웹에서 구분하고 동의 철회/재동의·테스트 재시도를 제공한다. 실제 승인된 시험 계정에서 DM 수신 후 확인까지 검증한다.
 
 ## 9. 성공 지표 (Success Metrics)
 
@@ -48,9 +48,9 @@
 
 ## 10. 미해결 / 후속 (Open questions / Follow-ups)
 
-- 후속 범위는 [전체 계획](../20261104-mvp-delivery/TASKS.md)에서 추적한다. 이번 실행 요청은 T13까지다.
-- T03/T04/T05/T10의 실제 제공자 연동은 개인 앱 설정 확보 후 검증한다. 설정값을 Git에 저장하지 않는다.
+실제 Discord 앱/시험 계정·승인된 DM 수신자는 설정 후 확인한다. 기존 실사용자 행이 있다면 Discord ID 소유 확인 없는 자동 이전/삭제를 하지 않는다. 계획 조정만 승인됐으며 앱 구현은 일시정지 상태다.
 
 ## 11. 결정 로그 (Decisions)
 
-- [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): Discord 연결과 DM 수신 확인을 구분한다.
+- [ADR-0003-consent-generation.md](ADR-0003-consent-generation.md): 현재 계약.
+- 이전 ADR와 history/는 과거 결정/검증의 추적용이다.

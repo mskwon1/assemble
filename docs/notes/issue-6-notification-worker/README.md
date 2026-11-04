@@ -17,19 +17,26 @@
 | --- | --- |
 | [PRD.md](PRD.md) | T06 목표와 수용기준 |
 | [TDD.md](TDD.md) | 구현 영역·흐름·검증 방법 |
+| [ADR-0002-delivery-boundaries.md](ADR-0002-delivery-boundaries.md) | 과거 연결 세대 계약 (Superseded; 전달 원칙은 ADR-0003에서 유지) |
 | [TASKS.md](TASKS.md) | 구현 계약과 진행 체크 |
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | 업무 변경과 알림 예약을 한 트랜잭션으로 저장한다 |
 
 ## 핵심 결정 (요약)
+
+- **ADR-0003** — 단일 신원과 수신 동의 세대로 전환하며 이전 전달 원칙을 유지한다. T06은 공통 runner를 시험용 handler로 검증하고 실제 kind는 첫 사용 이슈에서 등록한다. 현재 수신자는 발송 직전에 해석하고 T04 직접 확인 DM도 제공자 제어를 공유한다.
 
 - **ADR-0001** — DB outbox와 별도 작업자로 알림을 보존한다. 발송 유효성은 사건 종류별로 검사하고 HTTP는 DB 트랜잭션 밖에서 수행한다.
 
 ## 진행 / 다음 할 일
 
 - [GitHub #6](https://github.com/mskwon1/game-schedule-arrange/issues/6) · T06 · 선행 이슈 #1, #4, #5.
-- 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
+- 이전 계약의 문서 검토는 PASS였다. 현재 전환 검토 결과는 #20 VERIFICATION을 따른다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
 
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
+
+- [ADR-0003-delivery-consent-generation.md](ADR-0003-delivery-consent-generation.md) — 단일 신원 전환 후 현재 동의 세대와 worker 유효성.
+
+- [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.

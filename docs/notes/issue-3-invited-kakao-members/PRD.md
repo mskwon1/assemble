@@ -1,24 +1,24 @@
-# PRD — 관리자 초대·카카오 로그인
+# PRD — 관리자 초대·Discord 단일 로그인
 
 - **작업**: issue-3-invited-kakao-members
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-3-invited-kakao-members` · 커밋 — · PR — · Dooray 업무 — · [GitHub #3](https://github.com/mskwon1/game-schedule-arrange/issues/3)
+- **관련**: 브랜치 `feature/issue-3-discord-members` · 커밋 — · PR — · Dooray 업무 — · [GitHub #3](https://github.com/mskwon1/game-schedule-arrange/issues/3)
 
 ## 1. 문제 (Problem)
 
-관리자가 초대한 사람만 가입하고 카카오 프로필로 식별되도록 한다.
+관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다.
 
 ## 2. 배경 / 현재 동작 (Context)
 
-[검토된 MVP 계획](../20261104-mvp-delivery/TASKS.md)의 T03를 독립 이슈로 실행한다. 문서 작성 시점에는 앱 구현 전이며 선행 작업은 #1, #2다. 선행 작업의 구현 근거는 해당 이슈 노트에서 확인한다.
+계획 변경 #20에서 현재 목표를 전환했다. 이전 Kakao/별도 연결 계약은 history/에 보존하고 기존 구현·검증 결과는 과거 근거로만 사용한다. 이번 갱신은 구현 완료를 뜻하지 않는다.
 
 ## 3. 목표 (Goals)
 
-- 관리자가 초대한 사람만 가입하고 카카오 프로필로 식별되도록 한다.
+관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다.
 
 ## 4. 비목표 (Non-goals)
 
-- Discord 준비 완료 판정·모집·개인정보 관리 기능 확대.
+Kakao 로그인, 다른 로그인 계정 연결·자동 병합·이메일 인증/복구. 모집/일정 업무 기능은 해당 후속 작업이 소유한다.
 
 ## 5. 대상 사용자 / 페르소나 (Target / Personas)
 
@@ -31,16 +31,16 @@
 
 ## 7. 요구사항 / UX (Requirements · Before → After)
 
-| 구분 | Before | After |
-| --- | --- | --- |
-| T03 | 해당 기능과 검증 근거가 없음 | 관리자가 초대한 사람만 가입하고 카카오 프로필로 식별되도록 한다. |
+| Before | After |
+| --- | --- |
+| Kakao 로그인과 별도 Discord 연결 | 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. |
 
 ## 8. 수용 기준 (Acceptance)
 
-- [ ] AC1: 실제 카카오 계정으로 초대→로그인→활성 회원 흐름을 확인한다. 이메일 없는 응답·동의 항목·콜백/SSR/클라이언트 이동 세션을 검증한다.
-- [ ] AC2: 만료·회수·사용된 초대는 재사용할 수 없고 동시 가입 두 건에서 하나만 초대를 소모한다. 초대 만료 기본값은 구현 전 설계에 기록한다.
-- [ ] AC3: 비초대자·비로그인 요청이 보호 화면뿐 아니라 서버 함수/라우트 직접 호출에서도 차단된다. 최초 관리자는 명시적으로 지정된다.
-- [ ] AC4: 카카오 프로필 대체 표시와 로그인 취소·실패의 복귀 경로를 제공한다.
+- [ ] AC1: 유효 초대로 Discord identify-only 가입/로그인하며 provider ID와 Discord 사용자 ID로 같은 회원을 재식별한다. 이메일 권한 없이 callback·SSR·클라이언트 이동과 취소/실패 복귀를 검증한다.
+- [ ] AC2: 만료·회수·일회 사용·동시 초대 소비를 실제 PostgreSQL로 검증하며 신규/pending은 유효 초대가 필요하고 기존 active 회원은 새 초대 없이 재로그인한다.
+- [ ] AC3: 비초대·비로그인·비활성 회원의 직접 서버 호출을 거부하고 최초 관리자는 명시한 Discord subject만 승격한다. Discord 서버 역할로 서비스 가입/관리 권한을 부여하지 않는다.
+- [ ] AC4: Discord 표시 이름·아바타와 대체 표시를 제공한다. Kakao/다른 제공자 로그인·계정 연결·이메일 인증/복구 경로를 닫고 기존 데이터 전환을 명시적으로 검증한다.
 
 ## 9. 성공 지표 (Success Metrics)
 
@@ -48,9 +48,9 @@
 
 ## 10. 미해결 / 후속 (Open questions / Follow-ups)
 
-- 후속 범위는 [전체 계획](../20261104-mvp-delivery/TASKS.md)에서 추적한다. 이번 실행 요청은 T13까지다.
-- T03/T04/T05/T10의 실제 제공자 연동은 개인 앱 설정 확보 후 검증한다. 설정값을 Git에 저장하지 않는다.
+실제 Discord 앱/시험 계정·승인된 DM 수신자는 설정 후 확인한다. 기존 실사용자 행이 있다면 Discord ID 소유 확인 없는 자동 이전/삭제를 하지 않는다. 계획 조정만 승인됐으며 앱 구현은 일시정지 상태다.
 
 ## 11. 결정 로그 (Decisions)
 
-- [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 인증 계정과 초대 회원 자격을 분리한다.
+- [ADR-0002-discord-only-identity.md](ADR-0002-discord-only-identity.md): 현재 계약.
+- 이전 ADR와 history/는 과거 결정/검증의 추적용이다.

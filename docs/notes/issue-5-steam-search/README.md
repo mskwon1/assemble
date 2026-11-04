@@ -17,6 +17,7 @@
 | --- | --- |
 | [PRD.md](PRD.md) | T05 목표와 수용기준 |
 | [TDD.md](TDD.md) | 구현 영역·흐름·검증 방법 |
+| [API-RESEARCH.md](API-RESEARCH.md) | 공식 요청 계약·호스트와 실제 응답 검증 전 가정 |
 | [TASKS.md](TASKS.md) | 구현 계약과 진행 체크 |
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | Steam 원격 호출과 사용자 검색을 분리한다 |
 
@@ -33,3 +34,5 @@
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
+
+- [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.

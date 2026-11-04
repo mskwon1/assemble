@@ -1,6 +1,6 @@
 # ADR-0001: Discord 연결과 DM 수신 확인을 구분한다
 
-- **상태**: Accepted
+- **상태**: Superseded by ADR-0003
 - **날짜**: 2026-11-04
 - **작업**: issue-4-discord-readiness · 브랜치 `feature/issue-4-discord-readiness`
 - **관련**: 커밋 — · PR — · [GitHub #4](https://github.com/mskwon1/game-schedule-arrange/issues/4)

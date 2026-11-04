@@ -4,10 +4,12 @@
 
 [개인 GitHub private 저장소](https://github.com/mskwon1/game-schedule-arrange)에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
 
+- [Discord 전환 계획](docs/notes/issue-20-discord-first-plan/README.md): 단일 로그인·빠른 명령·완성형 웹과 재개 순서
+- [웹과 Discord의 기능 계약](docs/surfaces.md): 웹 필수 기능과 품질·검증 기준
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
-- [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): 개발·배포 14개와 운영 관찰 1개의 의존성·완료 조건
-- [T01–T13 이슈 연결표](docs/notes/DELIVERY.md): 이슈 번호와 dev-notes·의존 관계
-- [외부 연동 설정 안내](docs/integrations.md): 개인 카카오 앱·Discord 봇·Steam API 준비
+- [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): T01–T15와 D01–D03/W01, 총 19개 작업의 의존성·완료 조건
+- [구현 이슈 연결표](docs/notes/DELIVERY.md): 이슈 번호와 dev-notes·의존 관계
+- [외부 연동 설정 안내](docs/integrations.md): 개인 Discord 앱·Discord 봇·Steam API 준비
 - [로컬 실행과 검증](docs/development.md): 설치, 개발 DB, 웹·작업자 실행과 프로덕션 검사
 - [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
 - [에이전트 작업 규칙](AGENTS.md): 다음 세션의 읽기 순서와 준수할 계약

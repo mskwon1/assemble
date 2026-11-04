@@ -66,3 +66,17 @@
 - TDD §7에서 기존 계정의 `validateUserInfo` sign-in hook이 같은 활성화 명령을 await하도록 명시했다. 유효 intent 없음·활성화 실패는 session 생성 전 거부한다. 기존 auth user ID와 fresh Kakao subject를 검증하며, inactive member는 자동 복구하지 않는다.
 - pending 복구 성공·실패 시 session 미발급·intent 없는 로그인 거부를 각각 시험하도록 보완했다. 수정본은 새 verifier의 2라운드에서 확인한다.
 - 구체화 문서 2라운드: 새 verifier `t03_refined_notes_verifier_2` **PASS**. 실제 배포 소스의 기존 계정 validation → session 순서와 기존 auth user ID 전달을 대조했다. T03b 실제 연동 조건은 미완료로 보존한다.
+
+## PR 병합과 남은 실제 연동
+
+- [PR #19](https://github.com/mskwon1/game-schedule-arrange/pull/19)는 squash commit `2125710124292352a29ae8d95653d648d2bdc3db`로 main에 병합했다.
+- 정확한 PR head `cfda7889d859f8f5282f19be9f6e770f3538ab95`의 [CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41797066735)가 성공했다. 타입·린트·PostgreSQL 시험·빌드·프로덕션 시작·브라우저 검사를 포함한다.
+- T03a만 완료다. 개인 카카오 앱 설정이 없어 T03b의 실제 동의·callback 확인은 하지 않았으며 이슈 #3은 열어 두었다.
+
+## Discord 중심 계획 전환
+
+현재 PRD/TDD/TASKS는 #20에서 변경됐다. 위의 과거 PASS는 당시 Kakao/별도 연결 계약에 한정된다. 새 목표의 구현·실제 연동 검증은 미실행이다. 변경 전 원문은 history/에 보존한다.
+
+## 현재 전환 문서의 판정
+
+[계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
