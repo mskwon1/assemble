@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
+- `완료` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `계획` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 첫 사용자 흐름에 필요한 기본 UI와 일관된 탐색을 제공한다. · 2026-11-04
 - `계획` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 가입하고 카카오 프로필로 식별되도록 한다. · 2026-11-04
 - `계획` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 모집·참가에 앞서 본인의 Discord 계정과 실제 수신 가능 여부를 확인한다. · 2026-11-04

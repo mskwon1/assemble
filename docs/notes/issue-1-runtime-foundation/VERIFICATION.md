@@ -18,7 +18,7 @@
 - 코드 리뷰는 production smoke의 고정 포트·이미 종료한 자식 프로세스의 exit 대기 문제도 지적했다.
 - 수정 대상: 실제 Drizzle journal을 포함한 전용 테스트 DB 초기화, 생성 테이블·journal·사용자 데이터의 재실행 보존 assertion, 별도 포트와 자식 프로세스 조기 종료·timeout 처리.
 
-수정 후 새 verifier의 2라운드 검증과 코드 리뷰 확인을 거쳐야 커밋한다. 위 실패를 구현 완료나 빈 DB 검증 성공으로 취급하지 않는다.
+아래 2라운드에서 수정본을 새 verifier가 확인했다. 1차 테스트의 false-positive는 성공 근거로 재사용하지 않는다.
 
 ### 2라운드 — PASS
 
@@ -30,4 +30,10 @@
 - 새 임시 복사본에서 `.env.example` 적용, frozen install, typecheck, lint, 실제 PG 테스트, build, production smoke를 다시 통과했다.
 - 테스트 URL의 DB/포트/호스트/query/hash 거부, dev/test 분리, 비밀 환경 파일 미추적, `git diff --check`, 디자인 생성 일치를 확인했다.
 
-GitHub Actions 원격 결과는 PR 생성 후 추가한다. Nitro RC의 향후 버전 변경에는 같은 빌드·실행 검증이 필요하다. 실제 OAuth·DM·Steam 및 배포는 T01 범위 밖이다.
+GitHub Actions 원격 결과와 병합 근거는 아래 절에 기록했다. Nitro RC의 향후 버전 변경에는 같은 빌드·실행 검증이 필요하다. 실제 OAuth·DM·Steam 및 배포는 T01 범위 밖이다.
+
+## PR·원격 CI·병합
+
+- [PR #17](https://github.com/mskwon1/game-schedule-arrange/pull/17), main 병합 `c5465fdfe018ae55adc874f3db005aa9b8e7ad05`.
+- [GitHub Actions run 41780813170](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41780813170): completed / success.
+- `origin/main`으로 fetch한 병합 커밋을 기반으로 T02 브랜치를 시작했다.
