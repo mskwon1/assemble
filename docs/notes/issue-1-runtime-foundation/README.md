@@ -33,3 +33,4 @@
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
+- [findings/executor.md](findings/executor.md) — 설치 버전·마이그레이션·작업자·테스트 DB의 구현 근거와 수정한 위험.
