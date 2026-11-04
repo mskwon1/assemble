@@ -47,7 +47,7 @@ Discord ID 유일성, 현재 연결 revision, consentAt, confirmedAt과 확인 �
 
 실제 PG 중복 연결/이전 확인/타회원 확인 거부와 OAuth endpoint 우회, HTTP 오류 기록을 검사한다. 승인된 개인 계정으로 실제 DM을 받기 전에는 실수신 AC를 완료하지 않는다.
 
-- PRD AC1–AC4 → 아래 TASKS의 T04 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
+- PRD 원래 AC 전체는 TASKS T04a(로컬 구현/자동 검증)와 T04b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
 
 ## 10. 범위 밖 (Out of Scope)

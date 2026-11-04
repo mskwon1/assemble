@@ -28,8 +28,9 @@
 
 - [GitHub #3](https://github.com/mskwon1/game-schedule-arrange/issues/3) · T03 · 선행 이슈 #1, #2.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
+- T03a는 로컬 구현/검증 PR, T03b는 개인 설정 준비 후 실제 제공자 검증이다. a 병합 후에도 b가 남으면 전체 이슈는 미완료다.
 
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
+- [AUTH-RESEARCH.md](AUTH-RESEARCH.md) — Better Auth 1.7.16 배포 소스에서 확인한 무이메일 카카오·명시적 Discord 연결과 서버 검증 경계.
