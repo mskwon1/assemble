@@ -129,3 +129,9 @@
 - 독립 verifier도 추가 케이스를 Chromium **1/1**, WebKit **1/1**로 확인했다. 앱 소스는 앞선 37/37·18/18 검증 이후 같으며 추가 시험/근거만 변경됐다. 이 결과가 실제 Safari의 원인을 확정하지는 않는다.
 - WebKit 개발 서버에서 Vite module-script 경고가 두 번 있었으나 동작 assertion은 통과했다. 현재 시험이 console 오류를 별도 수집하지 않는다는 한계를 남긴다.
 - 기존 실제 미리보기는 수정 전 build였다. main이 검증된 현재 build를 별도 디렉터리에 복사해 같은 개발 DB/인증 설정으로 로컬 서버를 교체했다. 미발급 시험 state의 응답이 302 `/login?error=oauth&error=state_mismatch`임을 확인했으며 사용자 state/cookie는 쓰지 않았다. Safari에서 새 앱을 열고 실제 같은 흐름의 결과를 기다린다.
+
+### PR #29 병합과 실제 Safari 취소 복귀 확인
+
+- 정확한 head `63909227180309b2f375227e82927fa1cc15e066`의 [CI 41865473625](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41865473625)가 성공했고, PR #29는 squash `a40b5b55cea14c05a857902f681a42f91f238a49`로 main에 병합됐다.
+- 사용자는 취소 버튼이 **Discord 권한 승인 화면**의 버튼이었다고 명확히 했다. 수정한 미리보기에서 `로그아웃 → Discord 로그인 시작 → 권한 승인 취소` 후 로그아웃 화면이 제대로 보인다고 확인했다. 실제 Safari 결과이며 fixture 결과와 구분한다.
+- 이 관찰은 증상 복귀 확인이다. 사용자 세션의 내부 원인이나 Safari 캐시 동작을 추정해서 확정하지 않는다. 동일 계정 재로그인은 별도 확인을 기다린다.

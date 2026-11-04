@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as FocusDemoRouteImport } from './routes/focus-demo'
+import { Route as GamesRouteImport } from './routes/games'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
@@ -35,6 +36,11 @@ const CalendarRoute = CalendarRouteImport.update({
 const FocusDemoRoute = FocusDemoRouteImport.update({
   id: '/focus-demo',
   path: '/focus-demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesRoute = GamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/games': typeof GamesRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/games': typeof GamesRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/games': typeof GamesRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/focus-demo'
+    | '/games'
     | '/login'
     | '/settings'
     | '/status'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/focus-demo'
+    | '/games'
     | '/login'
     | '/settings'
     | '/status'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/focus-demo'
+    | '/games'
     | '/login'
     | '/settings'
     | '/status'
@@ -175,6 +187,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendarRoute: typeof CalendarRoute
   FocusDemoRoute: typeof FocusDemoRoute
+  GamesRoute: typeof GamesRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
@@ -207,6 +220,13 @@ declare module '@tanstack/react-router' {
       path: '/focus-demo'
       fullPath: '/focus-demo'
       preLoaderRoute: typeof FocusDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games': {
+      id: '/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof GamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -279,6 +299,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendarRoute: CalendarRoute,
   FocusDemoRoute: FocusDemoRoute,
+  GamesRoute: GamesRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,

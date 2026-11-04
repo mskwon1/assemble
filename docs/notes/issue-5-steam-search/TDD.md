@@ -35,13 +35,17 @@
 
 appid unique, 이름·이미지 메타와 sync cursor/lastSuccessAt을 저장한다. 24시간 주기로 갱신하고 페이지마다 커밋해 재시작 가능하게 한다. 사용자가 제출한 게임명 대신 캐시 appid로 검증한다.
 
+요청 전 읽은 cursor와 nextSyncAt을 함께 저장 시 비교한다. 두 작업자가 같은 첫 페이지를 읽은 사이 한 스캔이 완료되어 cursor가 다시 NULL이 돼도, 다음 실행 시각이 달라진 오래된 응답은 upsert나 완료 기록을 덮을 수 없다. 새 필드 대신 이미 읽은 스캔 상태를 잠금 안에서 다시 검증하며 외부 HTTP는 계속 트랜잭션 밖에 둔다.
+
 MVP는 전체 스캔을 사용하며 증분 watermark나 캐시 삭제 동기화는 추가하지 않는다. 각 페이지의 외부 HTTP는 DB 트랜잭션 밖에서 수행한다. 유효 응답의 upsert와 마지막 appid 커서 저장을 같은 트랜잭션으로 커밋한다. 재시작은 실패한 스캔의 저장된 커서에서 계속한다. 빈 페이지로 완료하면 현재 스캔의 커서가 요청 시 값과 같은지 확인한 뒤 같은 트랜잭션에서 cursor를 NULL로 초기화하고 lastSuccessAt과 다음 실행 시각(완료 + 24시간)을 저장한다. 다음 주기는 last_appid 없이 첫 페이지부터 다시 스캔한다. 실패 시 기존 커서·검색 데이터·마지막 성공 시각을 보존한다. 비어 있지 않은 응답이 커서를 전진시키지 않으면 오류로 중단한다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
+현재 모집 홈의 미구현 목록 바로가기는 실제로 사용할 수 있는 `/games`의 게임 검색 링크로 바꾼다. 모집 생성은 T07까지 기존 준비 안내를 유지한다. 홈 회귀는 게임 검색으로 실제 이동함과 아직 제공하지 않는 모집 생성의 안내를 함께 검사하며, 없어진 목록 placeholder를 계속 기대하지 않는다. 이 링크 추가를 모집 기능 완성으로 세지 않는다.
+
 활성 회원만 검색하며 요청 길이·결과 수를 제한한다. 외부 목록 언어 지원을 실제 응답으로 확인하고 제공하지 않는 한국어 번역을 있다고 표시하지 않는다.
 
-요청은 개인 키용 `https://api.steampowered.com/IStoreService/GetAppList/v1/`에 games만 포함하는 flags와 `max_results=10000`, 저장된 `last_appid`를 보낸다. 기본 호스트로 publisher 전용 호스트를 쓰지 않는다. [API-RESEARCH.md](API-RESEARCH.md)의 공식 요청 계약과 미확인 응답 구조를 구분한다. `response.apps` 같은 adapter envelope는 런타임 검증하는 가정이며 T05b의 실제 응답으로 확인해야 한다. 미지원 형식은 조용히 빈 결과로 바꾸지 않고 동기화 실패로 표시한다. 이름·이미지의 부재는 허용하고 appid/공통 이미지 대체 표시를 사용한다.
+요청은 개인 키용 `https://api.steampowered.com/IStoreService/GetAppList/v1/`에 key를 별도 매개변수로 보내고, games만 포함하는 flags와 `max_results=10000`, 저장된 `last_appid`를 URL-encoded `input_json`에 담는다. 기본 호스트로 publisher 전용 호스트를 쓰지 않는다. [API-RESEARCH.md](API-RESEARCH.md)의 공식 요청 계약과 미확인 응답 구조를 구분한다. `response.apps` 같은 adapter envelope는 런타임 검증하는 가정이며 T05b의 실제 응답으로 확인해야 한다. 미지원 형식은 조용히 빈 결과로 바꾸지 않고 동기화 실패로 표시한다. 이름·이미지의 부재는 허용한다. 선택 데이터는 appid를 유지하고 화면에는 '이름 없는 게임'과 공통 이미지 대체 표시를 사용한다.
 
 ## 8. 보안 · 성능 고려 (Security / Performance)
 

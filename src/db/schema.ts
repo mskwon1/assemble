@@ -1,4 +1,5 @@
-import { boolean, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const runtimeSchemaVersion = pgTable('runtime_schema_version', {
   id: integer().primaryKey(),
@@ -107,3 +108,17 @@ export const discordDeliveryChallenges = pgTable('discord_delivery_challenges', 
 }, (table) => [
   uniqueIndex('discord_delivery_challenges_token_hash_unique').on(table.tokenHash),
 ])
+
+export const steamGames = pgTable('steam_games', {
+  appId: integer('app_id').primaryKey(),
+  name: text(),
+  imageUrl: text('image_url'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index('steam_games_name_index').on(table.name)])
+
+export const steamCatalogSync = pgTable('steam_catalog_sync', {
+  id: integer().primaryKey(),
+  lastAppId: integer('last_app_id'),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+  nextSyncAt: timestamp('next_sync_at', { withTimezone: true }),
+}, (table) => [check('steam_catalog_sync_id_one', sql`${table.id} = 1`)])

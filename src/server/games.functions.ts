@@ -1,0 +1,22 @@
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
+
+function queryValue(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('검색어를 입력해 주세요.')
+  const query = value.trim()
+  if (query.length > 80) throw new Error('검색어는 80자 이하로 입력해 주세요.')
+  return query
+}
+
+export const searchGames = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => ({ query: queryValue((data as { readonly query?: unknown } | undefined)?.query) }))
+  .handler(async ({ data }) => {
+    const [{ getViewerForRequest }, { searchCatalogGames }] = await gamesModules()
+    if (!(await getViewerForRequest(getRequest()))) throw new Error('An active member is required.')
+    return searchCatalogGames(data.query)
+  })
+
+const gamesModules = createServerOnlyFn(() => Promise.all([
+  import('./identity.functions.js'),
+  import('../modules/games/service.js'),
+]))
