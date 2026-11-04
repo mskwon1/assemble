@@ -72,9 +72,11 @@ async function prepare(client: PoolClient, job: Job, registry: NotificationRegis
     if (signal?.aborted) { await finish(client, job, { state: 'retry_wait', nextAttemptAt: new Date() }); return undefined }
     const handler = registry.get(`${job.kind}:${job.payloadVersion}`)
     if (!handler) { await finish(client, job, { state: 'blocked_unsupported_kind', failureCode: 'unsupported_kind' }); return undefined }
-    if (job.expiresAt <= new Date()) { await finish(client, job, { state: 'cancelled', failureCode: 'expired' }); return undefined }
     const control = await client.query<{ readonly until: Date | null; readonly blocked: Date | null }>('SELECT global_rate_limited_until AS "until", credential_blocked_at AS "blocked" FROM notification_provider_controls WHERE provider = $1 FOR UPDATE', ['discord'])
     const provider = control.rows[0]
+    const leased = await client.query<{ readonly expiresAt: Date }>('SELECT expires_at AS "expiresAt" FROM notification_outbox WHERE id=$1 AND lease_token=$2 AND state=\'leased\' AND lease_expires_at > now() FOR UPDATE', [job.id, job.leaseToken])
+    if (leased.rowCount !== 1) return undefined
+    if (leased.rows[0]!.expiresAt <= new Date()) { await finish(client, job, { state: 'cancelled', failureCode: 'expired' }); return undefined }
     if (provider?.blocked) { await finish(client, job, { state: 'paused_provider', failureCode: 'credential_blocked' }); return undefined }
     if (provider?.until && provider.until > new Date()) { await finish(client, job, { state: 'retry_wait', nextAttemptAt: provider.until, failureCode: 'global_rate_limited' }); return undefined }
     if (!hasDiscordBotToken()) { await finish(client, job, { state: 'paused_provider', failureCode: 'configuration' }); return undefined }

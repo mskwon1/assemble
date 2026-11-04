@@ -30,7 +30,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM availability_rounds r
         JOIN events e ON e.id=r.event_id JOIN event_participations p ON p.id=$2 AND p.event_id=e.id
         JOIN steam_games g ON g.app_id=e.game_app_id WHERE r.id=$1 AND e.phase='availability' AND e.current_round_id=r.id
-          AND p.left_at IS NULL AND r.deadline_at > now()`, [payload.roundId, payload.participationId])
+          AND p.left_at IS NULL AND r.deadline_at > now() AND NOT EXISTS (SELECT 1 FROM availability_responses a WHERE a.round_id=r.id AND a.participation_id=p.id AND a.submitted_at IS NOT NULL)`, [payload.roundId, payload.participationId])
       const value = row.rows[0]
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_availability' }
       const origin = configuredOrigin()
