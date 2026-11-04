@@ -1,0 +1,32 @@
+# 게임 약속
+
+관리자가 초대한 친구들이 Steam 게임을 정하고, 가능한 시간을 모아 전원 동의로 약속을 확정하는 개인 프로젝트입니다. 현재 디자인·개발 설계 단계입니다.
+
+개인 github.com private 저장소에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
+
+- [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
+- [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
+- [에이전트 작업 규칙](AGENTS.md): 다음 세션의 읽기 순서와 준수할 계약
+
+- [DESIGN.md](DESIGN.md): 시각 토큰, 화면 구성, 상태와 공통화 원칙의 기준
+- [공통 컴포넌트 명세](docs/design/components.md): 재사용할 UI의 책임과 상태
+- [세 화면 시안 모아보기](.stitch/designs/index.html): 모집 홈, 시간 입력, 일정 동의
+- [디자인 검토 기록](docs/design/review.md): 검증 결과와 구현 시 보완점
+- [제품 요구사항](docs/requirements.md): 모집·시간 조율·알림 규칙
+- [아키텍처](docs/architecture.md): TanStack Start, PostgreSQL, Discord 알림 구성
+- [.stitch/](.stitch/): 생성한 디자인 설명, 시안, 프로젝트 연결 정보
+
+디자인 토큰을 변경한 뒤 다음 명령으로 파생 파일을 갱신·확인합니다.
+
+```sh
+python3 scripts/sync_design.py
+python3 scripts/sync_design.py --check
+```
+
+`design/tokens.css`와 `.stitch/DESIGN.md`는 직접 수정하지 않습니다. 화면 구현 시 이 토큰과 공통 컴포넌트를 사용합니다. Stitch HTML은 시각 참고 자료이며 실제 React 기능 구현과 구분합니다.
+
+시안 모아보기는 `.stitch/designs/index.html`을 브라우저로 열어 확인할 수 있습니다. PNG는 로컬에 보관하므로 외부 리소스 없이 볼 수 있습니다. Stitch 원본 HTML은 외부 폰트·이미지·스타일 로딩이 필요할 수 있습니다.
+
+현재 검토 기준은 로컬 모아보기입니다. Stitch 원격 수정본이 게임·인원·일정을 임의로 변경해 채택하지 않았고, 초기 HTML의 문구·토큰을 직접 보완한 뒤 다시 촬영했습니다. 원본과 검토용 파일은 `.stitch/metadata.json`에서 구분합니다.
+
+공통화는 기본 UI → 서비스 UI → 일정 UI의 세 층으로 관리합니다. 같은 의미와 상태를 가진 요소부터 재사용하고, 화면 특수 로직은 페이지에 둡니다. 실제 React 컴포넌트 구현은 이 계약을 기준으로 진행합니다.

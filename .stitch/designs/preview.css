@@ -1,0 +1,22 @@
+/* Reviewed static mockups only; production UI follows docs/design/components.md. */
+@import url('../../design/tokens.css');
+
+body { font-family: var(--type-body-font-family); background: var(--background); color: var(--foreground); }
+.bg-background { background-color: var(--background); }
+.bg-surface { background-color: var(--surface); }
+.bg-primary { background-color: var(--primary); }
+.text-primary { color: var(--primary); }
+.bg-primary-container { background-color: var(--selection); }
+.text-on-primary-container { color: var(--selection-foreground); }
+.rounded-card { border-radius: var(--radius-card); }
+.rounded-control { border-radius: var(--radius-control); }
+button { min-height: var(--size-touch-min); }
+button[aria-label] { min-width: var(--size-touch-min); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.personal-draft, .personal-draft .bg-primary { background: var(--selection); color: var(--selection-foreground); }
+.personal-draft .bg-white { background: var(--primary); }
+.personal-draft [class*="border-white"] { border-color: var(--primary); }
+.personal-draft [class*="bg-black"] { background: var(--selection); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

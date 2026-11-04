@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>게임 약속 - 일정 동의</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;family=Public+Sans:wght@500;600;700;800&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            background: "#F6F7FB",
+            "on-background": "#182230",
+            surface: "#FFFFFF",
+            "on-surface": "#182230",
+            "on-surface-variant": "#667085",
+            "surface-container-low": "#EEF1F6",
+            primary: "#4F46E5",
+            "on-primary": "#FFFFFF",
+            "primary-container": "#EEF2FF",
+            "on-primary-container": "#3730A3",
+            secondary: "#166534",
+            "secondary-container": "#ECFDF3",
+            "on-secondary-container": "#166534",
+            tertiary: "#92400E",
+            "tertiary-container": "#FFF8E6",
+            "on-tertiary-container": "#92400E",
+            error: "#B42318",
+            "error-container": "#FEF3F2",
+            "on-error-container": "#B42318",
+            outline: "#7C8798",
+            "outline-variant": "#E2E6EE"
+          },
+          fontFamily: {
+            sans: ["Noto Sans KR", "Public Sans", "sans-serif"],
+            headline: ["Noto Sans KR", "Public Sans", "sans-serif"],
+            body: ["Noto Sans KR", "sans-serif"],
+            label: ["Noto Sans KR", "sans-serif"]
+          },
+          borderRadius: {
+            'control': "12px",
+            'card': "16px",
+            'overlay': "20px",
+            'full': "9999px"
+          },
+          boxShadow: {
+            'subtle': '0 2px 8px -2px rgba(16, 24, 40, 0.05)',
+            'sticky': '0 -4px 16px -2px rgba(16, 24, 40, 0.08)'
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill-icon {
+      font-variation-settings: 'FILL' 1;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex justify-center selection:bg-primary-container selection:text-on-primary-container">
+<!-- Mobile Viewport Container (Target: 390px, max 430px) -->
+<div class="w-full max-w-[420px] bg-background min-h-screen flex flex-col relative shadow-sm">
+<!-- TopAppBar (Linear task flow: back button present, navigation shell suppressed) -->
+<header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md px-5 py-3.5 flex items-center justify-between border-b border-outline-variant transition-colors">
+<div class="flex items-center gap-3">
+<button aria-label="뒤로가기" class="p-1 -ml-1 text-on-surface hover:bg-surface-container-low rounded-control transition-colors active:scale-95 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</button>
+<h1 class="text-[18px] font-bold text-on-surface tracking-tight">일정 동의</h1>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-low rounded-full text-[12px] font-medium text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">group</span>
+<span class="tabular-nums">4명 조율</span>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-5 pt-4 pb-36 space-y-4">
+<!-- 1. Party Card / Game Header -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant shadow-subtle">
+<div class="flex items-start gap-3.5">
+<!-- Game Cover Thumbnail -->
+<div class="relative w-16 h-16 rounded-[12px] overflow-hidden flex-shrink-0 bg-surface-container-low border border-outline-variant">
+<img alt="스타듀 밸리 게임 썸네일" class="w-full h-full object-cover" data-alt="A cozy, vibrant pixel-art inspired farm landscape with golden wheat fields, rustic wooden farmhouse, soft warm sunrise lighting, and lush greenery representing an indie farming and crafting life simulation video game aesthetic in high detail." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtfh0dqmiIgvSH86LGDqJU85l4sJKPaGozwq8EaGh7wT4e0GSxbJ7tTBd-GpBt2Qp9f2CPmGg6kGyAVyqSRHUBQpcVwQzCmygVzwM0omvtSz_ZCQaqCvMHb9XBSJoxzGRziFNARAReCVE5XD1KkJvVwt8dubEHnWJ8wyh3HYvhii-uSyAijJwYH9OXoyy6QkuDWn-rYdXXSEqnAUlwy7slyaGlWztz2rrcaRKaOAwJykQ6hom9BOdv_hemQ07bCeI17CsF5O_eyQ8"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 mb-1 flex-wrap">
+<!-- Neutral Status: 모집 마감 -->
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-container-low text-on-surface-variant">
+                모집 완료
+              </span>
+<!-- Active Progress Status: 일정 동의 중 (Not confirmed) -->
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-primary-container text-on-primary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                일정 동의 중
+              </span>
+</div>
+<h2 class="text-[17px] font-bold text-on-surface truncate tracking-tight">스타듀 밸리 (Stardew Valley)</h2>
+<p class="text-[13px] text-on-surface-variant truncate mt-0.5">멀티플레이 온실 정리 &amp; 해골 동굴 탐험</p>
+</div>
+</div>
+</section>
+<!-- 2. ScheduleSummary: Proposed Time Details -->
+<section class="bg-surface rounded-card p-5 border border-outline-variant shadow-subtle space-y-4">
+<div class="flex items-center justify-between pb-3 border-b border-outline-variant">
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px] text-primary">event</span>
+<span class="text-[13px] font-medium">제안된 플레이 일정</span>
+</div>
+<span class="text-[12px] font-medium px-2 py-0.5 bg-surface-container-low rounded text-on-surface-variant">한국 표준시 (KST)</span>
+</div>
+<div class="space-y-1.5">
+<div class="flex items-baseline gap-2">
+<span class="text-[26px] font-bold text-on-surface tracking-tight">11월 14일 (토)</span>
+<span class="text-[14px] font-medium text-primary bg-primary-container/70 px-2 py-0.5 rounded">이번 주말</span>
+</div>
+<div class="flex items-center gap-2 text-[18px] font-semibold text-on-surface tabular-nums">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">schedule</span>
+<span>20:00 – 22:00</span>
+<span class="text-[13px] font-normal text-on-surface-variant">· 2시간 진행</span>
+</div>
+</div>
+<!-- Consensus Notice Banner -->
+<div class="flex items-start gap-2.5 p-3 rounded-control bg-primary-container/50 border border-primary-container text-on-primary-container">
+<span class="material-symbols-outlined text-[18px] flex-shrink-0 mt-0.5 text-primary">info</span>
+<p class="text-[13px] font-medium leading-relaxed">
+            파티원 <strong class="font-bold text-primary">4명 전원이 동의</strong>하면 일정이 자동으로 최종 확정돼요.
+          </p>
+</div>
+</section>
+<!-- 3. ResponseProgress: Participant Consensus Tracker -->
+<section class="bg-surface rounded-card p-5 border border-outline-variant shadow-subtle space-y-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<h3 class="text-[15px] font-bold text-on-surface">동의 현황</h3>
+<span class="text-[13px] font-medium text-on-surface-variant">실시간 응답</span>
+</div>
+<span class="text-[14px] font-bold text-primary tabular-nums">
+            2 / 4명 동의
+          </span>
+</div>
+<!-- Progress Bar Indicator -->
+<div class="w-full bg-surface-container-low h-2.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full transition-all duration-300" style="width: 50%;"></div>
+</div>
+<!-- Participant Rows (Strict Name + Status Label) -->
+<div class="space-y-2.5 pt-1">
+<!-- Member 1: 민수 (Host, Agree) -->
+<div class="flex items-center justify-between p-2.5 rounded-control bg-background border border-outline-variant/60">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-9 h-9 rounded-full bg-surface border border-outline-variant flex items-center justify-center font-bold text-[13px] text-primary">
+                민
+                <span class="absolute -bottom-0.5 -right-0.5 bg-secondary text-white rounded-full p-0.5 flex items-center justify-center ring-2 ring-surface" title="제안자">
+<span class="material-symbols-outlined text-[10px] fill-icon">star</span>
+</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="text-[14px] font-bold text-on-surface">민수</span>
+<span class="text-[11px] font-medium text-on-surface-variant px-1.5 py-0.5 bg-surface-container-low rounded">방장</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate">일정 제안자</p>
+</div>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-secondary text-[12px] font-medium">
+<span class="material-symbols-outlined text-[14px] font-bold">check</span>
+<span>동의 완료</span>
+</div>
+</div>
+<!-- Member 2: 지우 (Member, Agree) -->
+<div class="flex items-center justify-between p-2.5 rounded-control bg-background border border-outline-variant/60">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-9 h-9 rounded-full bg-surface border border-outline-variant flex items-center justify-center font-bold text-[13px] text-on-surface-variant">
+                지
+              </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="text-[14px] font-bold text-on-surface">지우</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate">파티원</p>
+</div>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-secondary text-[12px] font-medium">
+<span class="material-symbols-outlined text-[14px] font-bold">check</span>
+<span>동의 완료</span>
+</div>
+</div>
+<!-- Member 3: 유진 (Member, Pending) -->
+<div class="flex items-center justify-between p-2.5 rounded-control bg-background border border-outline-variant/60">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-9 h-9 rounded-full bg-surface border border-outline-variant flex items-center justify-center font-bold text-[13px] text-on-surface-variant">
+                유
+              </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="text-[14px] font-medium text-on-surface">유진</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate">파티원</p>
+</div>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-[12px] font-medium">
+<span class="material-symbols-outlined text-[14px]">hourglass_empty</span>
+<span>응답 대기</span>
+</div>
+</div>
+<!-- Member 4: 나 (Current User, Pending & Highlighted) -->
+<div class="flex items-center justify-between p-2.5 rounded-control bg-primary-container/40 border border-primary/20 ring-1 ring-primary/20">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[13px] shadow-sm">
+                나
+              </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="text-[14px] font-bold text-on-surface">나 (정원)</span>
+<span class="text-[10px] font-bold text-primary px-1.5 py-0.2 rounded bg-white">내 차례</span>
+</div>
+<p class="text-[11px] text-primary/80 truncate font-medium">지금 응답할 수 있어요</p>
+</div>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-primary border border-primary/20 text-[12px] font-medium shadow-xs">
+<span class="material-symbols-outlined text-[14px]">pending</span>
+<span>응답 대기</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. DeadlineNotice: Grace Period and Reschedule Policy -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant space-y-2.5">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-bold text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary">timer</span>
+            동의 마감 기한
+          </span>
+<span class="text-[13px] font-bold text-tertiary tabular-nums bg-tertiary-container px-2 py-0.5 rounded">
+            11월 5일(목) 21:00까지
+          </span>
+</div>
+<p class="text-[13px] text-on-surface leading-snug">
+          시간이 맞지 않으면 언제든 다시 일정을 조율할 수 있어요.
+        </p>
+<p class="text-[12px] text-on-surface-variant leading-relaxed">
+          한 명이라도 일정이 어려우면 자동 취소되지 않고, 모두가 가능한 다음 추천 시간대를 열어 함께 다시 고르게 됩니다.
+        </p>
+</section>
+</main>
+<!-- 5. Sticky Bottom Action Bar (pb-safe, dual touch options) -->
+<div class="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-t border-outline-variant shadow-sticky">
+<div class="max-w-[420px] mx-auto px-5 pt-3 pb-6 sm:pb-5 space-y-2">
+<div class="flex items-center justify-between text-[12px] text-on-surface-variant px-1">
+<span>나의 응답을 기다리고 있어요</span>
+<span class="text-primary font-medium">11월 14일(토) 20:00</span>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<!-- Secondary Action: Defer/Reschedule Option -->
+<button class="h-12 rounded-control border border-outline-variant bg-surface hover:bg-surface-container-low text-on-surface font-medium text-[15px] flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">event_busy</span>
+<span>이 시간은 어려워요</span>
+</button>
+<!-- Primary Action: Agree Option -->
+<button class="h-12 rounded-control bg-primary hover:bg-primary/95 text-on-primary font-bold text-[15px] flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">check_circle</span>
+<span>이 시간에 동의</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

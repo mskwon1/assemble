@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-04",
+  "projectId": "9723984342428622658",
+  "projectUrl": "https://stitch.withgoogle.com/projects/9723984342428622658",
+  "visibility": "PRIVATE",
+  "source": "DESIGN.md",
+  "derivedDesign": ".stitch/DESIGN.md",
+  "tokens": "design/tokens.css",
+  "status": "design-contract-and-reviewed-static-drafts",
+  "designSystem": {
+    "name": "assets/10291965740799116982",
+    "displayName": "Game Plans Light",
+    "application": "Explicitly referenced for each initial screen generation",
+    "projectDefaultUpdateVerified": false,
+    "updateError": "Request contains an invalid argument"
+  },
+  "unusedImportedDesignSystems": [
+    "assets/31960e1f5539406eb435237591885d5e",
+    "assets/00fa513aa4a54e55a2aa590bdace099c"
+  ],
+  "screens": [
+    {
+      "title": "모집 홈",
+      "stitchSourceScreenId": "ec920ab0ab1149b1b6316261a2c9b792",
+      "stitchSourceScreenName": "projects/9723984342428622658/screens/ec920ab0ab1149b1b6316261a2c9b792",
+      "htmlResource": "projects/9723984342428622658/files/e298d01b015d4b5d9660964fbf554a7e",
+      "screenshotResource": "projects/9723984342428622658/files/6e7a813d24a84dc9a75d68e3d11f2927",
+      "originalDirectory": ".stitch/designs/stitch-originals",
+      "reviewedHtml": ".stitch/designs/recruitment-home.html",
+      "reviewedScreenshot": ".stitch/designs/recruitment-home.png",
+      "reviewedCopy": "Locally corrected source HTML and browser-rendered screenshot; not uploaded to Stitch",
+      "reviewedHtmlSha256": "c8e51a852cdaee020f6aebf0c626ca71a45e97cf50f3c1a13c4d2852861bb31f",
+      "reviewedScreenshotSha256": "73e3d1247ac16cebe611ba72b4710f03d33bf7333ea1d7648bfce5c2fb6a8699"
+    },
+    {
+      "title": "가능한 시간",
+      "stitchSourceScreenId": "b29a0c0ffc914ab488948a0e0bace382",
+      "stitchSourceScreenName": "projects/9723984342428622658/screens/b29a0c0ffc914ab488948a0e0bace382",
+      "htmlResource": "projects/9723984342428622658/files/3b049c0f15174821a2e9085158139137",
+      "screenshotResource": "projects/9723984342428622658/files/07dd69f7a40644f088991323545a568b",
+      "originalDirectory": ".stitch/designs/stitch-originals",
+      "reviewedHtml": ".stitch/designs/availability.html",
+      "reviewedScreenshot": ".stitch/designs/availability.png",
+      "reviewedCopy": "Locally corrected source HTML and browser-rendered screenshot; not uploaded to Stitch",
+      "reviewedHtmlSha256": "23623d4605a0dc65b6adc26350cf54f0929f3a9e5a5fc2e6863c6fe9b077d670",
+      "reviewedScreenshotSha256": "a720f68c802b6643b47e411b89f278deab81c3d4bd74499d8cad6814da66dcb5"
+    },
+    {
+      "title": "일정 동의",
+      "stitchSourceScreenId": "c0a0e7a540d84d03b6d479a7da9fba64",
+      "stitchSourceScreenName": "projects/9723984342428622658/screens/c0a0e7a540d84d03b6d479a7da9fba64",
+      "htmlResource": "projects/9723984342428622658/files/0c7935a3d08243bdb5e3a4ef47c05f1a",
+      "screenshotResource": "projects/9723984342428622658/files/b961c2b99684472c8f6b08efc4d8a43a",
+      "originalDirectory": ".stitch/designs/stitch-originals",
+      "reviewedHtml": ".stitch/designs/consent.html",
+      "reviewedScreenshot": ".stitch/designs/consent.png",
+      "reviewedCopy": "Locally corrected source HTML and browser-rendered screenshot; not uploaded to Stitch",
+      "reviewedHtmlSha256": "48163cfee6003efd49d588f6ea5fe89cb4b81c8c55a704a9c2dcffddbf637d57",
+      "reviewedScreenshotSha256": "29c6867bf1c623e0fb0fa6dba7c0c5d47c52fa982608ef7fc77724220658a343"
+    }
+  ],
+  "rejectedEditScreens": [
+    {
+      "id": "07304bab8b2f48a3967c4d3836c8fb02",
+      "title": "가능한 시간",
+      "reason": "Unrequested changes to game, participant count, dates/deadlines or layout; not adopted"
+    },
+    {
+      "id": "5c639868a1ec461b8210c5e95ac5fbe8",
+      "title": "모집 홈",
+      "reason": "Unrequested changes to game, participant count, dates/deadlines or layout; not adopted"
+    },
+    {
+      "id": "ea424cfb7e2b43ba9955ec340fc61595",
+      "title": "일정 동의",
+      "reason": "Unrequested changes to game, participant count, dates/deadlines or layout; not adopted"
+    }
+  ],
+  "sharedPreviewStyles": ".stitch/designs/preview.css",
+  "gallery": ".stitch/designs/index.html",
+  "review": "docs/design/review.md",
+  "suggestions": "Recorded in docs/design/review.md; not generated beyond the three-screen scope",
+  "sourceSha256": "88e39f181572ea1f1e5223306b2cb014e7a07a836d476fec4aa5381efe07ae29",
+  "tokenSourceSha256": "bd54c9191dcb0369b247afb360273fd3664f7524c717876ff788a18ba8f652ff",
+  "validation": {
+    "tokenSync": "pass",
+    "browserViewportWidths": [
+      360,
+      390,
+      430
+    ],
+    "horizontalOverflowCases": 0,
+    "missingImageCases": 0,
+    "runtimeFunctionalityTested": false,
+    "visualReview": "Reviewed three local PNGs; pending user design feedback"
+  }
+}

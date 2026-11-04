@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.output/
+.tanstack/
+coverage/
+playwright-report/
+test-results/
+*.log
+__pycache__/
+*.py[cod]
+.omx/
+
+# Keep DESIGN.md, .stitch metadata, and reviewed design assets under version control.

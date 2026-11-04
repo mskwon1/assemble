@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>가능한 시간 - 게임 약속</title>
+<!-- Google Fonts: Noto Sans KR -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Config -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            background: "#F6F7FB",
+            "on-background": "#182230",
+            surface: "#FFFFFF",
+            "on-surface": "#182230",
+            "on-surface-variant": "#667085",
+            "surface-container-low": "#EEF1F6",
+            primary: "#4F46E5",
+            "on-primary": "#FFFFFF",
+            "primary-container": "#EEF2FF",
+            "on-primary-container": "#3730A3",
+            secondary: "#166534",
+            "secondary-container": "#ECFDF3",
+            "on-secondary-container": "#166534",
+            tertiary: "#92400E",
+            "tertiary-container": "#FFF8E6",
+            "on-tertiary-container": "#92400E",
+            error: "#B42318",
+            "error-container": "#FEF3F2",
+            "on-error-container": "#B42318",
+            outline: "#7C8798",
+            "outline-variant": "#E2E6EE"
+          },
+          borderRadius: {
+            control: "12px",
+            card: "16px",
+            overlay: "20px",
+            full: "9999px"
+          },
+          fontFamily: {
+            sans: ['"Noto Sans KR"', "sans-serif"],
+            headline: ['"Noto Sans KR"', "sans-serif"],
+            body: ['"Noto Sans KR"', "sans-serif"],
+            label: ['"Noto Sans KR"', "sans-serif"]
+          },
+          boxShadow: {
+            subtle: "0 1px 3px 0 rgba(16, 24, 40, 0.05)",
+            float: "0 4px 20px -2px rgba(16, 24, 40, 0.08)"
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 20px);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body class="bg-background text-on-background min-h-screen flex justify-center">
+<!-- Mobile Viewport Container (390px reference layout) -->
+<div class="w-full max-w-[420px] min-h-screen bg-background flex flex-col relative pb-32">
+<!-- Top App Bar: Focused sub-screen header (BottomNav suppressed by design logic) -->
+<header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-outline-variant">
+<div class="flex items-center gap-2">
+<button aria-label="이전 화면으로 이동" class="w-10 h-10 -ml-1 rounded-control flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</button>
+<h1 class="font-headline font-bold text-lg text-on-surface tracking-tight">가능한 시간</h1>
+</div>
+<button aria-label="도움말 보기" class="w-10 h-10 rounded-control flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[22px]">help_outline</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-5 pt-4 space-y-4">
+<!-- Game & Appointment Header Summary Card -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant shadow-subtle">
+<!-- Game title + badges -->
+<div class="flex items-start justify-between gap-3 mb-3">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-xl bg-[#e6f4ea] text-[#1e7e34] border border-[#d1e7dd] flex items-center justify-center flex-shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">potted_plant</span>
+</div>
+<div>
+<span class="text-xs font-medium text-on-surface-variant">코옵 멀티플레이</span>
+<h2 class="text-lg font-bold text-on-surface leading-tight">스타듀 밸리</h2>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant">
+              모집 마감
+            </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-container text-on-primary-container">
+              시간 입력 중
+            </span>
+</div>
+</div>
+<!-- Scope & Rules Details -->
+<div class="bg-background rounded-control p-3 space-y-1.5 text-sm">
+<div class="flex items-center justify-between text-on-surface">
+<span class="text-on-surface-variant text-xs flex items-center gap-1.5">
+<span class="material-symbols-outlined text-base">date_range</span>
+              모집 일정
+            </span>
+<span class="font-medium text-xs">11월 9일(월) – 11월 15일(일)</span>
+</div>
+<div class="flex items-center justify-between text-on-surface">
+<span class="text-on-surface-variant text-xs flex items-center gap-1.5">
+<span class="material-symbols-outlined text-base">timer</span>
+              필요 시간
+            </span>
+<span class="font-medium text-xs">연속 2시간</span>
+</div>
+<div class="flex items-center justify-between text-tertiary pt-1 border-t border-outline-variant">
+<span class="text-xs flex items-center gap-1.5 font-medium">
+<span class="material-symbols-outlined text-base">alarm</span>
+              제출 마감
+            </span>
+<span class="text-xs font-bold tabular-nums">11월 5일(목) 21:00까지</span>
+</div>
+</div>
+<!-- Response Progress Bar -->
+<div class="mt-3.5 pt-3 border-t border-outline-variant">
+<div class="flex justify-between items-center text-xs mb-1.5">
+<span class="text-on-surface-variant font-medium">응답 현황</span>
+<span class="font-bold text-on-surface tabular-nums">2 / 4명 제출 완료 <span class="font-normal text-on-surface-variant">(50%)</span></span>
+</div>
+<div class="w-full bg-surface-container-low h-2 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full transition-all duration-300" style="width: 50%;"></div>
+</div>
+<p class="text-[11px] text-on-surface-variant mt-1.5 flex items-center gap-1">
+<span class="material-symbols-outlined text-xs">info</span>
+            내 응답은 현재 임시 저장 상태이며 최종 제출 전입니다.
+          </p>
+</div>
+</section>
+<!-- Date Selector & View Switcher -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant shadow-subtle space-y-3">
+<!-- Segmented Toggle: 일간 vs 주간 -->
+<div class="grid grid-cols-2 p-1 bg-surface-container-low rounded-control text-xs font-medium">
+<button class="py-1.5 rounded-lg bg-surface text-on-surface font-bold shadow-sm transition-all text-center" type="button">
+            일간 (일)
+          </button>
+<button class="py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface transition-all text-center" type="button">
+            주간 (주)
+          </button>
+</div>
+<!-- Date navigation banner -->
+<div class="flex items-center justify-between pt-1">
+<button aria-label="이전 일자" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-xl">chevron_left</span>
+</button>
+<div class="text-center">
+<div class="text-base font-bold text-on-surface">11월 14일 (토)</div>
+<div class="text-[11px] text-primary font-medium">1개 구간 선택됨 (20:00–22:00)</div>
+</div>
+<button aria-label="다음 일자" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-xl">chevron_right</span>
+</button>
+</div>
+<!-- Horizontal Day Strip (Target Week 11/9 - 11/15) -->
+<div class="grid grid-cols-7 gap-1 pt-1">
+<!-- Mon -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-background hover:bg-surface-container-low text-on-surface-variant transition-all" type="button">
+<span class="text-[10px]">월</span>
+<span class="text-xs font-semibold tabular-nums mt-0.5">9</span>
+</button>
+<!-- Tue -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-background hover:bg-surface-container-low text-on-surface-variant transition-all" type="button">
+<span class="text-[10px]">화</span>
+<span class="text-xs font-semibold tabular-nums mt-0.5">10</span>
+</button>
+<!-- Wed -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-background hover:bg-surface-container-low text-on-surface-variant transition-all" type="button">
+<span class="text-[10px]">수</span>
+<span class="text-xs font-semibold tabular-nums mt-0.5">11</span>
+</button>
+<!-- Thu -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-background hover:bg-surface-container-low text-on-surface-variant transition-all" type="button">
+<span class="text-[10px]">목</span>
+<span class="text-xs font-semibold tabular-nums mt-0.5">12</span>
+</button>
+<!-- Fri -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-background hover:bg-surface-container-low text-on-surface-variant transition-all" type="button">
+<span class="text-[10px]">금</span>
+<span class="text-xs font-semibold tabular-nums mt-0.5">13</span>
+</button>
+<!-- Sat (ACTIVE) -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-primary text-on-primary ring-2 ring-primary ring-offset-1 font-bold shadow-sm" type="button">
+<span class="text-[10px] opacity-90">토</span>
+<span class="text-xs font-bold tabular-nums mt-0.5">14</span>
+<span class="w-1 h-1 rounded-full bg-white mt-0.5"></span>
+</button>
+<!-- Sun (Has Draft) -->
+<button class="flex flex-col items-center py-2 rounded-control text-center bg-primary-container text-on-primary-container hover:bg-surface-container-low transition-all" type="button">
+<span class="text-[10px] text-error">일</span>
+<span class="text-xs font-bold tabular-nums mt-0.5">15</span>
+<span class="w-1 h-1 rounded-full bg-primary mt-0.5"></span>
+</button>
+</div>
+</section>
+<!-- Interactive One-Day Schedule Grid (30-min increments: 18:00 - 23:00) -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant shadow-subtle">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5">
+<span class="text-sm font-bold text-on-surface">시간대 선택</span>
+<span class="text-xs text-on-surface-variant font-normal">(30분 단위)</span>
+</div>
+<!-- Selection Legend -->
+<div class="flex items-center gap-1.5 text-[11px] bg-primary-container px-2 py-0.5 rounded-full text-on-primary-container font-medium">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+            내 가능 시간 (초안)
+          </div>
+</div>
+<p class="text-xs text-on-surface-variant mb-3 leading-relaxed">
+          화면의 슬롯을 터치하거나 드래그하여 참여 가능한 연속 시간을 설정하세요.
+        </p>
+<!-- Time Grid Timeline -->
+<div class="relative bg-background rounded-control border border-outline-variant p-2 select-none">
+<div class="space-y-0.5 relative">
+<!-- Slot 18:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">18:00</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- Slot 18:30 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">18:30</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- Slot 19:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">19:00</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- Slot 19:30 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">19:30</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- SELECTED BLOCK CONTAINER (20:00 - 22:00, 4 blocks) -->
+<div class="personal-draft relative rounded-xl overflow-hidden shadow-sm my-1 border-2 border-primary">
+<!-- Top Drag Handle -->
+<div class="h-2 w-full flex items-center justify-center opacity-60 bg-black/10 cursor-ns-resize">
+<span class="w-8 h-1 rounded-full bg-white"></span>
+</div>
+<!-- Slot 20:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs px-2 bg-primary">
+<span class="col-span-3 font-mono tabular-nums font-bold text-[11px]">20:00</span>
+<div class="col-span-9 flex items-center justify-between border-l-2 border-white/40 pl-2">
+<span class="text-[11px] font-medium tracking-tight">내 가능 시간</span>
+<span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold">20:00–22:00</span>
+</div>
+</div>
+<!-- Slot 20:30 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs px-2 bg-primary border-t border-white/20">
+<span class="col-span-3 font-mono tabular-nums font-bold text-[11px]">20:30</span>
+<div class="col-span-9 flex items-center border-l-2 border-white/40 pl-2">
+<span class="text-[11px] opacity-90">선택됨</span>
+</div>
+</div>
+<!-- Slot 21:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs px-2 bg-primary border-t border-white/20">
+<span class="col-span-3 font-mono tabular-nums font-bold text-[11px]">21:00</span>
+<div class="col-span-9 flex items-center border-l-2 border-white/40 pl-2">
+<span class="text-[11px] opacity-90">선택됨</span>
+</div>
+</div>
+<!-- Slot 21:30 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs px-2 bg-primary border-t border-white/20">
+<span class="col-span-3 font-mono tabular-nums font-bold text-[11px]">21:30</span>
+<div class="col-span-9 flex items-center justify-between border-l-2 border-white/40 pl-2">
+<span class="text-[11px] opacity-90">22:00 종료</span>
+<span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold">총 2시간 충족</span>
+</div>
+</div>
+<!-- Bottom Drag Handle -->
+<div class="h-2 w-full flex items-center justify-center opacity-60 bg-black/10 cursor-ns-resize">
+<span class="w-8 h-1 rounded-full bg-white"></span>
+</div>
+</div>
+<!-- Slot 22:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">22:00</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- Slot 22:30 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">22:30</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span class="text-[11px] text-on-surface-variant/70">-</span>
+</div>
+</div>
+<!-- Slot 23:00 -->
+<div class="grid grid-cols-12 items-center h-8 text-xs hover:bg-surface-container-low/60 rounded px-1.5 transition-colors cursor-pointer border-t border-outline-variant/40">
+<span class="col-span-3 text-on-surface-variant font-mono tabular-nums text-[11px]">23:00</span>
+<div class="col-span-9 h-full flex items-center border-l-2 border-outline-variant/60 pl-2">
+<span aria-hidden="true" class="text-[11px] text-on-surface-variant/70">—</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Accessible Manual Entry Button -->
+<div class="mt-3">
+<button class="w-full py-2.5 px-3 rounded-control border border-outline-variant text-on-surface font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-base">add</span>
+            시간 직접 추가
+          </button>
+</div>
+</section>
+<!-- Saved Draft Intervals List (선택한 시간대 목록) -->
+<section class="bg-surface rounded-card p-4 border border-outline-variant shadow-subtle space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="text-sm font-bold text-on-surface">선택한 시간대 목록</h3>
+<span class="text-xs font-bold text-primary tabular-nums">총 2개 구간</span>
+</div>
+<div class="space-y-2.5">
+<!-- Item 1: Saturday (Current view) -->
+<div class="p-3 rounded-control bg-primary-container/40 border border-primary/30 flex items-center justify-between">
+<div class="flex items-start gap-2.5">
+<div class="w-2 h-2 rounded-full bg-primary mt-1.5"></div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="text-xs font-bold text-on-surface">11월 14일 (토)</span>
+<span class="text-[10px] font-bold px-1.5 py-0.2 bg-primary text-on-primary rounded">현재 표시 중</span>
+</div>
+<div class="text-xs font-medium text-primary mt-0.5 tabular-nums">20:00 – 22:00 (2시간)</div>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="구간 수정" class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-base">edit</span>
+</button>
+<button aria-label="구간 삭제" class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-base">delete</span>
+</button>
+</div>
+</div>
+<!-- Item 2: Sunday -->
+<div class="p-3 rounded-control bg-surface-container-low border border-outline-variant flex items-center justify-between">
+<div class="flex items-start gap-2.5">
+<div class="w-2 h-2 rounded-full bg-outline mt-1.5"></div>
+<div>
+<div class="text-xs font-bold text-on-surface">11월 15일 (일)</div>
+<div class="text-xs font-medium text-on-surface-variant mt-0.5 tabular-nums">19:00 – 21:00 (2시간)</div>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="구간 수정" class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-base">edit</span>
+</button>
+<button aria-label="구간 삭제" class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-error hover:bg-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-base">delete</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Clarifying Context Box -->
+<div class="bg-background rounded-control p-2.5 text-[11px] text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-base text-primary">visibility</span>
+<span>현재 날짜(11/14 토)의 선택 구간이 상단 타임 그리드에 표시되고 있습니다.</span>
+</div>
+</section>
+</main>
+<!-- Sticky Bottom Action Area (고정 하단 바) -->
+<!-- Prohibited standard bottom nav for this focused linear input task -->
+<aside class="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-outline-variant shadow-float pb-safe">
+<div class="max-w-[420px] mx-auto px-5 py-3">
+<div class="flex items-center justify-between mb-2">
+<div>
+<div class="text-xs font-bold text-on-surface">초안 2개 구간 선택됨</div>
+<div class="text-[11px] text-on-surface-variant">제출 후에도 마감 전까지 수정 가능</div>
+</div>
+<span class="text-xs font-medium text-secondary bg-secondary-container px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-xs">check</span>
+            최소 시간 충족
+          </span>
+</div>
+<button class="w-full h-12 bg-primary hover:bg-[#4338ca] text-on-primary rounded-control font-bold text-sm tracking-tight flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all" type="button">
+<span class="material-symbols-outlined text-lg">send</span>
+          가능한 시간 제출하기
+        </button>
+</div>
+</aside>
+</div>
+</body></html>

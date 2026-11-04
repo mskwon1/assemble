@@ -1,0 +1,206 @@
+# Design
+
+## Source of truth
+
+Status: Active design contract; mockups are drafts until reviewed. Version: 0.1. Date: 2026-11-04.
+
+사용자 선택: 밝고 간결한 일정 도구, 게임 커버와 카카오 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
+
+이 문서가 디자인 결정의 기준이다. [제품 요구사항](docs/requirements.md)과 [개발 아키텍처](docs/architecture.md)는 동작과 서버 규칙의 기준이다. [공통 컴포넌트 명세](docs/design/components.md)는 이 문서를 구체적인 조합·상태로 연결한다. 실제 React 컴포넌트는 아직 구현하지 않았다.
+
+`design/tokens.css`와 `.stitch/DESIGN.md`는 이 문서에서 생성한다. 두 파일은 직접 수정하지 않는다. `python3 scripts/sync_design.py`로 갱신하고 `python3 scripts/sync_design.py --check`로 불일치를 검사한다. Stitch 원본 HTML은 시각 참고 자료이며 제품 컴포넌트의 원본이 아니다.
+
+## Brand
+
+친구 사이에서 편하게 쓰는 일정 도구다. 명확한 시간·인원·응답 상태가 신뢰의 근거다. 게임 커버와 프로필이 개성을 만들고, 기본 UI는 읽기 쉽고 차분하게 구성한다. 과도한 네온, 장식용 차트, 긴 홍보 배너, 화면마다 달라지는 카드·버튼 스타일은 사용하지 않는다. 실제 친구 개인정보 대신 가상 프로필을 시안에 사용한다.
+
+## Product goals
+
+- 링크를 열면 사용자가 다음 행동과 기한을 이해한다.
+- 모집, 시간 입력, 전원 동의, 확정, 빈자리 충원을 구분한다.
+- 휴대폰에서 30분 구간을 입력하고 수정·제출할 수 있다.
+- 화면이 늘어나도 동일한 용어·상태·조작·시각 토큰을 재사용한다.
+
+첫 버전은 관리자 초대 회원만 이용한다. 외부 공개 커뮤니티, 자체 채팅, Steam 보유 게임 조회, 실시간 게임 상태, 여러 디자인 테마는 범위에 포함하지 않는다.
+
+성공 판단: 사용성 확인에서 사용자가 현재 일정과 자기 응답 상태를 설명하고, 도움 없이 가능 시간 제출·동의·거절을 마친다. 아직 사용성 시험을 수행하지 않았으며 완료율을 주장하지 않는다.
+
+## Personas and jobs
+
+참가자는 단톡·DM 링크로 들어와 참가하거나 요청에 응답한다. 방장은 모집을 만들고 마감·시간 제안·양도를 진행한다. 관리자는 친구 초대와 접근 권한을 관리한다. PC에서 모집을 탐색하고 휴대폰에서 짧게 응답하는 상황을 모두 고려한다.
+
+## Information architecture
+
+모바일 주요 탐색은 `모집 / 내 약속 / 캘린더`다. 프로필·Discord 설정은 상단 프로필, 초대 관리는 관리자 메뉴에 둔다. '모집 만들기'는 모집 상단에 표시한다.
+
+| 경로 초안 | 화면 | 정보 우선순위 |
+| --- | --- | --- |
+| `/` | 모집 홈 | 내 응답 요청 → 곧 시작할 내 약속 → 열린 모집 |
+| `/me/parties` | 내 약속 | 응답 필요 → 조율 중 → 확정·이전 약속 |
+| `/parties/new` | 모집 만들기 | 게임 → 주·월 기간 → 희망 최소/최대 → 연속 플레이 시간 |
+| `/parties/$partyId` | 약속 상세 | 게임·일정 → 모집/일정 상태 → 내 행동 → 참가자·관리 |
+| `/parties/$partyId/availability` | 시간 입력 | 기간·기한·필요 시간 → 내 구간 → 제출 |
+| `/parties/$partyId/proposals/$proposalId` | 잠정 일정 응답 | 정확한 시간 → 동의 진행 → 동의·거절 |
+| `/calendar` | 공용 캘린더 | 최종 확정 일정의 월·목록 보기 |
+| `/settings` | 내 설정 | 카카오 표시 프로필·Discord 연결·수신 테스트 |
+| `/invite/$token` | 초대 가입 | 초대 확인 → 카카오 로그인 → 회원 활성화 |
+
+경로는 구현 전 계약 초안이다. 지난 제안 링크는 현재 제안으로 안내하며 이전 제안에 동의를 받지 않는다. 초대 링크 원문은 로그·분석·공유 이미지에 노출하지 않는다.
+
+## Design principles
+
+1. 현재 사용자에게 필요한 주 행동을 분명하게 한다. 거절·취소도 찾을 수 있게 한다.
+2. 모집 여부와 일정 단계를 독립적으로 표시한다. `추가 모집 · 일정 확정`이 유효하다.
+3. 시간은 날짜·요일·시작·종료·한국 시간 기준으로 표현한다. 날짜만 보고 동의시키지 않는다.
+4. 초안, 제출, 동의, 최종 확정을 구분한다. 색칠이나 버튼 클릭만으로 저장 성공을 표시하지 않는다.
+5. 같은 의미는 같은 토큰·컴포넌트·문구로 표현한다. 외형만 비슷하고 의미가 다른 것까지 하나의 큰 컴포넌트로 합치지 않는다.
+6. 디자인이 필요한 동작을 드러내도록 하고, DB·OAuth·작업 큐 같은 내부 구조는 제품 화면에 노출하지 않는다.
+
+## Visual language
+
+아래 구간은 Stitch용 디자인 설명의 원본이기도 하다. 색·서체·형태 변경은 여기서 시작한다. 아래 구조화 값은 CSS와 Stitch 메타데이터에 함께 반영하며, 이어지는 설명은 적용 이유와 사용 규칙을 정한다.
+
+<!-- tokens:theme -->
+```json
+{
+  "name": "Game Plans Light",
+  "typography": {
+    "page-title": {"fontFamily": "Noto Sans KR", "fontSize": "28px", "fontWeight": "700", "lineHeight": "36px"},
+    "section-title": {"fontFamily": "Noto Sans KR", "fontSize": "20px", "fontWeight": "700", "lineHeight": "28px"},
+    "body": {"fontFamily": "Noto Sans KR", "fontSize": "16px", "fontWeight": "400", "lineHeight": "24px"},
+    "support": {"fontFamily": "Noto Sans KR", "fontSize": "14px", "fontWeight": "400", "lineHeight": "20px"},
+    "label": {"fontFamily": "Noto Sans KR", "fontSize": "12px", "fontWeight": "500", "lineHeight": "18px"}
+  },
+  "rounded": {"control": "12px", "card": "16px", "overlay": "20px", "full": "9999px"},
+  "spacing": {"unit": "4px", "small": "8px", "medium": "12px", "card": "16px", "gutter-mobile": "20px", "section": "24px", "large": "32px", "xlarge": "48px"},
+  "sizes": {"control": "48px", "touch-min": "44px", "content-max": "1200px"}
+}
+```
+<!-- tokens:theme:end -->
+
+<!-- stitch:begin -->
+### 1. Visual Theme & Atmosphere
+
+A light, calm Korean-first scheduling tool for invited friends. Clear information hierarchy, compact game imagery, restrained surfaces, confident primary actions. A small group utility, with game art providing personality. Use fictional profiles in mockups. Working title: 게임 약속.
+
+### 2. Color Palette & Roles
+
+<!-- tokens:colors -->
+| CSS token | Value | Role |
+| --- | --- | --- |
+| background | #F6F7FB | Cool off-white page canvas |
+| surface | #FFFFFF | Cards, fields and calendar |
+| surface-muted | #EEF1F6 | Secondary surfaces and quiet controls |
+| foreground | #182230 | Main Korean text and headings |
+| muted-foreground | #667085 | Supporting readable text |
+| border | #E2E6EE | Decorative dividers and card edges |
+| control-border | #7C8798 | Visible input and control boundaries |
+| primary | #4F46E5 | Primary actions, selected navigation and focus |
+| primary-hover | #4338CA | Primary hover and pressed emphasis |
+| primary-foreground | #FFFFFF | Text on primary actions |
+| selection | #EEF2FF | Personal availability block fill |
+| selection-foreground | #3730A3 | Personal availability text and outline |
+| success | #166534 | Confirmed and common-window text |
+| success-soft | #ECFDF3 | Confirmed and common-window fill |
+| warning | #92400E | Pending response or deadline text |
+| warning-soft | #FFF8E6 | Pending response surface |
+| destructive | #B42318 | Cancellation or submission failure text |
+| destructive-soft | #FEF3F2 | Failure surface |
+<!-- tokens:colors:end -->
+
+Status colors always accompany literal labels. Selection means an editable personal draft; common availability is a computed read-only highlight. Confirmation requires text, not green alone. Do not place muted text on a colored fill without checking contrast.
+
+### 3. Typography Rules
+
+Use Noto Sans KR for Korean and Latin, with system sans-serif fallbacks. Page title 28px/36px weight 700; section title 20px/28px weight 700; body and controls 16px/24px weight 400 or 500; support text 14px/20px; labels 12px/18px only for secondary badges. Numeric times use tabular figures. Do not shrink primary content to fit long game names.
+
+### 4. Component Stylings
+
+Buttons have 12px rounded corners, 48px normal height, 44px compact touch target, and one leading icon at most. Primary uses primary/primary-foreground; secondary is outlined; destructive is reserved for actual cancellation. Pending, disabled and loading must remain distinct.
+
+Cards use surface, 16px corners, 16px internal space and a quiet border. Sheets/dialogs use 20px corners and a subtle shadow. Inputs have persistent labels, 48px height, control-border, and visible focus. Badges are compact pills with a readable status label. Avatar groups include names in expanded detail. Use a consistent outline icon family and text on essential actions.
+
+Reusable product pieces: PartyCard, PartyStatusPair, ScheduleSummary, ParticipantStack, ResponseProgress, DeadlineNotice, TaskCard, ActionBar. Keep their structure and status labels consistent on every screen.
+
+### 5. Layout Principles
+
+Use a 4px rhythm: 4/8/12/16/24/32/48px. Mobile gutters 20px; card gaps 16px; section gaps 24px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1200px, with two-column detail when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
+<!-- stitch:end -->
+
+## Components
+
+전체 명세는 [공통 컴포넌트](docs/design/components.md)에 둔다. 현재는 계약이며 React 구현 완료를 뜻하지 않는다.
+
+| 계층 | 책임 | 구현 위치 계획 |
+| --- | --- | --- |
+| 기본 UI | Button, Input, Field, Badge, Avatar, Dialog/Sheet, Tabs, Skeleton, Alert | `src/components/ui/` |
+| 제품 공통 UI | 모집 카드, 상태 쌍, 일정 요약, 참가자, 응답 진행, 기한, 행동 영역 | `src/components/party/` |
+| 캘린더 연결 | AvailabilityEditor, TimeRangeField, AvailabilityLegend, CommonWindowList | `src/components/scheduling/` |
+| 페이지 조합 | 데이터 로딩과 현재 상태에 맞는 컴포넌트 조합 | `src/routes/` |
+
+기본 UI는 shadcn/ui를 출발점으로 하며 프로젝트 토큰으로 통일한다. 제품 공통 UI가 원시 데이터나 서버 권한을 결정하지 않도록 한다. React props는 표시 데이터와 동작 콜백으로 구성하고, 불가능한 상태를 만드는 여러 boolean 대신 의미 있는 variant를 사용한다. 같은 상태 문구와 표시 매핑은 한 모듈이 소유한다.
+
+FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳에서 관리한다. 페이지마다 라이브러리 CSS를 덮어쓰거나 자체 칸·버튼을 복제하지 않는다. 시안의 캘린더는 FullCalendar로 구현할 수 있는 일·주 시간표 모양을 기준으로 한다.
+
+## Accessibility
+
+목표는 일반 텍스트 대비 4.5:1 이상, 중요 조작 경계·포커스 대비 3:1 이상이다. 장식용 border는 입력 식별 수단으로 사용하지 않는다. 색 외 문구·아이콘, 명확한 입력 label, 보이는 키보드 포커스, 오류와 필드 연결, 적절한 상태 안내를 제공한다. 현재 토큰 대비 계산은 디자인 검사이고 실제 접근성 적합성의 증명은 아니다.
+
+드래그 외에 시작·종료 시간 폼과 수정·삭제 버튼을 제공한다. 모바일 조작 면적은 최소 44px를 기본으로 한다. 모달은 포커스 이동·복귀를 갖추고, 모션 줄이기 설정을 존중한다. 게임 커버는 인접 제목과 중복 읽기를 피하고, 의미 있는 프로필·상태에는 텍스트 대안을 둔다.
+
+## Responsive behavior
+
+- 360–430px: 한 열, 20px 여백, 일별 시간표 기본, 문구 줄바꿈 허용.
+- 768px 전후: 콘텐츠가 충분할 때만 카드 두 열 또는 보조 정보 영역을 사용한다.
+- 1024px 이상: 최대 1200px 콘텐츠, 상세 본문과 참가자·진행 정보 분리, 주간 시간표 기본.
+- 확대·큰 글자에서는 콘텐츠를 줄이지 않고 다시 배치한다. hover만으로 제공하는 기능은 두지 않는다.
+
+## Interaction states
+
+| 상태 | 표현과 동작 |
+| --- | --- |
+| 로딩 | 자리 유지 skeleton, 중복 제출 방지, 읽을 수 있는 진행 안내 |
+| 비어 있음 | 상황 설명과 모집 만들기/모집 보기 같은 다음 행동 |
+| 편집 초안 | 선택한 구간 수와 '제출 전' 표시, 실패해도 초안 보존 |
+| 제출 완료 | 서버 응답 후 '제출 완료', 내 시간 확인·수정 |
+| 잠정 동의 | 날짜·시작/종료·게임 재확인, 동의와 거절 모두 제공 |
+| 기한 지남 | 미응답 유지, 방장에게 연장·취소; 자동 동의로 표시하지 않음 |
+| 이전 제안 | 새 제안을 표시하고 이전 시간의 동의 차단 |
+| 정원 소진 | 최신 인원으로 갱신하고 참가 완료를 표시하지 않음 |
+| 확정 후 충원 | 시간·기존 동의 유지, 새 사람에게만 '이 시간에 참가' |
+| 전체 취소 | 종료 이유와 변경 불가 상태; 취소된 약속을 활성 목록에 섞지 않음 |
+| DM 실패 | 수신 설정과 테스트 재시도; 약속 취소와 구분 |
+| 느린 네트워크·오류 | 입력 유지, 재시도 가능 여부·저장 여부를 구체적으로 표시 |
+
+방장은 인원·동의에 포함된다. 제안한 방장의 동의는 반영된 상태다. 방장 양도는 요청→대상 수락 후 변경하며, 미수락 상태에서 방장을 바꾸거나 방장 개인 탈퇴를 완료하지 않는다. 새 제안과 신규 참여는 서버에서 다시 검증한다.
+
+## Content voice
+
+짧고 친근한 한국어를 사용한다. 내부 용어 대신 '가능한 시간', '일정 동의', '시간이 정해졌어요', '방장 넘기기'를 쓴다. 제품의 상태 문구는 `시간 입력 중 / 일정 동의 중 / 일정 확정`을 기본으로 한다. 모집 배지는 서버의 모집 상태와 일정 단계에서 계산한다: `open` + 최종 확정이면 `추가 모집`, `open` + 그 밖의 활성 일정 단계면 `모집 중`, `closed`면 `모집 마감`이다. 표시 문구를 위한 별도 상태나 불리언은 저장하지 않는다. 모든 화면은 `PartyStatusPair`의 이 매핑을 공유한다.
+
+`11월 7일(토) 21:00–23:00 · 2시간`처럼 날짜와 시간을 함께 쓴다. 응답 수는 `3/4명 제출`, 인원은 `3/4명 참여`처럼 목적을 적는다. '내 선택 시간'과 '전원 가능 시간'을 구별한다. 필요 이상으로 미응답자를 재촉하거나 실패를 사용자 탓으로 표현하지 않는다.
+
+## Implementation constraints
+
+TanStack Start(React), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar Standard를 기준으로 한다. 화면·컴포넌트는 서버 세션이나 방장 권한을 추측해 확정하지 않는다. 공통 데이터와 명령은 [아키텍처](docs/architecture.md)를 따른다.
+
+Stitch에 전달하는 디자인 설명은 `.stitch/DESIGN.md`로 생성하고 동일한 프로젝트 디자인 시스템을 세 화면에 적용한다. 생성 프롬프트에는 레이아웃·콘텐츠·동작만 적고 테마 토큰을 중복 지시하지 않는다. Stitch가 만든 HTML을 화면마다 복사해 실제 앱을 만들지 않는다. 구현에서는 공통 컴포넌트로 재조합한다.
+
+시안 1차 범위: 모집 홈, 가능 시간 입력, 잠정 일정 동의. 가상 인물·게임 예시를 쓰며 이미지 누락 대체 표현을 둔다. 시안은 참조 자료이고 실제 연결·알림·드래그·접근성 동작이 구현되었다는 뜻이 아니다.
+
+## Maintenance
+
+1. 기존 토큰과 컴포넌트의 사용처를 확인한다. 같은 의미의 UI가 있으면 재사용한다.
+2. 의미·상태가 같은 반복은 공통 컴포넌트로 옮긴다. 페이지 특수 로직이나 일회성 배치를 억지로 일반화하지 않는다.
+3. 토큰 변경은 이 문서, 컴포넌트 계약 변경은 components.md에서 먼저 기록한다. 생성 명령으로 CSS·Stitch 설명을 갱신한다.
+4. 관련 화면과 상태를 함께 확인한다. 화면별 임의 색·모서리·문구 수정으로 해결하지 않는다.
+5. Stitch 테마를 갱신하고 관련 시안에 적용한다. 프로젝트·디자인 시스템·스크린 ID, 소스 해시와 검토 결과를 `.stitch/metadata.json`에 남긴다.
+6. 실제 구현이 생기면 대표 상태를 컴포넌트 예제로 남기고 디자인 변경 때 모바일·PC를 검증한다. 문서·토큰·컴포넌트·시안 간 차이는 알려진 차이로 기록한다.
+
+## Open questions
+
+- [ ] 서비스 이름과 로고: 사용자 결정. 작업명과 간단한 아이콘으로 진행할 수 있다.
+- [ ] 세 화면의 실제 시각 시안 검토: 사용자 및 구현 담당. 현재 테마 선택은 확정했지만 시안은 별도 검토 대상이다.
+- [ ] 카카오톡 내부 브라우저의 시간 선택 조작: 구현 담당, 실제 기기 검증 후 조정한다.
+
+미확정 항목 때문에 초안 생성이나 공통 컴포넌트 정의를 중단하지 않는다.

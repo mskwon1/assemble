@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>게임 약속 - 모집 홈</title>
+<!-- Google Fonts: Noto Sans KR & Public Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;family=Public+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            background: "#F6F7FB",
+            "on-background": "#182230",
+            surface: "#FFFFFF",
+            "on-surface": "#182230",
+            "on-surface-variant": "#667085",
+            "surface-container-low": "#EEF1F6",
+            primary: "#4F46E5",
+            "on-primary": "#FFFFFF",
+            "primary-container": "#EEF2FF",
+            "on-primary-container": "#3730A3",
+            secondary: "#166534",
+            "secondary-container": "#ECFDF3",
+            "on-secondary-container": "#166534",
+            tertiary: "#92400E",
+            "tertiary-container": "#FFF8E6",
+            "on-tertiary-container": "#92400E",
+            error: "#B42318",
+            "error-container": "#FEF3F2",
+            "on-error-container": "#B42318",
+            outline: "#7C8798",
+            "outline-variant": "#E2E6EE"
+          },
+          borderRadius: {
+            DEFAULT: "0.5rem",
+            control: "12px",
+            card: "16px",
+            overlay: "20px",
+            lg: "1rem",
+            xl: "1.5rem",
+            full: "9999px"
+          },
+          fontFamily: {
+            sans: ["'Noto Sans KR'", "sans-serif"],
+            headline: ["'Noto Sans KR'", "sans-serif"],
+            display: ["'Noto Sans KR'", "sans-serif"],
+            body: ["'Noto Sans KR'", "sans-serif"],
+            label: ["'Noto Sans KR'", "sans-serif"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .pb-safe {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body class="bg-background text-on-background min-h-screen antialiased flex flex-col items-center">
+<!-- Mobile Viewport Container (390px target frame) -->
+<div class="w-full max-w-[420px] min-h-screen bg-background flex flex-col relative pb-28 shadow-sm">
+<!-- TopAppBar (From Shared Components) -->
+<header class="bg-surface dark:bg-surface sticky top-0 z-40">
+<div class="flex justify-between items-center w-full px-5 py-3 max-w-md mx-auto">
+<div class="font-headline font-bold text-lg text-on-surface dark:text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-2xl" data-icon="sports_esports">sports_esports</span>
+<span class="tracking-tight text-on-surface font-extrabold text-[19px]">게임 약속</span>
+</div>
+<button aria-label="사용자 프로필 사진" class="w-9 h-9 rounded-full overflow-hidden border border-outline-variant hover:bg-surface-container-low transition-colors flex items-center justify-center p-0.5 active:scale-95 duration-150" type="button">
+<img class="w-full h-full object-cover rounded-full" alt="A clean circular profile avatar portrait of a modern Korean gamer with a gentle smile, soft studio rim lighting, minimal light-grey background, and calm indigo visual tone." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD_s-CxRSjWYFAfMIud7AGxB4JxeASuiKTHXJNDxt1qypD801jn5b5OQnn7z0ygId6a24yc605d2IFq2wZhZC6_jdrFciUGAnwIovq67qbUT4p6Rvibsf5yXODtKHi2PiNXbf_fz9YrWiwerS4Po5kc1EHE6jN2NbRF71-wfrPXJ6F1sE3OvQ62sDv51J9w34GPGjfgI_oSbqPnaJ8NbkuWz0FpE5z1UI8rL0W09MCRWLVNu8pLtsE73rGFbvADrY0zZn-KuvKTrK0"/>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="px-5 pt-4 space-y-6 flex-1">
+<!-- Header Intro Area & Quick Action -->
+<section class="flex items-center justify-between gap-3 pt-1">
+<div>
+<span class="text-xs font-medium text-on-surface-variant block mb-0.5">초대된 친구들과 함께</span>
+<h1 class="text-[22px] leading-tight font-bold text-on-surface tracking-tight">친구들과 다음 약속</h1>
+</div>
+<button class="h-11 px-3.5 bg-primary text-on-primary font-medium text-sm rounded-control flex items-center gap-1.5 shadow-sm hover:opacity-95 active:scale-95 transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="add">add</span>
+<span>모집 만들기</span>
+</button>
+</section>
+<!-- Section: Priority Action ("내가 응답할 차례") -->
+<section class="space-y-3">
+<div class="flex items-center gap-2">
+<h2 class="text-base font-bold text-on-surface tracking-tight flex items-center gap-1.5">
+            내가 응답할 차례
+          </h2>
+<span class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold bg-error-container text-on-error-container rounded-full min-w-[20px] h-5">
+            1
+          </span>
+</div>
+<!-- TaskCard: Stardew Valley (스타듀 밸리) -->
+<article class="bg-surface rounded-card p-4 border border-outline-variant shadow-sm relative overflow-hidden transition-all">
+<div class="flex gap-3.5">
+<!-- Compact Game Thumbnail -->
+<div class="w-16 h-20 rounded-xl overflow-hidden bg-surface-container-low shrink-0 relative border border-outline-variant/60">
+<img class="w-full h-full object-cover" alt="Stardew Valley farm cozy pixel art scene, showing lush agricultural fields and serene wooden farm house in bright morning daylight, crisp details, soft indie game mood." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCARkDzeYotRMPNKcF-taVejd-VrG7jxjSbI4skle53rKdEd8ivLeBlB9-4MfRjzHvJcJ1Ah-zUeyqkkl3IPEdfaYj7dTf7WFhgP8-TjBtMiPg0v8u8xAurusSyNElqTcClMjnGkNRNHcYC5tEA4UNH0yj1UXe5gQZEhsYgwc_RuzbkxuoUFSJAvi41G_imh6VPpXRD2qJ6wP6Jj5Q84JryktunmR3rFSjAk7tAm1zHiregxgtYpPgAa5G2FUO3Rj671lzriAoCpsk"/>
+</div>
+<!-- Card Content Details -->
+<div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+<div>
+<div class="flex items-center justify-between gap-2">
+<span class="text-xs font-semibold text-primary bg-primary-container px-2 py-0.5 rounded-full inline-block">시간 입력 중</span>
+</div>
+<h3 class="font-bold text-[17px] text-on-surface truncate mt-1">스타듀 밸리</h3>
+<p class="text-xs text-on-surface-variant font-medium mt-0.5">가능한 시간을 알려주세요</p>
+</div>
+<!-- Deadline Notice -->
+<div class="mt-2 flex items-center gap-1.5 text-xs text-on-surface-variant bg-surface-container-low px-2.5 py-1.5 rounded-lg">
+<span class="material-symbols-outlined text-sm text-tertiary" data-icon="alarm">alarm</span>
+<span class="font-medium text-on-surface">마감: <span class="font-semibold text-tertiary">11월 5일(목) 21:00까지</span></span>
+</div>
+</div>
+</div>
+<!-- Submission Progress Bar & Indicator -->
+<div class="mt-3.5 pt-3 border-t border-outline-variant/60 space-y-2">
+<div class="flex items-center justify-between text-xs font-medium">
+<span class="text-on-surface-variant">친구들 응답 현황</span>
+<span class="text-primary font-bold">2/4명 제출</span>
+</div>
+<!-- Progress Track -->
+<div class="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full transition-all duration-300" style="width: 50%;"></div>
+</div>
+</div>
+<!-- Primary Interactive CTA -->
+<div class="mt-3.5">
+<button class="w-full h-12 bg-primary text-on-primary font-medium text-[15px] rounded-control flex items-center justify-center gap-2 hover:bg-opacity-95 active:scale-95 transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="calendar_add_on">calendar_add_on</span>
+<span>시간 입력하기</span>
+</button>
+</div>
+</article>
+</section>
+<!-- Section: Open Recruitment ("같이 할 게임") -->
+<section class="space-y-3.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h2 class="text-base font-bold text-on-surface tracking-tight">같이 할 게임</h2>
+<span class="text-xs font-medium text-on-surface-variant">전체 2건</span>
+</div>
+<span class="text-xs text-on-surface-variant flex items-center gap-0.5">
+<span class="material-symbols-outlined text-sm" data-icon="filter_list">filter_list</span>
+            최신순
+          </span>
+</div>
+<!-- PartyCard 1: Lethal Company (리썰 컴퍼니) -->
+<article class="bg-surface rounded-card p-4 border border-outline-variant shadow-sm space-y-3.5">
+<div class="flex items-start justify-between gap-3">
+<div class="flex gap-3">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low overflow-hidden shrink-0 border border-outline-variant/60">
+<img class="w-full h-full object-cover" alt="Atmospheric abandoned industrial sci-fi complex facility corridors, dim fluorescent lighting, cold metallic surfaces, mysterious cooperative game setting style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtTYS9SWN4RXFV_n4Ve-_Jsj3QI1OHVWKYRyoMXaYmTQu1RTREiMZWMDXvEocnc8slKyK_WZf2h99H_FkMbdJzaoccn0VT34s0Mqj4M174zLIiqrIjj5RWOk8tJvM5LbBqodr9VaBFGiqqn7U98sbgL_wZJPnb0I1PImhdBw5B1zuQGkHl_0zjCsBcoImrzYHPU3-0AZmVEX_rd_9oGib_h0zNkvWn66Ws1LfYCP9Qb6UesmEvGYs_9vxufS3J7fE0WNUY2-_HJM8"/>
+</div>
+<div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="text-[11px] font-bold text-primary bg-primary-container px-2 py-0.5 rounded-full">모집 중</span>
+<span class="text-[11px] font-medium text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded-full">조율 전</span>
+</div>
+<h3 class="font-bold text-base text-on-surface mt-1">리썰 컴퍼니</h3>
+</div>
+</div>
+<span class="text-xs font-semibold text-on-surface-variant bg-surface-container-low px-2 py-1 rounded-md shrink-0">4인 파티</span>
+</div>
+<!-- Schedule Summary -->
+<div class="bg-surface-container-low/70 rounded-control p-2.5 space-y-1 text-xs">
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="date_range">date_range</span>
+<span class="font-medium">11월 9일 – 11월 15일 (기간 내 조율)</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]" data-icon="timer">timer</span>
+<span>예상 시간: 2시간 플레이</span>
+</div>
+</div>
+<!-- Member Status & ParticipantStack -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<!-- Avatar Stack -->
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="민수 (방장)">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a young Korean male gamer smiling warmly, soft lighting, clean minimal background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDRMrgwsbDWTPyU_2sebfSR5J1nuF7buH09EMppgGXaLxXKObJL5SGVhVZQIqV7HKAif3EjOU89SYeLdOfOgTXYFPuDHH4J2Xl2gmmkWF53M15LoH3farixk4PrKMSjtndBnWKOJ6yZWgSN2RBKWQGPQy38n-XcL8JnHG--4EnW0kJvT7SZbgxs9bDdF8SKloHrjzGeBTMvN4M96jJAJzehbQELZCYCCGd3BRAfsh_xiYN-7KBnBHlLqdm2Pdq0DPTKYIp1IppycJs"/>
+</div>
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="지훈">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a young Korean man wearing dark stylish glasses, friendly indoor light, minimal aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyK7KZhZmI8k-QzCByqJqjunGWP90zJ1xeqMyZfiVxH1onOjH3W1BPStfBpKrKjWByNU64EfKa0pe_kMxvLMtZ99hlL5yjUC0KxLIi-qMciv-0h4E7z1EK5RiCurcojQkYLyWFiSFKyetCm1to_oDDQKvD7iXCHCVaommuNXlSWdYuipQGr4EIHQCc_r0Iv5feic6rDEWxu1EuWrH_AucSI57qh0r3QM28LMozH8TZ238DcMjA9SzYyPj_vEhdhb2Lvzvq1crWn_w"/>
+</div>
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="서연">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a young Korean female gamer with headphones, soft cheerful expression, vibrant indoor lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAw4qgE5q5S6rVdKdP5aSon6kF4t0V554KtXl0kt6X66wHZfdgUnQ8faKWKCzr2aQxuu84Xo3MpTl2elTL1pgkw8bPYcEmYc7lBkE09UPyj0HQURxttXUBHno-FrrhcWXso4lU0ENl33kTk-Fzb07aU_4-MCuxg9Deh5yqhLSREr1QXRx3QPBhZyQv_qx1MlNw0McY1vSvb1A8VM4MFJVlBHVbwECsBArCTr8MuD6COMjQC2SmP7c9UZNNE4HUQlaN8BgI8gDLEPZU"/>
+</div>
+</div>
+<span class="text-xs font-medium text-on-surface">3/4명 참여 <span class="text-on-surface-variant text-[11px]">(방장 포함)</span></span>
+</div>
+<!-- Action Button -->
+<button class="h-9 px-3.5 border border-outline-variant bg-surface text-on-surface font-medium text-xs rounded-control hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+              상세 보기
+            </button>
+</div>
+</article>
+<!-- PartyCard 2: Overcooked! 2 (오버쿡! 2) -->
+<article class="bg-surface rounded-card p-4 border border-outline-variant shadow-sm space-y-3.5">
+<div class="flex items-start justify-between gap-3">
+<div class="flex gap-3">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low overflow-hidden shrink-0 border border-outline-variant/60">
+<img class="w-full h-full object-cover" alt="Overcooked chaotic culinary kitchen style scene with colorful food counters, chef hat, bright warm commercial kitchen interior, playful co-op game feel." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDO4DpCO9xiD8pv2CRfnn8ERKwOyMrFBR0J5s-BQzYdw8EGxvdG0YydP0Fzg3GmmU9YrDPEfuKKJyVJFYX_QM2W3kvz4zx0zTcf01kWioNZSPJ9r6LEE9SYNWxoRgKrImOa8EV-UK9nPVsA7sfBYRkfLUaLL4EaOfxEwr6xT_8sLHp5U4-XB2jf2seRbYLu28u5nYwGDxKvJGWlnOyry5kGqq7TLIxCMnuviJd6c0xcQpi720MfNW9B2XuHY3kyArY4VOS7YbLtdZE"/>
+</div>
+<div>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="text-[11px] font-bold text-tertiary bg-tertiary-container px-2 py-0.5 rounded-full">추가 모집</span>
+<span class="text-[11px] font-bold text-secondary bg-secondary-container px-2 py-0.5 rounded-full">일정 확정</span>
+</div>
+<h3 class="font-bold text-base text-on-surface mt-1">오버쿡! 2</h3>
+</div>
+</div>
+<span class="text-xs font-bold text-error bg-error-container px-2 py-1 rounded-md shrink-0">빈자리 1명</span>
+</div>
+<!-- Schedule Summary: Definite Time (Not negotiable) -->
+<div class="bg-secondary-container/50 border border-secondary/20 rounded-control p-2.5 space-y-1 text-xs">
+<div class="flex items-center gap-1.5 text-secondary font-bold">
+<span class="material-symbols-outlined text-[17px]" data-icon="event_available">event_available</span>
+<span class="tabular-nums">11월 7일(토) 21:00 – 23:00 (확정)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant pl-5">
+              확정된 시간에 함께할 친구를 구해요.
+            </div>
+</div>
+<!-- Member Status & ParticipantStack (+1 Slot Empty) -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="도윤">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a Korean male user with casual hoodie, soft ambient warm light, simple studio background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCsWzwDm6FYo6sNbU5mL_lhCP82uEyQN_5YIWReHNPX3m0yzC44pRe-5UVLvDFBDXL6DTo52r1cSaloFrRAwMi3RvYa36GZHb0_CVN3ecEC_8AeiGbhRKaMK_gQCyDypwNtvFwE4b8NZsyUgcq3sP04IjYkZSa4X0XXoWHF7RGnqO8yU6RJcC10iKCyXh56kosHA8lAGaqlVck6npreoSUNpjnt5S3_VrAjjbi-GnWHFfgnSS1Hqt5A9NKTk6Z7ZZCgZxgVo_8JQB8"/>
+</div>
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="하은">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a Korean woman with neat tied hair, soft smiling expression, clear natural lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBK9-Kp_5Uqy6fK6dzEDJPv_8Z5SUCUTzwt_j64VqkV3RdXBQ4zeGy3iqAlDQDW-RQKQUaLoc6Qd4XZZ3s727T2CspqTnoZVttKDlNWSttsML7ycgozcjTRU2_hLmUfhTrWTmf7bmORBNYazgS9qsXog-TuXYd4bweWM_MIJn3ZPoX0gwbygPfVFOPRwqFgBG-eGNZEDPo2fATqNNMrTEbzyLoTkarA4uMSEvmEQUk3nyuK7DNdBli6NnQkj0v2BwFOAfOg224thy4"/>
+</div>
+<div class="w-7 h-7 rounded-full ring-2 ring-surface overflow-hidden bg-surface-container-low" title="현우">
+<img class="w-full h-full object-cover" alt="Portrait avatar icon of a young Korean student smiling in front of desktop setup, crisp modern lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCYZYUaH-_mhsBfl3b8ZJRC3kNVjFXylDVT35kDs8ZtqKNYN8BT_E5tsuIol1vTvIPkvZTHGrHG7jfg7btQfzdwWZJXT4--5kthiwh-JUbD_Yis0azU7lUddi2YKy1bzDX0ciWoGxQz8LIqJLPz0tCmXi_8xM1pDDNbL18S8nkv_wrQ70NfXLiRDJMlx3trBmgwlBmYq-PDR9x9DfPiURztn082S-0czqdq-g4x9S0ASGSTQkGranWN-mx2bSVXPF_xQ7s3ADEkaAk"/>
+</div>
+<!-- Empty Placeholder Avatar -->
+<div class="w-7 h-7 rounded-full ring-2 ring-surface border-2 border-dashed border-primary text-primary flex items-center justify-center bg-primary-container/40 text-[10px] font-bold" title="빈 자리">
+                  +1
+                </div>
+</div>
+<span class="text-xs font-medium text-on-surface">3/4명 참여</span>
+</div>
+<!-- Action Button -->
+<button class="h-9 px-3.5 bg-primary text-on-primary font-medium text-xs rounded-control hover:opacity-95 active:scale-95 transition-all shadow-sm" type="button">
+              이 시간에 참가
+            </button>
+</div>
+</article>
+</section>
+<!-- Friendly Info Box -->
+<section class="bg-surface rounded-card p-3.5 border border-outline-variant flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="lock">lock</span>
+</div>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+          초대 코드로 들어온 친구들끼리만 약속과 일정이 공유되는 프라이빗 스페이스예요.
+        </p>
+</section>
+</main>
+<!-- BottomNavBar (Shared Components JSON execution) -->
+<!-- Prohibiting top/bottom border line as per Semantic Shell Mandate; using elevated tonal drop shadow -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 pb-safe bg-surface dark:bg-surface max-w-md mx-auto left-0 right-0 shadow-[0_-4px_16px_rgba(24,34,48,0.06)]">
+<!-- Tab 1: 모집 (Active: Intent aligns with current screen '모집 홈') -->
+<a class="flex flex-col items-center justify-center text-primary dark:text-primary py-1 px-3 rounded-lg active:scale-95 transition-transform duration-150" href="#recruitment">
+<span class="material-symbols-outlined text-2xl" data-icon="group_add" style="font-variation-settings: 'FILL' 1;">group_add</span>
+<span class="font-label text-xs font-medium mt-0.5">모집</span>
+</a>
+<!-- Tab 2: 내 약속 -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant py-1 px-3 hover:text-primary dark:hover:text-primary transition-colors active:scale-95 transition-transform duration-150" href="#my-plans">
+<span class="material-symbols-outlined text-2xl" data-icon="sports_esports">sports_esports</span>
+<span class="font-label text-xs font-medium mt-0.5">내 약속</span>
+</a>
+<!-- Tab 3: 캘린더 -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant py-1 px-3 hover:text-primary dark:hover:text-primary transition-colors active:scale-95 transition-transform duration-150" href="#calendar">
+<span class="material-symbols-outlined text-2xl" data-icon="calendar_month">calendar_month</span>
+<span class="font-label text-xs font-medium mt-0.5">캘린더</span>
+</a>
+</nav>
+</div>
+</body></html>

@@ -1,0 +1,57 @@
+/* Generated from DESIGN.md by scripts/sync_design.py; do not edit. */
+/* Source block SHA-256: bd54c9191dcb0369b247afb360273fd3664f7524c717876ff788a18ba8f652ff */
+:root {
+  --background: #F6F7FB;
+  --surface: #FFFFFF;
+  --surface-muted: #EEF1F6;
+  --foreground: #182230;
+  --muted-foreground: #667085;
+  --border: #E2E6EE;
+  --control-border: #7C8798;
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --primary-foreground: #FFFFFF;
+  --selection: #EEF2FF;
+  --selection-foreground: #3730A3;
+  --success: #166534;
+  --success-soft: #ECFDF3;
+  --warning: #92400E;
+  --warning-soft: #FFF8E6;
+  --destructive: #B42318;
+  --destructive-soft: #FEF3F2;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-overlay: 20px;
+  --radius-full: 9999px;
+  --space-unit: 4px;
+  --space-small: 8px;
+  --space-medium: 12px;
+  --space-card: 16px;
+  --space-gutter-mobile: 20px;
+  --space-section: 24px;
+  --space-large: 32px;
+  --space-xlarge: 48px;
+  --size-control: 48px;
+  --size-touch-min: 44px;
+  --size-content-max: 1200px;
+  --type-page-title-font-family: "Noto Sans KR", system-ui, sans-serif;
+  --type-page-title-font-size: 28px;
+  --type-page-title-font-weight: 700;
+  --type-page-title-line-height: 36px;
+  --type-section-title-font-family: "Noto Sans KR", system-ui, sans-serif;
+  --type-section-title-font-size: 20px;
+  --type-section-title-font-weight: 700;
+  --type-section-title-line-height: 28px;
+  --type-body-font-family: "Noto Sans KR", system-ui, sans-serif;
+  --type-body-font-size: 16px;
+  --type-body-font-weight: 400;
+  --type-body-line-height: 24px;
+  --type-support-font-family: "Noto Sans KR", system-ui, sans-serif;
+  --type-support-font-size: 14px;
+  --type-support-font-weight: 400;
+  --type-support-line-height: 20px;
+  --type-label-font-family: "Noto Sans KR", system-ui, sans-serif;
+  --type-label-font-size: 12px;
+  --type-label-font-weight: 500;
+  --type-label-line-height: 18px;
+}

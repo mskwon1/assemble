@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>게임 약속 — 디자인 시안</title>
+  <link rel="stylesheet" href="../../design/tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: var(--space-large) var(--space-gutter-mobile); background: var(--background); color: var(--foreground); font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 1280px; margin: auto; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 0 0 4px; font-size: 20px; }
+    p { margin: 0 0 20px; }
+    a { color: var(--selection-foreground); text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; align-items: start; }
+    figure { margin: 0; }
+    figcaption { min-height: 110px; }
+    img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+    .note { color: var(--muted-foreground); }
+    footer { margin-top: 32px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>게임 약속 — 첫 디자인 시안</h1>
+  <p>밝고 간결한 일정 도구 · 모바일 우선 · 초대된 친구들만</p>
+  <p class="note">Stitch 초안을 기준 문서에 맞게 수정한 시각 참고 자료입니다. 아래 화면의 로그인·시간 선택·참가·알림 기능은 구현되어 있지 않습니다. 화면에 등장하는 인물과 일정은 예시입니다.</p>
+  <div class="grid">
+    <figure>
+      <figcaption><h2>01 모집 홈</h2><p>응답할 요청과 모집 공고를 한곳에.<br><a href="recruitment-home.html">검토용 HTML</a></p></figcaption>
+      <a href="recruitment-home.png"><img src="recruitment-home.png" alt="모집 홈 시안. 내가 응답할 차례, 일반 모집과 확정 일정의 추가 모집 카드가 보입니다."></a>
+    </figure>
+    <figure>
+      <figcaption><h2>02 가능한 시간</h2><p>30분 단위 선택과 시간 직접 추가.<br><a href="availability.html">검토용 HTML</a></p></figcaption>
+      <a href="availability.png"><img src="availability.png" alt="가능한 시간 입력 시안. 일별 시간표에 선택한 구간과 제출 버튼이 보입니다." loading="lazy"></a>
+    </figure>
+    <figure>
+      <figcaption><h2>03 일정 동의</h2><p>제안된 시간과 전원의 응답 확인.<br><a href="consent.html">검토용 HTML</a></p></figcaption>
+      <a href="consent.png"><img src="consent.png" alt="일정 동의 시안. 잠정 일정, 참가자 응답과 동의·거절 버튼이 보입니다." loading="lazy"></a>
+    </figure>
+  </div>
+  <footer><a href="https://stitch.withgoogle.com/projects/9723984342428622658">Stitch 프로젝트</a> · <a href="../../DESIGN.md">디자인 기준</a> · <a href="../../docs/design/review.md">검토 기록과 구현 시 보완점</a></footer>
+</main>
+</body>
+</html>
