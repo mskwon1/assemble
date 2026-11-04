@@ -38,3 +38,18 @@ OAuth 토큰은 `account.encryptOAuthTokens: true`로 보관하고 로그/브라
 근거 페이지: [배포 패키지 1.7.16](https://www.npmjs.com/package/better-auth/v/1.7.16), [OAuth와 이메일 없는 제공자](https://better-auth.com/docs/concepts/oauth), [계정 연결](https://better-auth.com/docs/concepts/users-accounts), [TanStack Start 연동](https://better-auth.com/docs/integrations/tanstack).
 
 실행 시 해당 버전을 고정하고 타입 검사·실제 PostgreSQL 권한 검증을 수행한다. 카카오의 실제 개인 앱 동의 화면/콜백과 Discord 실제 DM은 자격 증명 확보 후 별도 AC로 검증한다.
+
+## 활성화 후크와 초기 관리자 구체화
+
+추가 읽기 전용 architect 검토는 위 bootstrap과 pending 복구 경계를 포함하면 구현 가능하다고 판정했다. 다음은 같은 1.7.16 배포본에서 확인한 사실이다.
+
+- `better-auth/dist/db/with-hooks.mjs`와 `@better-auth/core/dist/context/transaction.mjs`: account create after hook은 인증 DB 트랜잭션 커밋 후 실행하며 실패를 호출자에게 전파한다.
+- `better-auth/dist/oauth2/link-account.mjs`: 신규 계정의 after hook이 끝난 뒤 세션을 생성한다. 앱 활성화 후크가 실패하면 인증 계정은 남을 수 있지만 이 경로에서는 세션을 아직 발급하지 않는다. 기존 pending 계정의 다음 로그인 복구도 별도로 구현해야 한다.
+- 같은 파일 224–236행: 기존 계정의 `validateUserInfo` 호출에서는 `user.id`를 `dbUser.user.id`로 전달한다. 원래 provider ID는 `source.oauth.profile.id`에서 구분한다. pending 복구는 이 sign-in validation 안에서 활성화 명령을 await하고, 실패하면 validation error로 session 생성을 차단한다. 기존 계정의 로그인에 account create after hook이 다시 실행될 것이라 기대하지 않는다.
+- `better-auth/dist/api/routes/account.mjs`: `/get-access-token`, `/refresh-token`은 사용자 OAuth 토큰을 응답하므로 이 앱에서는 `disabledPaths`로 닫는다.
+
+앱이 구현할 구체적인 흐름과 시험 범위는 TDD §6–9에 기록했다. CLI 일반 초대 후 정확한 Kakao subject로 admin을 승격하는 것은 라이브러리 기능이 아니라 앱의 운영자 절차다. 공개 bootstrap HTTP endpoint나 첫 방문자 자동 관리자 기능은 만들지 않는다.
+
+## 제공자 계정의 DB 유일성
+
+후속 연결 검토의 독립 architect는 `@better-auth/core/dist/db/get-tables.mjs` 198–221에서 기본 account 정의가 userId index만 두는 점을 확인했다. `oauth2/link-account.mjs`의 조회 후 생성은 동시 요청을 직렬화하지 않는다. 앱 마이그레이션에 `(provider_id, account_id)` 고유 제약을 추가하며 Kakao 동시 가입과 이후 Discord 중복 연결 모두에서 사용한다. 실제 생성 스키마와 경쟁 요청의 실패·세션 발급 여부는 구현 시험에서 확인한다.

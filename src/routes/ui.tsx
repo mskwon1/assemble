@@ -10,6 +10,8 @@ import { Field, FieldGroup } from '../components/ui/field'
 export const Route = createFileRoute('/ui')({ component: UiReview })
 
 function UiReview() {
+  // This deliberately remains public: it is a data-free component accessibility gallery,
+  // not a product screen, and has no viewer, invitation, or service data to disclose.
   const [name, setName] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [emptyDialogOpen, setEmptyDialogOpen] = useState(false)

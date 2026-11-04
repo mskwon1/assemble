@@ -42,6 +42,16 @@ button:not(:disabled) {
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
+.viewer-bar { display: flex; position: relative; align-items: center; justify-content: space-between; gap: var(--space-medium); padding: var(--space-small) max(20px, calc((100% - var(--size-content-max)) / 2)); border-bottom: 1px solid var(--border); background: var(--surface); }
+.viewer-profile, .viewer-actions { display: flex; align-items: center; gap: var(--space-small); }
+.viewer-profile .support-text { margin: 0; }
+.viewer-error { position: absolute; right: var(--space-card); bottom: calc(-1 * var(--space-section)); max-width: 22rem; margin: 0; padding: var(--space-small); border: 1px solid var(--destructive); border-radius: var(--radius-control); background: var(--destructive-soft); }
+.login-page { max-width: 36rem; }
+.issued-invitation { display: grid; gap: var(--space-small); }
+.invitation-list { display: grid; gap: var(--space-small); }
+.invitation-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-medium); }
+.invitation-row p { margin: 0; }
+
 .page {
   width: min(var(--size-content-max), calc(100% - 40px));
   margin: 0 auto;

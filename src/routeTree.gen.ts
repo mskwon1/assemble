@@ -12,9 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as FocusDemoRouteImport } from './routes/focus-demo'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as UiRouteImport } from './routes/ui'
+import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations'
+import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -31,6 +35,11 @@ const FocusDemoRoute = FocusDemoRouteImport.update({
   path: '/focus-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
@@ -41,9 +50,24 @@ const UiRoute = UiRouteImport.update({
   path: '/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminInvitationsRoute = AdminInvitationsRouteImport.update({
+  id: '/admin/invitations',
+  path: '/admin/invitations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MePartiesRoute = MePartiesRouteImport.update({
   id: '/me/parties',
   path: '/me/parties',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -51,50 +75,89 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/invitations': typeof AdminInvitationsRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/invitations': typeof AdminInvitationsRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
+  '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/invitations': typeof AdminInvitationsRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/calendar' | '/focus-demo' | '/status' | '/ui' | '/me/parties'
+    | '/'
+    | '/calendar'
+    | '/focus-demo'
+    | '/login'
+    | '/status'
+    | '/ui'
+    | '/admin/invitations'
+    | '/invite/$token'
+    | '/me/parties'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/calendar' | '/focus-demo' | '/status' | '/ui' | '/me/parties'
+  to:
+    | '/'
+    | '/calendar'
+    | '/focus-demo'
+    | '/login'
+    | '/status'
+    | '/ui'
+    | '/admin/invitations'
+    | '/invite/$token'
+    | '/me/parties'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/calendar'
     | '/focus-demo'
+    | '/login'
     | '/status'
     | '/ui'
+    | '/admin/invitations'
+    | '/invite/$token'
     | '/me/parties'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendarRoute: typeof CalendarRoute
   FocusDemoRoute: typeof FocusDemoRoute
+  LoginRoute: typeof LoginRoute
   StatusRoute: typeof StatusRoute
   UiRoute: typeof UiRoute
+  AdminInvitationsRoute: typeof AdminInvitationsRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   MePartiesRoute: typeof MePartiesRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -120,6 +183,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FocusDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/status': {
       id: '/status'
       path: '/status'
@@ -134,11 +204,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/invitations': {
+      id: '/admin/invitations'
+      path: '/admin/invitations'
+      fullPath: '/admin/invitations'
+      preLoaderRoute: typeof AdminInvitationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/me/parties': {
       id: '/me/parties'
       path: '/me/parties'
       fullPath: '/me/parties'
       preLoaderRoute: typeof MePartiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -148,9 +239,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendarRoute: CalendarRoute,
   FocusDemoRoute: FocusDemoRoute,
+  LoginRoute: LoginRoute,
   StatusRoute: StatusRoute,
   UiRoute: UiRoute,
+  AdminInvitationsRoute: AdminInvitationsRoute,
+  InviteTokenRoute: InviteTokenRoute,
   MePartiesRoute: MePartiesRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

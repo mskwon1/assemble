@@ -1,14 +1,23 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AppShell } from '../components/layout/app-shell'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
+import { getViewer } from '../server/identity.functions'
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({
+  loader: async (): Promise<Viewer> => {
+    const viewer = await getViewer()
+    if (!viewer) throw redirect({ to: '/login' })
+    return viewer
+  },
+  component: Home,
+})
 
 function Home() {
+  const viewer = Route.useLoaderData()
   return (
-    <AppShell>
+    <AppShell viewer={viewer}>
       <main className="page stack">
         <header className="app-header"><div><p className="eyebrow">친구들과 함께</p><h1 className="page-title">게임 약속</h1></div><Button aria-describedby="create-party-preparing" compact disabled>모집 만들기</Button></header>
         <p className="support-text" id="create-party-preparing">모집 만들기는 준비 중입니다.</p>

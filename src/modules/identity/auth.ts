@@ -1,0 +1,162 @@
+import { drizzleAdapter } from '@better-auth/drizzle-adapter'
+import { addOAuthServerContext, getOAuthState } from 'better-auth/api'
+import { betterAuth } from 'better-auth'
+import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { Pool } from 'pg'
+import * as schema from '../../db/schema.js'
+import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { activateMember, assertEnrollmentIntent, assertKakaoAccountBinding, authUserProfile, findMemberByIdentity, IdentityError } from './service.js'
+
+const enrollmentCookie = 'enrollment_intent'
+type Auth = {
+  readonly api: {
+    readonly getSession: (context: {
+      readonly headers: Headers
+      readonly query: { readonly disableCookieCache: boolean; readonly disableRefresh: boolean }
+    }) => Promise<{ readonly user: { readonly id: string } } | null>
+  }
+  readonly handler: (request: Request) => Promise<Response>
+}
+
+let authInstance: Auth | undefined
+let authPool: Pool | undefined
+
+function cookieValue(header: string | null): string | undefined {
+  if (!header) return undefined
+  return header.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${enrollmentCookie}=`))?.slice(enrollmentCookie.length + 1)
+}
+
+function kakaoSubject(source: unknown): string | undefined {
+  if (!source || typeof source !== 'object') return undefined
+  const oauth = 'oauth' in source ? source.oauth : undefined
+  if (!oauth || typeof oauth !== 'object' || !('profile' in oauth)) return undefined
+  const profile = oauth.profile
+  if (!profile || typeof profile !== 'object' || !('id' in profile)) return undefined
+  return typeof profile.id === 'string' || typeof profile.id === 'number' ? String(profile.id) : undefined
+}
+
+function profileName(user: Record<string, unknown>): string {
+  return typeof user.name === 'string' && user.name.trim() ? user.name : '카카오 친구'
+}
+
+function oauthAction(source: unknown): string | undefined {
+  return source && typeof source === 'object' && 'action' in source && typeof source.action === 'string'
+    ? source.action
+    : undefined
+}
+
+export function getAuth(): Auth {
+  if (authInstance) return authInstance
+  const secret = process.env.BETTER_AUTH_SECRET
+  const clientId = process.env.KAKAO_CLIENT_ID
+  const clientSecret = process.env.KAKAO_CLIENT_SECRET
+  if (!secret) throw new IdentityError('BETTER_AUTH_SECRET is required.')
+  const pool = new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) })
+  const database = drizzle({ client: pool, schema })
+
+  authInstance = betterAuth({
+    baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+    secret,
+    database: drizzleAdapter(database, {
+      provider: 'pg',
+      schema: { user: schema.authUser, session: schema.authSession, account: schema.authAccount, verification: schema.authVerification },
+      usePlural: false,
+    }),
+    emailAndPassword: { enabled: false },
+    disabledPaths: ['/link-social', '/unlink-account', '/get-access-token', '/refresh-token', '/account-info', '/update-user', '/change-email', '/delete-user'],
+    account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
+    socialProviders: clientId && clientSecret ? {
+      kakao: {
+        clientId,
+        clientSecret,
+        disableDefaultScope: true,
+        scope: ['profile_nickname', 'profile_image'],
+        mapProfileToUser: (profile) => ({ email: `${profile.id}@kakao.placeholder.invalid`, name: profile.properties?.nickname ?? '카카오 친구', image: profile.properties?.profile_image }),
+      },
+    } : {},
+    hooks: {
+      before: async (context) => {
+        if (!context.request) return
+        const requestURL = new URL(context.request.url)
+        if (!requestURL.pathname.endsWith('/sign-in/social')) return
+        const intentId = cookieValue(context.request.headers.get('cookie'))
+        if (!intentId) return
+        try {
+          await assertEnrollmentIntent(intentId)
+          await addOAuthServerContext({ enrollmentIntentId: intentId })
+        } catch (error: unknown) {
+          if (!(error instanceof IdentityError)) throw error
+        }
+      },
+    },
+    user: {
+      changeEmail: { enabled: false },
+      deleteUser: { enabled: false },
+      validateUserInfo: async ({ source, user }) => {
+        const subject = kakaoSubject(source)
+        if (!subject) return { error: 'Only Kakao identities are allowed.' }
+        const action = oauthAction(source)
+        const authUserId = typeof user.id === 'string' ? user.id : undefined
+        const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
+        const intentValue = state?.serverContext?.enrollmentIntentId
+        const intentId = typeof intentValue === 'string' ? intentValue : undefined
+        if (action === 'create-user') {
+          if (!intentId) return { error: 'An invitation is required.' }
+          await assertEnrollmentIntent(intentId)
+          return
+        }
+        if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Kakao authentication action.' }
+        await assertKakaoAccountBinding(authUserId, subject)
+        const member = await findMemberByIdentity(authUserId, subject)
+        if (member?.status === 'active') return
+        if (member) return { error: 'This member is inactive.' }
+        if (!intentId) return { error: 'An invitation is required.' }
+        await activateMember({ authUserId, kakaoSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
+      },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          after: async (account) => {
+            const providerId = typeof account.providerId === 'string' ? account.providerId : undefined
+            const authUserId = typeof account.userId === 'string' ? account.userId : undefined
+            const subject = typeof account.accountId === 'string' ? account.accountId : undefined
+            if (providerId !== 'kakao' || !authUserId || !subject) return
+            const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
+            const intentValue = state?.serverContext?.enrollmentIntentId
+            const intentId = typeof intentValue === 'string' ? intentValue : undefined
+            if (!intentId) throw new IdentityError('An invitation is required.')
+            const profile = await authUserProfile(authUserId)
+            await activateMember({ authUserId, kakaoSubject: subject, intentId, ...profile })
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const userId = typeof session.userId === 'string' ? session.userId : undefined
+            if (!userId) return false
+            const client = await pool.connect()
+            try {
+              const member = await client.query("SELECT 1 FROM members WHERE auth_user_id = $1 AND status = 'active'", [userId])
+              return member.rowCount === 1
+            } finally {
+              client.release()
+            }
+          },
+        },
+      },
+    },
+    plugins: [tanstackStartCookies()],
+  })
+  authPool = pool
+  return authInstance
+}
+
+export async function resetAuthForTesting(): Promise<void> {
+  authInstance = undefined
+  const pool = authPool
+  authPool = undefined
+  if (pool) await pool.end()
+}

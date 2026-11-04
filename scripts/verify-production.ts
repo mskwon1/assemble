@@ -97,11 +97,16 @@ async function stopProcess({ child, monitor }: { child: ChildProcess; monitor: P
 }
 
 async function runSmokeCheck(baseUrl: string): Promise<void> {
-  const homeResponse = await fetch(`${baseUrl}/`)
-  const document = await homeResponse.text()
+  const protectedResponse = await fetch(`${baseUrl}/`, { redirect: 'manual' })
+  if (protectedResponse.status < 300 || protectedResponse.status >= 400 || protectedResponse.headers.get('location') !== '/login') {
+    throw new Error('Production server did not redirect an unconfigured protected page to login.')
+  }
 
-  if (!homeResponse.ok || !document.includes('게임 약속')) {
-    throw new Error('Production server did not return the expected SSR document.')
+  const loginResponse = await fetch(`${baseUrl}/login`)
+  const document = await loginResponse.text()
+
+  if (!loginResponse.ok || !document.includes('카카오 로그인을 아직 사용할 수 없어요') || !document.includes('운영자가 카카오 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.')) {
+    throw new Error('Production login did not show the unconfigured Kakao guidance.')
   }
 
   const assetPath = document.match(/href="(\/assets\/[^\"]+\.css)"/)?.[1]
@@ -123,7 +128,16 @@ async function startAndVerify({ command, arguments_ }: { command: string; argume
   const port = await findFreeLoopbackPort()
   const baseUrl = `http://127.0.0.1:${port}`
   const child = spawn(command, arguments_, {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+    env: {
+      ...process.env,
+      BETTER_AUTH_SECRET: '',
+      DATABASE_URL: '',
+      HOST: '127.0.0.1',
+      KAKAO_CLIENT_ID: '',
+      KAKAO_CLIENT_SECRET: '',
+      PORT: String(port),
+      TEST_DATABASE_URL: '',
+    },
     stdio: 'inherit',
   })
   const monitor = monitorProcess(child)

@@ -1,8 +1,17 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
 import { Field } from '../components/ui/field'
+import { getViewer } from '../server/identity.functions'
 
-export const Route = createFileRoute('/focus-demo')({ component: FocusDemo })
+export const Route = createFileRoute('/focus-demo')({
+  loader: async (): Promise<Viewer> => {
+    const viewer = await getViewer()
+    if (!viewer) throw redirect({ to: '/login' })
+    return viewer
+  },
+  component: FocusDemo,
+})
 
 function FocusDemo() {
   return (

@@ -22,5 +22,6 @@ This is a personal project, independent of the user's employer. The repository h
 
 - Run `python3 scripts/sync_design.py --check` for design changes. Generated files must match `DESIGN.md`.
 - Reuse the UI contracts in `docs/design/components.md`; preserve provenance in `.stitch/metadata.json` when changing mockups.
+- Keep database/auth and Node-only modules behind TanStack Start's server boundary (`.server.*`, the server-only marker, or `createServerOnlyFn`). Browser-imported server-function wrappers and routes must not pull `pg` or Node built-ins into client output. Verify real client navigation as well as SSR after boundary changes.
 - Inspect the staged diff and run relevant checks before committing. Keep secrets, environment files, local runtime state, and corporate identity out of commits.
 - Report concrete files, checks, remaining uncertainties, and the next task. Preserve unrelated user changes; never force push or overwrite history without explicit authorization.

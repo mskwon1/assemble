@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { applySessionCookie, prepareBrowserDatabase, seedBrowserMember } from './identity-fixtures'
 
 const viewports = [360, 390, 430, 1280] as const
+
+test.beforeAll(prepareBrowserDatabase)
+test.beforeEach(async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '테스트 친구', role: 'member' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+})
 
 for (const width of viewports) {
   test(`모집 홈은 ${width}px에서 가로 넘침 없이 탐색을 표시한다`, async ({ page }) => {
