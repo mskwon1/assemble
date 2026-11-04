@@ -83,3 +83,27 @@ export const members = pgTable('members', {
   uniqueIndex('members_auth_user_unique').on(table.authUserId),
   uniqueIndex('members_discord_subject_unique').on(table.discordSubject),
 ])
+
+export const discordDeliveryPreferences = pgTable('discord_delivery_preferences', {
+  memberId: uuid('member_id').primaryKey().references(() => members.id, { onDelete: 'cascade' }),
+  generation: integer().notNull().default(0),
+  consentAt: timestamp('consent_at', { withTimezone: true }),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  deliveryFailureCode: text('delivery_failure_code'),
+  deliveryFailureRetryAfterSeconds: integer('delivery_failure_retry_after_seconds'),
+  deliveryAttemptedAt: timestamp('delivery_attempted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const discordDeliveryChallenges = pgTable('discord_delivery_challenges', {
+  id: uuid().defaultRandom().primaryKey(),
+  memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+  generation: integer().notNull(),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('discord_delivery_challenges_token_hash_unique').on(table.tokenHash),
+])

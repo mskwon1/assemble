@@ -53,6 +53,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
           </div>
         </div>
         <div className="viewer-actions">
+          <Link className="button button-ghost button-compact" to="/settings">내 설정</Link>
           {viewer.role === 'admin' ? <Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link> : null}
           <Button compact disabled={isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
         </div>

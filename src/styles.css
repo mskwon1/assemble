@@ -51,6 +51,8 @@ button:not(:disabled) {
 .invitation-list { display: grid; gap: var(--space-small); }
 .invitation-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-medium); }
 .invitation-row p { margin: 0; }
+.settings-title-row, .settings-actions { display: flex; align-items: center; gap: var(--space-small); flex-wrap: wrap; }
+.settings-title-row { justify-content: space-between; }
 
 .page {
   width: min(var(--size-content-max), calc(100% - 40px));

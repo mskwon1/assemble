@@ -41,7 +41,7 @@ challenge는 32바이트 난수의 hash, member ID, generation, 30분 만료, �
 
 웹 `/settings`에서 Discord 표시 프로필과 수신 준비를 조회하고 동의/철회·테스트 재시도를 실행한다. 모든 서버 함수는 현재 active 세션을 확인한다. 상태는 미동의/미확인/준비완료/전송실패와 설정누락을 구분한다. 계정 연결 버튼/intent와 관련 endpoint는 제공하지 않는다.
 
-회원 → preference → challenge 순서로 잠근다. 동의 변경과 확인 무효화는 하나의 transaction이며 테스트 생성/확인/결과 기록도 같은 순서를 지킨다. 현재 generation·member·만료·일회 사용을 확인하고 본인 POST 동작으로만 ready를 만든다. GET/loader/prefetch는 소비하지 않는다. 확인 링크의 로그인 복귀는 T03의 안전한 returnTo를 사용한다.
+회원 → preference → challenge 순서로 잠근다. 동의 변경과 확인 무효화는 하나의 transaction이며 테스트 생성/확인/결과 기록도 같은 순서를 지킨다. 현재 generation·member·만료·일회 사용을 확인하고 본인 POST 동작으로만 ready를 만든다. GET/loader/prefetch는 소비하지 않는다. 확인 링크의 로그인 복귀는 T03의 안전한 returnTo를 사용한다. 발송 URL은 서버의 검증한 `BETTER_AUTH_URL` origin으로 만들며 요청 Host를 신뢰하지 않는다.
 
 bot token으로 DM 채널 생성 후 메시지를 전송하고 allowed_mentions.parse=[]를 지정한다. 두 HTTP는 전체 8초 deadline을 공유한다. JSON error code 50007, 429 retry_after/global, 401,403,timeout/network/5xx를 구분한다. HTTP는 transaction 밖이며 API 수락만으로 ready가 되지 않는다. T06의 공용 gateway가 나중에 provider 전역 제한/중단을 공유한다. 직접 확인 DM은 hash-only 경계 때문에 outbox로 옮기지 않는다.
 

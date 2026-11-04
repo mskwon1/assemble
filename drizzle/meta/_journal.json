@@ -22,6 +22,13 @@
       "when": 1793780000000,
       "tag": "0002_discord_identity_cutover",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793804505248,
+      "tag": "0003_tan_captain_flint",
+      "breakpoints": true
     }
   ]
 }

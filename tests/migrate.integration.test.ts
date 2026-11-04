@@ -10,7 +10,7 @@ async function resetTestDatabase(): Promise<void> {
   const client = new Client({ connectionString: testConnectionString })
   await client.connect()
   try {
-    await client.query('DROP TABLE IF EXISTS discord_delivery_challenges, discord_link_intents, discord_bindings, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+    await client.query('DROP TABLE IF EXISTS discord_delivery_challenges, discord_delivery_preferences, discord_link_intents, discord_bindings, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
     await client.query('DELETE FROM drizzle."__drizzle_migrations"')
   } catch (error: unknown) {
     const code =
@@ -58,10 +58,12 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(3)
+    expect(firstState.journal).toHaveLength(4)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',
+      'discord_delivery_challenges',
+      'discord_delivery_preferences',
       'enrollment_intents',
       'invitations',
       'members',

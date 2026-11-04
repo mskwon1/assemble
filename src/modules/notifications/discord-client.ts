@@ -1,0 +1,55 @@
+const discordApi = 'https://discord.com/api/v10'
+const timeoutMilliseconds = 8_000
+
+export type DiscordDeliveryFailure = {
+  readonly code: 'configuration' | 'rate-limited' | 'dm-blocked' | 'unauthorized' | 'forbidden' | 'timeout' | 'network' | 'server'
+  readonly global?: boolean
+  readonly retryAfterSeconds?: number
+}
+
+export type DiscordClient = {
+  readonly sendTestMessage: (input: { readonly confirmationUrl: string; readonly recipientId: string }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }>
+}
+
+function configuredToken(): string | undefined {
+  const token = process.env.DISCORD_BOT_TOKEN?.trim()
+  return token || undefined
+}
+
+async function failureFromResponse(response: Response): Promise<DiscordDeliveryFailure> {
+  const payload = await response.clone().json().catch(() => undefined) as { readonly code?: unknown; readonly global?: unknown; readonly retry_after?: unknown } | undefined
+  if (response.status === 429) {
+    const retryAfterSeconds = typeof payload?.retry_after === 'number' ? payload.retry_after : Number(response.headers.get('retry-after') ?? 0)
+    return { code: 'rate-limited', ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { retryAfterSeconds } : {}), ...(payload?.global === true ? { global: true } : {}) }
+  }
+  if (response.status === 403 && payload?.code === 50007) return { code: 'dm-blocked' }
+  if (response.status === 401) return { code: 'unauthorized' }
+  if (response.status === 403) return { code: 'forbidden' }
+  return { code: 'server' }
+}
+
+export function createDiscordClient(fetchImplementation: typeof fetch = fetch): DiscordClient {
+  return {
+    async sendTestMessage({ confirmationUrl, recipientId }) {
+      const token = configuredToken()
+      if (!token) return { ok: false, failure: { code: 'configuration' } }
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), timeoutMilliseconds)
+      const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' }
+      try {
+        const channel = await fetchImplementation(`${discordApi}/users/@me/channels`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ recipient_id: recipientId }) })
+        if (!channel.ok) return { ok: false, failure: await failureFromResponse(channel) }
+        const payload = await channel.json() as { readonly id?: unknown }
+        if (typeof payload.id !== 'string') return { ok: false, failure: { code: 'server' } }
+        const message = await fetchImplementation(`${discordApi}/channels/${encodeURIComponent(payload.id)}/messages`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ content: `Discord 수신 확인: ${confirmationUrl}`, allowed_mentions: { parse: [] } }) })
+        if (!message.ok) return { ok: false, failure: await failureFromResponse(message) }
+        return { ok: true }
+      } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === 'AbortError') return { ok: false, failure: { code: 'timeout' } }
+        return { ok: false, failure: { code: 'network' } }
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+  }
+}

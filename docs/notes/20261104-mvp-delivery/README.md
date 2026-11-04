@@ -1,7 +1,7 @@
 # 20261104-mvp-delivery — 초대 기반 게임 약속 MVP
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-04
+- **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `docs/mvp-delivery-plan` (base `main`) · **커밋**: [823918f](https://github.com/mskwon1/game-schedule-arrange/commit/823918ffc7227ce8f0744c0a5a312df15e6d748e) · **PR**: [#14](https://github.com/mskwon1/game-schedule-arrange/pull/14)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -29,7 +29,7 @@ Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업
 
 - 현재 목표 기준 구현은 **2/19**다. T01/T02 완료와 과거 Kakao T03a의 PR #19를 구분한다.
 - 계획 변경 #20의 문서/이슈 갱신을 마쳤고 사용자 요청으로 구현을 재개했다. 현재 실행은 [HANDOFF](../issue-20-discord-first-plan/HANDOFF.md)를 따른다.
-- 현재 T03/T04의 Discord 계약을 먼저 검증한다. T05–T13은 원래 업무 규칙과 완전한 웹 UI를 구현한다.
+- T03a Discord 전환은 PR #27로 병합했고 실제 초대 로그인·세션 유지를 확인했다. T03b의 나머지 수동 검증과 함께 T04 수신 준비를 구현한다. T05–T13은 원래 업무 규칙과 완전한 웹 UI를 구현한다.
 - D01 → D02/D03는 해당 웹 기능 이후 연결한다. W01은 웹만으로 전체 흐름을 완주한다. T14는 전체 로컬/실연동·실기기·복구 조건 이후 출시하며 T15는 실제 1주 관찰이다.
 - 실제 앱/봇/시험 서버·수신자·개발 HTTPS 주소·Steam 키는 실행 시 확보한다. 비밀값을 문서에 넣지 않는다.
 
