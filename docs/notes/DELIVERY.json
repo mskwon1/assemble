@@ -1,0 +1,147 @@
+[
+  {
+    "task": "T01",
+    "title": "앱 실행·DB·검증 기반",
+    "dependencies": [],
+    "number": 1,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/1",
+    "notes": "docs/notes/issue-1-runtime-foundation",
+    "branch": "feature/issue-1-runtime-foundation"
+  },
+  {
+    "task": "T02",
+    "title": "공통 UI와 앱 화면 틀",
+    "dependencies": [
+      "T01"
+    ],
+    "number": 2,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/2",
+    "notes": "docs/notes/issue-2-shared-ui",
+    "branch": "feature/issue-2-shared-ui"
+  },
+  {
+    "task": "T03",
+    "title": "관리자 초대·카카오 로그인",
+    "dependencies": [
+      "T01",
+      "T02"
+    ],
+    "number": 3,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/3",
+    "notes": "docs/notes/issue-3-invited-kakao-members",
+    "branch": "feature/issue-3-invited-kakao-members"
+  },
+  {
+    "task": "T04",
+    "title": "Discord 연결·DM 수신 준비",
+    "dependencies": [
+      "T03"
+    ],
+    "number": 4,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/4",
+    "notes": "docs/notes/issue-4-discord-readiness",
+    "branch": "feature/issue-4-discord-readiness"
+  },
+  {
+    "task": "T05",
+    "title": "Steam 게임 검색·선택",
+    "dependencies": [
+      "T03"
+    ],
+    "number": 5,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/5",
+    "notes": "docs/notes/issue-5-steam-search",
+    "branch": "feature/issue-5-steam-search"
+  },
+  {
+    "task": "T06",
+    "title": "저장형 DM 발송 작업자",
+    "dependencies": [
+      "T01",
+      "T04",
+      "T05"
+    ],
+    "number": 6,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/6",
+    "notes": "docs/notes/issue-6-notification-worker",
+    "branch": "feature/issue-6-notification-worker"
+  },
+  {
+    "task": "T07",
+    "title": "모집 만들기·참가·마감·취소",
+    "dependencies": [
+      "T05",
+      "T06"
+    ],
+    "number": 7,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/7",
+    "notes": "docs/notes/issue-7-recruitment",
+    "branch": "feature/issue-7-recruitment"
+  },
+  {
+    "task": "T08",
+    "title": "가능한 시간 입력·공통 구간·기한 관리",
+    "dependencies": [
+      "T07"
+    ],
+    "number": 8,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/8",
+    "notes": "docs/notes/issue-8-availability",
+    "branch": "feature/issue-8-availability"
+  },
+  {
+    "task": "T09",
+    "title": "시간 제안·전원 동의·거절 후 재조율",
+    "dependencies": [
+      "T08"
+    ],
+    "number": 9,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/9",
+    "notes": "docs/notes/issue-9-proposal-consent",
+    "branch": "feature/issue-9-proposal-consent"
+  },
+  {
+    "task": "T10",
+    "title": "확정 캘린더·예약 리마인더",
+    "dependencies": [
+      "T09"
+    ],
+    "number": 10,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/10",
+    "notes": "docs/notes/issue-10-calendar-reminders",
+    "branch": "feature/issue-10-calendar-reminders"
+  },
+  {
+    "task": "T11",
+    "title": "재모집과 확정 빈자리 충원",
+    "dependencies": [
+      "T10"
+    ],
+    "number": 11,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/11",
+    "notes": "docs/notes/issue-11-recruitment-reopen",
+    "branch": "feature/issue-11-recruitment-reopen"
+  },
+  {
+    "task": "T12",
+    "title": "확정 시간 변경·이전 응답 무효화",
+    "dependencies": [
+      "T10"
+    ],
+    "number": 12,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/12",
+    "notes": "docs/notes/issue-12-reschedule",
+    "branch": "feature/issue-12-reschedule"
+  },
+  {
+    "task": "T13",
+    "title": "방장 양도·수락·이전 방장 불참",
+    "dependencies": [
+      "T10"
+    ],
+    "number": 13,
+    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/13",
+    "notes": "docs/notes/issue-13-host-transfer",
+    "branch": "feature/issue-13-host-transfer"
+  }
+]

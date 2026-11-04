@@ -1,6 +1,6 @@
 # ADR-0001: 작업 기록을 코드와 같은 저장소에서 관리
 
-- **상태**: Accepted
+- **상태**: Superseded by ADR-0002
 - **날짜**: 2026-11-04
 - **작업**: 20261104-repository-foundation · 브랜치 `main`
 - **관련**: 커밋 — · PR —
