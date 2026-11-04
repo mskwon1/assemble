@@ -147,7 +147,7 @@ src/worker/               알림 폴링과 정기 작업 진입점
 
 Better Auth는 [카카오 제공자](https://better-auth.com/docs/authentication/kakao)와 [명시적 계정 연결](https://better-auth.com/docs/concepts/users-accounts)을 제공한다. 기본 이메일 요청을 그대로 쓰지 않고 개인 앱의 동의 항목을 확인한다. 이메일이 없는 응답의 매핑은 첫 연동 시험에서 확인한다. 식별 기준은 카카오의 앱별 사용자 ID이며, 이메일 로그인·복구는 제품 흐름에 넣지 않는다.
 
-Start에서는 `src/routes/api/auth/$.ts`의 GET·POST를 `auth.handler(request)`에 연결한다. 브라우저의 로그인·연결 흐름은 Better Auth의 React 클라이언트를 사용한다. 서버에서 쿠키를 설정하는 Better Auth API를 호출할 때는 `tanstackStartCookies()`를 마지막 플러그인으로 등록해 응답 쿠키를 전달한다. 일반 업무 서버 함수에서도 현재 요청 헤더로 세션을 독립적으로 확인한다. [Better Auth의 TanStack Start 연동](https://better-auth.com/docs/integrations/tanstack)
+Start에서는 `src/routes/api/auth/$.ts`의 GET·POST를 `auth.handler(request)`에 연결한다. 브라우저는 Better Auth의 소셜 로그인·연결 엔드포인트에 명시적 POST 요청을 보내고 응답을 처리한다. 서버에서 쿠키를 설정하는 Better Auth API를 호출할 때는 `tanstackStartCookies()`를 마지막 플러그인으로 등록해 응답 쿠키를 전달한다. 일반 업무 서버 함수에서도 현재 요청 헤더로 세션을 독립적으로 확인한다. [Better Auth의 TanStack Start 연동](https://better-auth.com/docs/integrations/tanstack)
 
 세션은 서버 검증 가능한 Secure·HttpOnly 쿠키로 관리하고, 변경 요청의 출처와 OAuth state를 검증한다. Discord 연결로 카카오 표시 프로필을 덮어쓰지 않는다. 카카오 계정 연결 해제를 통한 로그인 경로 상실도 막는다. 최초 관리자 지정은 운영자가 명시한 카카오 식별자에 한정하고 첫 방문자에게 관리자 권한을 주지 않는다.
 

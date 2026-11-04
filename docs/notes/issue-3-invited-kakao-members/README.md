@@ -34,3 +34,4 @@
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 - [AUTH-RESEARCH.md](AUTH-RESEARCH.md) — Better Auth 1.7.16 배포 소스에서 확인한 무이메일 카카오·명시적 Discord 연결과 서버 검증 경계.
+- 구현 근거: [초기 구현](findings/executor.md), [서버 보완](findings/backend.md), [화면 보완](findings/frontend.md), [OAuth 회귀 시험](findings/oauth-tests.md). 초기 구현의 누락과 독립 판정은 VERIFICATION에 함께 보존한다.

@@ -44,11 +44,33 @@
 ```dotenv
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 DISCORD_BOT_TOKEN=
 STEAM_API_KEY=
 ```
+
+`BETTER_AUTH_SECRET`은 `openssl rand -base64 32`처럼 무작위로 생성한 서버 전용 값이며, `.env.local`에서만 관리한다. 출력 값을 대화·이슈에 붙이지 않는다. `BETTER_AUTH_URL`은 등록한 Redirect URI의 origin과 맞춘다. 비어 있거나 카카오 키가 없으면 로그인 시작은 실패하며 대체 로그인은 제공하지 않는다.
+
+## 최초 관리자 준비
+
+먼저 [로컬 실행 안내](development.md)에 따라 DB 마이그레이션과 개발 서버를 실행하고 카카오 설정을 채운다. 아직 active admin이 없을 때 다음 CLI로 초대 token을 발급한다. 첫 방문자에게 권한을 주는 HTTP 경로는 없다.
+
+```sh
+pnpm identity bootstrap-invite
+# 발급된 원문은 한 번만 전달하고 저장소·이슈에는 기록하지 않는다.
+```
+
+브라우저에서 `http://localhost:3000/invite/발급된토큰`을 열고 본인 카카오 계정으로 가입한다. CLI는 token만 출력하므로 URL의 `발급된토큰` 부분을 그 값으로 바꾼다. 가입을 마친 뒤 회원 목록에서 본인 subject를 확인한다.
+
+```sh
+pnpm identity list-members
+pnpm identity promote YOUR_KAKAO_SUBJECT
+```
+
+`YOUR_KAKAO_SUBJECT`를 `list-members`에 표시된 본인 active 회원의 정확한 Kakao subject로 바꾼다. 승격 후 `/admin/invitations`에서 친구용 초대를 발급한다. admin이 생기면 bootstrap 초대 발급은 거부된다.
 
 웹과 작업자는 같은 서버 설정을 사용한다. 브라우저로 노출되는 `VITE_` 접두사에 비밀값을 넣지 않는다. 실제 배포 주소는 T14에서 정하고 각 제공자에 HTTPS Redirect URI를 추가한다. 개발용 주소를 운영 주소로 임의 변경하지 않는다.
 

@@ -9,7 +9,47 @@
 
 ## 구현 검증
 
-아직 수행하지 않았다. 이 문서의 PASS는 계획 검토이며 앱 기능, 실제 제공자 연동, PR 병합을 의미하지 않는다. 구현 후 실행 명령·결과와 독립 verifier·코드 리뷰를 추가한다.
+### 1라운드 — FAIL
+
+- 독립 `t03_verifier`가 전용 PostgreSQL 9/9 통과와 diff 검사를 확인했지만 T03a는 **FAIL**이다. 초대 활성화의 기반은 있으나 실제 관리자 발급·회수 UI, 보호 server function/화면, POST 로그인 UI, 실패·취소·프로필 표시가 빠졌다.
+- 로그인 시작에 항상 초대를 요구해 기존 활성 회원도 새 초대 없이 재로그인하지 못했다. OAuth 시작과 callback의 가입 권한을 분리하도록 TDD를 명확히 했다.
+- 활성화 명령이 저장된 Kakao account와 user/subject의 대응을 독립적으로 확인하지 않았다. pending 복구·회수/만료·inactive·동시 callback·실제 보호 transport·endpoint 우회 및 실패 시 session 미발급 시험도 부족했다.
+- 기존 테스트 통과를 기능 완료로 취급하지 않는다. 누락 구현과 회귀를 보완하고 새 독립 verifier가 2라운드를 수행한다. 실제 Kakao 검증 T03b는 별도로 남긴다.
+
+### 재로그인 계약 보완 검토
+
+- 구현 실패에서 드러난 OAuth 시작/가입 권한 구분을 문서로 보완했다. 별도 문서 verifier `t03_login_contract_verifier`의 첫 판정은 FAIL이었다. 낡은 cookie를 발견했을 때의 처리와 서명된 session 조회 API가 덜 구체적이었다.
+- 무효·만료·회수·완료 intent cookie는 지우거나 무시하고 server context 없이 OAuth를 시작한다고 명시했다. 유효 미완료 intent만 context로 전달하며 DB 장애는 숨기지 않는다. 회원 조회는 Better Auth `api.getSession`의 인증 user ID를 사용한다. 수정본을 새 문서 verifier가 확인한다.
+- 새 문서 verifier `t03_login_contract_verifier_2`의 2라운드는 **PASS**다. 초대 전용 신규 가입과 기존 active 회원의 재로그인, 설치 API의 signed session 조회 계약을 확인했다. 구현에서는 회수된 세션의 즉시 접근 거부도 시험한다.
+
+### 보완 중 확인한 서버/브라우저 경계
+
+- 실제 브라우저 검증에서 서버 함수의 top-level DB import가 `Buffer is not defined`를 일으켰다. handler 내부 dynamic import로 실행 오류를 없앤 뒤, `createServerOnlyFn`으로 구현 모듈을 서버 경계에 묶어 client graph 경고도 제거했다. 초대 server route에도 같은 경계를 적용했다.
+- 독립 researcher `start_server_boundary_evidence`는 설치된 React Start 1.169.4 export와 [환경 함수 문서](https://tanstack.com/start/latest/docs/framework/react/guide/environment-functions), [서버 함수 구성](https://tanstack.com/start/latest/docs/framework/react/guide/server-functions#file-organization), [import 보호](https://tanstack.com/start/latest/docs/framework/react/guide/import-protection)를 대조했다. 새 build의 pg/Node 외부화 경고는 0개이고 구현 loader는 서버 출력에만 남는다.
+- 브라우저 polyfill이나 경고 숨김으로 해결하지 않았다. 최종 독립 검증은 이 변경 이후의 빌드·client output 검사·실제 화면 이동을 포함한다.
+
+### 코드 리뷰와 초기 설정 환경 보완
+
+- 독립 `t03_code_review`의 첫 판정은 REQUEST CHANGES(High 1, Medium 2, Low 1)였다. 설정 없는 기본 환경에서 보호 화면 500, 초대 route의 DB 장애 오분류, HTTPS intent cookie의 Secure 누락, 서명을 검증하지 않는 미사용 session helper를 지적했다.
+- 인증 secret 부재만 anonymous viewer로 처리하고 다른 검증/DB 오류는 전파한다. 초대의 정상 거부만 invalid 안내로 보내고 예상하지 못한 실패는 숨기지 않는다. HTTPS cookie는 Secure를 붙이고 로컬 HTTP는 유지한다. raw-session helper를 제거하고 signed session API 검증으로 시험을 옮겼다.
+- 같은 reviewer의 수정 후 판정은 **APPROVE**, 남은 지적 0개다. 수정 회귀·변경 lint·diff 검사를 확인했다.
+- frontend executor는 auth/provider/DB 환경을 명시적으로 비운 새 production process에서 `/` → `/login` redirect와 실제 설정 미완료 안내를 확인했다. 두 번의 프로덕션 시작, CSS·status·서버 시간·직접 경로 검증도 통과했다. 최종 독립 구현 판정은 다음 2라운드에 기록한다.
+
+### 실제 요청 경계와 취소 회귀
+
+- 전용 executor의 실제 handler/PG OAuth 회귀 9개가 통과했고 전체 PG suite는 21개다. 테스트용 DB trigger로 account 저장 직후 초대를 회수해 pending 계정·session 미발급을 재현하고 새 intent로 복구했다. 외부 Kakao token/profile HTTP만 대역 처리했다.
+- 브라우저에서 실제 관리자 명령 요청을 캡처해 anonymous/member/pending/inactive/revoked-session으로 재전송하고, 실제 거부 결과와 초대 추가 0건을 확인했다. TanStack RPC의 HTTP 200 오류 envelope는 성공으로 간주하지 않고 직렬화된 거부와 DB 결과를 검사한다.
+- 외부 Kakao 취소 응답을 실제 callback으로 연결했을 때 중복 error query가 SSR/client 표시 차이를 만들었다. 로그인은 router의 검증된 search 상태를 사용하도록 보완했다. 앱 API 오류 응답을 대역 처리하지 않고 실제 취소 흐름과 hydration 오류 부재를 검사한다.
+- 이 보완 이후 executor의 새 `CI=true pnpm test:e2e`는 14/14, typecheck/lint/build는 통과했다. 독립 최종 판정은 아래에 별도로 기록한다.
+
+### 2라운드 — T03a PASS
+
+- 새 독립 verifier `t03_verifier_2`가 T03a 로컬 수용기준 전체를 **PASS**로 판정했다. 실제 카카오 앱 검증 T03b는 미완료다. 마지막 SSR query/직접 RPC 시험 변경도 독립 code-reviewer가 APPROVE했다.
+- 직접 실행한 게이트: typecheck, lint(경고·오류 0), 실제 PG 4개 파일 21/21, production build, 설정 없는 production 두 번 실행, 새 서버의 CI 방식 Chromium 14/14, 디자인 생성 검사, diff 검사 모두 통과했다.
+- 브라우저 출력에 pg/node:crypto/CommonJS pg import가 없고, 관리자 직접 호출 거부·무삽입, signed live-session과 inactive/pending 차단, callback 실패 후 복구·동시 소비와 UI 동작을 확인했다.
+- 비차단 경고로 migration 검사 helper의 한 client 내 병렬 조회를 발견했다. 세 읽기를 순차 실행하도록 한 파일만 정리하고 해당 시험을 독립 재확인한다. 앱 동작/수용기준은 바꾸지 않는다.
+- 같은 독립 verifier가 후속 변경의 동일한 세 조회·기존 검증 유지와 전용 PG migration 시험 1/1을 직접 확인해 PASS했다. 해당 deprecation 경고는 사라졌고 변경 파일 lint/diff도 통과했다.
+- 코드 PR은 Refs #3로 연결하고 전체 이슈를 닫지 않는다. 실제 개인 앱의 동의·callback·브라우저 세션 확인은 설정 준비 후 수행한다.
 
 ## 제공자 설정 전 실행 범위 검토
 
@@ -18,3 +58,11 @@
 - 외부 HTTP만 대역 처리하며 제품의 인증·수신 필수 조건은 유지한다. 설정이 없을 때 가짜 성공을 허용하지 않는다.
 - T03의 Better Auth 1.7.16 소스에서 Kakao subject, no-email explicit Discord link, 자동 연결 거부와 기존 Discord 로그인 거부 hook, server OAuth context를 실제 확인했다.
 - 원래 실제 Kakao/Discord/Steam 검증은 여전히 미실행이다.
+
+## 가입·초기 관리자 흐름 구체화 검토
+
+- 초기 관리자 순환 의존은 운영자 CLI의 일반 초대 → Kakao 가입 → 정확한 subject 승격으로 해결한다. 읽기 전용 architect는 이 방식과 후크 경계를 CLEAR로 판단했다.
+- 구체화 문서의 독립 검토 1라운드는 **FAIL**이었다. 기존 pending 계정은 account create hook이 다시 실행되지 않아 재로그인 복구의 실행 위치가 빠져 있었다.
+- TDD §7에서 기존 계정의 `validateUserInfo` sign-in hook이 같은 활성화 명령을 await하도록 명시했다. 유효 intent 없음·활성화 실패는 session 생성 전 거부한다. 기존 auth user ID와 fresh Kakao subject를 검증하며, inactive member는 자동 복구하지 않는다.
+- pending 복구 성공·실패 시 session 미발급·intent 없는 로그인 거부를 각각 시험하도록 보완했다. 수정본은 새 verifier의 2라운드에서 확인한다.
+- 구체화 문서 2라운드: 새 verifier `t03_refined_notes_verifier_2` **PASS**. 실제 배포 소스의 기존 계정 validation → session 순서와 기존 auth user ID 전달을 대조했다. T03b 실제 연동 조건은 미완료로 보존한다.
