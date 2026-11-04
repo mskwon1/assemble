@@ -6,8 +6,10 @@ import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
 import { getViewer } from '../server/identity.functions'
 import { getDiscordReadiness, sendDiscordTest, setDiscordConsent } from '../server/discord.functions'
+import { getRecentNotificationFailure } from '../server/notifications.functions'
 
 type SettingsData = {
+  readonly recentNotificationFailure: Awaited<ReturnType<typeof getRecentNotificationFailure>>
   readonly readiness: Awaited<ReturnType<typeof getDiscordReadiness>>
   readonly viewer: Viewer
 }
@@ -36,11 +38,34 @@ function presentation(readiness: SettingsData['readiness']): { readonly descript
   }
 }
 
+function notificationFailureMessage(code: string): string {
+  switch (code) {
+    case 'configuration':
+    case 'unauthorized': return 'Discord 알림 설정을 확인해야 해요. 잠시 후에도 계속되면 운영자에게 알려 주세요.'
+    case 'dm-blocked':
+    case 'forbidden': return 'Discord에서 이 앱의 DM을 받을 수 없어요. 개인정보와 서버 DM 설정을 확인해 주세요.'
+    case 'network':
+    case 'server':
+    case 'timeout': return 'Discord 알림을 보내지 못했어요. 잠시 후 다시 확인해 주세요.'
+    case 'rate-limited': return 'Discord 알림을 잠시 보낼 수 없어요. 잠시 후 다시 확인해 주세요.'
+    default: return '최근 Discord 알림을 보내지 못했어요. Discord 수신 설정을 확인해 주세요.'
+  }
+}
+
+function notificationFailureTime(occurredAt: string): string {
+  return new Intl.DateTimeFormat('ko-KR', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Seoul',
+  }).format(new Date(occurredAt))
+}
+
 export const Route = createFileRoute('/settings')({
   loader: async (): Promise<SettingsData> => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/settings' } })
-    return { readiness: await getDiscordReadiness(), viewer }
+    const [readiness, recentNotificationFailure] = await Promise.all([getDiscordReadiness(), getRecentNotificationFailure()])
+    return { readiness, recentNotificationFailure, viewer }
   },
   component: Settings,
 })
@@ -105,6 +130,10 @@ function Settings() {
             {consented ? <Button disabled={pendingAction !== undefined} onClick={requestTest} variant="secondary">{pendingAction === 'test' ? '테스트 DM 요청 중' : readiness.status === 'delivery-failed' ? '테스트 DM 재시도' : readiness.status === 'ready' ? '테스트 DM 다시 보내기' : '테스트 DM 보내기'}</Button> : null}
           </div>
         </Card>
+        {initial.recentNotificationFailure ? <Card aria-labelledby="notification-failure-title" className="stack-small">
+          <CardHeader><div className="settings-title-row"><h2 className="section-title" id="notification-failure-title">최근 Discord 알림 실패</h2><Badge tone="error">확인 필요</Badge></div><p className="support-text">{notificationFailureMessage(initial.recentNotificationFailure.code)}</p></CardHeader>
+          <p className="support-text">발생 시각: {notificationFailureTime(initial.recentNotificationFailure.occurredAt)}</p>
+        </Card> : null}
       </main>
     </AppShell>
   )

@@ -22,6 +22,7 @@ async function query<T extends Record<string, unknown>>(sql: string, values: unk
 
 async function reset(): Promise<void> {
   await query('TRUNCATE enrollment_intents, invitations, members, account, session, verification, "user" CASCADE')
+  await query("UPDATE notification_provider_controls SET global_rate_limited_until = NULL, credential_blocked_at = NULL, block_reason = NULL WHERE provider = 'discord'")
 }
 
 async function activeMember(subject: string): Promise<string> {

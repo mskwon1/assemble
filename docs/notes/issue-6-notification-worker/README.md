@@ -1,7 +1,7 @@
 # issue-6-notification-worker — 저장형 DM 발송 작업자
 
-- **상태**: 계획
-- **갱신일**: 2026-11-04
+- **상태**: 리뷰
+- **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-6-notification-worker` (base `main`) · **커밋**: — · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -17,6 +17,7 @@
 | --- | --- |
 | [PRD.md](PRD.md) | T06 목표와 수용기준 |
 | [TDD.md](TDD.md) | 구현 영역·흐름·검증 방법 |
+| [API-RESEARCH.md](API-RESEARCH.md) | Discord nonce·호출 제한·오류 코드의 공식 근거 |
 | [ADR-0002-delivery-boundaries.md](ADR-0002-delivery-boundaries.md) | 과거 연결 세대 계약 (Superseded; 전달 원칙은 ADR-0003에서 유지) |
 | [TASKS.md](TASKS.md) | 구현 계약과 진행 체크 |
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | 업무 변경과 알림 예약을 한 트랜잭션으로 저장한다 |
@@ -31,7 +32,8 @@
 
 - [GitHub #6](https://github.com/mskwon1/game-schedule-arrange/issues/6) · T06 · 선행 이슈 #1, #4, #5.
 - 이전 계약의 문서 검토는 PASS였다. 현재 전환 검토 결과는 #20 VERIFICATION을 따른다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
+- 로컬 수용기준은 독립 verifier 1라운드 PASS와 코드 리뷰 APPROVE를 받았다. 전체 PostgreSQL/단위 75개·브라우저 25개, 빌드·프로덕션 시작·CLI·종료를 확인했다. PR/CI 병합을 마치고 T07 제품 알림 종류를 연결한다. 실제 제공자 검증은 관련 작업의 b 단계에 남긴다.
+- T04a, 인증 복귀 수정과 T05a PR #30은 main에 반영됐다. 별도 작업 공간에서 저장형 알림·공유 제공자 제어·독립 worker loop를 구현한다. PR 공개 전에는 병합된 main을 기준으로 정리한다. 기존 원본의 미커밋 작업과 실제 localhost 로그인 서버는 보존한다.
 
 ## 부속 산출물 (선택)
 
@@ -40,3 +42,5 @@
 - [ADR-0003-delivery-consent-generation.md](ADR-0003-delivery-consent-generation.md) — 단일 신원 전환 후 현재 동의 세대와 worker 유효성.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+- 구현 근거: [서버·작업자](findings/notification-implementation.md), [실패 안내 화면](findings/notification-ui.md), [회귀와 실제 HTTP 통합 범위](findings/notification-regressions.md).

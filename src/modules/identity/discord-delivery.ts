@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { createDiscordClient, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
+import { discordProviderBlocked, recordDiscordProviderFailure, withNotificationPool } from '../notifications/service.js'
 import { IdentityError } from './service.js'
 
 const challengeLifetimeMilliseconds = 30 * 60 * 1000
@@ -96,7 +97,9 @@ async function readinessWithClient(client: PoolClient, memberId: string): Promis
 
 export async function sendDiscordTestMessage(input: { readonly confirmationUrl: (token: string) => string; readonly memberId: string }): Promise<DiscordReadiness> {
   const challenge = await createChallenge(input.memberId)
-  const sent = await createDiscordClient().sendTestMessage({ recipientId: challenge.recipientId, confirmationUrl: input.confirmationUrl(challenge.token) })
+  const blocked = await withNotificationPool(discordProviderBlocked)
+  const sent = blocked ? { ok: false as const, failure: blocked } : await createDiscordClient().sendTestMessage({ recipientId: challenge.recipientId, confirmationUrl: input.confirmationUrl(challenge.token) })
+  if (!sent.ok) await withNotificationPool(async (client) => recordDiscordProviderFailure(client, sent.failure))
   if (!sent.ok) await recordDeliveryFailure({ memberId: input.memberId, challengeId: challenge.id, generation: challenge.generation, failure: sent.failure })
   return getDiscordReadiness(input.memberId)
 }

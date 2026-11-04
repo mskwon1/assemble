@@ -9,6 +9,7 @@ export type DiscordDeliveryFailure = {
 
 export type DiscordClient = {
   readonly sendTestMessage: (input: { readonly confirmationUrl: string; readonly recipientId: string }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }>
+  readonly sendMessage: (input: { readonly content: string; readonly nonce: string; readonly recipientId: string; readonly signal?: AbortSignal }) => Promise<{ readonly ok: true; readonly channelId: string; readonly messageId: string } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }>
 }
 
 function configuredToken(): string | undefined {
@@ -16,11 +17,14 @@ function configuredToken(): string | undefined {
   return token || undefined
 }
 
+export function hasDiscordBotToken(): boolean { return configuredToken() !== undefined }
+
 async function failureFromResponse(response: Response): Promise<DiscordDeliveryFailure> {
   const payload = await response.clone().json().catch(() => undefined) as { readonly code?: unknown; readonly global?: unknown; readonly retry_after?: unknown } | undefined
   if (response.status === 429) {
     const retryAfterSeconds = typeof payload?.retry_after === 'number' ? payload.retry_after : Number(response.headers.get('retry-after') ?? 0)
-    return { code: 'rate-limited', ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { retryAfterSeconds } : {}), ...(payload?.global === true ? { global: true } : {}) }
+    const global = payload?.global === true || response.headers.get('x-ratelimit-global') === 'true' || response.headers.get('x-ratelimit-scope') === 'global'
+    return { code: 'rate-limited', ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { retryAfterSeconds } : {}), ...(global ? { global: true } : {}) }
   }
   if (response.status === 403 && payload?.code === 50007) return { code: 'dm-blocked' }
   if (response.status === 401) return { code: 'unauthorized' }
@@ -29,27 +33,39 @@ async function failureFromResponse(response: Response): Promise<DiscordDeliveryF
 }
 
 export function createDiscordClient(fetchImplementation: typeof fetch = fetch): DiscordClient {
+  async function sendMessage({ content, nonce, recipientId, signal }: { readonly content: string; readonly nonce?: string; readonly recipientId: string; readonly signal?: AbortSignal }): Promise<{ readonly ok: true; readonly channelId: string; readonly messageId: string } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }> {
+    const token = configuredToken()
+    if (!token) return { ok: false, failure: { code: 'configuration' } }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMilliseconds)
+    const abort = () => controller.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+    if (signal?.aborted) controller.abort()
+    const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' }
+    try {
+      const channel = await fetchImplementation(`${discordApi}/users/@me/channels`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ recipient_id: recipientId }) })
+      if (!channel.ok) return { ok: false, failure: await failureFromResponse(channel) }
+      const channelPayload = await channel.json() as { readonly id?: unknown }
+      if (typeof channelPayload.id !== 'string') return { ok: false, failure: { code: 'server' } }
+      const message = await fetchImplementation(`${discordApi}/channels/${encodeURIComponent(channelPayload.id)}/messages`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ content, allowed_mentions: { parse: [] }, ...(nonce ? { nonce, enforce_nonce: true } : {}) }) })
+      if (!message.ok) return { ok: false, failure: await failureFromResponse(message) }
+      const messagePayload = await message.json() as { readonly id?: unknown }
+      if (typeof messagePayload.id !== 'string') return { ok: false, failure: { code: 'server' } }
+      return { ok: true, channelId: channelPayload.id, messageId: messagePayload.id }
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') return { ok: false, failure: { code: 'timeout' } }
+      return { ok: false, failure: { code: 'network' } }
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+    }
+  }
+
   return {
+    sendMessage,
     async sendTestMessage({ confirmationUrl, recipientId }) {
-      const token = configuredToken()
-      if (!token) return { ok: false, failure: { code: 'configuration' } }
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), timeoutMilliseconds)
-      const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' }
-      try {
-        const channel = await fetchImplementation(`${discordApi}/users/@me/channels`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ recipient_id: recipientId }) })
-        if (!channel.ok) return { ok: false, failure: await failureFromResponse(channel) }
-        const payload = await channel.json() as { readonly id?: unknown }
-        if (typeof payload.id !== 'string') return { ok: false, failure: { code: 'server' } }
-        const message = await fetchImplementation(`${discordApi}/channels/${encodeURIComponent(payload.id)}/messages`, { method: 'POST', headers, signal: controller.signal, body: JSON.stringify({ content: `Discord 수신 확인: ${confirmationUrl}`, allowed_mentions: { parse: [] } }) })
-        if (!message.ok) return { ok: false, failure: await failureFromResponse(message) }
-        return { ok: true }
-      } catch (error: unknown) {
-        if (error instanceof DOMException && error.name === 'AbortError') return { ok: false, failure: { code: 'timeout' } }
-        return { ok: false, failure: { code: 'network' } }
-      } finally {
-        clearTimeout(timer)
-      }
+      const result = await sendMessage({ content: `Discord 수신 확인: ${confirmationUrl}`, recipientId })
+      return result.ok ? { ok: true } : result
     },
   }
 }
