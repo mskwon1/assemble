@@ -13,11 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as FocusDemoRouteImport } from './routes/focus-demo'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as UiRouteImport } from './routes/ui'
 import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
+import { Route as NotificationsConfirmRouteImport } from './routes/notifications/confirm'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -38,6 +40,11 @@ const FocusDemoRoute = FocusDemoRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatusRoute = StatusRouteImport.update({
@@ -65,6 +72,11 @@ const MePartiesRoute = MePartiesRouteImport.update({
   path: '/me/parties',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsConfirmRoute = NotificationsConfirmRouteImport.update({
+  id: '/notifications/confirm',
+  path: '/notifications/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -76,11 +88,13 @@ export interface FileRoutesByFullPath {
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/notifications/confirm': typeof NotificationsConfirmRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
@@ -88,11 +102,13 @@ export interface FileRoutesByTo {
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/notifications/confirm': typeof NotificationsConfirmRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -101,11 +117,13 @@ export interface FileRoutesById {
   '/calendar': typeof CalendarRoute
   '/focus-demo': typeof FocusDemoRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
+  '/notifications/confirm': typeof NotificationsConfirmRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -115,11 +133,13 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/focus-demo'
     | '/login'
+    | '/settings'
     | '/status'
     | '/ui'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
+    | '/notifications/confirm'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -127,11 +147,13 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/focus-demo'
     | '/login'
+    | '/settings'
     | '/status'
     | '/ui'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
+    | '/notifications/confirm'
     | '/api/auth/$'
   id:
     | '__root__'
@@ -139,11 +161,13 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/focus-demo'
     | '/login'
+    | '/settings'
     | '/status'
     | '/ui'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
+    | '/notifications/confirm'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -152,11 +176,13 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute
   FocusDemoRoute: typeof FocusDemoRoute
   LoginRoute: typeof LoginRoute
+  SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
   UiRoute: typeof UiRoute
   AdminInvitationsRoute: typeof AdminInvitationsRoute
   InviteTokenRoute: typeof InviteTokenRoute
   MePartiesRoute: typeof MePartiesRoute
+  NotificationsConfirmRoute: typeof NotificationsConfirmRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -188,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/status': {
@@ -225,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MePartiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications/confirm': {
+      id: '/notifications/confirm'
+      path: '/notifications/confirm'
+      fullPath: '/notifications/confirm'
+      preLoaderRoute: typeof NotificationsConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -240,11 +280,13 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   FocusDemoRoute: FocusDemoRoute,
   LoginRoute: LoginRoute,
+  SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
   UiRoute: UiRoute,
   AdminInvitationsRoute: AdminInvitationsRoute,
   InviteTokenRoute: InviteTokenRoute,
   MePartiesRoute: MePartiesRoute,
+  NotificationsConfirmRoute: NotificationsConfirmRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,5 +1,16 @@
 # 검증 기록 — T04 / #4
 
+## Discord 단일 신원 구현 재개
+
+사용자 재개 요청에 따라 T03a의 PR #27 병합 후 `feature/issue-4-discord-delivery`에서 구현한다. 현재 ADR-0003과 계획 변경 #20의 문서 검증 PASS가 기준이며 원 작업 공간의 secondary-linking WIP는 보존한다. 실제 Discord 로그인은 확인됐으나 수신 준비의 새 로컬/실제 DM 검증은 별도로 수행한다.
+
+### 구현 근거와 코드 리뷰
+
+- 서버 executor는 실제 PG에서 delivery 10/10·migration 2/2, 타입·린트를 통과했다. 초기 지연 HTTP 시험의 준비 신호를 실제 fetch 진입 시점으로 보강했으며 같은 generation의 새 요청과 과거 요청 결과를 구분해 시험한다.
+- 화면 executor는 타입·린트·빌드와 실제 보호 transport를 사용하는 E2E 3/3을 통과했다. raw token을 포함한 DM URL은 설정한 origin만 사용한다. 별도 확인 GET은 표시만 하고 명시적 본인 POST만 소비한다.
+- 독립 `t04_delivery_code_review`: **APPROVE**, 18개 파일·지적 0. 동의/토큰/세션/잠금/HTTP/server-only 경계와 canonical origin을 검토했다. main이 최종 서버·화면·schema·migration·시험 9개 파일의 Git blob hash가 리뷰 대상과 같음을 재확인했다.
+- 첫 임시 화면 캡처는 서버 프로세스에 fixture 환경을 전달하지 않아 로그인 설정 누락 화면이었다. main이 이미지를 직접 열어 발견했고 시각 증거에서 제외했다. 올바른 서버 설정·인증·URL·헤딩 확인 후 독립 검증에서 다시 촬영한다. 이 캡처 실패를 앱 기능 실패나 시각 검증 성공으로 기록하지 않는다.
+
 ## 연결 확정 흐름 구체화
 
 - 독립 researcher는 Discord HTTP 계약을, architect `t04_link_boundary_advice`는 Better Auth 1.7.16 배포 소스의 실제 호출 순서를 확인했다. 최종 intent 상태안은 architect CLEAR다. 이는 실제 연결·수신 성공 주장이 아니다.
@@ -38,3 +49,33 @@
 ## 현재 전환 문서의 판정
 
 [계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
+
+### T04a 독립 구현 검증 — PASS (1라운드)
+
+- `t04_delivery_verifier_r1`가 PRD AC1–AC4의 로컬 범위를 직접 대조해 **PASS**로 판정했다. 실제 제공자 조건 T04b는 미완료로 유지한다.
+- 전용 PostgreSQL의 전체 시험 **34/34**, 타입·린트·디자인 생성·diff 검사, production build/smoke, 전체 Chromium E2E **17/17**이 통과했다. 실계정·개발 DB·실제 봇 전송은 자동 검증에 사용하지 않았다.
+- 검증자가 별도 hydrated browser probe로 active fixture 회원의 확인 버튼을 눌러 POST → 설정 복귀 → 준비 완료와 DB 확인/소비 시각을 확인하고 시험 데이터를 정리했다. GET 무소비와 서버 함수 권한 거부도 기존 E2E에서 확인했다.
+- 동의 세대와 멱등성, 30분 hash-only token, 본인/만료/중복/동일세대 재전송, 철회 경합, 늦은 HTTP 실패, Discord 실패 분류가 시험된다. 공개 client 출력에 pg/Node 서버 import가 없다. 문자열 `discord-delivery` 일치는 DOM aria id였으며 서버 모듈 누출이 아니었다.
+- 올바른 fixture 서버에서 URL·헤딩을 확인한 뒤 설정 390/1280px와 확인 390px를 다시 촬영했다. main이 이미지를 직접 열어 실제 화면과 읽을 수 있는 배치임을 확인했다. 최초 잘못된 캡처는 증거로 사용하지 않았다.
+- 기존 TanStack notFoundComponent 경고는 비차단이며 이번 구현의 검증 실패가 아니다. 원 작업 공간의 보존 대상 소스 **60/60** 파일 hash도 변경 없음이다.
+
+### 실제 제공자 준비
+
+사용자가 시험 서버에 봇 설치를 완료했다. 검증한 빌드를 별도 로컬 미리보기로 복사하고 개발 DB에 0003을 적용했다. 기존 인증 환경과 세션을 유지해 Safari의 `/settings`를 열었다.
+
+### 커밋 전 발견한 429 저장 경계
+
+main의 staged diff 검사에서 Discord `retry_after=2.5`를 정수 DB 열에 그대로 전달하는 문제가 발견됐다. 기존 전송 분류 시험은 소수점을 확인했지만 서비스→실제 PG 저장까지 연결하지 않아 첫 독립 PASS에서 놓쳤다. 커밋을 보류하고 해당 경계를 실제 PG 회귀로 재현한 뒤 대기 시간을 줄이지 않는 정수 초 올림을 적용한다. 보완 뒤 새 verifier의 2라운드와 코드 리뷰 재확인을 거친다.
+
+### 실제 DM 수신 및 확인 진행 — 2026-11-05
+
+사용자가 웹에서 수신 동의·테스트 전송을 실행한 뒤 실제 Discord DM을 받았다고 확인했다. 준비 완료 응답도 받았으나 바로 뒤 개발 DB 집계는 consent 존재·confirmed 없음·challenge 미소비 상태였다. 확인 화면의 버튼과 설정의 완료 상태를 구분해 다시 확인 중이며 저장 완료를 아직 주장하지 않는다. 원문 확인 링크·개인 식별값은 기록하지 않는다. 실제 철회/재동의·재확인과 DM 차단 안내도 추가 확인 대상이며 T04b 전체를 완료 처리하지 않는다.
+
+이후 사용자가 설정의 `수신 준비 완료` 표시까지 다시 확인했고, 개발 DB 집계에서도 consent/confirmed가 모두 존재하는 preference **1건**, 소비된 challenge **1건**을 확인했다. 실제 본인 DM 수신→확인 POST→준비 완료 저장의 근거다. 철회/재동의·차단 실연동 조건은 아직 남아 있다.
+
+### T04a 최종 재검증 — PASS (2라운드)
+
+- executor가 `retry_after=2.5`의 실제 PG 저장 실패를 먼저 재현했고 저장 경계에서만 `Math.ceil`로 3초로 올렸다. transport의 원래 소수 대기 시간과 global 정보는 유지한다. migration과 실제 데이터는 바꾸지 않았다.
+- 새 독립 verifier `t04_delivery_verifier_r2`: **PASS**. 실제 PG 전체 **6개 파일 35/35**, 타입·린트·디자인·diff 검사, production build/smoke, 전체 E2E **17/17**이 통과했다. 공개 번들에 pg/Node 서버 import가 없다. 이전 동의·링크·경합·권한 계약도 유지됐다.
+- `t04_delivery_code_review`의 후속 판정도 **APPROVE**다. 최초 검토가 외부 분류와 정수 저장 경계의 연결을 놓쳤음을 기록했고 새 실제 PG 회귀와 최소 저장 변환을 확인했다.
+- 최종 기록과 코드를 명시적 경로로 다시 stage하고 비밀값 검사를 거쳐 커밋한다. T04b의 남은 실제 철회/재동의·차단 조건은 완료로 세지 않는다.

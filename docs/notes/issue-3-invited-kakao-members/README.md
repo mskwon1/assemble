@@ -1,9 +1,9 @@
 # issue-3-invited-kakao-members — 관리자 초대·Discord 단일 로그인
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-04
+- **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-3-discord-members` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-3-discord-members` (base `main`) · **커밋**: [6974298](https://github.com/mskwon1/game-schedule-arrange/commit/69742988188927bc79286866169e02bcd08752a3) · **PR**: [#27](https://github.com/mskwon1/game-schedule-arrange/pull/27)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -28,7 +28,8 @@
 ## 진행 / 다음 할 일
 
 - [계획 변경 #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따라 새 목표를 정의했고, 사용자 재개 요청에 따라 T03a 로컬 구현을 시작했다.
-- T03a는 새 Discord 기준의 독립 검증 1라운드 PASS와 코드 리뷰 APPROVE를 받았다. T03b 실제 로그인은 준비 중이며 전체 이슈는 열어 둔다. 별도 작업 공간 `/private/tmp/game-schedule-implementation`에서 진행하고 원 T04 소스는 보존한다.
+- T03a는 독립 검증 1라운드 PASS·코드 리뷰 APPROVE·CI 성공 후 PR #27로 병합했다. 실제 초대 가입·identify-only callback·프로필·세션 및 SSR/클라이언트 이동도 확인했다. T03b의 동일 계정 재로그인과 실제 취소 복귀는 남아 있어 전체 이슈를 열어 둔다.
+- 초기 초대를 소비한 본인 계정을 확인해 정확한 Discord subject를 지정한 CLI로 관리자 승격했다. 별도 작업 공간 `/private/tmp/game-schedule-implementation`에서 T04를 진행하고 원 T04 소스는 보존한다.
 - Kakao T03a는 PR #19로 병합됐다. Kakao b 실제 검증은 방향 변경으로 폐기했으며 완료로 세지 않는다.
 - [전환 지침](../issue-20-discord-first-plan/HANDOFF.md)을 먼저 읽는다.
 
