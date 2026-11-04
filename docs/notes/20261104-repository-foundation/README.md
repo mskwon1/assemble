@@ -19,10 +19,12 @@
 | [TDD.md](TDD.md) | 어떻게 — 문서 역할·Git 초기화·원격 확인 절차 |
 | [TASKS.md](TASKS.md) | 기록 계약, 로컬 초기화, 원격 보존, 완료 인계 |
 | [ADR-0001-repository-artifacts.md](ADR-0001-repository-artifacts.md) | 기록을 코드와 같은 저장소에 두는 결정 |
+| [ADR-0002-issue-keyed-records.md](ADR-0002-issue-keyed-records.md) | 기존 기록을 보존하고 신규 구현은 GitHub 이슈 번호로 식별 |
 
 ## 핵심 결정 (요약)
 
 - **ADR-0001** — 작업 기록은 `docs/notes/`에 쌓고 기존 제품 기준 문서를 참조한다. dev-notes의 불변 ADR·별도 verifier 검토는 유지한다.
+- **ADR-0002** — 신규 작업은 `issue-<번호>-<task>`로 식별한다. ADR-0001의 날짜 키 규칙을 대체한다.
 
 ## 진행 / 다음 할 일
 

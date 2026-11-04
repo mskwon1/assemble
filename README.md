@@ -6,6 +6,8 @@
 
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
 - [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): 개발·배포 14개와 운영 관찰 1개의 의존성·완료 조건
+- [T01–T13 이슈 연결표](docs/notes/DELIVERY.md): 이슈 번호와 dev-notes·의존 관계
+- [외부 연동 설정 안내](docs/integrations.md): 개인 카카오 앱·Discord 봇·Steam API 준비
 - [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
 - [에이전트 작업 규칙](AGENTS.md): 다음 세션의 읽기 순서와 준수할 계약
 

@@ -3,7 +3,7 @@
 - **상태**: 계획
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `docs/mvp-delivery-plan` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `docs/mvp-delivery-plan` (base `main`) · **커밋**: [823918f](https://github.com/mskwon1/game-schedule-arrange/commit/823918ffc7227ce8f0744c0a5a312df15e6d748e) · **PR**: [#14](https://github.com/mskwon1/game-schedule-arrange/pull/14)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -27,6 +27,7 @@
 ## 진행 / 다음 할 일
 
 - 문서 독립 검토는 **2라운드 PASS**다. 구현은 **0/15**이며 계획 문서 커밋을 앱 구현 착수로 세지 않는다.
+- 계획 PR #14는 main에 병합했다. 사용자가 요청한 T01–T13은 [이슈별 연결표](../DELIVERY.md)와 각 이슈 노트에서 실행한다. T14/T15는 이번 구현 요청 이후의 범위다.
 - 첫 실행 작업은 **T01 앱 실행·DB·검증 기반**, 다음은 **T02 공통 UI**, **T03 초대·카카오 로그인**이다.
 - T04 Discord와 T05 Steam은 병행할 수 있고, T06에서 둘을 받아 동기화 중 알림 처리를 확인한다. T11–T13은 같은 이벤트 상태를 수정하므로 기본은 순차 실행한다.
 - T07은 서버·DB·동시성·알림의 T07a와 UI 연결의 T07b 두 PR로 나눈다. 둘 다 끝나야 T07 완료다.

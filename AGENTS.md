@@ -11,7 +11,7 @@ This is a personal project, independent of the user's employer. The repository h
 
 ## Record work in this repository
 
-- The user explicitly overrides dev-notes' external-only storage rule: use `docs/notes/YYYYMMDD-<task>/` for PRD, ADR, TDD, TASKS, and the task README. Keep records alongside code.
+- The user explicitly overrides dev-notes' external-only storage rule: use `docs/notes/issue-<number>-<task>/` for new GitHub issue work (PRD, ADR, TDD, TASKS, and README). Preserve existing dated planning records. Keep records alongside code.
 - The main agent writes artifacts. A separate `verifier` reviews evidence, template structure, and PRD ↔ TDD ↔ TASKS coverage before application implementation. For a failed review, use a fresh verifier after corrections, at most two rounds.
 - Task README metadata is the only task status source. Mirror its summary/date/status in `docs/notes/INDEX.md`; update TASKS progress in the same change.
 - Accepted ADR bodies are immutable. Add a new ADR for a changed decision; only the old ADR's status may change. Numbers are unique within each task directory; cross-task references include the path.
