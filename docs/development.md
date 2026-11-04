@@ -45,8 +45,12 @@ pnpm lint
 pnpm test
 pnpm build
 pnpm verify:production
+pnpm exec playwright install chromium
+pnpm test:e2e
 ```
 
 `pnpm build`는 Nitro의 `.output/server/index.mjs`와 별도 작업자 JavaScript를 만든다. `pnpm start`는 이 Node 출력을 실행한다. `verify:production`은 빌드 결과를 일시적으로 실행해 SSR 문서를 검사하고 종료한다.
+
+`pnpm test:e2e`는 360px, 390px, 430px, 데스크톱에서 공통 UI와 키보드 Dialog 동작을 검사한다. 처음 한 번 Chromium을 설치해야 한다.
 
 새 checkout에서도 `pnpm install --frozen-lockfile`을 사용한다. `.env.local`과 실제 OAuth·Discord·Steam 키는 커밋하지 않는다. 제공자별 준비는 [integrations.md](integrations.md)를 따른다.

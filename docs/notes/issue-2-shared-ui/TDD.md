@@ -15,7 +15,7 @@
 
 ## 3. 배경 / 제약 (Context)
 
-선행 이슈: #1. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 경로는 구현 예정이며 실제 코드가 생기면 일치 여부를 검사한다. 정확한 패키지 버전은 설치·빌드로 검증한 lockfile이 기준이다.
+선행 이슈: #1. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래는 구현된 경로이며, 검증 결과는 VERIFICATION.md에 기록한다. 정확한 패키지 버전은 설치·빌드로 검증한 lockfile이 기준이다.
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
@@ -25,15 +25,15 @@ DESIGN.md → design/tokens.css → 공통 UI → 앱 셸 / 집중 입력 셸 �
 
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
-| `src/components/ui/` | 공통 UI와 앱 화면 틀의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/components/layout/` | 공통 UI와 앱 화면 틀의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/ui.tsx` | 공통 UI와 앱 화면 틀의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/styles.css` | 공통 UI와 앱 화면 틀의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `tests/e2e/ui.spec.ts` | 공통 UI와 앱 화면 틀의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/components/ui/` | Button/Field/Card/Badge/Avatar/Dialog | 여섯 기본 요소의 로컬 소스 |
+| `src/components/layout/app-shell.tsx` | 앱 탐색과 집중 입력 셸 | 모바일 하단 탭과 행동 영역을 분리 |
+| `src/routes/ui.tsx`, `src/routes/focus-demo.tsx` | 기본 상태와 집중 입력 검토 | 회원 데이터 없는 검토 화면 |
+| `src/styles.css` | 생성 토큰·Tailwind 연결, 공통 스타일 | 화면별 팔레트 복제 금지 |
+| `tests/e2e/ui.spec.ts` | 반응형·키보드·상태 브라우저 시험 | 실제 Chromium |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 
-UI 상태는 loading/error/empty/disabled를 명시한다. 임시 검토 화면은 가짜 회원 데이터를 실서비스 정보처럼 표시하지 않는다. Dialog focus/escape/return은 검증된 접근성 primitive로 처리한다.
+UI 상태는 loading/error/empty/disabled를 명시한다. 임시 검토 화면은 가짜 회원 데이터를 실서비스 정보처럼 표시하지 않는다. [ADR-0002](ADR-0002-native-ui-primitives.md)에 따라 Dialog는 브라우저 `showModal()`을 감싸며, 제목/설명의 유일 ID 연결과 focus/escape/return을 실제 브라우저에서 검증한다. 컴포넌트는 프로젝트가 관리하는 로컬 소스다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
@@ -45,7 +45,7 @@ UI 상태는 loading/error/empty/disabled를 명시한다. 임시 검토 화면�
 
 ## 9. 테스트 전략 (Testing)
 
-360/390/430/1280px 가로 넘침, 키보드 focus/escape/복귀와 상태별 렌더, sync_design.py --check를 검사한다.
+360/390/430/1280px 가로 넘침, 키보드 focus/escape/복귀와 상태별 렌더, sync_design.py --check를 검사한다. Dialog의 마지막 요소 다음 Tab과 첫 요소 이전 Shift+Tab을 모두 검사한다. Avatar는 이미지가 사라지고 이니셜 대체 요소가 나타나는지 확인하며 새 이미지 URL의 재시도도 검사한다.
 
 - PRD AC1–AC3 → 아래 TASKS의 T02 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.

@@ -53,3 +53,4 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 디자인 토큰과 접근 가능한 기본 컴포넌트를 공유한다.
+- [ADR-0002-native-ui-primitives.md](ADR-0002-native-ui-primitives.md): 첫 공통 UI를 로컬 소스와 브라우저 Dialog로 구성한다.
