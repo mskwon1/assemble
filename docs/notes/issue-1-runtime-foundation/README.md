@@ -1,9 +1,9 @@
 # issue-1-runtime-foundation — 앱 실행·DB·검증 기반
 
-- **상태**: 계획
+- **상태**: 리뷰
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-1-runtime-foundation` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-1-runtime-foundation` (base `main`) · **커밋**: [893db44](https://github.com/mskwon1/game-schedule-arrange/commit/893db448f808429f4a012a7de5f4cd0e45716124) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -26,6 +26,7 @@
 
 ## 진행 / 다음 할 일
 
+- 독립 구현 검증 2라운드 PASS와 코드 리뷰 승인을 받았다. PR의 원격 CI를 확인한 뒤 병합한다.
 - [GitHub #1](https://github.com/mskwon1/game-schedule-arrange/issues/1) · T01 · 선행 이슈 없음.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.

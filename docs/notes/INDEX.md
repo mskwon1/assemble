@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `계획` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
+- `리뷰` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `계획` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 첫 사용자 흐름에 필요한 기본 UI와 일관된 탐색을 제공한다. · 2026-11-04
 - `계획` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 가입하고 카카오 프로필로 식별되도록 한다. · 2026-11-04
 - `계획` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 모집·참가에 앞서 본인의 Discord 계정과 실제 수신 가능 여부를 확인한다. · 2026-11-04
@@ -13,5 +13,5 @@
 - `계획` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-04
 - `계획` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-04
 - `계획` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-04
-- `계획` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — 게임 약속 MVP를 개발·배포 14개와 운영 관찰 1개로 나누고, 각 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-04
+- `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — 게임 약속 MVP를 개발·배포 14개와 운영 관찰 1개로 나누고, 각 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-04
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04
