@@ -1,9 +1,9 @@
 # issue-2-shared-ui — 공통 UI와 앱 화면 틀
 
-- **상태**: 계획
+- **상태**: 리뷰
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: [9636faa](https://github.com/mskwon1/game-schedule-arrange/commit/9636faa6bba9e0f21b99b9adc4b7a04596f1ef5e) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -28,6 +28,7 @@
 
 ## 진행 / 다음 할 일
 
+- 구현 검증은 2라운드 PASS, 코드 리뷰는 APPROVE다. GitHub PR과 원격 CI 확인 후 병합한다.
 - [GitHub #2](https://github.com/mskwon1/game-schedule-arrange/issues/2) · T02 · 선행 이슈 #1.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
