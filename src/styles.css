@@ -62,6 +62,33 @@ button:not(:disabled) {
 .game-cover { width: 64px; height: 36px; flex: 0 0 auto; border-radius: var(--space-small); object-fit: cover; }
 .game-cover-fallback { display: grid; place-items: center; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .game-choice { display: flex; align-items: center; gap: var(--space-small); margin: 0; }
+.party-list { display: grid; gap: var(--space-medium); }
+.party-card { display: grid; gap: var(--space-medium); }
+.party-card-top, .party-card-heading, .party-host, .party-status-pair, .party-actions, .party-detail-header, .share-party { display: flex; align-items: center; gap: var(--space-small); }
+.party-card-top { align-items: flex-start; }
+.party-card-heading { min-width: 0; flex: 1; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.party-card-heading a { color: inherit; text-decoration: none; }
+.party-card-heading a:hover { text-decoration: underline; }
+.party-facts { display: flex; flex-wrap: wrap; gap: var(--space-small) var(--space-medium); color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.party-host { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.party-host .avatar, .participant-list .avatar { width: 32px; height: 32px; font-size: var(--type-label-font-size); }
+.party-detail { gap: var(--space-section); }
+.party-detail-header { align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.party-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-medium); margin: 0; }
+.party-detail-facts div { display: grid; gap: 2px; }
+.party-detail-facts dt { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.party-detail-facts dd { margin: 0; font-weight: 700; }
+.participant-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
+.participant-list li { display: flex; align-items: center; gap: var(--space-small); }
+.party-actions { flex-wrap: wrap; }
+.share-party { display: grid; align-items: stretch; min-width: min(100%, 20rem); }
+.share-party .field-input { min-height: var(--size-touch-min); font-size: var(--type-support-font-size); }
+.party-fieldset { display: grid; gap: var(--space-medium); margin: 0; padding: var(--space-card); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.party-fieldset legend { padding: 0 var(--space-small); font-weight: 700; }
+.segment-control, .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-small); }
+.segment-control label { display: flex; align-items: center; gap: 6px; min-height: var(--size-touch-min); }
+.field-grid { display: grid; gap: var(--space-medium); }
+.back-link { width: fit-content; color: var(--selection-foreground); }
 
 .page {
   width: min(var(--size-content-max), calc(100% - 40px));
@@ -169,6 +196,8 @@ button:not(:disabled) {
   .bottom-nav-inner { width: min(var(--size-content-max), calc(100% - 40px)); grid-template-columns: repeat(3, max-content); justify-content: start; gap: var(--space-small); }
   .nav-link { min-width: 110px; }
   .game-search-form { grid-template-columns: 1fr auto; }
+  .party-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

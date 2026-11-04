@@ -78,16 +78,14 @@ test('검토 입력은 키보드 입력과 오류 설명을 연결한다', async
   await expect(retryImage).toBeVisible()
 })
 
-test('홈은 준비 중인 모집 만들기와 사용할 게임 찾기 진입점을 구분한다', async ({ page }) => {
+test('홈은 실제 모집 만들기와 빈 모집 상태를 제공한다', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('button', { name: '모집 만들기' })).toBeDisabled()
-  await expect(page.getByText('모집 만들기는 준비 중입니다.')).toBeVisible()
-  const games = page.getByRole('link', { name: '모집에 사용할 게임 찾기' })
-  await expect(games).toBeVisible()
-  await expect(games).toHaveAttribute('href', '/games')
-  await games.click()
-  await expect(page).toHaveURL('/games')
-  await expect(page.getByRole('heading', { name: '게임 찾기' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '열린 모집이 없어요' })).toBeVisible()
+  const create = page.getByRole('link', { name: '모집 만들기' }).first()
+  await expect(create).toHaveAttribute('href', '/parties/new')
+  await create.click()
+  await expect(page).toHaveURL('/parties/new')
+  await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
 })
 
 test('집중 입력 화면은 하단 행동 영역만 보이며 주요 탐색을 표시하지 않는다', async ({ page }) => {

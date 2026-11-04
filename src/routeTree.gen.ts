@@ -21,6 +21,8 @@ import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
 import { Route as NotificationsConfirmRouteImport } from './routes/notifications/confirm'
+import { Route as PartiesEventIdRouteImport } from './routes/parties/$eventId'
+import { Route as PartiesNewRouteImport } from './routes/parties/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -83,6 +85,16 @@ const NotificationsConfirmRoute = NotificationsConfirmRouteImport.update({
   path: '/notifications/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartiesEventIdRoute = PartiesEventIdRouteImport.update({
+  id: '/parties/$eventId',
+  path: '/parties/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartiesNewRoute = PartiesNewRouteImport.update({
+  id: '/parties/new',
+  path: '/parties/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -102,6 +114,8 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
+  '/parties/$eventId': typeof PartiesEventIdRoute
+  '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
@@ -117,6 +131,8 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
+  '/parties/$eventId': typeof PartiesEventIdRoute
+  '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -133,6 +149,8 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
+  '/parties/$eventId': typeof PartiesEventIdRoute
+  '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -150,6 +168,8 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
+    | '/parties/$eventId'
+    | '/parties/new'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -165,6 +185,8 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
+    | '/parties/$eventId'
+    | '/parties/new'
     | '/api/auth/$'
   id:
     | '__root__'
@@ -180,6 +202,8 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
+    | '/parties/$eventId'
+    | '/parties/new'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -196,6 +220,8 @@ export interface RootRouteChildren {
   InviteTokenRoute: typeof InviteTokenRoute
   MePartiesRoute: typeof MePartiesRoute
   NotificationsConfirmRoute: typeof NotificationsConfirmRoute
+  PartiesEventIdRoute: typeof PartiesEventIdRoute
+  PartiesNewRoute: typeof PartiesNewRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -285,6 +311,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parties/$eventId': {
+      id: '/parties/$eventId'
+      path: '/parties/$eventId'
+      fullPath: '/parties/$eventId'
+      preLoaderRoute: typeof PartiesEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parties/new': {
+      id: '/parties/new'
+      path: '/parties/new'
+      fullPath: '/parties/new'
+      preLoaderRoute: typeof PartiesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -308,6 +348,8 @@ const rootRouteChildren: RootRouteChildren = {
   InviteTokenRoute: InviteTokenRoute,
   MePartiesRoute: MePartiesRoute,
   NotificationsConfirmRoute: NotificationsConfirmRoute,
+  PartiesEventIdRoute: PartiesEventIdRoute,
+  PartiesNewRoute: PartiesNewRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

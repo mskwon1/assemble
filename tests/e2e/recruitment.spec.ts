@@ -1,0 +1,303 @@
+import { expect, test } from '@playwright/test'
+import { Client } from 'pg'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
+
+const connectionString = 'postgresql://game_schedule:game_schedule_test@127.0.0.1:55433/game_schedule_test'
+const game = { appId: 990001, name: '협동 테스트 게임' }
+
+test.beforeAll(prepareBrowserDatabase)
+test.beforeEach(resetBrowserDatabase)
+
+test('ready host creates a party, refreshes it, and navigates back from the home list', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '생성 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+
+  const eventId = await createParty(page, { capacity: 2 })
+  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+  await expect(page.getByText('1/2명 · 최소 2명')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+  await capture(page, 't07-web-desktop-detail.png')
+
+  await page.getByRole('link', { name: '모집 목록으로' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('link', { name: game.name }).first()).toBeVisible()
+  await capture(page, 't07-web-desktop-home.png')
+  await page.getByRole('link', { name: game.name }).first().click()
+  await expect(page).toHaveURL(`/parties/${eventId}`)
+})
+
+test('second ready member fills the last place once and the host sees time collection start', async ({ browser, page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '자동 마감 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  const eventId = await createParty(page, { capacity: 2 })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '마지막 참가자', role: 'member' })
+  const guestContext = await browser.newContext()
+  try {
+    const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await guestPage.goto(`/parties/${eventId}`)
+    await waitForApplication(guestPage)
+    await guestPage.getByRole('button', { name: '참가하기' }).click()
+    await expect(guestPage.getByText('시간 입력 중')).toBeVisible()
+    await expect(guestPage.getByRole('button', { name: '참가하기' })).toHaveCount(0)
+
+    const other = await seedAdditionalReadyBrowserMember({ displayName: '늦은 참가자', role: 'member' })
+    const otherContext = await browser.newContext()
+    try {
+      const otherPage = await otherContext.newPage()
+      await applySessionCookie({ cookie: other.cookie, page: otherPage })
+      await otherPage.goto(`/parties/${eventId}`)
+      await waitForApplication(otherPage)
+      await expect(otherPage.getByRole('button', { name: '참가하기' })).toHaveCount(0)
+      await expect(otherPage.getByText('모집 마감')).toBeVisible()
+    } finally {
+      await otherContext.close()
+    }
+  } finally {
+    await guestContext.close()
+  }
+
+  await page.goto(`/parties/${eventId}`)
+  await expect(page.getByText('2/2명 · 최소 2명')).toBeVisible()
+  await expect(page.getByText('시간 입력 중')).toBeVisible()
+  await expect(countAvailabilityRoundAndRequests(eventId)).resolves.toEqual({ requests: 2, rounds: 1 })
+})
+
+test('guest cancellation notifies the host and a host can close below minimum then cancel from my parties', async ({ browser, page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '알림 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  const eventId = await createParty(page, { capacity: 4 })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '취소 참가자', role: 'member' })
+  const guestContext = await browser.newContext()
+  try {
+    const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await guestPage.goto(`/parties/${eventId}`)
+    await waitForApplication(guestPage)
+    await guestPage.getByRole('button', { name: '참가하기' }).click()
+    await guestPage.getByRole('button', { name: '참가 취소' }).click()
+    const dialog = guestPage.getByRole('dialog', { name: '참가 취소' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: '참가 취소', exact: true }).click()
+    await expect(guestPage.getByRole('button', { name: '참가하기' })).toBeVisible()
+  } finally {
+    await guestContext.close()
+  }
+
+  await expect(countHostLeaveNotifications(host.member.id)).resolves.toBe(1)
+  await page.goto(`/parties/${eventId}`)
+  await page.getByRole('button', { name: '모집 마감' }).click()
+  const closeDialog = page.getByRole('dialog', { name: '모집 마감' })
+  await expect(closeDialog.getByRole('button', { name: '돌아가기' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(closeDialog).toBeHidden()
+
+  let allowCloseRequest!: () => void
+  const closeRequestAllowed = new Promise<void>((resolve) => { allowCloseRequest = resolve })
+  let observeCloseRequest!: () => void
+  const closeRequestObserved = new Promise<void>((resolve) => { observeCloseRequest = resolve })
+  let closeRequestPaused = false
+  await page.route('**/*', async (route) => {
+    if (!closeRequestPaused && route.request().method() === 'POST') {
+      closeRequestPaused = true
+      observeCloseRequest()
+      await closeRequestAllowed
+    }
+    await route.continue()
+  })
+
+  await page.getByRole('button', { name: '모집 마감' }).click()
+  await closeDialog.getByRole('button', { name: '모집 마감', exact: true }).click()
+  await closeRequestObserved
+  await expect(page.getByRole('button', { name: '전체 취소', exact: true })).toBeDisabled()
+  allowCloseRequest()
+  await expect(page.getByText('시간 입력 중')).toBeVisible()
+  await page.unroute('**/*')
+
+  await page.getByRole('button', { name: '전체 취소' }).click()
+  await page.getByRole('dialog', { name: '전체 취소' }).getByRole('button', { name: '전체 취소', exact: true }).click()
+  await expect(page.getByText('이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
+  await page.getByRole('link', { name: '내 약속' }).click()
+  await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
+  await expect(page.getByRole('link', { name: game.name })).toBeVisible()
+})
+
+test('anonymous user is redirected and unready creation preserves the selected draft', async ({ page }) => {
+  await page.goto('/parties/new')
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fparties%2Fnew$/)
+
+  const member = await seedBrowserMember({ displayName: '미확인 생성자', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/parties/new')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await selectGame(page)
+  await page.getByLabel('희망 최소 인원').fill('6')
+  await page.getByLabel('최대 인원').fill('5')
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  const capacity = page.getByLabel('최대 인원')
+  await expect(capacity).toHaveAttribute('aria-invalid', 'true')
+  const capacityErrorId = await capacity.getAttribute('aria-describedby')
+  expect(capacityErrorId).toBeTruthy()
+  await expect(page.locator(`[id="${capacityErrorId}"]`)).toContainText('최대 인원은 최소 인원보다 적을 수 없어요.')
+  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+
+  await page.getByLabel('희망 최소 인원').fill('3')
+  await page.getByLabel('최대 인원').fill('5')
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Discord 수신 설정과 테스트 DM 확인을 먼저 완료해 주세요.')
+  await expect(page.getByText('Discord 수신 설정 확인')).toBeVisible()
+  await expect(page.getByLabel('희망 최소 인원')).toHaveValue('3')
+  await expect(page.getByLabel('최대 인원')).toHaveValue('5')
+  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+})
+
+test('malformed party link shows not found, and a stale join can refresh to the current state', async ({ browser, page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '새로고침 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+
+  await page.goto('/parties/not-a-uuid')
+  await expect(page.getByRole('heading', { name: '이 모집은 없거나 볼 수 없어요' })).toBeVisible()
+
+  const eventId = await createParty(page, { capacity: 3 })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '오래된 화면 참가자', role: 'member' })
+  const guestContext = await browser.newContext()
+  try {
+    const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await guestPage.goto(`/parties/${eventId}`)
+    await waitForApplication(guestPage)
+    await expect(guestPage.getByRole('button', { name: '참가하기' })).toBeVisible()
+
+    await page.getByRole('button', { name: '모집 마감' }).click()
+    await page.getByRole('dialog', { name: '모집 마감' }).getByRole('button', { name: '모집 마감', exact: true }).click()
+    await expect(page.getByText('시간 입력 중')).toBeVisible()
+
+    await guestPage.getByRole('button', { name: '참가하기' }).click()
+    await expect(guestPage.getByRole('alert')).toContainText('이미 마감되었거나 시간 조율을 시작한 모집입니다.')
+    await guestPage.getByRole('link', { name: '최신 상태 새로고침' }).click()
+    await expect(guestPage.getByText('시간 입력 중')).toBeVisible()
+    await expect(guestPage.getByRole('button', { name: '참가하기' })).toHaveCount(0)
+  } finally {
+    await guestContext.close()
+  }
+})
+
+test('a real detail query failure shows a safe error and retry succeeds after the test table is restored', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '조회 복구 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  const eventId = await createParty(page, { capacity: 2 })
+  const client = new Client({ connectionString })
+  let tableRenamed = false
+  let restoredTableName: string | null = null
+
+  await client.connect()
+  try {
+    await client.query('ALTER TABLE public.events RENAME TO events_unavailable_for_query_test')
+    tableRenamed = true
+    await page.goto(`/parties/${eventId}`)
+    await expect(page.getByRole('heading', { name: '모집을 불러오지 못했어요' })).toBeVisible()
+    await expect(page.getByText('요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
+    await expect(page.getByRole('link', { name: '다시 시도' })).toHaveAttribute('href', `/parties/${eventId}`)
+  } finally {
+    if (tableRenamed) await client.query('ALTER TABLE public.events_unavailable_for_query_test RENAME TO events')
+    try {
+      const restored = await client.query<{ readonly table_name: string | null }>("SELECT to_regclass('public.events')::text AS table_name")
+      restoredTableName = restored.rows[0]?.table_name ?? null
+    } finally { await client.end() }
+  }
+  expect(restoredTableName).toBe('events')
+
+  await page.getByRole('link', { name: '다시 시도' }).click()
+  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+})
+
+test('mobile detail keeps actions and the manual copy fallback exposes a selectable link', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '공유 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('denied') } } }))
+  await page.setViewportSize({ width: 360, height: 844 })
+  await page.goto('/parties/new')
+  await waitForApplication(page)
+  await capture(page, 't07-web-360-create.png')
+  const createButton = page.getByRole('button', { name: '모집 만들기', exact: true })
+  await createButton.scrollIntoViewIfNeeded()
+  await expect(createButton).toBeInViewport()
+  await createButton.focus()
+  await expect(createButton).toBeFocused()
+  await createParty(page, { capacity: 3 })
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  await expect(page.getByText('아래 링크를 선택해 직접 복사해 주세요.')).toBeVisible()
+  await expect(page.getByLabel('공유할 모집 링크')).toHaveAttribute('readonly', '')
+  await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
+  await capture(page, 't07-web-360-detail.png')
+})
+
+async function createParty(page: import('@playwright/test').Page, { capacity }: { readonly capacity: number }): Promise<string> {
+  await page.goto('/parties/new')
+  await waitForApplication(page)
+  await selectGame(page)
+  await page.getByLabel('최대 인원').fill(String(capacity))
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
+  return page.url().split('/').at(-1)!
+}
+
+async function waitForApplication(page: import('@playwright/test').Page): Promise<void> {
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+}
+
+async function capture(page: import('@playwright/test').Page, name: string): Promise<void> {
+  if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ caret: 'initial', fullPage: true, path: `/private/tmp/game-resume/${name}` })
+}
+
+async function selectGame(page: import('@playwright/test').Page): Promise<void> {
+  await page.getByLabel('게임 이름').fill('협동 테스트')
+  await page.getByRole('button', { name: '검색', exact: true }).click()
+  await page.getByRole('button', { name: new RegExp(game.name) }).click()
+  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+}
+
+async function seedCatalogGame(): Promise<void> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
+    await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES ($1, $2, NULL) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name', [game.appId, game.name])
+  } finally {
+    await client.end()
+  }
+}
+
+async function countHostLeaveNotifications(memberId: string | null): Promise<number> {
+  if (!memberId) throw new Error('Host member ID is required.')
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    const result = await client.query<{ readonly count: string }>("SELECT count(*) FROM notification_outbox WHERE kind='participant-left.v1' AND resolved_recipient_member_id = $1", [memberId])
+    return Number(result.rows[0]?.count ?? 0)
+  } finally {
+    await client.end()
+  }
+}
+
+async function countAvailabilityRoundAndRequests(eventId: string): Promise<{ readonly requests: number; readonly rounds: number }> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    const result = await client.query<{ readonly requests: string; readonly rounds: string }>(`SELECT
+      (SELECT count(*) FROM availability_rounds WHERE event_id = $1) AS rounds,
+      (SELECT count(*) FROM notification_outbox n JOIN availability_rounds r ON n.semantic_key LIKE 'round:' || r.id::text || ':%' WHERE n.kind = 'availability-request.v1' AND r.event_id = $1) AS requests`, [eventId])
+    const row = result.rows[0]
+    return { requests: Number(row?.requests ?? 0), rounds: Number(row?.rounds ?? 0) }
+  } finally {
+    await client.end()
+  }
+}
