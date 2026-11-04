@@ -1,6 +1,6 @@
 # 20261104-mvp-delivery — 초대 기반 게임 약속 MVP
 
-- **상태**: 계획
+- **상태**: 구현중
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `docs/mvp-delivery-plan` (base `main`) · **커밋**: [823918f](https://github.com/mskwon1/game-schedule-arrange/commit/823918ffc7227ce8f0744c0a5a312df15e6d748e) · **PR**: [#14](https://github.com/mskwon1/game-schedule-arrange/pull/14)

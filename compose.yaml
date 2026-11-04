@@ -1,0 +1,37 @@
+name: game-schedule-arrange
+
+services:
+  postgres:
+    image: postgres:17.11@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+    environment:
+      POSTGRES_USER: game_schedule
+      POSTGRES_PASSWORD: game_schedule_dev
+      POSTGRES_DB: game_schedule
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - game-schedule-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U game_schedule -d game_schedule"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-test:
+    image: postgres:17.11@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+    environment:
+      POSTGRES_USER: game_schedule
+      POSTGRES_PASSWORD: game_schedule_test
+      POSTGRES_DB: game_schedule_test
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U game_schedule -d game_schedule_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  game-schedule-postgres:

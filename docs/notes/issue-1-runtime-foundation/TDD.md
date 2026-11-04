@@ -17,6 +17,8 @@ TanStack Start 프로젝트, 버전/lockfile, 웹·작업자 실행 명령, Post
 
 선행 이슈: 없음. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 경로는 구현 예정이며 실제 코드가 생기면 일치 여부를 검사한다. 정확한 패키지 버전은 설치·빌드로 검증한 lockfile이 기준이다.
 
+구현한 조합은 Node 22.18.0 / pnpm 10.17.1, Start 1.169.4 / Router 1.170.46 / React 19.3.1, Vite 8.3.5 / Nitro 3.0.261029-rc, Drizzle ORM 0.45.4 / Kit 0.31.10 / pg 8.23.1이다. `package.json`과 `pnpm-lock.yaml`을 기준으로 설치한다. Nitro는 RC이므로 빌드된 Node 출력의 시작·재시작을 실제 검사한다. 공식 플러그인 순서는 [Start 호스팅 가이드](https://tanstack.com/start/latest/docs/framework/react/guide/hosting), 마이그레이션은 [Drizzle PostgreSQL 가이드](https://orm.drizzle.team/docs/get-started/postgresql-new)에 근거한다.
+
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
 설치 → route 생성 → 개발 웹 / 프로덕션 빌드 → Node 웹 시작. 별도 작업자 시작 → DB 상태 검사 → 종료 신호 처리. 빈 테스트 DB → migrate → 같은 migrate 재실행 → 검증.
@@ -42,6 +44,8 @@ TanStack Start 프로젝트, 버전/lockfile, 웹·작업자 실행 명령, Post
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 
 현재 업무 테이블을 미리 만들지 않는다. 최소 schema version/health 확인에 필요한 것만 생성한다. DATABASE_URL과 TEST_DATABASE_URL을 분리하며 테스트가 일반 DB를 초기화하지 못하도록 DB명·주소를 검사한다. Node/pnpm과 실제 설치 가능한 호환 버전을 고정한다.
+
+구현은 Drizzle Kit의 SQL·journal과 공식 `drizzle-orm/node-postgres/migrator`를 사용한다. 테스트 URL은 loopback의 55433 포트와 `game_schedule_test`에 한정하고 query/hash를 거절한다. 개발 DB는 별도 55432 포트이며 두 Docker 포트는 127.0.0.1에만 바인딩한다. 이미지 digest와 CI Action commit도 고정했다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
