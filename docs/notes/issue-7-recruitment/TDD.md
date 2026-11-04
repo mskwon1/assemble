@@ -27,11 +27,11 @@
 | --- | --- | --- |
 | `src/modules/events/service.ts` | 공고 명령·검증·잠금·receipt·조회 DTO | T07a 독립 구현 검증 2라운드 PASS |
 | `src/modules/events/notifications.ts` | 현재 회차·방장·취소 대상 판정과 한국어 DM 링크 | T07a 구현, 실제 provider 발송은 별도 |
-| `src/server/events.functions.ts` | 모집 만들기·참가·마감·취소의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/components/parties/` | 모집 만들기·참가·마감·취소의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/parties/` | 모집 만들기·참가·마감·취소의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/index.tsx` | 모집 만들기·참가·마감·취소의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/routes/me/parties.tsx` | 모집 만들기·참가·마감·취소의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/server/events.functions.ts` | 세션 actor·입력 검증·안전한 오류와 업무 명령 연결 | T07b 구현 |
+| `src/components/parties/party-ui.tsx`, `party-date.ts` | 공통 모집·참가자·확인·공유 UI와 KST 기간 기본값 | T07b 구현 |
+| `src/routes/parties/new.tsx`, `$eventId.tsx` | 생성 폼·상세·현재 권한의 행동과 오류 복구 | T07b 구현 |
+| `src/routes/index.tsx` | 활성 모집 목록·로딩·오류·빈 상태 | T07b 구현 |
+| `src/routes/me/parties.tsx` | 본인 현재 약속과 취소된 약속 구분 | T07b 구현 |
 | `drizzle/0006_pink_raza.sql`, `src/db/schema.ts` | 공고·참여·회차·취소 사건·명령 receipt | T07a 구현 |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)

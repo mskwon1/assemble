@@ -1,0 +1,109 @@
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
+import { getViewerForRequest } from './identity.functions.js'
+
+type PeriodInput = { readonly kind: 'week'; readonly monday: string } | { readonly kind: 'month'; readonly year: number; readonly month: number }
+type CommandInput = { readonly commandId: string; readonly eventId: string }
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const commandIdPattern = /^[A-Za-z0-9_:-]{1,128}$/
+
+function record(value: unknown): Record<string, unknown> | undefined { return value && typeof value === 'object' ? value as Record<string, unknown> : undefined }
+function number(value: unknown): number | undefined { return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined }
+function command(value: unknown): CommandInput {
+  const input = record(value)
+  if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || typeof input.eventId !== 'string' || !uuidPattern.test(input.eventId)) throw new Error('요청 형식이 올바르지 않습니다.')
+  return { commandId: input.commandId, eventId: input.eventId }
+}
+function createInput(value: unknown): { readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: PeriodInput } {
+  const input = record(value)
+  const period = record(input?.period)
+  const gameAppId = number(input?.gameAppId)
+  const minimum = number(input?.minimum)
+  const capacity = number(input?.capacity)
+  const durationMinutes = number(input?.durationMinutes)
+  if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || !gameAppId || !minimum || !capacity || !durationMinutes) throw new Error('모집 입력을 다시 확인해 주세요.')
+  if (period?.kind === 'week' && typeof period.monday === 'string') return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'week', monday: period.monday } }
+  const year = number(period?.year)
+  const month = number(period?.month)
+  if (period?.kind === 'month' && year && month) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'month', year, month } }
+  throw new Error('모집 기간을 다시 확인해 주세요.')
+}
+
+async function memberId(): Promise<string> {
+  const viewer = await getViewerForRequest(getRequest())
+  if (!viewer) throw new Error('로그인이 필요합니다.')
+  return viewer.id
+}
+
+function publicError(error: unknown): string {
+  if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+  if (error.message === 'Discord delivery readiness is required.') return 'Discord 수신 설정과 테스트 DM 확인을 먼저 완료해 주세요.'
+  if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인해 주세요.'
+  if (error.message === 'Event is full.') return '방금 정원이 찼어요. 최신 모집 상태를 확인해 주세요.'
+  if (error.message === 'Event is closed.') return '이미 마감되었거나 시간 조율을 시작한 모집입니다.'
+  if (error.message === 'Only the host can close the event.' || error.message === 'Only the host can cancel the event.') return '방장만 할 수 있는 작업입니다.'
+  if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
+  if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택해 주세요.'
+  if (error.message === 'Event period is unavailable.') return '선택한 기간 또는 플레이 시간이 지금은 사용할 수 없습니다.'
+  if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
+  return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
+}
+
+async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {
+  try { return { ok: true, value: await operation() } } catch (error) { return { ok: false, message: publicError(error) } }
+}
+
+export const listRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {
+  const id = await memberId()
+  const { listEvents } = await eventModule()
+  return execute(() => listEvents(id))
+})
+
+export const listMyRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {
+  const id = await memberId()
+  const { listMyEvents } = await eventModule()
+  return execute(() => listMyEvents(id))
+})
+
+export const getRecruitmentEvent = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => {
+    const input = record(data)
+    if (!input || typeof input.eventId !== 'string' || !uuidPattern.test(input.eventId)) throw new Error('모집을 찾을 수 없습니다.')
+    return { eventId: input.eventId }
+  })
+  .handler(async ({ data }) => {
+    const id = await memberId()
+    const { getEventDetail } = await eventModule()
+    return execute(() => getEventDetail(id, data.eventId))
+  })
+
+export const createRecruitmentEvent = createServerFn({ method: 'POST' })
+  .validator(createInput)
+  .handler(async ({ data }) => {
+    const id = await memberId()
+    const { createEvent } = await eventModule()
+    return execute(() => createEvent(data, { actorMemberId: id }))
+  })
+
+export const joinRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const id = await memberId(); const { joinEvent } = await eventModule()
+  return execute(() => joinEvent(data, { actorMemberId: id }))
+})
+
+export const leaveRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const id = await memberId(); const { leaveEvent } = await eventModule()
+  return execute(() => leaveEvent(data, { actorMemberId: id }))
+})
+
+export const closeRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const id = await memberId(); const { closeEvent } = await eventModule()
+  return execute(() => closeEvent(data, { actorMemberId: id }))
+})
+
+export const cancelRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const id = await memberId(); const { cancelEvent } = await eventModule()
+  return execute(() => cancelEvent(data, { actorMemberId: id }))
+})
+
+const eventModule = createServerOnlyFn(() => import('../modules/events/service.js'))

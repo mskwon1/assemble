@@ -1,28 +1,29 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Card, CardHeader } from '../components/ui/card'
+import { PartyCard, type Party } from '../components/parties/party-ui'
+import { Card } from '../components/ui/card'
+import { listRecruitmentEvents } from '../server/events.functions'
 import { getViewer } from '../server/identity.functions'
 
 export const Route = createFileRoute('/')({
-  loader: async (): Promise<Viewer> => {
+  loader: async (): Promise<{ readonly viewer: Viewer; readonly parties: readonly Party[]; readonly error?: string }> => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/' } })
-    return viewer
+    const result = await listRecruitmentEvents()
+    return result.ok ? { viewer, parties: result.value } : { viewer, parties: [], error: result.message }
   },
   component: Home,
 })
 
 function Home() {
-  const viewer = Route.useLoaderData()
+  const { error, parties, viewer } = Route.useLoaderData()
   return (
     <AppShell viewer={viewer}>
       <main className="page stack">
-        <header className="app-header"><div><p className="eyebrow">친구들과 함께</p><h1 className="page-title">게임 약속</h1></div><Button aria-describedby="create-party-preparing" compact disabled>모집 만들기</Button></header>
-        <p className="support-text" id="create-party-preparing">모집 만들기는 준비 중입니다.</p>
-        <Card className="state-panel"><CardHeader><Badge tone="warning">응답 요청 없음</Badge><h2 className="section-title">아직 처리할 요청이 없어요</h2><p className="support-text">초대된 친구가 만든 모집에 참여하면 시간 입력과 일정 동의를 여기에서 안내합니다.</p></CardHeader><Link className="button button-secondary" to="/games">모집에 사용할 게임 찾기</Link></Card>
-        <Card><CardHeader><Badge>서비스 준비 중</Badge><h2 className="section-title">친구의 게임 약속을 한곳에서</h2><p className="support-text">모집, 내 약속, 확정된 일정을 탭에서 확인할 수 있습니다.</p></CardHeader></Card>
+        <header className="app-header"><div><p className="eyebrow">친구들과 함께</p><h1 className="page-title">게임 약속</h1></div><Link className="button button-primary" to="/parties/new">모집 만들기</Link></header>
+        {error ? <Card className="state-panel state-panel-error"><h2 className="section-title">모집을 불러오지 못했어요</h2><p className="support-text">{error}</p><Link className="button button-secondary" to="/">다시 시도</Link></Card> : null}
+        {!error && parties.length === 0 ? <Card className="state-panel"><h2 className="section-title">열린 모집이 없어요</h2><p className="support-text">첫 게임 약속을 만들어 친구들에게 링크를 보내 보세요.</p><Link className="button button-secondary" to="/parties/new">모집 만들기</Link></Card> : null}
+        {parties.length ? <section aria-label="열린 모집" className="party-list">{parties.map((party) => <PartyCard key={party.id} party={party} />)}</section> : null}
       </main>
     </AppShell>
   )

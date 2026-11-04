@@ -54,6 +54,14 @@
 
 ## 계층 2: 제품 조합 컴포넌트
 
+T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 전·시간 입력 중·취소이며 잠정/최종 확정 표현은 해당 후속 작업에서 확장한다. 실제 실행 근거는 [T07 검증 기록](../notes/issue-7-recruitment/VERIFICATION.md)을 따른다.
+
+| 구현 | 경로와 책임 |
+| --- | --- |
+| PartyCard / PartyStatusPair / ParticipantStack | `src/components/parties/party-ui.tsx`: 모집 홈·내 약속·상세의 같은 정보·상태·참가자 표시 |
+| ConfirmAction / CopyPartyLink | 같은 파일: 영향 설명을 가진 확인 dialog와 clipboard 실패 시 직접 복사 대안 |
+| KST 기간 기본값 | `src/components/parties/party-date.ts`: 서버가 계산해 전달한 현재 주 월요일·연·월 기본값으로 hydration과 시간대를 일치시킴 |
+
 ### PartyCard
 
 - 게임 모집 또는 내 약속의 한 항목을 고정된 정보 순서로 보여 준다.
