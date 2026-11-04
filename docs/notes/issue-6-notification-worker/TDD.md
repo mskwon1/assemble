@@ -25,10 +25,13 @@
 
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
-| `src/modules/notifications/` | 저장형 DM 발송 작업자의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/worker/` | 저장형 DM 발송 작업자의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/modules/games/` | 저장형 DM 발송 작업자의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `drizzle/` | 저장형 DM 발송 작업자의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/notifications/service.ts` | enqueue·lease·수신 준비 재평가·제공자 제어·실패 조회 | caller transaction 참여, HTTP 밖 TX |
+| `src/modules/notifications/discord-client.ts` | Discord HTTP·8초 제한·nonce·중단 신호 | 직접 확인 DM과 worker 공유 |
+| `src/worker/index.ts`, `steam-loop.ts` | 독립 polling·동시 once·기본 루프의 중단 | 실제 orchestration과 외부 작업 경계 분리 |
+| `src/cli/notifications.ts` | credential 차단 해제·유효 작업 재큐잉 | global429 제한 시각 유지 |
+| `src/server/notifications.functions.ts`, `src/routes/settings.tsx` | 활성 회원 본인의 안전한 실패 코드/시각 안내 | 서버 경계와 기존 수신 준비 상태 유지 |
+| `src/modules/games/service.ts`, `steam.ts` | 기존 동기화에 중단 신호 전달 | Steam 지연이 알림 polling을 막지 않음 |
+| `drizzle/0005_notification_outbox.sql` | outbox·provider control·의미 키/만기 index | schema 및 0005 snapshot과 일치 |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 

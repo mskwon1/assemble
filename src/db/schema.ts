@@ -122,3 +122,40 @@ export const steamCatalogSync = pgTable('steam_catalog_sync', {
   lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
   nextSyncAt: timestamp('next_sync_at', { withTimezone: true }),
 }, (table) => [check('steam_catalog_sync_id_one', sql`${table.id} = 1`)])
+
+export const notificationProviderControls = pgTable('notification_provider_controls', {
+  provider: text().primaryKey(),
+  globalRateLimitedUntil: timestamp('global_rate_limited_until', { withTimezone: true }),
+  credentialBlockedAt: timestamp('credential_blocked_at', { withTimezone: true }),
+  blockReason: text('block_reason'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const notificationOutbox = pgTable('notification_outbox', {
+  id: uuid().defaultRandom().primaryKey(),
+  kind: text().notNull(),
+  payloadVersion: integer('payload_version').notNull(),
+  payload: text().notNull(),
+  semanticKey: text('semantic_key').notNull(),
+  recipientKey: text('recipient_key').notNull(),
+  resolvedRecipientMemberId: uuid('resolved_recipient_member_id').references(() => members.id),
+  resolvedDeliveryGeneration: integer('resolved_delivery_generation'),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  state: text().notNull().default('scheduled'),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  deliveryCycleCount: integer('delivery_cycle_count').notNull().default(0),
+  firstAttemptedAt: timestamp('first_attempted_at', { withTimezone: true }),
+  lastAttemptedAt: timestamp('last_attempted_at', { withTimezone: true }),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  failureCode: text('failure_code'),
+  finalMessageId: text('final_message_id'),
+  finalChannelId: text('final_channel_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('notification_outbox_semantic_recipient_unique').on(table.kind, table.semanticKey, table.recipientKey),
+  index('notification_outbox_due_index').on(table.state, table.nextAttemptAt),
+])

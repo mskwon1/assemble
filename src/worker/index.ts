@@ -1,6 +1,8 @@
 import { Client } from 'pg'
+import { fileURLToPath } from 'node:url'
 import { databaseUrlFromEnvironment } from '../db/database-url.js'
 import { runSteamCatalogLoop } from './steam-loop.js'
+import { productionNotificationRegistry, runNotificationBatch, withNotificationPool } from '../modules/notifications/service.js'
 
 async function checkDatabase(): Promise<void> {
   const client = new Client({
@@ -15,44 +17,75 @@ async function checkDatabase(): Promise<void> {
   }
 }
 
-async function runConfiguredSteamCatalogLoop(): Promise<void> {
+async function runConfiguredSteamCatalogLoop(isRunning: () => boolean, signal?: AbortSignal): Promise<void> {
   const { steamCatalogSyncDelay, synchronizeSteamCatalogPage } = await import('../modules/games/service.js')
   return runSteamCatalogLoop({
     report: (message) => process.stdout.write(`${message}\n`),
+    isRunning,
+    signal,
     syncDelay: steamCatalogSyncDelay,
-    synchronize: synchronizeSteamCatalogPage,
+    synchronize: () => synchronizeSteamCatalogPage({ signal }),
   })
 }
 
-async function run(): Promise<void> {
-  await checkDatabase()
-  process.stdout.write('Worker database check completed.\n')
+export type WorkerDependencies = {
+  readonly once?: boolean
+  readonly signal?: AbortSignal
+  readonly pollIntervalMilliseconds?: number
+  readonly pollNotifications?: () => Promise<number>
+  readonly runSteamOnce?: () => Promise<string>
+  readonly runSteamLoop?: (isRunning: () => boolean, signal?: AbortSignal) => Promise<void>
+  readonly steamConfigured?: boolean
+}
 
-  if (!process.env.STEAM_API_KEY) {
-    process.stdout.write('Steam catalog synchronization is not configured.\n')
-    if (process.argv.includes('--once')) return
-  } else if (process.argv.includes('--once')) {
-    const { synchronizeSteamCatalogPage } = await import('../modules/games/service.js')
-    const result = await synchronizeSteamCatalogPage()
-    process.stdout.write(`Steam catalog synchronization: ${result}.\n`)
+function sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const done = () => { if (timer) clearTimeout(timer); signal?.removeEventListener('abort', done); resolve() }
+    timer = setTimeout(done, milliseconds)
+    signal?.addEventListener('abort', done, { once: true })
+  })
+}
+
+export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
+  const once = input.once ?? false
+  const signal = input.signal
+  const isRunning = () => !signal?.aborted
+  const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => runNotificationBatch({ client, registry: productionNotificationRegistry, signal })))
+  const steamConfigured = input.steamConfigured ?? Boolean(process.env.STEAM_API_KEY)
+  const runSteamOnce = input.runSteamOnce ?? (() => import('../modules/games/service.js').then(async ({ synchronizeSteamCatalogPage }) => synchronizeSteamCatalogPage({ signal })))
+  const runLoop = input.runSteamLoop ?? ((running) => runConfiguredSteamCatalogLoop(running, signal))
+  if (once) {
+    const notifications = pollNotifications()
+    const steam = steamConfigured
+      ? runSteamOnce()
+      : Promise.resolve('not configured')
+    const [count, result] = await Promise.all([notifications, steam])
+    process.stdout.write(`Notification batch: ${count}.\nSteam catalog synchronization: ${result}.\n`)
     return
   }
 
-  if (process.env.STEAM_API_KEY) return runConfiguredSteamCatalogLoop()
-
-  await new Promise<void>((resolve) => {
-    const keepAlive = setInterval(() => undefined, 60_000)
-    const stop = () => {
-      clearInterval(keepAlive)
-      resolve()
+  const notifications = (async () => {
+    while (isRunning()) {
+      await pollNotifications().catch(() => process.stderr.write('Notification worker polling failed.\n'))
+      await sleep(input.pollIntervalMilliseconds ?? 15_000, signal)
     }
-    process.once('SIGINT', stop)
-    process.once('SIGTERM', stop)
-  })
+  })()
+  const steam = steamConfigured ? runLoop(isRunning, signal) : Promise.resolve()
+  if (!steamConfigured) process.stdout.write('Steam catalog synchronization is not configured.\n')
+  await Promise.all([notifications, steam])
 }
 
-run().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : 'Worker failed.'
-  process.stderr.write(`${message}\n`)
-  process.exitCode = 1
-})
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+  checkDatabase()
+    .then(() => { process.stdout.write('Worker database check completed.\n'); return runWorker({ once: process.argv.includes('--once'), signal: controller.signal }) })
+    .catch(() => {
+      process.stderr.write('Worker failed.\n')
+      process.exitCode = 1
+    })
+}
