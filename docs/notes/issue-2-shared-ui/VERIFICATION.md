@@ -29,3 +29,11 @@
 - Dialog는 접근 가능한 이름·설명, 양방향 Tab 경계 순환, 포커스 가능한 자식이 없을 때의 처리, Escape와 호출 버튼 포커스 복귀를 확인했다.
 - `pnpm typecheck`, `pnpm lint`(경고·오류 0), 전용 PostgreSQL `pnpm test`(5/5), `pnpm build`, `pnpm verify:production`(두 번의 실제 프로덕션 서버 실행), 디자인 생성 검사, `git diff --check` 모두 통과했다.
 - 최신 세 화면 캡처에서 모바일·PC 배치와 Dialog 중앙 위치·배경 처리를 확인했다. 집중 입력 셸은 주요 탐색을 숨기고 행동 영역의 공간을 확보한다.
+
+### 원격 CI — 브라우저 서버 준비 실패
+
+- [PR #18](https://github.com/mskwon1/game-schedule-arrange/pull/18)의 [첫 CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41785486648)는 마지막 `pnpm test:e2e` 단계에서 실패했다. 앞선 타입·린트·DB·빌드·프로덕션 실행 검사는 통과했다.
+- 로그는 `Timed out waiting 120000ms from config.webServer`다. 브라우저 테스트 본문이 실행되기 전 준비 확인이 실패했다. 기존 로컬 PASS만으로 원격 성공을 주장하지 않으며, 기존 서버를 재사용하지 않는 조건에서 수정·재검증한다.
+- 로컬에서 같은 실패를 재현했다. 기본 Vite는 `[::1]:3000`에만 바인딩했고 Playwright의 `127.0.0.1:3000/status` 요청은 연결을 거부당했다. E2E 전용 명령에 `--host 127.0.0.1 --port 3100 --strictPort`를 지정하고 접속·준비 확인 주소도 일치시켰다. 일반 개발 포트와 분리했다.
+- executor의 `CI=true DEBUG=pw:webserver pnpm test:e2e`는 새 서버 시작 → 준비 확인 HTTP 200 → 9/9 통과를 확인했다. 이 수정은 서버 실행 설정에 한정하며 앱 소스와 기존 테스트 행동은 변경하지 않았다.
+- 독립 `t02_ci_verifier` **PASS**: 실행 전 포트 미사용, 새 IPv4 서버의 준비 확인 200, 9/9 통과, 종료 후 listener 없음까지 직접 확인했다. `t02_code_review`도 좁은 설정 수정에 **APPROVE**했다. 원격 CI는 수정된 커밋으로 다시 확인한다.

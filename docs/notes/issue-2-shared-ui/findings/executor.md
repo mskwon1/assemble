@@ -13,6 +13,7 @@
 ## 검증 근거
 
 - `pnpm test:e2e` — Chromium 9개: 360/390/430/1280px 가로 넘침, Dialog의 이름·설명/Escape/포커스 복귀·양방향 Tab 순환·무포커스 대화상자, Field label/error/class/설명 병합, Avatar 실제 오류 fallback·새 src 재시도, 비활성 홈 행동, 집중 입력 셸을 통과했다.
+- CI의 webServer 대기 실패는 Vite 기본 `localhost`가 이 환경에서 IPv6 `[::1]`만 수신하는데 Playwright가 `127.0.0.1`을 probe한 주소 불일치였다. `test:e2e:server`는 독립 3100 포트에서 `--host 127.0.0.1 --strictPort`로 기동하도록 고정했다. `CI=true DEBUG=pw:webserver pnpm test:e2e`의 새 기동에서 `/status` 200 후 9개 테스트가 통과했다.
 - `TEST_DATABASE_URL=…127.0.0.1:55433/game_schedule_test pnpm test` — 기존 PostgreSQL 통합 테스트 5개 통과.
 - `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm verify:production`, `python3 scripts/sync_design.py --check`, `git diff --check` 통과.
 - `render-preview/mobile-390.png`은 열린 Dialog가 포함된 모바일 전체 검토 화면, `render-preview/desktop-1280.png`은 데스크톱 검토 화면이다. `render-preview/dialog-390.png`은 390px 뷰포트만 촬영해 중앙 배치·backdrop·하단 탐색보다 위의 top layer를 확인한다. 세 이미지는 1차 검증 수정 후 다시 생성했다. 모두 기능 완료 근거가 아닌 시각 확인 자료다.

@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: [9636faa](https://github.com/mskwon1/game-schedule-arrange/commit/9636faa6bba9e0f21b99b9adc4b7a04596f1ef5e) · **PR**: —
+- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: [9636faa](https://github.com/mskwon1/game-schedule-arrange/commit/9636faa6bba9e0f21b99b9adc4b7a04596f1ef5e) · **PR**: [#18](https://github.com/mskwon1/game-schedule-arrange/pull/18)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
