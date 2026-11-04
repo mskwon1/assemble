@@ -1,5 +1,12 @@
 # 검증 기록 — T08 / #8
 
+## 구현 계약 구체화 — 2026-11-05
+
+T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다. 별도 architect의 최소 재사용·초안/제출 모델 권고를 반영했으며, 제품의 기본 24시간 기한을 기간 끝으로 자동 단축하는 제안은 채택하지 않았다. 문서 검토와 T07b 병합 전 T08 앱 구현을 시작하지 않는다. 아래 과거 PASS는 이번 변경의 판정이 아니다.
+
+- 새 문서 검토 `t08_notes_verifier_r1`: **FAIL**. 저장·명령 정책은 일관되지만 README 문서 표/PRD 결정 로그의 새 ADR 연결과 새 규칙별 실행 검증 기준이 빠졌다. 링크를 추가하고 TDD §9와 TASKS에 빈 제출·receipt/rollback·기한 재활성화 범위·draft-only 승계 및 실제 브라우저 검증을 연결했다. [1라운드 근거](findings/plan-verification-r1.md)를 보존하고 새 verifier의 2라운드를 진행한다.
+- 새 `t08_notes_verifier_r2`: **PASS (2라운드)**. 새 ADR의 추적과 명령·저장·재활성화·기간 변경의 실제 검증 기준이 현재 T07/T06 계약과 일치함을 확인했다. [2라운드 근거](findings/plan-verification-r2.md)를 보존하고 ADR-0002를 Accepted로 전환했다. T07b 병합 전에는 앱 구현을 시작하지 않는다.
+
 ## 문서 검토
 
 - 2026-11-04, 독립 verifier `issue2_13_notes_verifier`, 1라운드 **PASS**.

@@ -3,7 +3,7 @@
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
 - **관련**: 브랜치 `feature/issue-8-availability` · 커밋 — · PR —
-- **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md)
+- **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md) · [ADR-0002](ADR-0002-response-storage-and-commands.md)
 
 ## 1. 개요 / 범위 (Overview)
 
@@ -39,6 +39,8 @@ UTC instant로 저장, 한국 주/월 범위·월요일 시작을 계산한다. 
 
 구간은 offset 있는 ISO instant만 받고 finite/start<end/30분 경계/초 단위 0/현재 기간 포함을 서버에서 검사한다. 겹치거나 붙은 구간을 정렬·병합한 뒤 저장한다. 각 현재 참여자의 제출본을 교차시키고, 공고의 연속 플레이 시간보다 짧은 결과는 제거한다. 서로 떨어진 구간의 길이를 합산하지 않는다. 모든 현재 참가자가 제출하기 전에는 공통 후보를 반환하지 않는다. 탈퇴 이력의 제출은 현재 참가자 수와 계산에서 제외한다. 현재 시각보다 이른 후보 시작은 다음 30분 경계로 잘라 미래에 가능한 연속 시간을 다시 확인한다.
 
+구체적인 저장 모델은 ADR-0002를 따른다. response의 round/participation 고유 제약과 범위의 response 외래키·종류·start<end 제약을 둔다. `submitted_at IS NOT NULL`로 제출 여부를 판별하며 구간 개수로 추측하지 않는다. 현재 참가자 중 응답 행이 없는 사람도 미응답 분모에 포함한다. 원본 가능 시간은 본인 것만 DTO에 싣는다.
+
 ## 7. API / 상호작용 (API & Interaction)
 
 FullCalendar Standard 일/주 timegrid를 사용하고 작은 화면에 직접 시간 입력 대안을 둔다. 오류 시 draft는 보존한다. 기한 초과는 자동 동의/자동 탈퇴가 아니다.
@@ -52,6 +54,14 @@ FullCalendar Standard 일/주 timegrid를 사용하고 작은 화면에 직접 �
 - 시간 입력 경로는 `/parties/<eventId>/availability?roundId=<roundId>`다. T07 제품 DM과 같은 경로를 사용하고 인증 후 현재 참여·회차인지 다시 확인한다.
 - FullCalendar는 전체 월을 timeGrid로 늘리지 않고 기간 내 날짜 탐색 + 일/주 입력을 제공한다. 수동 폼은 KST 날짜/시작/종료를 같은 30분 모델로 변환한다. 필드 오류는 해당 입력과 연결하고 색 외에 범례·목록·응답 상태 텍스트를 제공한다.
 
+공개 명령은 `saveAvailabilityDraft`, `submitAvailability`, `setAvailabilityDeadline`, `changeAvailabilityPeriod`, 조회는 `getAvailability`와 `listAvailabilityRequests`를 기준으로 구현한다. 명령 입력은 command ID와 event/round ID, 개인 저장·제출에는 participation ID를 포함하며 실제 actor는 서버 세션에서 얻는다. 저장·제출은 offset ISO range 전체를 받고, 기한 변경은 offset ISO deadline, 기간 변경은 T07과 같은 week/month 입력을 받는다. 각 명령은 event/round ID와 해당 명령의 결과만 반환하고 화면은 현재 조회를 다시 가져온다.
+
+조회에는 공고 요약, 현재 회차·기한, 본인 참여 ID와 초안/제출본, 참가자별 제출 여부, 제출/필요 인원, 계산된 공통 후보, 현재 가능한 행동만 포함한다. 이전 round 링크는 현재 회차 이동 안내를 반환하며 이전 링크를 현재 회차 제출로 자동 변환하지 않는다. 비참가자는 원본 응답을 받지 않고 상세로 돌아간다.
+
+웹의 FullCalendar select/drop/resize와 직접 입력·수정·삭제는 같은 로컬 초안을 변경한다. 저장과 제출을 별도 버튼으로 제공하며 submit은 현재 초안 전체를 보낸다. 요청 중 중복 제출을 막고 불명확한 네트워크 재시도는 같은 command ID를 사용한다. 기한·회차 변경이나 실패 시 입력값을 덮지 않는다. 기간 변경/기한 변경은 방장에게만 제공하며 서버가 권한과 전원 제출·후보 없음 조건을 다시 검사한다. 홈의 실제 요청 카드와 상세의 행동은 같은 현재 회차 조회를 사용한다.
+
+T08a 서버·구간 계산과 T08b FullCalendar 웹 연결을 검증 가능한 두 변경 단위로 나눌 수 있다. 전체 AC를 만족하기 전 이슈를 닫지 않는다. 먼저 T07b가 병합된 코드를 기준으로 최소 helper만 추출하고 기존 T07 회귀를 유지한다.
+
 ## 8. 보안 · 성능 고려 (Security / Performance)
 
 인증한 actor를 서버에서 얻고 외부 입력을 검증한다. 비밀값은 서버 환경 변수만 사용한다. 업무 상태 변경은 공고별 트랜잭션으로 직렬화하고 외부 HTTP는 트랜잭션 밖에서 실행한다. 프런트 표시만으로 권한을 강제하지 않는다. T01/T02는 업무 명령을 아직 만들지 않는다.
@@ -59,6 +69,13 @@ FullCalendar Standard 일/주 timegrid를 사용하고 작은 화면에 직접 �
 ## 9. 테스트 전략 (Testing)
 
 실제 기간/30분/한국자정/월요일/월말 경계, 불연속 합산 거부, 탈퇴한 응답 제외, 전원 제출 전 후보 미노출, stale round/기한 연장, 브라우저 편집을 시험한다.
+
+- AC1: 저장만 한 초안은 미응답이며 기존 제출본·제출 수를 바꾸지 않는다. 빈 배열 제출은 제출 완료로 집계한다. submit의 전체 교체와 범위 밖·잘못된 달력 날짜·offset 없음·초/밀리초·30분 경계 위반 거부를 확인한다. 서버 오류 뒤 브라우저 초안과 저장/제출 구분을 보존한다.
+- AC2: 일부 미응답일 때 후보를 숨기고, 전원 응답 뒤 정규화된 교집합에서 연속 길이만 검사한다. 빈 제출·탈퇴한 응답·지나간 후보 시작을 포함해 KST 자정/월요일/월말, 서로 떨어진 구간의 합산 거부를 시험한다.
+- AC3: 서버 시계의 deadline 경계 직전/정각/초과를 검사하고 timeout으로 phase/참가자가 바뀌지 않음을 확인한다. 방장 연장 후 미제출 현재 참가자의 expired 미발송 작업만 되살아나고 delivered/다른 취소 이유/종료된 participation/전송 한도는 바뀌지 않아야 한다. 단축 시 새 기한 이후 응답을 거부한다.
+- AC4: 전원 제출 전 또는 공통 후보가 있으면 기간 변경을 거부한다. 허용된 변경은 새 round·전원 요청·draft-only 교집합 승계를 한 번만 만들고 submitted를 초기화한다. 이전 round/participation 제출을 거부하며 중간 실패와 외부 caller rollback은 새 회차·구간·outbox·receipt를 모두 없앤다.
+- 공통 명령: 실제 PG의 같은 actor/command/kind/정규화 payload 재전송은 결과와 부작용 하나로 수렴한다. 다른 입력/종류로 같은 ID 재사용은 거부한다. 성공 후 deadline·round가 바뀐 exact replay와 새 변경의 자격 검사를 구별한다. 동시 제출/기간 변경/탈퇴가 event-first 잠금 아래 일관된 현재 참여 집합을 사용함을 시험한다.
+- AC5: 실제 세션·Server Functions를 사용하는 브라우저에서 홈 요청 카드와 DM의 round 링크로 같은 입력 화면에 도착한다. 현재 참가자 본인 구간만 반환하고 비참가·익명·오래된 링크는 제출하지 못한다. 데스크톱 drag/resize와 모바일 직접 추가·수정·삭제, 키보드, 오류 초안 보존, SSR/client navigation을 확인한다. 외부 provider HTTP만 대역하며 실제 Discord 도착으로 기록하지 않는다.
 
 - PRD AC1–AC5 → 아래 TASKS의 T08 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.

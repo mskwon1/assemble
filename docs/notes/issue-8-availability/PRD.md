@@ -54,4 +54,6 @@
 
 ## 11. 결정 로그 (Decisions)
 
+- [ADR-0002-response-storage-and-commands.md](ADR-0002-response-storage-and-commands.md): 초안·제출본 저장과 기존 receipt 재사용, 기한·기간 변경의 원자성 경계를 구체화한다. 수용 기준은 유지한다.
+
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 가능 시간 초안과 제출을 회차별로 구분한다.

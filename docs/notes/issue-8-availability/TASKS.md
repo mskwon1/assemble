@@ -2,7 +2,7 @@
 
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
-- **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md
+- **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-response-storage-and-commands.md
 - **진행**: 0/1 완료
 
 ## 개요
@@ -16,6 +16,7 @@
 - **설명(Overview)**: 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다.
 - **산출물(Deliverable)**: AvailabilityEditor/TimeRangeField/공통 후보 목록, 회차별 제출·교집합 계산, 기간 변경·입력 기한 연장.
 - **의존(Dependencies)**: T07.
+- **구현 계약**: 초안/제출 저장 모델, 명령별 typed receipt, 기한 변경의 expired-only 재활성화, 전원 제출·후보 없음의 기간 변경은 ADR-0002를 따른다. T07 회귀를 유지하며 서버(T08a)와 웹(T08b)의 전체 기준 통과 후 완료 처리한다.
 - **수용기준(Acceptance)**:
   - [ ] 30분 구간을 드래그와 직접 입력으로 추가·수정·삭제·제출한다. 기간 밖·잘못된 경계를 서버에서 거절하고 초안과 제출 수를 구분한다.
   - [ ] 모든 현재 참가자가 제출한 뒤 필요한 연속 시간 이상의 교집합만 표시한다. 서로 떨어진 구간을 합산해 연속 가능 시간으로 판단하지 않는다.
@@ -25,6 +26,7 @@
 - **참조(References)**: 이 폴더 TDD §1–11 · PRD AC1–AC5 · ADR-0001. 원래 소유 범위는 전체 계획의 T08.
 - **범위 밖(Out of scope)**: 일정 제안·동의·최종 확정, 사람별 Premium 리소스 뷰.
 - **팁(Tips)**: 초안 저장과 서버 제출은 구분한다. 정확한 입력 경계·정규화 테스트는 실제 기간·플레이 시간 값으로 작성한다.
+- **회귀 검증**: TDD §9의 AC1–AC5별 사례와 공통 명령 사례를 실행한다. 빈 제출/미응답, 다른 payload receipt 거부·동시 처리·외부 rollback, expired-only 재활성화와 delivered/한도 보존, 기간 변경의 draft-only 승계와 제출 초기화를 독립 verifier가 실제 PG로 확인한다.
 
 ## 검증 (Task List가 TDD를 완전히 덮는가)
 
