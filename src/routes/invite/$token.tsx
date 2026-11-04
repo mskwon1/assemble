@@ -36,5 +36,5 @@ const isIdentityErrorOnServer = createServerOnlyFn(async (error: unknown) => {
 })
 
 function Invite() {
-  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있어요</h1><p className="support-text">유효한 초대는 카카오 로그인 전용 세션으로 바꾼 뒤 원문 링크를 주소에서 제거합니다.</p><Link className="button" to="/login">카카오 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
+  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있어요</h1><p className="support-text">유효한 초대는 Discord 로그인 전용 세션으로 바꾼 뒤 원문 링크를 주소에서 제거합니다.</p><Link className="button" to="/login">Discord 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
 }

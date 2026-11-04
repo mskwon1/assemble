@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import * as schema from '../../db/schema.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { activateMember, assertEnrollmentIntent, assertKakaoAccountBinding, authUserProfile, findMemberByIdentity, IdentityError } from './service.js'
+import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, findMemberByIdentity, IdentityError } from './service.js'
 
 const enrollmentCookie = 'enrollment_intent'
 type Auth = {
@@ -27,7 +27,7 @@ function cookieValue(header: string | null): string | undefined {
   return header.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${enrollmentCookie}=`))?.slice(enrollmentCookie.length + 1)
 }
 
-function kakaoSubject(source: unknown): string | undefined {
+function discordSubject(source: unknown): string | undefined {
   if (!source || typeof source !== 'object') return undefined
   const oauth = 'oauth' in source ? source.oauth : undefined
   if (!oauth || typeof oauth !== 'object' || !('profile' in oauth)) return undefined
@@ -37,7 +37,7 @@ function kakaoSubject(source: unknown): string | undefined {
 }
 
 function profileName(user: Record<string, unknown>): string {
-  return typeof user.name === 'string' && user.name.trim() ? user.name : '카카오 친구'
+  return typeof user.name === 'string' && user.name.trim() ? user.name : 'Discord 친구'
 }
 
 function oauthAction(source: unknown): string | undefined {
@@ -49,8 +49,8 @@ function oauthAction(source: unknown): string | undefined {
 export function getAuth(): Auth {
   if (authInstance) return authInstance
   const secret = process.env.BETTER_AUTH_SECRET
-  const clientId = process.env.KAKAO_CLIENT_ID
-  const clientSecret = process.env.KAKAO_CLIENT_SECRET
+  const clientId = process.env.DISCORD_CLIENT_ID
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET
   if (!secret) throw new IdentityError('BETTER_AUTH_SECRET is required.')
   const pool = new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) })
   const database = drizzle({ client: pool, schema })
@@ -67,12 +67,17 @@ export function getAuth(): Auth {
     disabledPaths: ['/link-social', '/unlink-account', '/get-access-token', '/refresh-token', '/account-info', '/update-user', '/change-email', '/delete-user'],
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     socialProviders: clientId && clientSecret ? {
-      kakao: {
+      discord: {
         clientId,
         clientSecret,
         disableDefaultScope: true,
-        scope: ['profile_nickname', 'profile_image'],
-        mapProfileToUser: (profile) => ({ email: `${profile.id}@kakao.placeholder.invalid`, name: profile.properties?.nickname ?? '카카오 친구', image: profile.properties?.profile_image }),
+        scope: ['identify'],
+        mapProfileToUser: (profile) => ({
+          email: `${profile.id}@discord.placeholder.invalid`,
+          emailVerified: false,
+          name: profile.global_name || profile.username || 'Discord 친구',
+          image: profile.image_url,
+        }),
       },
     } : {},
     hooks: {
@@ -94,8 +99,8 @@ export function getAuth(): Auth {
       changeEmail: { enabled: false },
       deleteUser: { enabled: false },
       validateUserInfo: async ({ source, user }) => {
-        const subject = kakaoSubject(source)
-        if (!subject) return { error: 'Only Kakao identities are allowed.' }
+        const subject = discordSubject(source)
+        if (!subject) return { error: 'Only Discord identities are allowed.' }
         const action = oauthAction(source)
         const authUserId = typeof user.id === 'string' ? user.id : undefined
         const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
@@ -106,13 +111,13 @@ export function getAuth(): Auth {
           await assertEnrollmentIntent(intentId)
           return
         }
-        if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Kakao authentication action.' }
-        await assertKakaoAccountBinding(authUserId, subject)
+        if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
+        await assertDiscordAccountBinding(authUserId, subject)
         const member = await findMemberByIdentity(authUserId, subject)
         if (member?.status === 'active') return
         if (member) return { error: 'This member is inactive.' }
         if (!intentId) return { error: 'An invitation is required.' }
-        await activateMember({ authUserId, kakaoSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
+        await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
       },
     },
     databaseHooks: {
@@ -122,13 +127,13 @@ export function getAuth(): Auth {
             const providerId = typeof account.providerId === 'string' ? account.providerId : undefined
             const authUserId = typeof account.userId === 'string' ? account.userId : undefined
             const subject = typeof account.accountId === 'string' ? account.accountId : undefined
-            if (providerId !== 'kakao' || !authUserId || !subject) return
+            if (providerId !== 'discord' || !authUserId || !subject) return
             const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
             const intentValue = state?.serverContext?.enrollmentIntentId
             const intentId = typeof intentValue === 'string' ? intentValue : undefined
             if (!intentId) throw new IdentityError('An invitation is required.')
             const profile = await authUserProfile(authUserId)
-            await activateMember({ authUserId, kakaoSubject: subject, intentId, ...profile })
+            await activateMember({ authUserId, discordSubject: subject, intentId, ...profile })
           },
         },
       },

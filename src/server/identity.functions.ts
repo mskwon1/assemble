@@ -5,7 +5,7 @@ type ActiveMember = {
   readonly authUserId: string
   readonly displayName: string
   readonly id: string
-  readonly kakaoSubject: string
+  readonly discordSubject: string
   readonly profileImageUrl: string | null
   readonly role: 'admin' | 'member'
 }
@@ -53,12 +53,12 @@ async function requireAdministrator(request: Request): Promise<Viewer> {
 }
 
 function configured(): boolean {
-  return Boolean(process.env.BETTER_AUTH_SECRET && process.env.KAKAO_CLIENT_ID && process.env.KAKAO_CLIENT_SECRET)
+  return Boolean(process.env.BETTER_AUTH_SECRET && process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)
 }
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(async () => getViewerForRequest(getRequest()))
 
-export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(() => ({ kakaoConfigured: configured() }))
+export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(() => ({ discordConfigured: configured() }))
 
 export const listInvitations = createServerFn({ method: 'GET' }).handler(async () => {
   await requireAdministrator(getRequest())

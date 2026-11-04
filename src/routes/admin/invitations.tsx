@@ -32,7 +32,7 @@ function dateTime(value: string): string {
 export const Route = createFileRoute('/admin/invitations')({
   loader: async (): Promise<InvitationAdminData> => {
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login' })
+    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/admin/invitations' } })
     if (viewer.role !== 'admin') throw redirect({ to: '/' })
     return { invitations: await listInvitations(), viewer }
   },

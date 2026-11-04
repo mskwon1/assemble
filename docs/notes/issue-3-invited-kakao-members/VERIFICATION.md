@@ -80,3 +80,24 @@
 ## 현재 전환 문서의 판정
 
 [계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
+
+## Discord 구현 재개 기준
+
+- 사용자 재개 요청 후 최신 main `f26e6e8a3e3209e68d26db01ef285dcb33e1940a`에서 `feature/issue-3-discord-members`와 `/private/tmp/game-schedule-implementation` 작업 공간을 만들었다. 원 T04 미커밋 소스는 보존한다.
+- Node 22.18.0 / pnpm 10.17.1, 고정 lockfile 설치 완료. 개발 DB의 공개 테이블 이름을 읽어 `runtime_schema_version`만 존재함을 확인했다. 개발 DB에는 아직 identity/member 테이블이 없다.
+- 기존 회원이 있는 전환은 DDL 전에 막고, 빈 member 테이블만 열/인덱스 이름을 변경하는 구현 세부를 TDD에 명시했다. 실제 통합 검증/독립 구현 판정은 아래에 별도로 기록한다.
+- 사용자가 Discord OAuth/봇 자격증명을 로컬 환경 파일에 준비했다. 값은 기록하지 않으며 실제 제공자 성공을 아직 주장하지 않는다. 자동 테스트는 별도 테스트 DB와 대역 자격증명을 쓴다.
+
+## T03a Discord 로컬 구현의 독립 판정
+
+- `t03_discord_verifier_r1`: **PASS (1라운드)**. 작성자가 아닌 검증자가 현재 AC1–AC4의 로컬 범위를 직접 대조했다. 실제 T03b는 미검증으로 남긴다.
+- 직접 실행: typecheck/lint, 테스트 5개 파일 **24/24**, 프로덕션 build/smoke, 브라우저 **14/14**, diff check 통과. 테스트 DB는 loopback 55433/game_schedule_test이며 실제 자격증명은 사용하지 않았다.
+- 실제 Better Auth handler를 대역 설정으로 호출해 authorize scope가 `identify`뿐임과 외부 callback URL의 HTTP 403 거절을 확인했다. 브라우저는 실제 로그인 POST·취소 callback·SSR/클라이언트 이동·프로필 이미지 실패·비회원 RPC 차단을 검사했다. 공개 빌드에 pg/Node/인증 서버 참조가 없다.
+- 별도 CLI process로 테스트 회원의 Discord subject를 지정해 promote를 실행했고 DB의 admin 변경을 확인했다.
+- 검증자가 실제 Drizzle migration runner로 기존 Kakao 회원이 있는 스키마를 전환하려 시도해 guard 실패와 기존 열/계정/회원/저널 보존을 확인했다. 빈 DB migration/rerun도 통과했다. 구현자의 직접 SQL 시험보다 넓은 실행 경계를 추가 확인했다.
+- `t03_discord_code_review`: **APPROVE**, 검토 41개 파일·지적 0. OAuth state/초대/계정/세션 경계, provider/link/email 차단, 관리 권한, migration 원자성과 returnTo를 검토했다. Drizzle 0.45.4의 migration/저널 transaction 구현도 대조했다.
+- 기존 TanStack notFoundComponent 안내 경고는 이번 전환의 실패가 아니며 로그인 브라우저 console/page error는 없었다.
+
+## 실제 제공자 검증 준비
+
+사용자가 로컬 Discord 자격증명과 localhost callback 등록을 준비했다. 봇 서버 설치를 안내했고 실제 로그인은 이어서 확인한다. 이 준비 상태만으로 T03b를 체크하거나 이슈를 닫지 않는다.

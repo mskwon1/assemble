@@ -49,7 +49,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
           <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
           <div>
             <strong>{viewer.displayName}</strong>
-            <p className="support-text">카카오 계정</p>
+            <p className="support-text">Discord 계정</p>
           </div>
         </div>
         <div className="viewer-actions">

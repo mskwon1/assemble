@@ -9,7 +9,7 @@ export type ActiveMember = {
   readonly authUserId: string
   readonly displayName: string
   readonly id: string
-  readonly kakaoSubject: string
+  readonly discordSubject: string
   readonly profileImageUrl: string | null
   readonly role: 'admin' | 'member'
 }
@@ -94,7 +94,7 @@ export async function activateMember(input: {
   readonly authUserId: string
   readonly displayName: string
   readonly intentId: string
-  readonly kakaoSubject: string
+  readonly discordSubject: string
   readonly profileImageUrl?: string
 }): Promise<ActiveMember> {
   return withPool((client) => activateMemberWithClient(client, input))
@@ -110,27 +110,27 @@ export async function assertEnrollmentIntent(intentId: string): Promise<void> {
   })
 }
 
-export async function findMemberByIdentity(authUserId: string, kakaoSubject: string): Promise<{ readonly status: string } | undefined> {
+export async function findMemberByIdentity(authUserId: string, discordSubject: string): Promise<{ readonly status: string } | undefined> {
   return withPool(async (client) => (await client.query<{ readonly status: string }>(
-    'SELECT status FROM members WHERE auth_user_id = $1 AND kakao_subject = $2',
-    [authUserId, kakaoSubject],
+    'SELECT status FROM members WHERE auth_user_id = $1 AND discord_subject = $2',
+    [authUserId, discordSubject],
   )).rows[0])
 }
 
 export async function memberForAuthUser(authUserId: string): Promise<ActiveMember | undefined> {
   return withPool(async (client) => (await client.query<ActiveMember>(
-    "SELECT id, auth_user_id AS \"authUserId\", kakao_subject AS \"kakaoSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE auth_user_id = $1 AND status = 'active'",
+    "SELECT id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE auth_user_id = $1 AND status = 'active'",
     [authUserId],
   )).rows[0])
 }
 
-export async function assertKakaoAccountBinding(authUserId: string, kakaoSubject: string): Promise<void> {
+export async function assertDiscordAccountBinding(authUserId: string, discordSubject: string): Promise<void> {
   return withPool(async (client) => {
     const account = await client.query(
-      "SELECT 1 FROM account WHERE provider_id = 'kakao' AND account_id = $1 AND user_id = $2",
-      [kakaoSubject, authUserId],
+      "SELECT 1 FROM account WHERE provider_id = 'discord' AND account_id = $1 AND user_id = $2",
+      [discordSubject, authUserId],
     )
-    if (account.rowCount !== 1) throw new IdentityError('Kakao account binding is unavailable.')
+    if (account.rowCount !== 1) throw new IdentityError('Discord account binding is unavailable.')
   })
 }
 
@@ -146,25 +146,25 @@ async function activateMemberWithClient(client: PoolClient, input: {
   readonly authUserId: string
   readonly displayName: string
   readonly intentId: string
-  readonly kakaoSubject: string
+  readonly discordSubject: string
   readonly profileImageUrl?: string
 }): Promise<ActiveMember> {
   await client.query('BEGIN')
   try {
     const account = await client.query(
-      "SELECT 1 FROM account WHERE provider_id = 'kakao' AND account_id = $1 AND user_id = $2 FOR KEY SHARE",
-      [input.kakaoSubject, input.authUserId],
+      "SELECT 1 FROM account WHERE provider_id = 'discord' AND account_id = $1 AND user_id = $2 FOR KEY SHARE",
+      [input.discordSubject, input.authUserId],
     )
-    if (account.rowCount !== 1) throw new IdentityError('Kakao account binding is unavailable.')
+    if (account.rowCount !== 1) throw new IdentityError('Discord account binding is unavailable.')
     const existing = await client.query<ActiveMember>(
-      "SELECT id, auth_user_id AS \"authUserId\", kakao_subject AS \"kakaoSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE auth_user_id = $1 AND kakao_subject = $2 AND status = 'active' FOR UPDATE",
-      [input.authUserId, input.kakaoSubject],
+      "SELECT id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE auth_user_id = $1 AND discord_subject = $2 AND status = 'active' FOR UPDATE",
+      [input.authUserId, input.discordSubject],
     )
     if (existing.rowCount === 1) {
       await client.query('COMMIT')
       return existing.rows[0]!
     }
-    const inactive = await client.query('SELECT 1 FROM members WHERE auth_user_id = $1 OR kakao_subject = $2 FOR UPDATE', [input.authUserId, input.kakaoSubject])
+    const inactive = await client.query('SELECT 1 FROM members WHERE auth_user_id = $1 OR discord_subject = $2 FOR UPDATE', [input.authUserId, input.discordSubject])
     if (inactive.rowCount) throw new IdentityError('Inactive members cannot be enrolled again.')
     const intent = await client.query<{ invitationId: string }>(
       'SELECT id, invitation_id AS "invitationId" FROM enrollment_intents WHERE id = $1 AND completed_at IS NULL AND expires_at > now() FOR UPDATE',
@@ -177,8 +177,8 @@ async function activateMemberWithClient(client: PoolClient, input: {
     )
     if (invitation.rowCount !== 1) throw new IdentityError('Invitation is unavailable.')
     const created = await client.query<ActiveMember>(
-      "INSERT INTO members (auth_user_id, kakao_subject, display_name, profile_image_url, status, role) VALUES ($1, $2, $3, $4, 'active', 'member') RETURNING id, auth_user_id AS \"authUserId\", kakao_subject AS \"kakaoSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role",
-      [input.authUserId, input.kakaoSubject, input.displayName, input.profileImageUrl ?? null],
+      "INSERT INTO members (auth_user_id, discord_subject, display_name, profile_image_url, status, role) VALUES ($1, $2, $3, $4, 'active', 'member') RETURNING id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role",
+      [input.authUserId, input.discordSubject, input.displayName, input.profileImageUrl ?? null],
     )
     await client.query('UPDATE invitations SET consumed_at = now(), consumed_by_user_id = $1 WHERE id = $2', [input.authUserId, invitation.rows[0]!.id])
     await client.query('UPDATE enrollment_intents SET completed_at = now() WHERE id = $1', [input.intentId])
@@ -192,14 +192,14 @@ async function activateMemberWithClient(client: PoolClient, input: {
 
 export async function listActiveMembers(): Promise<readonly ActiveMember[]> {
   return withPool(async (client) => (await client.query<ActiveMember>(
-    "SELECT id, auth_user_id AS \"authUserId\", kakao_subject AS \"kakaoSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE status = 'active' ORDER BY created_at",
+    "SELECT id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE status = 'active' ORDER BY created_at",
   )).rows)
 }
 
-export async function promoteAdministrator(kakaoSubject: string): Promise<void> {
+export async function promoteAdministrator(discordSubject: string): Promise<void> {
   await withPool(async (client) => {
-    const result = await client.query("UPDATE members SET role = 'admin', updated_at = now() WHERE kakao_subject = $1 AND status = 'active'", [kakaoSubject])
-    if (result.rowCount !== 1) throw new IdentityError('No active member has that Kakao subject.')
+    const result = await client.query("UPDATE members SET role = 'admin', updated_at = now() WHERE discord_subject = $1 AND status = 'active'", [discordSubject])
+    if (result.rowCount !== 1) throw new IdentityError('No active member has that Discord subject.')
   })
 }
 

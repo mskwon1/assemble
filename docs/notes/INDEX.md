@@ -1,17 +1,17 @@
 # 작업 기록
 
-- `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
+- `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-04
 - `계획` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 방장이 제안한 정확한 시간에 현재 참가자 전원이 동의해야 약속을 확정한다. · 2026-11-04
 - `계획` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-04
 - `계획` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-04
 - `계획` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-04
 - `계획` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-04
 - `보류(구현 재개 대기)` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-04
-- `보류(구현 재개 대기)` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-04
 - `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-04
 - `계획` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-04
 - `계획` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-04
 - `계획` [issue-21-discord-interactions](issue-21-discord-interactions/README.md) — 서명된 Discord 요청을 같은 서비스 회원과 업무 명령으로 안전하게 연결한다. · 2026-11-04
+- `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 첫 사용자 흐름에 필요한 기본 UI와 일관된 탐색을 제공한다. · 2026-11-04
 - `계획` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-04
 - `계획` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-04
@@ -19,4 +19,4 @@
 - `계획` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-04
 - `완료` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04
-- `보류(계획 조정 후 구현 재개 대기)` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-04
+- `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-04

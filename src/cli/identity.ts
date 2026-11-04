@@ -10,7 +10,7 @@ async function main(): Promise<void> {
   }
   if (command === 'list-members') {
     const members = await listActiveMembers()
-    for (const member of members) process.stdout.write(`${member.kakaoSubject}\t${member.displayName}\t${member.role}\n`)
+    for (const member of members) process.stdout.write(`${member.discordSubject}\t${member.displayName}\t${member.role}\n`)
     return
   }
   if (command === 'promote' && argument) {
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
     process.stdout.write('Administrator promoted.\n')
     return
   }
-  throw new Error('Usage: identity <bootstrap-invite|list-members|promote KAKAO_SUBJECT>')
+  throw new Error('Usage: identity <bootstrap-invite|list-members|promote DISCORD_SUBJECT>')
 }
 
 main().catch((error: unknown) => {

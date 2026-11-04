@@ -1,6 +1,6 @@
 # 20261104-mvp-delivery — 초대 기반 게임 약속 MVP
 
-- **상태**: 보류(계획 조정 후 구현 재개 대기)
+- **상태**: 구현중
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `docs/mvp-delivery-plan` (base `main`) · **커밋**: [823918f](https://github.com/mskwon1/game-schedule-arrange/commit/823918ffc7227ce8f0744c0a5a312df15e6d748e) · **PR**: [#14](https://github.com/mskwon1/game-schedule-arrange/pull/14)
@@ -19,7 +19,6 @@ Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업
 | [TDD.md](TDD.md) | 작업 의존도, 모듈·상태·알림의 소유권과 검증 연결 |
 | [TASKS.md](TASKS.md) | T01–T15와 D01–D03/W01의 구현 단위·선행조건·측정 가능한 완료 기준 |
 | [ADR-0001-delivery-slices.md](ADR-0001-delivery-slices.md) | 과거 15개 분할의 결정 (Superseded) |
-
 | [ADR-0002-discord-web-delivery.md](ADR-0002-discord-web-delivery.md) | 현재 Discord·웹 작업 분할 |
 
 ## 핵심 결정 (요약)
@@ -29,7 +28,7 @@ Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업
 ## 진행 / 다음 할 일
 
 - 현재 목표 기준 구현은 **2/19**다. T01/T02 완료와 과거 Kakao T03a의 PR #19를 구분한다.
-- 계획 변경 #20은 문서/이슈만 갱신하며 앱 구현은 계속 일시정지다. 재개 시 [HANDOFF](../issue-20-discord-first-plan/HANDOFF.md)를 따른다.
+- 계획 변경 #20의 문서/이슈 갱신을 마쳤고 사용자 요청으로 구현을 재개했다. 현재 실행은 [HANDOFF](../issue-20-discord-first-plan/HANDOFF.md)를 따른다.
 - 현재 T03/T04의 Discord 계약을 먼저 검증한다. T05–T13은 원래 업무 규칙과 완전한 웹 UI를 구현한다.
 - D01 → D02/D03는 해당 웹 기능 이후 연결한다. W01은 웹만으로 전체 흐름을 완주한다. T14는 전체 로컬/실연동·실기기·복구 조건 이후 출시하며 T15는 실제 1주 관찰이다.
 - 실제 앱/봇/시험 서버·수신자·개발 HTTPS 주소·Steam 키는 실행 시 확보한다. 비밀값을 문서에 넣지 않는다.
@@ -37,3 +36,5 @@ Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 두 독립 검토 라운드의 판정, 수정 사항, 계획 검증과 실제 구현 검증의 구분.
+
+- 2026-11-04 재개: 최신 main 기준 별도 작업 공간에서 T03 Discord 단일 로그인부터 진행한다. 원 T04 미커밋 소스는 보존하며 실제 제공자 미검증은 각 b 단계에 남긴다.

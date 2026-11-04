@@ -4,17 +4,25 @@
 
 ## 계획 전환과 현행 코드
 
-계획 변경 #20으로 카카오 로그인·프로필·알림톡 연동을 제거한다. 새 카카오 앱이나 키를 준비할 필요가 없다. 기존 코드/`.env.example`에는 아직 Kakao 값이 남아 있으며 T03 전환 구현에서 정리한다. 이 안내는 현재 실행 코드가 이미 Discord 로그인으로 바뀌었다는 뜻이 아니다.
+계획 변경 #20으로 카카오 로그인·프로필·알림톡 연동을 제거한다. 새 카카오 앱이나 키를 준비할 필요가 없다. 현재 코드와 `.env.example`은 Discord 단일 로그인을 사용한다. 기존 Kakao 회원이 있는 DB의 자동 전환은 migration에서 중단하며 명시적인 소유 확인 없는 계정 이전을 하지 않는다. 실제 제공자 검증 결과는 T03 기록을 따른다.
 
 ## Discord 로그인·DM 봇·명령
 
 1. [Discord Developer Portal](https://discord.com/developers/applications)에서 개인 Application을 만든다.
 2. OAuth2에 `http://localhost:3000/api/auth/callback/discord`를 Redirect URI로 등록한다. 웹 로그인은 `identify`만 요청하며 이메일 권한을 요구하지 않는다.
 3. Client ID/Secret을 `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`으로 보관한다. 봇 토큰은 별도 `DISCORD_BOT_TOKEN`이다. 비밀값을 대화·이슈에 붙이지 않는다.
-4. 본인 시험 서버에 봇을 서버 설치한다. 명령 사용에는 `applications.commands`, 봇에는 `bot` 설치 scope를 사용한다. 관리자 권한·MESSAGE_CONTENT intent는 필요하지 않다.
+4. Application → Installation에서 Guild Install을 활성화한다. 설치 scope는 `bot`, `applications.commands`, 봇 권한은 `0`으로 시작한다. 아래 설치 링크에서 `YOUR_APPLICATION_ID`만 본인의 공개 가능한 Application/Client ID로 바꿔 서버를 선택하고 승인한다. 설치자는 해당 서버의 서버 관리(Manage Server) 권한이 있어야 한다. Administrator 권한·MESSAGE_CONTENT intent는 필요하지 않다.
 5. 시험 계정도 같은 서버에 참여시키고 해당 서버의 DM 수신을 허용한다. 웹에서 수신 동의 후 테스트 DM을 요청하고 받은 링크를 같은 로그인 계정으로 확인한다. 명령 실행 성공만으로 DM 수신 가능하다고 판단하지 않는다.
 6. D01 실제 검증 때 application ID/public key, 단일 시험 guild ID와 허용 channel ID를 설정한다. Interactions Endpoint URL은 개발용 공개 HTTPS 주소의 `/api/discord/interactions`이며, 서명 검증/PING을 구현한 뒤 등록한다. 개발용 주소는 승인된 tunnel 또는 시험 환경을 사용하며 T14 유료 운영 배포가 먼저 필요하지 않다.
 7. D02 구현 후 이 앱이 관리하는 guild command를 명시적으로 등록하고 D01b/D02b를 함께 검증한다. slash command는 서버/허용 채널에서, 제안 버튼은 해당 수신자의 bot DM에서 시험한다.
+
+봇 설치 링크 형식은 다음과 같다. Client Secret·봇 토큰·웹 로그인 callback은 설치 링크에 넣지 않는다. 설치 링크는 회원 로그인과 별개이며 봇 설치만으로 서비스 회원이 되지 않는다.
+
+```text
+https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot%20applications.commands&permissions=0&integration_type=0
+```
+
+설치한 봇은 서버 멤버 목록에서 확인한다. 본인 앱의 테스트 설치라면 Public Bot을 켜지 않아도 앱 소유자가 설치할 수 있다. 봇 권한 `permissions=0`과 명령의 `default_member_permissions`는 다른 설정이므로 서로 복사하지 않는다. [공식 봇 설치 흐름](https://docs.discord.com/developers/docs/topics/oauth2#bot-authorization-flow), [Guild Install 설정](https://docs.discord.com/developers/docs/resources/application#configuring-an-install-link-and-default-install-settings).
 
 봇 설치·OAuth scope 동의·서비스 관리자 초대·DM 수신 확인은 서로 다른 절차다. Discord 서버 역할은 앱 가입/관리 권한을 부여하지 않는다. [OAuth2](https://docs.discord.com/developers/topics/oauth2), [명령 등록](https://docs.discord.com/developers/docs/interactions/slash-commands), [Interactions](https://github.com/discord/discord-api-docs/blob/main/developers/interactions/overview.mdx), [DM 수신 설정](https://support.discord.com/hc/en-us/articles/360060145013-Why-isn-t-my-DM-going-through).
 
@@ -51,7 +59,7 @@ STEAM_API_KEY=
 
 ## 최초 관리자 준비
 
-먼저 [로컬 실행 안내](development.md)에 따라 DB 마이그레이션과 개발 서버를 실행하고 Discord 전환 구현과 설정을 채운다. 아래는 T03 전환 후 제공할 CLI 흐름이다. 현재 main의 CLI는 Kakao 기준이므로 아직 Discord ID를 넣어 실행하지 않는다. 전환 검증 후 active admin이 없을 때 초대 token을 발급한다. 첫 방문자에게 권한을 주는 HTTP 경로는 없다.
+먼저 [로컬 실행 안내](development.md)에 따라 DB 마이그레이션과 개발 서버를 실행하고 Discord 전환 구현과 설정을 채운다. 현재 CLI는 Discord subject를 사용한다. active admin이 없을 때 초대 token을 발급한다. 첫 방문자에게 권한을 주는 HTTP 경로는 없다.
 
 ```sh
 pnpm identity bootstrap-invite

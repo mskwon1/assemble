@@ -7,7 +7,7 @@ import { getViewer } from '../server/identity.functions'
 export const Route = createFileRoute('/focus-demo')({
   loader: async (): Promise<Viewer> => {
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login' })
+    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/focus-demo' } })
     return viewer
   },
   component: FocusDemo,

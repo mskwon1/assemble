@@ -44,10 +44,10 @@ export async function seedBrowserSession({ displayName, imageUrl, revokedSession
   await client.connect()
   try {
     await client.query('TRUNCATE enrollment_intents, invitations, members, account, session, verification, "user" CASCADE')
-    await client.query('INSERT INTO "user" (id, name, email, image) VALUES ($1, $2, $3, $4)', [userId, displayName, `${userId}@kakao.placeholder.invalid`, imageUrl ?? null])
-    await client.query('INSERT INTO account (id, account_id, provider_id, user_id) VALUES ($1, $2, $3, $4)', [randomUUID(), `subject-${userId}`, 'kakao', userId])
+    await client.query('INSERT INTO "user" (id, name, email, image) VALUES ($1, $2, $3, $4)', [userId, displayName, `${userId}@discord.placeholder.invalid`, imageUrl ?? null])
+    await client.query('INSERT INTO account (id, account_id, provider_id, user_id) VALUES ($1, $2, $3, $4)', [randomUUID(), `subject-${userId}`, 'discord', userId])
     if (state !== 'pending') {
-      await client.query('INSERT INTO members (auth_user_id, kakao_subject, display_name, profile_image_url, status, role) VALUES ($1, $2, $3, $4, $5, $6)', [userId, `subject-${userId}`, displayName, imageUrl ?? null, state, role])
+      await client.query('INSERT INTO members (auth_user_id, discord_subject, display_name, profile_image_url, status, role) VALUES ($1, $2, $3, $4, $5, $6)', [userId, `subject-${userId}`, displayName, imageUrl ?? null, state, role])
     }
     if (!revokedSession) await client.query("INSERT INTO session (id, expires_at, token, user_id) VALUES ($1, now() + interval '1 hour', $2, $3)", [randomUUID(), sessionToken, userId])
   } finally {

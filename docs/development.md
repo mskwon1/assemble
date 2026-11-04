@@ -17,7 +17,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-`http://localhost:3000/status`에서 서버 시간 표시를 확인한다. 홈(`/`)은 로그인 전 `/login`으로 이동한다. 외부 제공자 값이 비어 있으면 로그인 설정 안내를 보여 주며 대체 로그인은 제공하지 않는다. 현재 main은 과거 Kakao 인증 코드다. [Discord 전환 계획](notes/issue-20-discord-first-plan/README.md)은 아직 구현하지 않았다. [연동 안내](integrations.md)의 Discord 설정·관리자 CLI는 T03 전환 후 사용할 목표 계약이며 현행 Kakao 코드에 그대로 적용하지 않는다.
+`http://localhost:3000/status`에서 서버 시간 표시를 확인한다. 홈(`/`)은 로그인 전 `/login`으로 이동한다. 외부 제공자 값이 비어 있으면 로그인 설정 안내를 보여 주며 대체 로그인은 제공하지 않는다. 현재 로그인과 관리자 CLI는 [Discord 전환 계획](notes/issue-20-discord-first-plan/README.md)에 따라 Discord 신원을 사용한다. [연동 안내](integrations.md)에 callback·개인 설정·봇 설치와 초기 관리자 절차를 정리했다. 기존 회원이 있는 DB의 자동 신원 이전은 허용하지 않는다.
 
 ## 작업자와 데이터베이스
 

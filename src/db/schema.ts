@@ -72,7 +72,7 @@ export const enrollmentIntents = pgTable('enrollment_intents', {
 export const members = pgTable('members', {
   id: uuid().defaultRandom().primaryKey(),
   authUserId: text('auth_user_id').notNull().references(() => authUser.id, { onDelete: 'cascade' }),
-  kakaoSubject: text('kakao_subject').notNull(),
+  discordSubject: text('discord_subject').notNull(),
   displayName: text('display_name').notNull(),
   profileImageUrl: text('profile_image_url'),
   status: text().notNull().default('active'),
@@ -81,5 +81,5 @@ export const members = pgTable('members', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('members_auth_user_unique').on(table.authUserId),
-  uniqueIndex('members_kakao_subject_unique').on(table.kakaoSubject),
+  uniqueIndex('members_discord_subject_unique').on(table.discordSubject),
 ])
