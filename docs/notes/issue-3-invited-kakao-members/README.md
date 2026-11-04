@@ -1,6 +1,6 @@
 # issue-3-invited-kakao-members — 관리자 초대·Discord 단일 로그인
 
-- **상태**: 보류(계획 변경 완료 후 구현 재개 대기)
+- **상태**: 보류(구현 재개 대기)
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-3-discord-members` (base `main`) · **커밋**: — · **PR**: —

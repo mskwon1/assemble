@@ -3,7 +3,7 @@
 - **작업**: issue-20-discord-first-plan
 - **작성일**: 2026-11-04
 - **입력 문서**: PRD.md · TDD.md · ADR-0001
-- **진행**: 1/2 완료
+- **진행**: 2/2 완료
 
 ## 개요
 
@@ -24,13 +24,13 @@
 - **팁(Tips)**: 웹 기능을 Discord의 웹 링크 몇 개로 축소하지 않는다.
 
 ### P2 — 독립 검토와 문서 병합
-- **상태**: [ ] 진행중
+- **상태**: [x] 완료
 - **설명(Overview)**: 다른 세션이 계획만 읽어 안전하게 이어갈 수 있도록 검토·기록한다.
 - **산출물(Deliverable)**: 검증 기록, 문서 전용 PR, 재개 기록.
 - **의존(Dependencies)**: P1.
 - **수용기준(Acceptance)**:
   - [x] PRD AC5의 독립 PASS, 링크·디자인 생성·문서 범위·소스 보존 검사 근거가 있다.
-  - [ ] GitHub 이슈와 README/INDEX/TASKS 상태가 맞고 문서 PR 병합을 확인한다.
+  - [x] GitHub 이슈와 README/INDEX/TASKS 상태가 맞고 문서 PR 병합을 확인한다.
 - **참조(References)**: PRD AC5 · TDD §8–11 · HANDOFF.md.
 - **범위 밖(Out of scope)**: 실제 제공자 성공 주장.
 - **팁(Tips)**: 앱 구현이 멈춘 상태를 명확히 남긴다.

@@ -1,13 +1,13 @@
 # 작업 기록
 
-- `리뷰` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
+- `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
 - `계획` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 방장이 제안한 정확한 시간에 현재 참가자 전원이 동의해야 약속을 확정한다. · 2026-11-04
 - `계획` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-04
 - `계획` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-04
 - `계획` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-04
 - `계획` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-04
-- `보류(계획 변경 완료 후 구현 재개 대기)` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-04
-- `보류(계획 변경 완료 후 구현 재개 대기)` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-04
+- `보류(구현 재개 대기)` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-04
+- `보류(구현 재개 대기)` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-04
 - `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-04
 - `계획` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-04
 - `계획` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-04
