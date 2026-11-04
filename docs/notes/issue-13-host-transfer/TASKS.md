@@ -7,7 +7,7 @@
 
 ## 개요
 
-[GitHub #13](https://github.com/mskwon1/game-schedule-arrange/issues/13) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #10. 계획의 수용기준을 줄이지 않는다. T07은 두 PR로 나누며 전체 기준 통과 후 1/1이 된다.
+[GitHub #13](https://github.com/mskwon1/game-schedule-arrange/issues/13) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #10. 계획의 수용기준을 줄이지 않는다.
 
 ## 태스크
 

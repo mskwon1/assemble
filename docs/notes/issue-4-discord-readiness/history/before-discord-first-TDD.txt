@@ -1,0 +1,78 @@
+# TDD — Discord 연결·DM 수신 준비
+
+- **작업**: issue-4-discord-readiness
+- **작성일**: 2026-11-04
+- **관련**: 브랜치 `feature/issue-4-discord-readiness` · 커밋 — · PR —
+- **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md) · [ADR-0002](ADR-0002-link-finalization.md)
+
+## 1. 개요 / 범위 (Overview)
+
+설정 화면, 명시적 계정 연결·수신 동의, 최소 DM 클라이언트, 일회용 수신 확인, 수신 준비 상태.
+
+## 2. 기술 목표 (Goals)
+
+- Kakao 로그인 회원의 명시적 연결만 허용하고 수신 동의와 일회용 테스트 링크 확인을 모두 통과해야 모집·참가할 수 있게 한다.
+
+## 3. 배경 / 제약 (Context)
+
+선행 이슈: #3. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 경로는 구현 예정이며 실제 코드가 생기면 일치 여부를 검사한다. 정확한 패키지 버전은 설치·빌드로 검증한 lockfile이 기준이다.
+
+## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
+
+active member → link intent → identify OAuth → 연결 회차 → 동의 → 테스트 DM → 본인 링크 확인 → ready.
+
+## 5. 핵심 모듈 / 컴포넌트 (Key Modules)
+
+| 모듈 / 파일 | 책임 | 비고 |
+| --- | --- | --- |
+| `src/modules/identity/discord*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/notifications/discord-client*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/routes/settings*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/routes/notifications/confirm*` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `drizzle/` | Discord 연결·DM 수신 준비의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+
+## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
+
+Discord ID 유일성, 현재 연결 revision, consentAt, confirmedAt과 확인 토큰 해시/만료를 저장한다. 연결 변경은 기존 확인을 무효화한다. 테스트 링크는 30분 유효하고 1회 사용하며 본인 세션과 일치해야 한다.
+
+인증 account의 `(provider_id, account_id)` 고유 제약은 T03이 만든다. 앱 binding은 member와 Discord ID 각각에 유일성을 둔다. link intent에는 member/auth user/기존 session row ID, 만료, 상태, 검증된 Discord ID, 완료 revision을 저장한다. 원문 session token을 저장하지 않는다. intent 기본 유효기간은 10분이다.
+
+## 7. API / 상호작용 (API & Interaction)
+
+직접 Discord 가입/로그인을 서버에서 거절한다. Kakao profile은 유지한다. Discord bot HTTPS client는 제한시간·429·50007을 구분하며 T06이 재사용한다.
+
+[ADR-0002](ADR-0002-link-finalization.md)의 연결 상태는 다음과 같다. `created`는 앱이 만든 시도, `started`는 `/link-social` 시작을 한 번 승인한 상태, `validated`는 callback의 Discord ID를 검증한 상태, `completed`는 앱 binding 트랜잭션이 완료된 상태다. 새 시도는 이전 미완료 intent를 `superseded`로 만든다. `completed`도 DM 준비 완료는 아니며, 새 revision의 명시적 동의와 수신 확인이 필요하다.
+
+1. 활성 Kakao 회원이 연결을 시작하면 새 intent를 만들고 HttpOnly·SameSite=Lax cookie에 opaque ID를 넣는다. `/link-social` before hook은 provider가 Discord인지, 현재 회원·세션·intent가 일치하는지 검사한 뒤 `created → started` CAS 성공 시에만 `addOAuthServerContext`를 호출한다. 클라이언트 additionalData는 근거로 사용하지 않는다.
+2. `validateUserInfo`는 Discord의 `link-account`만 허용한다. 이때 `user.id`는 기존 인증 user ID이며 Discord ID는 `source.oauth.profile.id`다. `getOAuthState().serverContext`의 intent와 현재 session 행을 재검사한다. `started`에서만 검증된 Discord ID를 NULL에서 해당 ID로 CAS하고 `validated`로 전환한다. 이미 `validated`이고 같은 ID인 재호출만 멱등 허용한다. `created`·`completed`·`superseded`, 다른 ID, 만료는 거부하며 앱 binding은 아직 변경하지 않는다.
+3. `account.create.after`와 `account.update.after`의 Discord 분기에서 같은 확정 명령을 호출한다. 이때도 intent ID는 callback의 `getOAuthState().serverContext`에서 얻고 현재 cookie를 다시 읽지 않는다. 새 시도가 cookie를 바꿔도 이전 callback은 자기 intent만 참조해야 한다. 회원 → intent → 현재 binding → 확인 challenge 순서로 잠근다. 활성 회원, 살아 있는 원래 session, 현재 intent의 `validated` 상태, account provider/user/Discord ID 일치를 다시 확인한다. binding revision 증가, consent/confirmation/delivery 상태 초기화, intent의 `completed` 전환을 원자적으로 저장한다. `completed` 재호출은 같은 intent/member/auth-user/Discord-ID/revision이며 현재 binding도 일치할 때만 no-op 성공이다. `created`·`started`·`superseded`와 만료 상태는 finalize하지 않는다.
+4. 성공한 트랜잭션의 마지막에 동일 user의 이전 Discord account 행만 삭제한다. 방금 확정한 account와 모든 Kakao account는 보존한다. 다른 회원의 binding을 잠그지 않으며 중복 Discord ID 경쟁은 DB 고유 제약으로 거부한다. 이 앱 트랜잭션 안에서 Better Auth adapter나 외부 HTTP를 호출하지 않는다.
+5. 확정 실패 시 binding은 바뀌지 않고 인증 account만 남을 수 있다. 새 intent로 재시도하면 기존 account update hook에서도 복구한다. 일시적인 deadlock/serialization 오류는 제한적으로 앱 트랜잭션만 재시도하며, 실패를 성공으로 처리하지 않는다. redirect 실패 뒤에는 설정 화면의 DB 상태를 확인한다.
+
+설치 버전의 `disableImplicitLinking: true`, `trustedProviders: ['discord']`, `allowDifferentEmails: true`, Discord `disableSignUp: true`, `updateUserInfoOnLink: false`를 함께 사용한다. 앞의 서버 action/session/intent 검사가 없는 trusted provider 설정은 허용하지 않는다. Kakao 연결·해제, 사용자 OAuth token 조회·갱신, 불필요한 인증 mutation endpoint는 계속 닫는다.
+
+DM 확인 페이지 GET/loader는 토큰을 소비하지 않는다. 로그인한 본인의 명시적인 확인 버튼이 POST 명령을 호출하며 성공 후 설정 화면으로 이동한다. 수신 동의 철회와 미소비 challenge 무효화는 하나의 트랜잭션이다. 테스트 DM의 발송 결과 기록은 member뿐 아니라 해당 challenge/연결 revision에 묶는다. 이전 HTTP 요청의 늦은 실패가 재연결 또는 새 테스트의 상태를 덮거나 새 확인 링크를 지우지 않아야 한다. 이는 기존 현재 연결·일회용 확인 계약의 경합 처리다.
+
+DM 클라이언트는 bot token으로 DM 채널 생성 후 메시지를 보낸다. `allowed_mentions: {parse: []}`를 지정한다. 429는 retry_after를 전달하고, 50007·401·403은 각각 수신 차단·설정 오류·접근 실패로 구분한다. 수락 응답만으로 ready를 설정하지 않는다. 상세 공식 근거는 [API-RESEARCH.md](API-RESEARCH.md)를 따른다.
+
+## 8. 보안 · 성능 고려 (Security / Performance)
+
+인증한 actor를 서버에서 얻고 외부 입력을 검증한다. 비밀값은 서버 환경 변수만 사용한다. 업무 상태 변경은 공고별 트랜잭션으로 직렬화하고 외부 HTTP는 트랜잭션 밖에서 실행한다. 프런트 표시만으로 권한을 강제하지 않는다. T01/T02는 업무 명령을 아직 만들지 않는다.
+
+## 9. 테스트 전략 (Testing)
+
+실제 PG 중복 연결/이전 확인/타회원 확인 거부와 OAuth endpoint 우회, HTTP 오류 기록을 검사한다. 승인된 개인 계정으로 실제 DM을 받기 전에는 실수신 AC를 완료하지 않는다.
+
+실제 Better Auth handler/PG와 외부 HTTP 대역으로 최초 create, 같은 계정 update, 다른 계정 재연결과 Kakao 보존, after hook 실패 후 새 intent 복구를 확인한다. 한 intent의 중복 시작·다른 Discord ID 덮기, 새 intent로 대체된 callback(현재 cookie는 새 intent여도 callback은 이전 server context를 사용), validation 뒤 세션 회수, 같은 intent 동시 callback의 revision 한 번 증가, 두 회원의 동일 Discord ID 경쟁을 검증한다. `created` validation과 `created`/`started` finalize도 거부한다. 앱 트랜잭션 실패는 binding/ready를 바꾸지 않아야 한다. 확인 링크는 다른 회원·이전 revision·만료·중복 소비를 거부한다.
+
+- PRD 원래 AC 전체는 TASKS T04a(로컬 구현/자동 검증)와 T04b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
+- 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
+
+## 10. 범위 밖 (Out of Scope)
+
+- 모집 알림·예약 리마인더·DM 안에서의 일정 응답.
+
+## 11. 기각한 접근 (Alternatives Considered)
+
+1. **클라이언트 상태를 진실로 사용** — 새로고침·동시 요청·재시작에서 일관성을 잃으므로 서버/DB의 현재 상태로 확인한다.
+2. **미래 기능 전체를 미리 구현** — 이 작업의 AC에 필요한 범위만 만들고 제품 조합은 첫 사용 작업에서 추가한다.

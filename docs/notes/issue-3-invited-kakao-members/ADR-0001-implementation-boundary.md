@@ -1,6 +1,6 @@
 # ADR-0001: 인증 계정과 초대 회원 자격을 분리한다
 
-- **상태**: Accepted
+- **상태**: Superseded by ADR-0002
 - **날짜**: 2026-11-04
 - **작업**: issue-3-invited-kakao-members · 브랜치 `feature/issue-3-invited-kakao-members`
 - **관련**: 커밋 — · PR — · [GitHub #3](https://github.com/mskwon1/game-schedule-arrange/issues/3)
