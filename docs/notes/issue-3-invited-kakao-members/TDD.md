@@ -37,6 +37,8 @@
 
 초대 기본 유효기간 7일, 난수 32바이트, 해시만 저장한다. 동시 소비는 행 잠금으로 한 번만 성공한다. 최초 관리자는 명시한 Kakao subject만 허용한다. 이메일 없는 profile은 설치된 provider source의 immutable ID 매핑을 확인해 .invalid 호환 주소로 처리하고 이메일 기능은 제공하지 않는다.
 
+배포본 확인 결과와 정확한 hook은 [AUTH-RESEARCH.md](AUTH-RESEARCH.md)를 따른다. Better Auth 1.7.16의 Kakao subject는 `profile.id`다. 인증 계정 생성 후에도 앱 초대 소비와 active member 활성화가 원자적으로 끝나기 전에는 회원 데이터를 제공하지 않는다. 개인 앱의 실제 callback 검증은 이 소스 확인과 별개다.
+
 ## 7. API / 상호작용 (API & Interaction)
 
 세션 조회와 active member 검사는 각 보호 server function/route에 적용한다. 초대 URL을 외부 로그에 남기지 않고 취소/오류는 재시도 화면으로 복귀한다.
@@ -49,7 +51,7 @@
 
 실제 PG 초대 동시 소비/만료/회수/직접 접근 차단을 시험한다. 실제 개인 Kakao 앱의 이메일 없는 callback·SSR·클라이언트 이동을 별도 확인하며 자격 증명 없이는 실제 연동 AC를 완료하지 않는다.
 
-- PRD AC1–AC4 → 아래 TASKS의 T03 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
+- PRD 원래 AC 전체는 TASKS T03a(로컬 구현/자동 검증)와 T03b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
 
 ## 10. 범위 밖 (Out of Scope)

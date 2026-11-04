@@ -47,7 +47,7 @@ appid unique, 이름·이미지 메타와 sync cursor/lastSuccessAt을 저장한
 
 실제 목록 일부 수집과 페이지/재시작/중복 제거, 키보드 선택/빈결과/이미지 실패를 확인한다. 원격 timeout 중 별도 작업이 진행되는지 확인하고 T06에서 실제 DM 큐 공존을 검사한다.
 
-- PRD AC1–AC4 → 아래 TASKS의 T05 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
+- PRD 원래 AC 전체는 TASKS T05a(로컬 구현/자동 검증)와 T05b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
 
 ## 10. 범위 밖 (Out of Scope)

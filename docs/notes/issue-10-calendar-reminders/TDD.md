@@ -47,7 +47,7 @@ UTC 기준 24h/1h offsets, Asia/Seoul 표시. 의미 키에 proposal과 particip
 
 고정 시계·실제 PG로 늦은 확정/재예약/취소/탈퇴/시작 후 폐기 검사. 승인된 실제 DM 시험은 별도이며 bot 설정이 없으면 실발송 AC는 미완료다.
 
-- PRD AC1–AC4 → 아래 TASKS의 T10 수용기준 전체에 1:1 대응한다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
+- PRD 원래 AC 전체는 TASKS T10a(로컬 구현/자동 검증)와 T10b(실제 제공자 확인)를 합쳐 대응한다. 실제 연동 조건은 b에 유지하고 a 통과를 전체 완료로 취급하지 않는다. 구현 executor와 별도 verifier가 실제 명령 출력으로 판정한다.
 - 변경 관련 검사 후 typecheck/lint/test/build와 git diff --check를 수행한다. 실패·미실행을 통과로 기록하지 않는다.
 
 ## 10. 범위 밖 (Out of Scope)
