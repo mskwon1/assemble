@@ -1,9 +1,9 @@
 # 20261104-repository-foundation — 개인 저장소와 작업 기록 기반 마련
 
-- **상태**: 계획
+- **상태**: 완료
 - **갱신일**: 2026-11-04
-- **대상 레포**: game-schedule-arrange (이 저장소 루트)
-- **브랜치**: `main` (base `main`) · **커밋**: — · **PR**: —
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
+- **브랜치**: `main` (base `main`) · **커밋**: [7d01cdc](https://github.com/mskwon1/game-schedule-arrange/commit/7d01cdc71e9c2110d10775a2878b4bad8e615b14) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -26,7 +26,7 @@
 
 ## 진행 / 다음 할 일
 
-- 문서 독립 검토 1라운드 PASS. Git 초기화·개인 private 원격 생성과 push를 이어서 수행한다.
+- 문서 독립 검토 1라운드 PASS. 개인 작성자 설정, private 원격 생성, 초기 커밋 push와 원격 main 포함을 확인했다. 여기의 커밋 링크는 초기 산출물의 근거이며 이후 상태 기록 커밋은 Git 이력에서 확인한다.
 - 이후 제품 구현은 별도 작업으로 시작한다. 첫 대상은 초대 → 카카오 로그인 → Discord 연결 → 테스트 DM 흐름의 연동 검증이다.
 
 ## 부속 산출물 (선택)

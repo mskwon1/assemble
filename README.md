@@ -2,7 +2,7 @@
 
 관리자가 초대한 친구들이 Steam 게임을 정하고, 가능한 시간을 모아 전원 동의로 약속을 확정하는 개인 프로젝트입니다. 현재 디자인·개발 설계 단계입니다.
 
-개인 github.com private 저장소에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
+[개인 GitHub private 저장소](https://github.com/mskwon1/game-schedule-arrange)에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
 
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
 - [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
