@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { eventNotificationHandlers } from '../events/notifications.js'
 import { createDiscordClient, hasDiscordBotToken, type DiscordClient, type DiscordDeliveryFailure } from './discord-client.js'
 
 export type NotificationState = 'scheduled' | 'leased' | 'retry_wait' | 'paused_readiness' | 'paused_provider' | 'blocked_unsupported_kind' | 'delivered' | 'failed_terminal' | 'cancelled'
@@ -14,7 +15,7 @@ type Target = { readonly discordSubject: string; readonly generation: number; re
 const retryMilliseconds = 15_000
 const maxCycles = 6
 
-export const productionNotificationRegistry: NotificationRegistry = new Map()
+export const productionNotificationRegistry: NotificationRegistry = new Map(eventNotificationHandlers.map((handler) => [`${handler.kind}:${handler.payloadVersion}`, handler]))
 
 export async function enqueueNotification(client: PoolClient, input: EnqueueInput): Promise<void> {
   await client.query(`INSERT INTO notification_outbox (kind, payload_version, payload, semantic_key, recipient_key, resolved_recipient_member_id, resolved_delivery_generation, scheduled_at, next_attempt_at, expires_at)

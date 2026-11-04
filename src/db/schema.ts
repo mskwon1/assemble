@@ -159,3 +159,71 @@ export const notificationOutbox = pgTable('notification_outbox', {
   uniqueIndex('notification_outbox_semantic_recipient_unique').on(table.kind, table.semanticKey, table.recipientKey),
   index('notification_outbox_due_index').on(table.state, table.nextAttemptAt),
 ])
+
+export const events = pgTable('events', {
+  id: uuid().defaultRandom().primaryKey(),
+  gameAppId: integer('game_app_id').notNull().references(() => steamGames.appId),
+  hostMemberId: uuid('host_member_id').notNull().references(() => members.id),
+  recruitmentStatus: text('recruitment_status').notNull().default('open'),
+  phase: text().notNull().default('uncoordinated'),
+  periodKind: text('period_kind').notNull(),
+  periodStartsAt: timestamp('period_starts_at', { withTimezone: true }).notNull(),
+  periodEndsAt: timestamp('period_ends_at', { withTimezone: true }).notNull(),
+  minimum: integer().notNull(),
+  capacity: integer().notNull(),
+  durationMinutes: integer('duration_minutes').notNull(),
+  currentRoundId: uuid('current_round_id'),
+  participantVersion: integer('participant_version').notNull().default(1),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('events_period_kind_check', sql`${table.periodKind} IN ('week', 'month')`),
+  check('events_recruitment_status_check', sql`${table.recruitmentStatus} IN ('open', 'closed')`),
+  check('events_phase_check', sql`${table.phase} IN ('uncoordinated', 'availability', 'proposed', 'final', 'cancelled')`),
+  check('events_capacity_check', sql`${table.minimum} > 0 AND ${table.capacity} >= ${table.minimum}`),
+  check('events_duration_check', sql`${table.durationMinutes} > 0 AND mod(${table.durationMinutes}, 30) = 0`),
+  index('events_current_index').on(table.recruitmentStatus, table.phase, table.createdAt),
+])
+
+export const eventParticipations = pgTable('event_participations', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => members.id),
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  leftAt: timestamp('left_at', { withTimezone: true }),
+}, (table) => [
+  uniqueIndex('event_participations_current_member_unique').on(table.eventId, table.memberId).where(sql`${table.leftAt} IS NULL`),
+  index('event_participations_current_event_index').on(table.eventId, table.joinedAt),
+])
+
+export const availabilityRounds = pgTable('availability_rounds', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  deadlineAt: timestamp('deadline_at', { withTimezone: true }).notNull(),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index('availability_rounds_event_index').on(table.eventId, table.createdAt)])
+
+export const eventCancellations = pgTable('event_cancellations', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  cancelledByMemberId: uuid('cancelled_by_member_id').notNull().references(() => members.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const eventCancellationRecipients = pgTable('event_cancellation_recipients', {
+  cancellationId: uuid('cancellation_id').notNull().references(() => eventCancellations.id, { onDelete: 'cascade' }),
+  participationId: uuid('participation_id').notNull().references(() => eventParticipations.id),
+  memberId: uuid('member_id').notNull().references(() => members.id),
+}, (table) => [uniqueIndex('event_cancellation_recipients_unique').on(table.cancellationId, table.participationId)])
+
+export const eventCommands = pgTable('event_commands', {
+  id: uuid().defaultRandom().primaryKey(),
+  actorMemberId: uuid('actor_member_id').notNull().references(() => members.id),
+  commandId: text('command_id').notNull(),
+  kind: text().notNull(),
+  normalizedPayload: text('normalized_payload').notNull(),
+  result: text().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('event_commands_actor_command_unique').on(table.actorMemberId, table.commandId)])

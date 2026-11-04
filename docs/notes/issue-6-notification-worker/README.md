@@ -1,9 +1,9 @@
 # issue-6-notification-worker — 저장형 DM 발송 작업자
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-6-notification-worker` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-6-notification-worker` (base `main`) · **커밋**: [ab4e2f5](https://github.com/mskwon1/game-schedule-arrange/commit/ab4e2f5d3c38c650039d2857e7fe8e0ebb3f90c2) · **PR**: [#31](https://github.com/mskwon1/game-schedule-arrange/pull/31)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -32,8 +32,8 @@
 
 - [GitHub #6](https://github.com/mskwon1/game-schedule-arrange/issues/6) · T06 · 선행 이슈 #1, #4, #5.
 - 이전 계약의 문서 검토는 PASS였다. 현재 전환 검토 결과는 #20 VERIFICATION을 따른다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 로컬 수용기준은 독립 verifier 1라운드 PASS와 코드 리뷰 APPROVE를 받았다. 전체 PostgreSQL/단위 75개·브라우저 25개, 빌드·프로덕션 시작·CLI·종료를 확인했다. PR/CI 병합을 마치고 T07 제품 알림 종류를 연결한다. 실제 제공자 검증은 관련 작업의 b 단계에 남긴다.
-- T04a, 인증 복귀 수정과 T05a PR #30은 main에 반영됐다. 별도 작업 공간에서 저장형 알림·공유 제공자 제어·독립 worker loop를 구현한다. PR 공개 전에는 병합된 main을 기준으로 정리한다. 기존 원본의 미커밋 작업과 실제 localhost 로그인 서버는 보존한다.
+- 로컬 수용기준은 독립 verifier 1라운드 PASS와 코드 리뷰 APPROVE를 받았다. 전체 PostgreSQL/단위 75개·브라우저 25개, 빌드·프로덕션 시작·CLI·종료를 확인했다. 정확한 head의 CI를 통과해 PR #31로 main에 병합했다. T07에서 제품 알림 종류를 연결한다. 실제 제공자 검증은 관련 작업의 b 단계에 남긴다.
+- T04a, 인증 복귀 수정과 T05a PR #30은 main에 반영됐다. 저장형 알림·공유 제공자 제어·독립 worker loop를 별도 작업 공간에서 구현하고 검증했다. 공개 전 main 위로 이력을 정리해 트리 동일성을 확인했다. 기존 원본의 미커밋 작업과 실제 localhost 로그인 서버는 보존한다.
 
 ## 부속 산출물 (선택)
 

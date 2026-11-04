@@ -29,7 +29,7 @@
 
 inbox는 `(application_id, interaction_id)` 고유 키, 검증된 actor ID, 허용 명령과 정규화한 payload digest, 처리 상태/lease token/expiry, 결과 receipt를 보존한다. 원문 요청 전체를 저장하지 않는다. webhook token은 인증된 암호화로 저장하고 AAD에 application/interaction ID를 묶으며 최대 15분의 hard expiry를 둔다. 성공·만료 시 암호문을 제거하고 로그/DTO에 token을 노출하지 않는다. 별도 서버 환경값 `DISCORD_INTERACTION_ENCRYPTION_KEY`를 사용한다.
 
-업무 commandId는 application+interaction ID에서 결정적으로 만든다. 동일 ID/동일 payload 재전달은 같은 접수 결과이며 다른 payload는 거부한다. 신선한 요청의 timestamp 허용 창은 5분을 앱 기본값으로 둔다. 창 밖 replay와 악의적인 동일 ID 변조는 업무 변경 없이 거부한다.
+업무 commandId는 `discord:<applicationId>:<interactionId>`로 결정적으로 만들고 T07의 1–128자 command ID 경계를 따른다. 동일 ID/동일 payload 재전달은 같은 접수 결과이며 다른 payload는 거부한다. 신선한 요청의 timestamp 허용 창은 5분을 앱 기본값으로 둔다. 창 밖 replay와 악의적인 동일 ID 변조는 업무 변경 없이 거부한다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
