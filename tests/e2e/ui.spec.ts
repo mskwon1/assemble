@@ -78,12 +78,16 @@ test('검토 입력은 키보드 입력과 오류 설명을 연결한다', async
   await expect(retryImage).toBeVisible()
 })
 
-test('홈의 업무 기능 버튼은 준비 안내와 함께 비활성화되어 있다', async ({ page }) => {
+test('홈은 준비 중인 모집 만들기와 사용할 게임 찾기 진입점을 구분한다', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('button', { name: '모집 만들기' })).toBeDisabled()
   await expect(page.getByText('모집 만들기는 준비 중입니다.')).toBeVisible()
-  await expect(page.getByRole('button', { name: '모집 살펴보기' })).toBeDisabled()
-  await expect(page.getByText('모집 목록은 준비 중입니다.')).toBeVisible()
+  const games = page.getByRole('link', { name: '모집에 사용할 게임 찾기' })
+  await expect(games).toBeVisible()
+  await expect(games).toHaveAttribute('href', '/games')
+  await games.click()
+  await expect(page).toHaveURL('/games')
+  await expect(page.getByRole('heading', { name: '게임 찾기' })).toBeVisible()
 })
 
 test('집중 입력 화면은 하단 행동 영역만 보이며 주요 탐색을 표시하지 않는다', async ({ page }) => {

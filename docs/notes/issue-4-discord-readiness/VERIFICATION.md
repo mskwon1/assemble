@@ -79,3 +79,11 @@ main의 staged diff 검사에서 Discord `retry_after=2.5`를 정수 DB 열에 �
 - 새 독립 verifier `t04_delivery_verifier_r2`: **PASS**. 실제 PG 전체 **6개 파일 35/35**, 타입·린트·디자인·diff 검사, production build/smoke, 전체 E2E **17/17**이 통과했다. 공개 번들에 pg/Node 서버 import가 없다. 이전 동의·링크·경합·권한 계약도 유지됐다.
 - `t04_delivery_code_review`의 후속 판정도 **APPROVE**다. 최초 검토가 외부 분류와 정수 저장 경계의 연결을 놓쳤음을 기록했고 새 실제 PG 회귀와 최소 저장 변환을 확인했다.
 - 최종 기록과 코드를 명시적 경로로 다시 stage하고 비밀값 검사를 거쳐 커밋한다. T04b의 남은 실제 철회/재동의·차단 조건은 완료로 세지 않는다.
+
+### PR 병합
+
+[PR #28](https://github.com/mskwon1/game-schedule-arrange/pull/28)은 정확한 head `318154e3a72e8f9da833ff4005896424bf198e7e`의 [CI 41858388641](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41858388641) 성공 후 squash `d8f6e823b9f5331f57f5088f86fb66215e09cfc5`로 main에 병합됐다. T04a 코드와 검증 기록이 반영됐으며 남은 실제 예외 흐름 때문에 전체 이슈는 열어 둔다.
+
+### 재동의 실제 응답과 저장 대조
+
+사용자는 철회·재동의·새 DM 확인이 정상이라고 답했으나, 뒤의 두 개발 DB 조회는 generation 3·동의 존재·confirmed 없음·기존 소비 1건/새 미소비 1건이었다. 실제 철회/재동의는 저장됐으며 새 링크의 마지막 확인 저장은 아직 확인되지 않았다. 사용자 결과와 저장 근거를 구분하고 T04b를 체크하지 않는다. 같은 시점의 로그인 취소/로그아웃 보고는 #3에서 우선 진단한다.

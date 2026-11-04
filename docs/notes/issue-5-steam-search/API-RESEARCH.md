@@ -18,6 +18,10 @@
 
 완료 처리 트랜잭션은 요청 시의 커서를 확인하고 cursor를 NULL로 되돌리며 lastSuccessAt과 다음 실행 시각을 함께 저장한다. 24시간 뒤 새 전체 스캔은 처음부터 시작한다. 실패한 스캔의 재개와 완료한 스캔 이후의 새 주기를 구분한다.
 
-이름·이미지는 실제 제공된 유효 값만 저장한다. 한국어 번역이나 CDN 이미지 주소를 만들어서 제공된 메타처럼 취급하지 않는다. `have_description_language`는 설명 언어 필터이며 한국어 게임명을 반환한다는 보장이 아니다. 이름이 없으면 appid 대체 표시를, 이미지가 없거나 실패하면 공통 대체 표시를 사용한다.
+이름·이미지는 실제 제공된 유효 값만 저장한다. 한국어 번역이나 CDN 이미지 주소를 만들어서 제공된 메타처럼 취급하지 않는다. `have_description_language`는 설명 언어 필터이며 한국어 게임명을 반환한다는 보장이 아니다. 이름이 없으면 '이름 없는 게임'을, 이미지가 없거나 실패하면 공통 대체 표시를 사용한다. 선택 데이터는 appid를 유지한다.
 
 근거: [IStoreService](https://partner.steamgames.com/doc/webapi/IStoreService), [Web API 호스트와 호출](https://partner.steamgames.com/doc/webapi_overview), [사용자·publisher 키 구분](https://partner.steamgames.com/doc/webapi_overview/auth), [기존 API 폐기](https://partner.steamgames.com/doc/webapi/ISteamApps).
+
+## 구현 직전 요청 형식 재확인
+
+독립 researcher `steam_api_current`가 공식 문서를 재확인했다. `IStoreService`는 서비스 인터페이스의 `input_json` 호출을 안내한다. 상위 문서는 개별 GET/POST 매개변수도 설명하지만, 구현에서는 `key`를 별도로 보내고 flags·`last_appid`·`max_results`를 URL-encoded `input_json`에 담는다. fixture도 이 요청 형태를 검사한다. 호스트·정렬·페이지 크기 및 응답 구조의 미확인 범위는 위와 같다. 실제 키를 사용하거나 목록을 호출하지 않았다.

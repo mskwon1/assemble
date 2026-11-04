@@ -1,7 +1,7 @@
 # issue-5-steam-search — Steam 게임 검색·선택
 
-- **상태**: 계획
-- **갱신일**: 2026-11-04
+- **상태**: 구현중
+- **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-5-steam-search` (base `main`) · **커밋**: — · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -29,10 +29,14 @@
 
 - [GitHub #5](https://github.com/mskwon1/game-schedule-arrange/issues/5) · T05 · 선행 이슈 #3.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
+- T04가 병합된 main에서 0004·검색·선택·주기 동기화를 구현했다. 독립 코드 리뷰 보완 후 APPROVE, 새 verifier의 2라운드 PASS를 받았다. 실제 Steam 키 확인은 남아 있다.
 - T05a는 로컬 구현/검증 PR, T05b는 개인 설정 준비 후 실제 제공자 검증이다. a 병합 후에도 b가 남으면 전체 이슈는 미완료다.
+- 2026-11-05 사용자가 Steam 키는 나중에 준비하기로 했다. a 구현·자동 검증과 후속 업무 기능은 계속 진행하며 실제 목록을 임의 fixture로 대체하지 않는다.
 
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+- 현재 구현 근거: [동기화·DB·작업자](findings/steam-implementation.md), [검색·선택 화면](findings/steam-frontend.md).
