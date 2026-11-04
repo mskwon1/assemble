@@ -21,3 +21,7 @@ v7 React SSR/StrictMode 지원을 전제로 실제 Start SSR·클라이언트 �
 추가 근거: [30분 slot](https://fullcalendar.io/docs/slotDuration), [snap](https://fullcalendar.io/docs/snapDuration), [resize](https://fullcalendar.io/docs/eventResize), [touch](https://fullcalendar.io/docs/touch), [Start SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr).
 
 같은 날 main이 인증 정보 없이 공식 npm registry의 정확한 버전 manifest를 직접 조회했다. [`@fullcalendar/react/7.1.4`](https://registry.npmjs.org/@fullcalendar/react/7.1.4)와 [`temporal-polyfill/1.0.7`](https://registry.npmjs.org/temporal-polyfill/1.0.7)는 모두 MIT이며 React/React DOM 17–19, temporal-polyfill `^1.0.7`, `/timegrid`와 `/interaction` exports를 확인했다. 설치 전 자료 확인으로 한정한다.
+
+## 독립 시간 입력 route
+
+`t08_route_reference`가 공식 [non-nested route](https://tanstack.com/router/latest/docs/routing/routing-concepts)·[파일 규칙](https://tanstack.com/router/latest/docs/routing/file-naming-conventions)을 확인하고 설치된 `@tanstack/router-generator@1.167.46`의 분리 fixture를 실행했다. `parties_.$eventId.availability.tsx`는 route ID `/parties_/$eventId/availability`, public path `/parties/$eventId/availability`, parent `rootRouteImport`를 생성한다. main도 생성 파일을 확인했다. 처음 제안한 underscore 없는 createFileRoute literal은 실제 출력과 달라 기각했다. 앱의 상세 route에 Outlet을 추가하지 않고 별도 입력 화면을 구성하며 실제 앱 build·SSR·이동 성공은 T08b에서 확인한다.

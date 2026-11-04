@@ -205,6 +205,26 @@ export const availabilityRounds = pgTable('availability_rounds', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index('availability_rounds_event_index').on(table.eventId, table.createdAt)])
 
+export const availabilityResponses = pgTable('availability_responses', {
+  id: uuid().defaultRandom().primaryKey(),
+  roundId: uuid('round_id').notNull().references(() => availabilityRounds.id, { onDelete: 'cascade' }),
+  participationId: uuid('participation_id').notNull().references(() => eventParticipations.id, { onDelete: 'cascade' }),
+  draftUpdatedAt: timestamp('draft_updated_at', { withTimezone: true }).notNull().defaultNow(),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }),
+}, (table) => [uniqueIndex('availability_responses_round_participation_unique').on(table.roundId, table.participationId)])
+
+export const availabilityRanges = pgTable('availability_ranges', {
+  id: uuid().defaultRandom().primaryKey(),
+  responseId: uuid('response_id').notNull().references(() => availabilityResponses.id, { onDelete: 'cascade' }),
+  kind: text().notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+}, (table) => [
+  check('availability_ranges_kind_check', sql`${table.kind} IN ('draft', 'submitted')`),
+  check('availability_ranges_order_check', sql`${table.startsAt} < ${table.endsAt}`),
+  index('availability_ranges_response_kind_index').on(table.responseId, table.kind, table.startsAt),
+])
+
 export const eventCancellations = pgTable('event_cancellations', {
   id: uuid().defaultRandom().primaryKey(),
   eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),

@@ -31,3 +31,37 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 ## 현재 전환 문서의 판정
 
 [계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
+
+## 2026-11-05 저장·명령 계약 검토와 구현 시작
+
+- [문서 1라운드](findings/plan-verification-r1.md)의 추적 링크·회귀 기준 누락을 보완하고 [새 verifier의 2라운드](findings/plan-verification-r2.md)에서 PASS를 받았다. ADR-0002를 Accepted로 전환했다.
+- 선행 T07b PR #33의 병합 main `3b074b4` 위에 계획 커밋 `4081366`을 옮겼고 저장 모델·서버 명령 구현을 시작했다. 실제 수용시험은 별도 담당이 작성한다. 서버/웹 실행 결과가 아직 없으므로 AC는 완료로 바꾸지 않는다.
+
+## T08b 웹 계약 검토
+
+- [웹 계약 1라운드](findings/web-contract-verification-r1.md)는 방장 기한·기간 폼과 독립 route 선택의 구체화 부족으로 FAIL이다. 입력 시간대·영향 확인·실패 값 보존을 보완했고 설치된 route generator로 독립 route의 실제 ID·URL·root parent를 확인했다.
+- 새 verifier에게 보완한 계약을 다시 요청한다. 이 검토는 T08a 서버 구현의 기존 PASS를 대체하지 않으며 웹 구현을 시작하기 위한 문서 검증이다.
+
+- [웹 계약 2라운드](findings/web-contract-verification-r2.md)는 timezone 없는 datetime-local 입력을 offset ISO로 바꾸는 규칙의 명시가 부족해 FAIL이다. KST 벽시계 → +09:00 ISO 직렬화, 기존 기한의 KST 표시, 브라우저 기본 시간대에 의존하지 않는 교차 시간대 시험을 보완했다.
+- CONTRIBUTING의 두 라운드 제한에 따라 T08b 구현은 보류한다. 보완 문서의 추가 독립 검토가 필요한 상태이며 기존 서버 계약을 구현하는 T08a는 계속한다. 두 번째 판정을 자체적으로 PASS로 바꾸지 않는다.
+
+## T08a 구현·수용시험 진행
+
+- 구현 담당은 초기 소스의 typecheck/lint/build와 전체 104개 시험 통과를 보고했다. 기존 자동검사의 성공 근거로만 기록하며 전체 AC를 완료 처리하지 않는다.
+- main이 최종 소스를 계약과 대조해 탈퇴자의 제출 집계와 미발송 요청의 기한 갱신 누락을 지적했다. 별도 acceptance 담당이 실제 PG 회귀시험을 추가해 두 결함을 재현했다. 탈퇴 후 제출 수가 현재 인원보다 크게 남고, 기한 연장 후 scheduled/retry_wait 요청의 만료 시각이 이전 값으로 남았다. 구현 담당에게 수정과 재실행을 요청했다.
+- main은 예정된 좁은 helper 분리, 화면에 필요한 본인 참여 ID·기간·참가자 상태·허용 행동 DTO, 초안 저장 시각 갱신도 미완성임을 확인했다. 독립 소스 리뷰를 함께 진행하며 외부 caller rollback·동시 처리·기간 변경 승계·알림 무효화의 추가 수용시험을 작성한다.
+
+## T08a 독립 구현 검증 1라운드 — FAIL
+
+- 보완 소스의 [acceptance 실행](findings/backend-acceptance.md)은 표적 14/14, 전체 16개 파일 110/110, 타입·린트를 통과했다. 독립 verifier도 같은 시험과 migration·build/production·기존 Chromium 32/32·client bundle 경계를 새로 확인했다.
+- 이후 소스 리뷰의 `paused_provider` 누락을 독립 verifier가 실제 PG로 재현했다. 방장이 기한을 연장해도 해당 미발송 작업의 `expires_at`이 이전 값으로 남아 **FAIL**로 판정했다. [1라운드 원본 근거](findings/backend-verification-r1.md)를 보존한다.
+- 복구 가능한 blocked/paused 상태와 leased 작업까지 기한 갱신 범위를 대조한다. 기존 운영자 재시도에서 기한을 검사하는 blocked_unsupported_kind도 포함하고, delivered·failed_terminal·다른 취소는 유지한다. leased 작업은 전송 준비 때 현재 행의 기한을 읽고 기존 잠금 순서를 유지하도록 TDD에 명시했다. 작업자와 기한 변경을 함께 실행하는 회귀시험을 추가한 뒤 새 verifier의 2라운드를 진행한다.
+- 기한 보완 뒤 acceptance는 표적 16/16, 전체 112/112와 타입·린트를 통과했다. 이어진 [새 소스 리뷰](findings/backend-final-review.md)는 같은 상태 목록 누락이 회차 교체·탈퇴·전체 취소의 요청 무효화에도 남아 있다고 지적했다. 독립 구현 2라운드에 들어가기 전 이 세 경로와 lease token 해제를 함께 수정·검증한다. 이미 시작한 외부 HTTP를 되돌리는 보장은 추가하지 않는다.
+- 무효화 보완 후 acceptance는 표적 **18/18**, 전체 **16개 파일 114/114**, 타입·린트를 통과했다. 기간 변경의 provider 중지, 탈퇴의 unsupported, 전체 취소의 leased 상태와 token 해제, 이미 시작한 대역 전송의 늦은 결과가 취소 상태를 덮지 않는 사례를 포함한다. 수정된 소스의 독립 재리뷰는 **APPROVE**다. 새 구현 verifier의 2라운드 전체 실행을 진행한다.
+
+## T08a 독립 구현 검증 2라운드 — PASS
+
+- 새 `t08_backend_verifier_r2`가 현재 소스를 직접 실행해 서버 범위를 **PASS**로 판정했다. 실제 PG 표적 **18/18**, 전체 **16개 파일 114/114**, 기존 Chromium **32/32**, 타입·린트·디자인·diff·build/production smoke를 통과했다.
+- R1의 provider-paused 만료 갱신과 leased snapshot 경합, 회차 교체/탈퇴/전체 취소의 상태 무효화, 늦은 완료 덮어쓰기 방지를 실제 PG + 대역 Discord로 확인했다. migration 재적용과 public bundle의 DB/Node/비밀값 표식 부재도 직접 검사했다.
+- [2라운드 실행 근거](findings/backend-verification-r2.md)를 보존한다. main은 변경 문서의 로컬 링크 84개가 존재하고 개인 작성자·github.com remote임을 확인했다. 전체 T08 완료는 FullCalendar 웹·Server Functions·입력 route 검증 이후이며, 실제 DM/Steam 호출의 미완료 조건을 바꾸지 않는다.
+- 커밋 전 두 worker 경합 시험의 짧은 시간 의존을 deferred 신호와 실제 DB lease·시각 확인으로 보완했다. 같은 독립 verifier가 변경 시험 **18/18**, 타입·린트·diff를 재확인해 PASS를 유지했다. main이 105개 검증 입력의 해시를 대조해 앱·스키마는 이전 전체 검증 뒤 그대로이고 해당 시험 파일만 바뀌었음을 확인했다. stage에서 실제 비밀값·환경 파일·회사 호스트가 없음을 검사했다.

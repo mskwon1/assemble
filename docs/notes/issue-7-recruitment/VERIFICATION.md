@@ -82,3 +82,15 @@
 - 새 `t07_web_verifier_r2`가 T07b 웹 AC6과 T07a 회귀를 함께 직접 검증해 **PASS**로 판정했다. 실제 test PG 전체 **14개 파일 96/96**, Chromium **32/32**, 타입·린트·디자인·diff·build/production 검사와 client bundle의 서버 코드·비밀값 표식 검사가 모두 통과했다.
 - 실제 전용 DB에서 조회 테이블을 임시 이름으로 바꿔 오류를 주입하고, 한국어 오류 카드→테이블 복구→재시도 성공을 확인했다. migration 0000–0006 재실행과 `events` 복원·임시 테이블 부재도 직접 확인했다. 제품 RPC의 성공 결과를 mock하지 않았다.
 - [2라운드 실행 근거](findings/web-verification-r2.md)를 보존한다. 실제 Discord 도착과 Steam API 키 호출은 해당 b 단계에 남아 있으며, 시간 입력 편집은 T08에서 이어서 구현한다.
+
+## T07b PR #33 병합
+
+- 공개 전 T07b 커밋 하나를 T07a squash main 위로 옮겼으며 전후 tree `12b83fe710484a9ce90f65926ea7c15cd44e7c41`이 같음을 확인했다.
+- head `98d5758beba5e68548f9cb7519e5171750db6b9c`의 [CI 41890934647](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41890934647)가 성공했다. PR #33은 main `3b074b4a0ec0771b1e6828006f55af90fae5d340`로 병합됐고 이슈 #7의 CLOSED도 API로 확인했다.
+- T07의 서버·웹 범위를 완료했다. 다음 시간 입력 작업의 검토된 계획을 이 main 위로 옮겼으며 색인 충돌은 최신 T07 상태와 T08 계획 항목을 모두 보존해 해결했다. 실제 제공자 b 조건은 완료로 바꾸지 않는다.
+
+## 병합본 로컬 미리보기
+
+- 최종 검증한 T07b 빌드를 별도 로컬 실행 경로로 복사하고 개발 DB에 추가 migration 0006을 적용했다. 대상은 localhost:55432의 game_schedule로 검증했으며 기존 회원·세션·동의 설정은 유지했다.
+- 기존 T06 미리보기 프로세스의 전체 명령을 확인한 뒤 해당 프로세스만 종료하고 T07을 localhost:3000으로 실행했다. `/status` 200, 비로그인 `/settings`와 `/parties/new`의 로그인 307 이동을 확인했다.
+- 실제 Steam 목록이나 참가자 데이터를 시험용 값으로 채우지 않았고 제품 알림 작업자는 시작하지 않았다. 실제 제공자 b 검증의 완료 근거로 사용하지 않는다.

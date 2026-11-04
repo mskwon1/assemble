@@ -25,11 +25,13 @@ AvailabilityEditor/TimeRangeField/공통 후보 목록, 회차별 제출·교집
 
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
-| `src/modules/events/availability*` | 가능한 시간 입력·공통 구간·기한 관리의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/components/availability/` | 가능한 시간 입력·공통 구간·기한 관리의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/events/availability.ts` | 초안·제출·교집합·기한·기간 변경과 현재 회차 조회 | T08a 독립 검증 통과 |
+| `src/modules/events/internal/command.server.ts`, `period.ts` | T07/T08의 actor·transaction·receipt와 KST 기간 계산 | 기존 공개 명령 결과 타입 유지 |
+| `src/modules/events/notifications.ts`, `src/modules/notifications/service.ts` | 미제출 현재 회차 요청과 발송 직전 최신 lease 기한 검사 | T08a 실제 PG·대역 전송 검증 |
+| `src/components/scheduling/` | 달력 어댑터·직접 입력·범례·공통 후보 목록 | 구현 예정; DESIGN의 일정 계층과 일치 |
 | `src/server/availability.functions.ts` | 가능한 시간 입력·공통 구간·기한 관리의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
 | `src/routes/parties/` | 가능한 시간 입력·공통 구간·기한 관리의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `drizzle/` | 가능한 시간 입력·공통 구간·기한 관리의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `drizzle/0007_cuddly_marvel_boy.sql` | 회차별 response와 draft/submitted range 저장 | 신규·재적용 migration 검증 |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 
@@ -45,11 +47,15 @@ UTC instant로 저장, 한국 주/월 범위·월요일 시작을 계산한다. 
 
 FullCalendar Standard 일/주 timegrid를 사용하고 작은 화면에 직접 시간 입력 대안을 둔다. 오류 시 draft는 보존한다. 기한 초과는 자동 동의/자동 탈퇴가 아니다.
 
+화면 배치·공통 표시·직접 입력과 행동의 상세 계약 및 실행 검증은 [WEB-CONTRACT.md](WEB-CONTRACT.md)를 따른다. 서버 계약은 이 문서와 ADR-0002를 기준으로 유지한다.
+
 - 저장·제출·기간 변경·기한 변경은 event 행을 먼저 잠그고 actor/current participation/current round/phase를 검사한다. 모든 변경은 T07의 명령 receipt 규칙을 재사용한다. 과거 round 링크는 현재 회차 안내만 제공하고 기존 요청으로 새 회차를 제출하지 않는다.
 - 가능 시간 화면은 현재 참가자에게 본인 초안·제출본, 참가자별 응답 여부와 전체 공통 후보만 보낸다. 다른 사람의 원본 가능 시간은 UI DTO에 포함할 필요가 없다. 비참가 active member는 공고 상세로 안내한다.
 - 제출 deadline 비교는 서버 시계 기준이다. 기한을 넘긴 제출은 거부하고 초안은 브라우저에 보존한다. 방장의 연장은 새로운 미래 deadline을 저장하며, timeout 자체는 phase/참가자를 변경하지 않는다.
 - 기간 변경은 공통 후보가 없는 현재 availability 상태에서 현재 host가 수행한다. 기존 회차/요청을 종료하고 새 기간과 새 24시간 회차·현재 전원 요청을 원자적으로 생성한다. 새 기간과 겹치는 이전 구간은 초안으로만 옮길 수 있으며 제출 상태는 초기화한다.
+- 회차 교체·참가 취소·공고 취소의 요청 무효화는 이미 delivered/cancelled인 행을 제외한 모든 미발송 상태를 포함한다. provider/unsupported 일시 중지와 leased도 취소하고 lease token/만료를 비워 오래된 작업자의 결과가 cancelled를 덮지 못하게 한다. 시도 횟수·기존 발송 이력은 보존하며 공고 취소 안내 자체는 제외한다. 전송 준비 전 lease는 발송되지 않아야 하지만 이미 시작한 외부 HTTP의 수신자 도착을 되돌린다고 보장하지 않는다.
 - 기한 변경은 동일 회차의 유효한 미발송 요청 만료 시각을 갱신한다. 이미 발송한 요청을 반복 발송하지 않고 별도 자동 독촉은 만들지 않는다. 만료 처리로 취소된 미발송 요청은 명시적 기한 연장 명령에서 해당 round/미제출 참여자만 재활성화할 수 있다. T06의 다른 취소 사유나 전송 횟수 한도는 초기화하지 않는다.
+- 미발송 요청의 기한 갱신은 scheduled/retry_wait/paused_readiness뿐 아니라 paused_provider/blocked_unsupported_kind/leased의 만료 메타데이터도 포함한다. blocked_unsupported_kind는 기존 운영자 재시도 명령이 만료 여부를 검사하므로 새 업무 기한을 반영해야 한다. delivered와 재시도 대상이 아닌 failed_terminal은 유지한다. 상태·실패 원인·lease·전송 횟수는 보존하며 expired 취소의 명시적 재활성화만 별도 처리한다. 변경 가능한 기한을 도입하므로 작업자는 전송 준비 시 현재 유효한 lease 행의 기한을 다시 읽는다. 기한 변경과 만료 판정은 해당 행의 잠금으로 직렬화하고 기존 provider-control → outbox 잠금 순서를 유지한다. 이미 시작한 외부 HTTP를 되돌리거나 lease를 초기화해 중복 전송하지 않는다.
 - T07 availability-request handler는 현재 round와 participation에 더해 아직 제출하지 않았는지도 검사한다. 웹 요청 카드는 동일한 DB 상태에서 현재 회차와 deadline으로 계산한다. 요청 링크에 round ID를 포함해 종료된 링크를 구분한다.
 - 시간 입력 경로는 `/parties/<eventId>/availability?roundId=<roundId>`다. T07 제품 DM과 같은 경로를 사용하고 인증 후 현재 참여·회차인지 다시 확인한다.
 - FullCalendar는 전체 월을 timeGrid로 늘리지 않고 기간 내 날짜 탐색 + 일/주 입력을 제공한다. 수동 폼은 KST 날짜/시작/종료를 같은 30분 모델로 변환한다. 필드 오류는 해당 입력과 연결하고 색 외에 범례·목록·응답 상태 텍스트를 제공한다.
@@ -73,7 +79,9 @@ T08a 서버·구간 계산과 T08b FullCalendar 웹 연결을 검증 가능한 �
 - AC1: 저장만 한 초안은 미응답이며 기존 제출본·제출 수를 바꾸지 않는다. 빈 배열 제출은 제출 완료로 집계한다. submit의 전체 교체와 범위 밖·잘못된 달력 날짜·offset 없음·초/밀리초·30분 경계 위반 거부를 확인한다. 서버 오류 뒤 브라우저 초안과 저장/제출 구분을 보존한다.
 - AC2: 일부 미응답일 때 후보를 숨기고, 전원 응답 뒤 정규화된 교집합에서 연속 길이만 검사한다. 빈 제출·탈퇴한 응답·지나간 후보 시작을 포함해 KST 자정/월요일/월말, 서로 떨어진 구간의 합산 거부를 시험한다.
 - AC3: 서버 시계의 deadline 경계 직전/정각/초과를 검사하고 timeout으로 phase/참가자가 바뀌지 않음을 확인한다. 방장 연장 후 미제출 현재 참가자의 expired 미발송 작업만 되살아나고 delivered/다른 취소 이유/종료된 participation/전송 한도는 바뀌지 않아야 한다. 단축 시 새 기한 이후 응답을 거부한다.
+- AC3 작업자 경계: provider 일시 중지·unsupported·lease 상태에는 새 만료 시각만 반영되고 terminal 실패는 보존되는지 확인한다. 여러 작업을 lease한 뒤 앞 작업의 처리가 지연되는 동안 뒤 작업의 기한이 바뀌어도, 뒤 작업은 전송 준비 시 최신 기한과 유효 lease를 검사해야 한다. 외부 Discord HTTP는 대역하고 업무 기한 변경은 실제 PG 명령을 사용한다.
 - AC4: 전원 제출 전 또는 공통 후보가 있으면 기간 변경을 거부한다. 허용된 변경은 새 round·전원 요청·draft-only 교집합 승계를 한 번만 만들고 submitted를 초기화한다. 이전 round/participation 제출을 거부하며 중간 실패와 외부 caller rollback은 새 회차·구간·outbox·receipt를 모두 없앤다.
+- AC4 무효화 경계: 회차 교체·탈퇴·전체 취소에서 provider/unsupported/leased 상태가 남지 않고 token이 해제되는지 검사한다. 준비 전 batch의 뒤 작업은 외부 HTTP를 보내지 않으며, 이미 시작한 대역 HTTP의 늦은 결과는 cancelled를 delivered로 덮지 못해야 한다.
 - 공통 명령: 실제 PG의 같은 actor/command/kind/정규화 payload 재전송은 결과와 부작용 하나로 수렴한다. 다른 입력/종류로 같은 ID 재사용은 거부한다. 성공 후 deadline·round가 바뀐 exact replay와 새 변경의 자격 검사를 구별한다. 동시 제출/기간 변경/탈퇴가 event-first 잠금 아래 일관된 현재 참여 집합을 사용함을 시험한다.
 - AC5: 실제 세션·Server Functions를 사용하는 브라우저에서 홈 요청 카드와 DM의 round 링크로 같은 입력 화면에 도착한다. 현재 참가자 본인 구간만 반환하고 비참가·익명·오래된 링크는 제출하지 못한다. 데스크톱 drag/resize와 모바일 직접 추가·수정·삭제, 키보드, 오류 초안 보존, SSR/client navigation을 확인한다. 외부 provider HTTP만 대역하며 실제 Discord 도착으로 기록하지 않는다.
 
