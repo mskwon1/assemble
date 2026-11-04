@@ -22,6 +22,29 @@ describe('Better Auth Discord enrollment boundary', () => {
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
   })
 
+  it('returns an unrecognized or replayed OAuth callback to the app login instead of the Better Auth error page', async () => {
+    const stale = await getAuth().handler(new Request('http://localhost:3000/api/auth/callback/discord?error=access_denied&state=never-issued-state'))
+
+    expect(stale.status).toBeGreaterThanOrEqual(300)
+    expect(stale.status).toBeLessThan(400)
+    expect(stale.headers.get('location')).toBe('/login?error=oauth&error=state_mismatch')
+
+    const invitation = await createInvitation()
+    const intent = await beginEnrollment(invitation.token)
+    const started = await startDiscordOAuth(intent.intentId)
+    const cancelled = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(started.state)}`, {
+      headers: { cookie: started.cookies },
+    }))
+    expect(cancelled.headers.get('location')).toBe('/login?error=oauth&error=access_denied')
+
+    const replayed = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(started.state)}`, {
+      headers: { cookie: started.cookies },
+    }))
+    expect(replayed.status).toBeGreaterThanOrEqual(300)
+    expect(replayed.status).toBeLessThan(400)
+    expect(replayed.headers.get('location')).toBe('/login?error=oauth&error=state_mismatch')
+  })
+
   it('activates a valid invited account and permits its later login without consuming another invitation', async () => {
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
@@ -40,6 +63,23 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(returning) } }))).toMatchObject({ displayName: 'Discord 100000000000000002' })
     await expectCounts({ accounts: 1, members: 1, sessions: 2 })
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [spareInvitation.id]))[0]?.consumed_at).toBeNull()
+  })
+
+  it('deletes the current app session on sign-out', async () => {
+    const invitation = await createInvitation()
+    const intent = await beginEnrollment(invitation.token)
+    const activated = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000011')
+    const cookie = sessionCookie(activated)
+
+    const signedOut = await getAuth().handler(new Request('http://localhost:3000/api/auth/sign-out', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }))
+
+    expect(signedOut.ok).toBe(true)
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie } }))).toBeNull()
+    await expectCounts({ accounts: 1, members: 1, sessions: 0 })
   })
 
   it.each(['revoked', 'expired'] as const)('rejects callback when the intent is %s at callback time', async (condition) => {

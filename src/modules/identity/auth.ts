@@ -58,6 +58,7 @@ export function getAuth(): Auth {
   authInstance = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     secret,
+    onAPIError: { errorURL: '/login?error=oauth' },
     database: drizzleAdapter(database, {
       provider: 'pg',
       schema: { user: schema.authUser, session: schema.authSession, account: schema.authAccount, verification: schema.authVerification },

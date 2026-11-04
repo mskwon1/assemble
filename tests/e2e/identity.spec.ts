@@ -36,6 +36,48 @@ test('member navigation is protected and keeps an active Discord profile with im
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('logout removes the app session before returning to the login screen', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '로그아웃 확인 회원', role: 'member' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  await page.goto('/')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+
+  const signOutResponse = page.waitForResponse((response) => response.url().includes('/api/auth/sign-out') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  expect((await signOutResponse).ok()).toBe(true)
+  await expect(page).toHaveURL(/\/login$/)
+
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/login\?returnTo=%2F$/)
+})
+
+test('logout stays effective after a cancelled new Discord login and browser back navigation', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '취소 복귀 확인 회원', role: 'member' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  await page.goto('/')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  await page.route('https://discord.com/**', async (route) => {
+    const state = new URL(route.request().url()).searchParams.get('state')
+    if (!state) throw new Error('Discord authorization request did not contain state.')
+    const callbackUrl = `http://127.0.0.1:3100/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(state)}`
+    await route.fulfill({ body: `<script>window.location.replace(${JSON.stringify(callbackUrl)})</script>`, contentType: 'text/html', status: 200 })
+  })
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByRole('button', { name: 'Discord로 로그인' }).click()
+  await expect(page).toHaveURL(/\/login\?error=oauth&returnTo=%2F$/)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
+  await page.reload()
+  await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/login\?returnTo=%2F$/)
+})
+
 test('admin can issue and revoke an invitation without exposing prior links', async ({ page }) => {
   const seeded = await seedBrowserMember({ displayName: '관리자', role: 'admin' })
   await applySessionCookie({ cookie: seeded.cookie, page })

@@ -61,6 +61,8 @@ Kakao·다른 provider·명시적/암묵적 계정 연결·unlink·token 조회/
 
 ## 9. 테스트 전략 (Testing)
 
+실제 취소/재시도에서 발견한 복귀 보완: 이미 소비됐거나 만료된 OAuth state는 계속 거부한다. 검증한 개별 흐름의 복귀 주소를 읽을 수 없으면 Better Auth의 전역 오류 복귀를 같은 origin의 `/login?error=oauth`로 고정한다. 이 경우 임의 returnTo를 복구하지 않으며 새 로그인 버튼으로 새로운 state를 시작한다. 실제 signed session의 로그아웃 버튼 → 로그인 화면 → 보호 경로 재접근 거부와 취소 callback 재방문 → 새 로그인 시도를 함께 회귀 시험한다. Discord 자체 SSO와 앱 세션 종료를 구분하며 세션 검증을 완화하지 않는다.
+
 실제 Better Auth handler/PG로 identify-only scope, 호환 email/false verification, 새/기존/pending/inactive 회원, 초대 만료/회수/동시 소비, 중간 실패 복구, 같은 Discord ID의 동시 callback, provider 우회/계정 연결 거부를 검사한다. 기존 데이터가 없는/있는 migration 경로와 자동 병합 없음도 확인한다.
 
 실제 브라우저에서 로그인 POST, callback cookie, SSR/클라이언트 이동, 안전한 returnTo, 관리자 초대 발급/회수, 프로필 오류, 비회원 직접 RPC 호출과 generic unfurl을 검증한다. 외부 Discord HTTP만 대역 처리하며 앱 인증 우회 경로를 만들지 않는다. T03b는 승인된 실제 계정의 이메일 없는 동의·callback·재로그인·실패 복귀를 별도 기록한다. PRD AC1–AC4는 TASKS a+b가 소유한다.
