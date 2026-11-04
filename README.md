@@ -5,6 +5,7 @@
 [개인 GitHub private 저장소](https://github.com/mskwon1/game-schedule-arrange)에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
 
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
+- [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): 개발·배포 14개와 운영 관찰 1개의 의존성·완료 조건
 - [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
 - [에이전트 작업 규칙](AGENTS.md): 다음 세션의 읽기 순서와 준수할 계약
 
