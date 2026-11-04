@@ -1,6 +1,6 @@
 # 공통 컴포넌트 카탈로그
 
-상태: 계획. 이 문서는 구현된 React 컴포넌트 목록이 아니라, 화면 시안과 제품 구현이 공유할 컴포넌트 계약이다.
+기본 UI의 구현 위치와 후속 제품 컴포넌트의 계약을 함께 관리한다. 아래 구현 경로가 없는 제품·일정 조합은 아직 계획이다. 기능별 검증 근거는 해당 이슈의 작업 기록을 따른다.
 
 ## 목적과 범위
 
@@ -26,7 +26,17 @@
 
 ## 계층 1: 기본 UI
 
-shadcn/ui primitive를 프로젝트의 기본 UI 계층으로 사용한다. 제품 의미를 이 계층에 넣지 않는다.
+기본 UI는 `src/components/ui/`의 로컬 소스로 관리하고 생성 디자인 토큰을 공유한다. Dialog는 브라우저 내장 기능을 감싼다. [T02의 선택 근거](../notes/issue-2-shared-ui/ADR-0002-native-ui-primitives.md)를 따르며 제품 의미를 이 계층에 넣지 않는다.
+
+현재 구현 경로는 다음과 같다. 동작·화면 검증은 [T02 기록](../notes/issue-2-shared-ui/README.md)에서 추적한다.
+
+| 구현 | 경로 |
+| --- | --- |
+| Button / Field / Card | `src/components/ui/button.tsx`, `field.tsx`, `card.tsx` |
+| Badge / Avatar / Dialog | `src/components/ui/badge.tsx`, `avatar.tsx`, `dialog.tsx` |
+| 주요 탐색 셸 | `src/components/layout/app-shell.tsx` |
+| 공통 스타일·토큰 연결 | `src/styles.css`, `design/tokens.css` |
+| 내부 상태 검토 화면 | `/ui`, `/focus-demo` (실제 회원 데이터 없음) |
 
 | 기본 요소 | 책임 | 대표 상태·접근성 |
 | --- | --- | --- |

@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 언어·웹/API | TypeScript, TanStack Start(React), TanStack Router | 화면과 서버 기능을 같은 프로젝트에서 개발한다. Server Functions가 인증·입력 검증 후 업무 명령을 호출한다. |
 | 빌드·웹 실행 | Vite + Nitro, Node | 공식 Railway 배포 경로를 사용한다. 알림 작업자는 별도 Node 실행 명령을 둔다. |
-| 화면 | Tailwind CSS, shadcn/ui | 모바일 중심의 작은 화면을 빠르게 만들고 필요한 컴포넌트만 관리한다. |
+| 화면 | Tailwind CSS, 로컬 공통 UI | 생성 디자인 토큰과 기본 요소를 공유한다. T02의 Dialog는 브라우저 내장 기능을 감싸며 [선택 근거](notes/issue-2-shared-ui/ADR-0002-native-ui-primitives.md)를 기록한다. |
 | DB·접근 | PostgreSQL, Drizzle | 선착순 정원, 전원 동의, 방장 양도를 트랜잭션으로 처리한다. SQL에 가까운 쿼리와 마이그레이션을 사용한다. |
 | 인증 | Better Auth | 카카오 로그인과 로그인한 회원의 명시적 Discord 연결을 구현한다. 이메일 없는 카카오 응답을 먼저 검증한다. |
 | 알림 | 같은 저장소의 Node 작업자 + DB 알림 테이블 | 보낼 작업과 실패·재시도 상태를 저장해 재시작 후 이어서 처리한다. |

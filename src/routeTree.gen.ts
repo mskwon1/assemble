@@ -10,11 +10,25 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CalendarRouteImport } from './routes/calendar'
+import { Route as FocusDemoRouteImport } from './routes/focus-demo'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as UiRouteImport } from './routes/ui'
+import { Route as MePartiesRouteImport } from './routes/me/parties'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarRoute = CalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FocusDemoRoute = FocusDemoRouteImport.update({
+  id: '/focus-demo',
+  path: '/focus-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatusRoute = StatusRouteImport.update({
@@ -22,31 +36,65 @@ const StatusRoute = StatusRouteImport.update({
   path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UiRoute = UiRouteImport.update({
+  id: '/ui',
+  path: '/ui',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MePartiesRoute = MePartiesRouteImport.update({
+  id: '/me/parties',
+  path: '/me/parties',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
+  '/focus-demo': typeof FocusDemoRoute
   '/status': typeof StatusRoute
+  '/ui': typeof UiRoute
+  '/me/parties': typeof MePartiesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
+  '/focus-demo': typeof FocusDemoRoute
   '/status': typeof StatusRoute
+  '/ui': typeof UiRoute
+  '/me/parties': typeof MePartiesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
+  '/focus-demo': typeof FocusDemoRoute
   '/status': typeof StatusRoute
+  '/ui': typeof UiRoute
+  '/me/parties': typeof MePartiesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/status'
+  fullPaths:
+    '/' | '/calendar' | '/focus-demo' | '/status' | '/ui' | '/me/parties'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/status'
-  id: '__root__' | '/' | '/status'
+  to: '/' | '/calendar' | '/focus-demo' | '/status' | '/ui' | '/me/parties'
+  id:
+    | '__root__'
+    | '/'
+    | '/calendar'
+    | '/focus-demo'
+    | '/status'
+    | '/ui'
+    | '/me/parties'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CalendarRoute: typeof CalendarRoute
+  FocusDemoRoute: typeof FocusDemoRoute
   StatusRoute: typeof StatusRoute
+  UiRoute: typeof UiRoute
+  MePartiesRoute: typeof MePartiesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +106,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar': {
+      id: '/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof CalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/focus-demo': {
+      id: '/focus-demo'
+      path: '/focus-demo'
+      fullPath: '/focus-demo'
+      preLoaderRoute: typeof FocusDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/status': {
       id: '/status'
       path: '/status'
@@ -65,12 +127,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ui': {
+      id: '/ui'
+      path: '/ui'
+      fullPath: '/ui'
+      preLoaderRoute: typeof UiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me/parties': {
+      id: '/me/parties'
+      path: '/me/parties'
+      fullPath: '/me/parties'
+      preLoaderRoute: typeof MePartiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CalendarRoute: CalendarRoute,
+  FocusDemoRoute: FocusDemoRoute,
   StatusRoute: StatusRoute,
+  UiRoute: UiRoute,
+  MePartiesRoute: MePartiesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

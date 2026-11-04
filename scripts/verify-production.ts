@@ -100,7 +100,7 @@ async function runSmokeCheck(baseUrl: string): Promise<void> {
   const homeResponse = await fetch(`${baseUrl}/`)
   const document = await homeResponse.text()
 
-  if (!homeResponse.ok || !document.includes('게임 약속') || !document.includes('서버 시간:')) {
+  if (!homeResponse.ok || !document.includes('게임 약속')) {
     throw new Error('Production server did not return the expected SSR document.')
   }
 
@@ -113,7 +113,8 @@ async function runSmokeCheck(baseUrl: string): Promise<void> {
     fetch(`${baseUrl}${assetPath}`),
     fetch(`${baseUrl}/status`),
   ])
-  if (!assetResponse.ok || !deepLinkResponse.ok) {
+  const statusDocument = await deepLinkResponse.text()
+  if (!assetResponse.ok || !deepLinkResponse.ok || !statusDocument.includes('서버 시간:')) {
     throw new Error('Production server did not serve its asset or direct route.')
   }
 }
