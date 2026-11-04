@@ -19,7 +19,7 @@ async function query<T extends QueryResultRow>(sql: string, values: readonly unk
 }
 
 async function resetSteam(): Promise<void> {
-  await query('TRUNCATE steam_games')
+  await query('TRUNCATE steam_games CASCADE')
   await query('UPDATE steam_catalog_sync SET last_app_id = NULL, last_success_at = NULL, next_sync_at = NULL WHERE id = 1')
 }
 

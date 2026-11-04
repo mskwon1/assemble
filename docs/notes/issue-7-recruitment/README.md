@@ -1,7 +1,7 @@
 # issue-7-recruitment — 모집 만들기·참가·마감·취소
 
-- **상태**: 계획
-- **갱신일**: 2026-11-04
+- **상태**: 구현중
+- **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-7-recruitment` (base `main`) · **커밋**: — · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -22,9 +22,13 @@
 
 ## 핵심 결정 (요약)
 
+- **ADR-0002** — 일정 단계 이름과 생성 명령의 receipt 선점·공통 command ID 형식을 명확히 한다. 새 독립 verifier의 2라운드 PASS를 받았으며 T06 이후 구현한다.
+
 - **ADR-0001** — 모집 open/closed와 일정 phase를 분리하고 참가·마감·취소 명령에서 DB 상태와 사건 알림을 함께 갱신한다.
 
 ## 진행 / 다음 할 일
+
+- T07a 서버 명령·조회·제품 알림과 schema 0006은 코드 리뷰 APPROVE, 독립 구현 검증 2라운드 PASS를 받았다. 전체 PostgreSQL/단위 93개, 기존 브라우저 25개와 타입·린트·빌드·production 검사가 통과했다. PR/CI 병합 뒤 검토된 T07b 웹 목록·상세·생성·참가 UI를 별도 PR로 연결한다. T07 전체는 웹 AC6이 남아 있어 구현중이다.
 
 - [GitHub #7](https://github.com/mskwon1/game-schedule-arrange/issues/7) · T07 · 선행 이슈 #5, #6.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
@@ -35,3 +39,5 @@
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+- [ADR-0002-phase-and-command-receipts.md](ADR-0002-phase-and-command-receipts.md) — T07 구현 전 상태 이름·생성 중복 처리 보완.

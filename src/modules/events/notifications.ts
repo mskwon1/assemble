@@ -1,0 +1,69 @@
+import type { NotificationHandler } from '../notifications/service.js'
+
+function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null }
+
+function configuredOrigin(): string | undefined {
+  const value = process.env.BETTER_AUTH_URL
+  if (!value) return undefined
+  try {
+    const url = new URL(value)
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return undefined
+    return url.origin
+  } catch {
+    return undefined
+  }
+}
+
+function partyUrl(origin: string, eventId: string, roundId?: string): string {
+  const url = new URL(`/parties/${encodeURIComponent(eventId)}${roundId ? '/availability' : ''}`, origin)
+  if (roundId) url.searchParams.set('roundId', roundId)
+  return url.toString()
+}
+
+function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
+
+export const eventNotificationHandlers: readonly NotificationHandler[] = [
+  {
+    kind: 'availability-request.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.roundId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM availability_rounds r
+        JOIN events e ON e.id=r.event_id JOIN event_participations p ON p.id=$2 AND p.event_id=e.id
+        JOIN steam_games g ON g.app_id=e.game_app_id WHERE r.id=$1 AND e.phase='availability' AND e.current_round_id=r.id
+          AND p.left_at IS NULL AND r.deadline_at > now()`, [payload.roundId, payload.participationId])
+      const value = row.rows[0]
+      if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_availability' }
+      const origin = configuredOrigin()
+      if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 가능한 시간을 입력해 주세요.\n${partyUrl(origin, value.eventId, payload.roundId)}` }
+    },
+  },
+  {
+    kind: 'participant-left.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly hostMemberId: string; readonly gameName: string | null; readonly participantName: string }>(`SELECT e.host_member_id AS "hostMemberId",g.name AS "gameName",m.display_name AS "participantName" FROM events e
+        JOIN event_participations p ON p.id=$2 AND p.event_id=e.id AND p.left_at IS NOT NULL JOIN members m ON m.id=p.member_id
+        JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase <> 'cancelled'`, [payload.eventId, payload.participationId])
+      const value = row.rows[0]
+      if (!value || recipientKey !== `current-host:${payload.eventId}`) return { status: 'cancel', reason: 'stale_participant_leave' }
+      const origin = configuredOrigin()
+      if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.hostMemberId, content: `${value.participantName}님이 ${gameName(value.gameName)} 모집에서 참가를 취소했어요. 모집 상태를 확인해 주세요.\n${partyUrl(origin, payload.eventId)}` }
+    },
+  },
+  {
+    kind: 'event-cancelled.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.cancellationId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT r.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM event_cancellation_recipients r
+        JOIN event_cancellations c ON c.id=r.cancellation_id JOIN events e ON e.id=c.event_id
+        JOIN steam_games g ON g.app_id=e.game_app_id WHERE r.cancellation_id=$1 AND r.participation_id=$2`, [payload.cancellationId, payload.participationId])
+      const value = row.rows[0]
+      if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'missing_cancellation_recipient' }
+      const origin = configuredOrigin()
+      if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 전체 취소되었어요. 상세 내용을 확인해 주세요.\n${partyUrl(origin, value.eventId)}` }
+    },
+  },
+]

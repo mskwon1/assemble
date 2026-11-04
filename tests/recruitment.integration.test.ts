@@ -1,0 +1,288 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Pool, type PoolClient } from 'pg'
+import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
+import { migrateDatabase } from '../src/db/migrate.js'
+import { type CreateEventInput, EventError, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, listMyEvents } from '../src/modules/events/service.js'
+import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
+import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
+
+const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
+process.env.DATABASE_URL = connectionString
+
+type Member = { readonly id: string; readonly subject: string }
+
+async function withClient<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
+  const pool = new Pool({ connectionString })
+  const client = await pool.connect()
+  try { return await operation(client) } finally { client.release(); await pool.end() }
+}
+
+async function member(name: string, options: { readonly active?: boolean; readonly ready?: boolean } = {}): Promise<Member> {
+  return withClient(async (client) => {
+    const id = randomUUID()
+    const subject = `discord-${name}-${id}`
+    await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [id, name, `${id}@example.invalid`])
+    const result = await client.query<{ readonly id: string }>("INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,$4) RETURNING id", [id, subject, name, options.active === false ? 'inactive' : 'active'])
+    const memberId = result.rows[0]!.id
+    if (options.ready !== false) await client.query("INSERT INTO discord_delivery_preferences (member_id,generation,consent_at,confirmed_at) VALUES ($1,1,now() - interval '2 minutes',now() - interval '2 minutes')", [memberId])
+    return { id: memberId, subject }
+  })
+}
+
+async function seedGame(appId = 730): Promise<void> {
+  await withClient((client) => client.query('INSERT INTO steam_games (app_id,name,image_url) VALUES ($1,$2,$3)', [appId, `Game ${appId}`, null]).then(() => undefined))
+}
+
+async function create(host: Member, overrides: Partial<Parameters<typeof createEvent>[0]> = {}) {
+  return createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60, ...overrides }, { actorMemberId: host.id })
+}
+
+async function count(table: string, where = 'TRUE', values: unknown[] = []): Promise<number> {
+  return withClient(async (client) => Number((await client.query<{ readonly count: string }>(`SELECT count(*) FROM ${table} WHERE ${where}`, values)).rows[0]!.count))
+}
+
+async function reset(): Promise<void> {
+  await withClient(async (client) => {
+    await client.query('TRUNCATE events, steam_games, members, account, session, verification, "user", notification_provider_controls CASCADE')
+    await client.query("INSERT INTO notification_provider_controls (provider) VALUES ('discord')")
+  })
+}
+
+function fakeDiscord(onMessage: (content: string) => void) {
+  return createDiscordClient(async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/users/@me/channels')) return Response.json({ id: 'fixture-channel' })
+    onMessage((JSON.parse(String(init?.body ?? '{}')) as { readonly content?: string }).content ?? '')
+    return Response.json({ id: 'fixture-message' })
+  })
+}
+
+describe('recruitment commands (real PostgreSQL)', () => {
+  beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
+  beforeEach(async () => { process.env.DISCORD_BOT_TOKEN = 'test-token'; process.env.BETTER_AUTH_URL = 'https://schedule.example.test/ignored-path'; await reset(); await seedGame() })
+  afterAll(reset)
+
+  it('creates for an active Discord-ready host and strictly validates KST periods, limits, catalog, and command IDs', async () => {
+    const host = await member('host')
+    const created = await create(host)
+    const detail = await getEventDetail(host.id, created.eventId)
+    expect(detail).toMatchObject({ phase: 'uncoordinated', recruitmentStatus: 'open', participantCount: 1, period: { kind: 'week', startsAt: '2099-01-04T15:00:00.000Z', endsAt: '2099-01-11T15:00:00.000Z' } })
+
+    for (const input of [
+      { ...baseCreate(), commandId: 'bad command' },
+      { ...baseCreate(), period: { kind: 'week' as const, monday: '2099-02-30' } },
+      { ...baseCreate(), period: { kind: 'week' as const, monday: '2099-01-06' } },
+      { ...baseCreate(), period: { kind: 'month' as const, year: 2099, month: 13 } },
+      { ...baseCreate(), period: { kind: 'day' } as never },
+      { ...baseCreate(), minimum: 3, capacity: 2 },
+      { ...baseCreate(), durationMinutes: 45 },
+      { ...baseCreate(), durationMinutes: 7 * 24 * 60 + 30 },
+      { ...baseCreate(), capacity: Number.MAX_SAFE_INTEGER },
+      { ...baseCreate(), gameAppId: 999_999 },
+    ]) await expect(createEvent(input, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+
+    const inactive = await member('inactive', { active: false })
+    const notReady = await member('not-ready', { ready: false })
+    await expect(create(inactive)).rejects.toBeInstanceOf(EventError)
+    await expect(create(notReady)).rejects.toBeInstanceOf(EventError)
+    await expect(joinEvent({ eventId: created.eventId, commandId: 'not-ready-join' }, { actorMemberId: notReady.id })).rejects.toBeInstanceOf(EventError)
+  })
+
+  it('deduplicates concurrent create retries but rejects changed kind/payload and scopes receipts to the actor', async () => {
+    const host = await member('host')
+    const other = await member('other')
+    const input = { ...baseCreate(), commandId: 'same-create' }
+    const [first, second] = await Promise.all([createEvent(input, { actorMemberId: host.id }), createEvent(input, { actorMemberId: host.id })])
+    expect(first).toEqual(second)
+    expect(await count('events')).toBe(1)
+    await expect(createEvent({ ...input, capacity: 4 }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+    await expect(joinEvent({ commandId: input.commandId, eventId: first.eventId }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+    await expect(createEvent({ ...input, commandId: input.commandId }, { actorMemberId: other.id })).resolves.toMatchObject({ eventId: expect.any(String) })
+  })
+
+  it('allows concurrent distinct create commands from the same actor without a lock-upgrade deadlock', async () => {
+    const host = await member('host')
+    const [first, second] = await Promise.all([
+      createEvent({ ...baseCreate(), commandId: 'parallel-create-one' }, { actorMemberId: host.id }),
+      createEvent({ ...baseCreate(), commandId: 'parallel-create-two' }, { actorMemberId: host.id }),
+    ])
+    expect(first.eventId).not.toBe(second.eventId)
+    expect(await count('events')).toBe(2)
+    expect(await count('event_commands', "kind='create'")).toBe(2)
+  })
+
+  it('replays a successful create receipt after Discord readiness is withdrawn, while retaining the active-member check', async () => {
+    const host = await member('host')
+    const input = { ...baseCreate(), commandId: 'replay-after-withdrawal' }
+    const created = await createEvent(input, { actorMemberId: host.id })
+    await withClient((client) => client.query('UPDATE discord_delivery_preferences SET consent_at=NULL WHERE member_id=$1', [host.id]))
+    await expect(createEvent(input, { actorMemberId: host.id })).resolves.toEqual(created)
+    await withClient((client) => client.query("UPDATE members SET status='inactive' WHERE id=$1", [host.id]))
+    await expect(createEvent(input, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+    expect(await count('events')).toBe(1)
+  })
+
+  it('replays a successful create after its period ends but rejects a new command without claiming a receipt', async () => {
+    const host = await member('host')
+    const input = { ...baseCreate(), commandId: 'replay-after-period-end' }
+    const created = await createEvent(input, { actorMemberId: host.id })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2099-01-12T00:00:00.000Z'))
+      await expect(createEvent(input, { actorMemberId: host.id })).resolves.toEqual(created)
+      await expect(createEvent({ ...input, commandId: 'new-after-period-end' }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+      expect(await count('events')).toBe(1)
+      expect(await count('event_commands', "kind='create'")).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rolls every event, participation, receipt, round, and outbox change back with its caller transaction', async () => {
+    const host = await member('host')
+    await withClient(async (client) => {
+      await client.query('BEGIN')
+      await createEvent({ ...baseCreate(), capacity: 1 }, { actorMemberId: host.id, client })
+      await client.query('ROLLBACK')
+    })
+    for (const table of ['events', 'event_participations', 'event_commands', 'availability_rounds', 'notification_outbox']) expect(await count(table)).toBe(0)
+  })
+
+  it('serializes the final seat and creates exactly one availability round/request set', async () => {
+    const host = await member('host')
+    const one = await member('one')
+    const two = await member('two')
+    const event = await create(host, { capacity: 2 })
+    const results = await Promise.allSettled([
+      joinEvent({ eventId: event.eventId, commandId: 'join-one' }, { actorMemberId: one.id }),
+      joinEvent({ eventId: event.eventId, commandId: 'join-two' }, { actorMemberId: two.id }),
+    ])
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(await count('event_participations', 'event_id=$1 AND left_at IS NULL', [event.eventId])).toBe(2)
+    expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(1)
+    expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(2)
+  })
+
+  it('auto-closes capacity one and treats concurrent manual/automatic close as one round', async () => {
+    const host = await member('host')
+    const singleton = await create(host, { capacity: 1 })
+    expect(singleton).toMatchObject({ phase: 'availability', recruitmentStatus: 'closed' })
+    expect(await count('availability_rounds', 'event_id=$1', [singleton.eventId])).toBe(1)
+    const availabilityMessages: string[] = []
+    await withClient((client) => runNotificationBatch({ client, registry: productionNotificationRegistry, discord: fakeDiscord((message) => availabilityMessages.push(message)) }))
+    const singletonDetail = await getEventDetail(host.id, singleton.eventId)
+    expect(availabilityMessages).toHaveLength(1)
+    expect(availabilityMessages[0]).toContain('Game 730')
+    expect(availabilityMessages[0]).toMatch(/[가-힣]/)
+    expect(availabilityMessages[0]).toContain(`https://schedule.example.test/parties/${singleton.eventId}/availability?roundId=${singletonDetail!.currentRoundId}`)
+
+    const guest = await member('guest')
+    const event = await create(host, { capacity: 2 })
+    const results = await Promise.allSettled([
+      closeEvent({ eventId: event.eventId, commandId: 'manual-close' }, { actorMemberId: host.id }),
+      joinEvent({ eventId: event.eventId, commandId: 'auto-close' }, { actorMemberId: guest.id }),
+    ])
+    expect(results.filter((result) => result.status === 'fulfilled').length).toBeGreaterThanOrEqual(1)
+    expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(1)
+  })
+
+  it('allows below-minimum manual close and rejects inactive/non-host/host-leave command calls', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const inactive = await member('inactive', { active: false })
+    const event = await create(host, { minimum: 3, capacity: 4 })
+    await expect(closeEvent({ eventId: event.eventId, commandId: 'close' }, { actorMemberId: host.id })).resolves.toMatchObject({ phase: 'availability' })
+    await expect(closeEvent({ eventId: event.eventId, commandId: 'bad-close' }, { actorMemberId: guest.id })).rejects.toBeInstanceOf(EventError)
+    await expect(joinEvent({ eventId: event.eventId, commandId: 'inactive-join' }, { actorMemberId: inactive.id })).rejects.toBeInstanceOf(EventError)
+    await expect(leaveEvent({ eventId: event.eventId, commandId: 'host-leave' }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+  })
+
+  it('leaves a non-host once, cancels their pending request without reopening, and delivers to the current host', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { capacity: 2 })
+    await joinEvent({ eventId: event.eventId, commandId: 'join' }, { actorMemberId: guest.id })
+    const participation = (await withClient((client) => client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2', [event.eventId, guest.id]))).rows[0]!
+    await leaveEvent({ eventId: event.eventId, commandId: 'leave' }, { actorMemberId: guest.id })
+    const request = await withClient((client) => client.query<{ readonly state: string }>("SELECT state FROM notification_outbox WHERE kind='availability-request.v1' AND payload LIKE $1", [`%${participation.id}%`]))
+    expect(request.rows[0]).toEqual({ state: 'cancelled' })
+    const state = await withClient((client) => client.query<{ readonly state: string; readonly phase: string }>("SELECT recruitment_status AS state,phase FROM events WHERE id=$1", [event.eventId]))
+    expect(state.rows[0]).toEqual({ state: 'closed', phase: 'availability' })
+    const messages: string[] = []
+    await withClient((client) => runNotificationBatch({ client, registry: productionNotificationRegistry, discord: fakeDiscord((message) => messages.push(message)) }))
+    expect(messages.some((message) => message.includes('guest') && message.includes('Game 730') && message.includes(`https://schedule.example.test/parties/${event.eventId}`) && /[가-힣]/.test(message))).toBe(true)
+  })
+
+  it('assigns a fresh participation ID to a member who leaves and joins again', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { capacity: 3 })
+    await joinEvent({ eventId: event.eventId, commandId: 'first-join' }, { actorMemberId: guest.id })
+    const first = await withClient((client) => client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, guest.id]))
+    await leaveEvent({ eventId: event.eventId, commandId: 'leave' }, { actorMemberId: guest.id })
+    await joinEvent({ eventId: event.eventId, commandId: 'second-join' }, { actorMemberId: guest.id })
+    const second = await withClient((client) => client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, guest.id]))
+    expect(second.rows[0]!.id).not.toBe(first.rows[0]!.id)
+  })
+
+  it('preserves cancellation snapshots including host and delivers cancellation notices after old jobs are invalidated', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { capacity: 2 })
+    await joinEvent({ eventId: event.eventId, commandId: 'join' }, { actorMemberId: guest.id })
+    await cancelEvent({ eventId: event.eventId, commandId: 'cancel' }, { actorMemberId: host.id })
+    await expect(leaveEvent({ eventId: event.eventId, commandId: 'leave-after-cancel' }, { actorMemberId: guest.id })).rejects.toBeInstanceOf(EventError)
+    expect(await count('event_cancellation_recipients')).toBe(2)
+    expect(await count('notification_outbox', "kind='event-cancelled.v1' AND state='scheduled'")).toBe(2)
+    expect(await count('notification_outbox', "kind='availability-request.v1' AND state='cancelled'")).toBe(2)
+    const messages: string[] = []
+    await withClient((client) => runNotificationBatch({ client, registry: productionNotificationRegistry, discord: fakeDiscord((message) => messages.push(message)) }))
+    expect(messages).toHaveLength(2)
+    for (const message of messages) {
+      expect(message).toContain('Game 730')
+      expect(message).toContain(`https://schedule.example.test/parties/${event.eventId}`)
+      expect(message).toMatch(/[가-힣]/)
+    }
+  })
+
+  it('defers every event notification without provider HTTP when BETTER_AUTH_URL is missing or unsafe', async () => {
+    const original = process.env.BETTER_AUTH_URL
+    try {
+      for (const baseUrl of [undefined, 'not-a-url', 'ftp://schedule.example.test', 'https://user:secret@schedule.example.test']) {
+        await reset()
+        await seedGame()
+        const host = await member(`misconfigured-${baseUrl ?? 'missing'}`)
+        await create(host, { capacity: 1 })
+        if (baseUrl === undefined) delete process.env.BETTER_AUTH_URL
+        else process.env.BETTER_AUTH_URL = baseUrl
+        const messages: string[] = []
+        await withClient((client) => runNotificationBatch({ client, registry: productionNotificationRegistry, discord: fakeDiscord((message) => messages.push(message)) }))
+        expect(messages).toEqual([])
+        const jobs = await withClient((client) => client.query<{ readonly state: string; readonly failureCode: string }>("SELECT state,failure_code AS \"failureCode\" FROM notification_outbox WHERE kind='availability-request.v1'"))
+        expect(jobs.rows).toEqual([{ state: 'retry_wait', failureCode: 'configuration' }])
+      }
+    } finally {
+      if (original === undefined) delete process.env.BETTER_AUTH_URL
+      else process.env.BETTER_AUTH_URL = original
+    }
+  })
+
+  it('returns actor-scoped list, mine, and detail DTOs without leaking inactive or cancelled events', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const outsider = await member('outsider')
+    const event = await create(host, { capacity: 3 })
+    await joinEvent({ eventId: event.eventId, commandId: 'join' }, { actorMemberId: guest.id })
+    expect(await listEvents(outsider.id)).toEqual([expect.objectContaining({ id: event.eventId, joined: false, canJoin: true, canLeave: false, canClose: false, canCancel: false })])
+    expect(await listMyEvents(guest.id)).toEqual([expect.objectContaining({ id: event.eventId, joined: true, canLeave: true })])
+    expect(await getEventDetail(guest.id, event.eventId)).toMatchObject({ id: event.eventId, participants: expect.arrayContaining([expect.objectContaining({ member: expect.objectContaining({ id: host.id }) }), expect.objectContaining({ member: expect.objectContaining({ id: guest.id }) })]) })
+    await cancelEvent({ eventId: event.eventId, commandId: 'cancel' }, { actorMemberId: host.id })
+    expect(await listEvents(outsider.id)).toEqual([])
+    expect(await listMyEvents(guest.id)).toEqual([expect.objectContaining({ id: event.eventId, phase: 'cancelled' })])
+  })
+})
+
+function baseCreate(): CreateEventInput {
+  return { commandId: `command:${randomUUID()}`, gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }
+}
