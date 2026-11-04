@@ -33,3 +33,10 @@
 #3–#13과 #21–#24의 제목·범위·완료 조건·실행 단위·선행 이슈·기준 문서 링크를 현재 계획으로 갱신했다. API 응답의 본문/제목 일치를 확인했고 15개 구현 이슈는 모두 open이다. #3의 과거 PR #19/CI 근거와 폐기한 Kakao b를 분리했다.
 
 커밋 전 새 파일의 줄 끝 공백 네 곳을 정리했다. 최종 상대 링크는 검증 기록 연결을 포함해 519개다. staged 변경은 README·DESIGN·docs에만 한정하고 diff check와 비밀키/회사 호스트 패턴을 검사한다. CI·PR 병합 증거는 후속 기록에 남긴다.
+
+## 문서 PR·CI·병합 근거
+
+- [PR #25](https://github.com/mskwon1/game-schedule-arrange/pull/25), head `d670ed06dcd63eef7b9450e302b9fb12473f3bd8`, main merge `439297925fc0f3b4033732e5c99909551f769632`. API의 `merged: true`와 `git merge-base --is-ancestor <merge> origin/main`을 확인했다.
+- [CI 실행](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41840022607): 위 head의 `success`. 타입·lint·테스트·build·production smoke·브라우저 E2E를 기존 CI에서 통과했다. 이는 기존 앱에 문서 변경이 추가된 커밋의 회귀 검사이며 Discord 전환 기능 구현의 증거가 아니다.
+- 변경 범위는 README·DESIGN·docs 111개 파일이다. staged diff 검사와 비밀키/회사 호스트 패턴 검사에 통과했다. 기존 19 ADR 본문·60 보호 파일의 보존도 확인했다.
+- 계획 이슈 #20만 완료 처리하고 #3–#13/#21–#24의 실제 구현은 open으로 유지한다. 이 완료 기록은 병합 확인 이후의 문서 후속 PR에 담는다.
