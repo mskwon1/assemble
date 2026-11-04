@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url'
@@ -9,7 +10,7 @@ async function resetTestDatabase(): Promise<void> {
   const client = new Client({ connectionString: testConnectionString })
   await client.connect()
   try {
-    await client.query('DROP TABLE IF EXISTS enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+    await client.query('DROP TABLE IF EXISTS discord_delivery_challenges, discord_link_intents, discord_bindings, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
     await client.query('DELETE FROM drizzle."__drizzle_migrations"')
   } catch (error: unknown) {
     const code =
@@ -57,7 +58,7 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(2)
+    expect(firstState.journal).toHaveLength(3)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',
@@ -82,5 +83,31 @@ describe('runtime migration', () => {
     const secondState = await inspectMigrationState()
     expect(secondState.journal).toEqual(firstState.journal)
     expect(secondState.runtimeRows).toEqual([{ id: 1 }])
+  })
+
+  it('refuses to rename populated Kakao member data into a Discord identity', async () => {
+    const client = new Client({ connectionString: testConnectionString })
+    await client.connect()
+    try {
+      await client.query('DROP TABLE IF EXISTS enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+      const legacySchema = await readFile(new URL('../drizzle/0001_round_agent_zero.sql', import.meta.url), 'utf8')
+      for (const statement of legacySchema.split('--> statement-breakpoint')) {
+        await client.query(statement)
+      }
+      await client.query("INSERT INTO \"user\" (id, name, email) VALUES ('legacy-user', 'Legacy', 'legacy@kakao.placeholder.invalid')")
+      await client.query("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('legacy-account', 'legacy-subject', 'kakao', 'legacy-user')")
+      await client.query("INSERT INTO members (auth_user_id, kakao_subject, display_name) VALUES ('legacy-user', 'legacy-subject', 'Legacy')")
+      const journalBefore = await client.query<JournalRow>('SELECT hash, created_at::text FROM drizzle."__drizzle_migrations" ORDER BY id')
+      const cutover = await readFile(new URL('../drizzle/0002_discord_identity_cutover.sql', import.meta.url), 'utf8')
+      await expect(client.query(cutover.replaceAll('--> statement-breakpoint', ''))).rejects.toThrow('explicit owner-approved member mapping')
+      const legacy = await client.query<{ readonly kakao_subject: string }>('SELECT kakao_subject FROM members')
+      expect(legacy.rows).toEqual([{ kakao_subject: 'legacy-subject' }])
+      const accounts = await client.query<{ readonly account_id: string; readonly provider_id: string }>('SELECT account_id, provider_id FROM account')
+      expect(accounts.rows).toEqual([{ account_id: 'legacy-subject', provider_id: 'kakao' }])
+      const journalAfter = await client.query<JournalRow>('SELECT hash, created_at::text FROM drizzle."__drizzle_migrations" ORDER BY id')
+      expect(journalAfter.rows).toEqual(journalBefore.rows)
+    } finally {
+      await client.end()
+    }
   })
 })

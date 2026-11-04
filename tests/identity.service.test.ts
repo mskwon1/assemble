@@ -20,12 +20,12 @@ async function resetIdentityTables(): Promise<void> {
   }
 }
 
-async function createAuthUser(id: string, kakaoSubject = id): Promise<void> {
+async function createAuthUser(id: string, discordSubject = id): Promise<void> {
   const client = new Client({ connectionString })
   await client.connect()
   try {
-    await client.query('INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)', [id, id, `${id}@kakao.placeholder.invalid`])
-    await client.query('INSERT INTO account (id, account_id, provider_id, user_id) VALUES ($1, $2, $3, $4)', [`account-${id}`, kakaoSubject, 'kakao', id])
+    await client.query('INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)', [id, id, `${id}@discord.placeholder.invalid`])
+    await client.query('INSERT INTO account (id, account_id, provider_id, user_id) VALUES ($1, $2, $3, $4)', [`account-${id}`, discordSubject, 'discord', id])
   } finally {
     await client.end()
   }
@@ -38,25 +38,25 @@ describe('invitation activation', () => {
   })
   afterAll(resetIdentityTables)
 
-  it('allows OAuth to begin without an invite while requiring a live intent to activate a new Kakao account', async () => {
+  it('allows OAuth to begin without an invite while requiring a live intent to activate a new Discord account', async () => {
     process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
-    process.env.KAKAO_CLIENT_ID = 'test-client-id'
-    process.env.KAKAO_CLIENT_SECRET = 'test-client-secret'
+    process.env.DISCORD_CLIENT_ID = 'test-client-id'
+    process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
     const request = (cookie?: string) => new Request('http://localhost:3000/api/auth/sign-in/social', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
-      body: JSON.stringify({ provider: 'kakao' }),
+      body: JSON.stringify({ provider: 'discord' }),
     })
     const noIntent = await getAuth().handler(request())
     expect(noIntent.status).toBe(200)
-    expect((await noIntent.json() as { readonly url: string }).url).toContain('kauth.kakao.com')
+    expect((await noIntent.json() as { readonly url: string }).url).toContain('discord.com/api/oauth2/authorize')
     await resetAuthForTesting()
     const response = await getAuth().handler(request(`enrollment_intent=${intent.intentId}`))
     expect(response.status).toBe(200)
     const payload = await response.json() as { readonly url: string }
-    expect(payload.url).toContain('kauth.kakao.com')
+    expect(payload.url).toContain('discord.com/api/oauth2/authorize')
     const state = new URL(payload.url).searchParams.get('state')
     expect(state).toBeTruthy()
     const stateCookie = response.headers.get('set-cookie')
@@ -64,23 +64,23 @@ describe('invitation activation', () => {
     const originalFetch = globalThis.fetch
     globalThis.fetch = async (input) => {
       const url = input instanceof Request ? input.url : String(input)
-      if (url.includes('/oauth/token')) return Response.json({ access_token: 'test-token', token_type: 'bearer' })
-      if (url.includes('/v2/user/me')) return Response.json({ id: 12345, properties: { nickname: '카카오 친구', profile_image: 'https://example.test/profile.png' } })
+      if (url.includes('/api/oauth2/token')) return Response.json({ access_token: 'test-token', token_type: 'bearer' })
+      if (url.includes('/users/%40me')) return Response.json({ id: '12345', username: 'discord-user', global_name: 'Discord 친구', avatar: null, discriminator: '0' })
       throw new Error(`Unexpected provider request: ${url}`)
     }
     try {
-      const callback = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/kakao?code=test-code&state=${encodeURIComponent(state!)}`, {
+      const callback = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=test-code&state=${encodeURIComponent(state!)}`, {
         headers: { cookie: `${stateCookie}; enrollment_intent=${intent.intentId}` },
       }))
       expect(callback.status).toBeGreaterThanOrEqual(300)
       expect(callback.status).toBeLessThan(400)
-      expect((await listActiveMembers()).some((member) => member.kakaoSubject === '12345')).toBe(true)
+      expect((await listActiveMembers()).some((member) => member.discordSubject === '12345')).toBe(true)
       const sessionCookies = callback.headers.getSetCookie()
       expect(sessionCookies).not.toHaveLength(0)
       const cookieHeader = sessionCookies.map((cookie) => cookie.slice(0, cookie.indexOf(';'))).join('; ')
       const viewerRequest = new Request('http://localhost:3000/', { headers: { cookie: cookieHeader } })
-      await expect(getViewerForRequest(viewerRequest)).resolves.toMatchObject({ displayName: '카카오 친구', role: 'member' })
-      await deleteSessionsForKakaoSubject('12345')
+      await expect(getViewerForRequest(viewerRequest)).resolves.toMatchObject({ displayName: 'Discord 친구', role: 'member' })
+      await deleteSessionsForDiscordSubject('12345')
       await expect(getViewerForRequest(viewerRequest)).resolves.toBeNull()
     } finally {
       globalThis.fetch = originalFetch
@@ -91,56 +91,56 @@ describe('invitation activation', () => {
   it('consumes one invite once and promotes only its exact active subject', async () => {
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
-    await createAuthUser('user-1', 'kakao-1')
-    const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, kakaoSubject: 'kakao-1', displayName: '친구' })
+    await createAuthUser('user-1', 'discord-1')
+    const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, discordSubject: 'discord-1', displayName: '친구' })
     expect(member.role).toBe('member')
     await expect(beginEnrollment(invitation.token)).rejects.toBeInstanceOf(IdentityError)
     await expect(promoteAdministrator('other-subject')).rejects.toBeInstanceOf(IdentityError)
-    await promoteAdministrator('kakao-1')
-    expect((await listActiveMembers()).find((member) => member.kakaoSubject === 'kakao-1')?.role).toBe('admin')
+    await promoteAdministrator('discord-1')
+    expect((await listActiveMembers()).find((member) => member.discordSubject === 'discord-1')?.role).toBe('admin')
   })
 
   it('rejects revoked invitation and only lets one concurrent activation consume it', async () => {
     const revoked = await createInvitation()
     const revokedIntent = await beginEnrollment(revoked.token)
     await revokeInvitation((await invitationId(revokedIntent.intentId)))
-    await createAuthUser('user-2', 'kakao-2')
-    await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, kakaoSubject: 'kakao-2', displayName: '친구' })).rejects.toBeInstanceOf(IdentityError)
+    await createAuthUser('user-2', 'discord-2')
+    await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, discordSubject: 'discord-2', displayName: '친구' })).rejects.toBeInstanceOf(IdentityError)
 
     const invitation = await createInvitation()
     const first = await beginEnrollment(invitation.token)
     const second = await beginEnrollment(invitation.token)
-    await Promise.all([createAuthUser('user-3', 'kakao-3'), createAuthUser('user-4', 'kakao-4')])
+    await Promise.all([createAuthUser('user-3', 'discord-3'), createAuthUser('user-4', 'discord-4')])
     const results = await Promise.allSettled([
-      activateMember({ authUserId: 'user-3', intentId: first.intentId, kakaoSubject: 'kakao-3', displayName: '첫째' }),
-      activateMember({ authUserId: 'user-4', intentId: second.intentId, kakaoSubject: 'kakao-4', displayName: '둘째' }),
+      activateMember({ authUserId: 'user-3', intentId: first.intentId, discordSubject: 'discord-3', displayName: '첫째' }),
+      activateMember({ authUserId: 'user-4', intentId: second.intentId, discordSubject: 'discord-4', displayName: '둘째' }),
     ])
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
   })
 
-  it('rejects expired intents, inactive members, and mismatched persisted Kakao accounts', async () => {
+  it('rejects expired intents, inactive members, and mismatched persisted Discord accounts', async () => {
     const expired = await createInvitation()
     const expiredIntent = await beginEnrollment(expired.token)
     await createAuthUser('expired-user', 'expired-subject')
     await expireIntent(expiredIntent.intentId)
-    await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, kakaoSubject: 'expired-subject', displayName: '만료' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, discordSubject: 'expired-subject', displayName: '만료' })).rejects.toBeInstanceOf(IdentityError)
 
     const inactive = await createInvitation()
     const inactiveIntent = await beginEnrollment(inactive.token)
     await createAuthUser('inactive-user', 'inactive-subject')
     await createInactiveMember('inactive-user', 'inactive-subject')
-    await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, kakaoSubject: 'inactive-subject', displayName: '비활성' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, discordSubject: 'inactive-subject', displayName: '비활성' })).rejects.toBeInstanceOf(IdentityError)
 
     const mismatched = await createInvitation()
     const mismatchedIntent = await beginEnrollment(mismatched.token)
     await createAuthUser('mismatch-user', 'stored-subject')
-    await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, kakaoSubject: 'callback-subject', displayName: '불일치' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, discordSubject: 'callback-subject', displayName: '불일치' })).rejects.toBeInstanceOf(IdentityError)
   })
 
   it('ignores a stale enrollment cookie when starting OAuth for a returning member', async () => {
     process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
-    process.env.KAKAO_CLIENT_ID = 'test-client-id'
-    process.env.KAKAO_CLIENT_SECRET = 'test-client-secret'
+    process.env.DISCORD_CLIENT_ID = 'test-client-id'
+    process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
     await expireIntent(intent.intentId)
@@ -149,10 +149,10 @@ describe('invitation activation', () => {
       const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/sign-in/social', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: `enrollment_intent=${intent.intentId}` },
-        body: JSON.stringify({ provider: 'kakao' }),
+        body: JSON.stringify({ provider: 'discord' }),
       }))
       expect(response.status).toBe(200)
-      expect((await response.json() as { readonly url: string }).url).toContain('kauth.kakao.com')
+      expect((await response.json() as { readonly url: string }).url).toContain('discord.com/api/oauth2/authorize')
     } finally {
       await resetAuthForTesting()
     }
@@ -161,16 +161,16 @@ describe('invitation activation', () => {
   it('treats missing auth configuration as anonymous and keeps auth initialization fail-closed', async () => {
     await resetAuthForTesting()
     const secret = process.env.BETTER_AUTH_SECRET
-    const clientId = process.env.KAKAO_CLIENT_ID
-    const clientSecret = process.env.KAKAO_CLIENT_SECRET
+    const clientId = process.env.DISCORD_CLIENT_ID
+    const clientSecret = process.env.DISCORD_CLIENT_SECRET
     delete process.env.BETTER_AUTH_SECRET
-    delete process.env.KAKAO_CLIENT_ID
-    delete process.env.KAKAO_CLIENT_SECRET
+    delete process.env.DISCORD_CLIENT_ID
+    delete process.env.DISCORD_CLIENT_SECRET
     await expect(getViewerForRequest(new Request('http://localhost:3000/'))).resolves.toBeNull()
     expect(() => getAuth()).toThrow('BETTER_AUTH_SECRET is required.')
     process.env.BETTER_AUTH_SECRET = secret
-    process.env.KAKAO_CLIENT_ID = clientId
-    process.env.KAKAO_CLIENT_SECRET = clientSecret
+    process.env.DISCORD_CLIENT_ID = clientId
+    process.env.DISCORD_CLIENT_SECRET = clientSecret
   })
 
   it('uses secure intent cookies only for HTTPS and redirects only expected invitation failures', async () => {
@@ -214,21 +214,21 @@ async function expireIntent(intentId: string): Promise<void> {
   }
 }
 
-async function createInactiveMember(authUserId: string, kakaoSubject: string): Promise<void> {
+async function createInactiveMember(authUserId: string, discordSubject: string): Promise<void> {
   const client = new Client({ connectionString })
   await client.connect()
   try {
-    await client.query("INSERT INTO members (auth_user_id, kakao_subject, display_name, status) VALUES ($1, $2, '비활성', 'inactive')", [authUserId, kakaoSubject])
+    await client.query("INSERT INTO members (auth_user_id, discord_subject, display_name, status) VALUES ($1, $2, '비활성', 'inactive')", [authUserId, discordSubject])
   } finally {
     await client.end()
   }
 }
 
-async function deleteSessionsForKakaoSubject(kakaoSubject: string): Promise<void> {
+async function deleteSessionsForDiscordSubject(discordSubject: string): Promise<void> {
   const client = new Client({ connectionString })
   await client.connect()
   try {
-    await client.query("DELETE FROM session WHERE user_id = (SELECT user_id FROM account WHERE provider_id = 'kakao' AND account_id = $1)", [kakaoSubject])
+    await client.query("DELETE FROM session WHERE user_id = (SELECT user_id FROM account WHERE provider_id = 'discord' AND account_id = $1)", [discordSubject])
   } finally {
     await client.end()
   }

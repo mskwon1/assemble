@@ -40,11 +40,11 @@ export function configureOAuthEnvironment(): void {
   process.env.DATABASE_URL = connectionString
   process.env.BETTER_AUTH_URL = 'http://localhost:3000'
   process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
-  process.env.KAKAO_CLIENT_ID = 'test-kakao-client-id'
-  process.env.KAKAO_CLIENT_SECRET = 'test-kakao-client-secret'
+  process.env.DISCORD_CLIENT_ID = 'test-discord-client-id'
+  process.env.DISCORD_CLIENT_SECRET = 'test-discord-client-secret'
 }
 
-export async function startKakaoOAuth(enrollmentIntentId?: string): Promise<OAuthStart> {
+export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OAuthStart> {
   await resetAuthForTesting()
   const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/sign-in/social', {
     method: 'POST',
@@ -52,28 +52,29 @@ export async function startKakaoOAuth(enrollmentIntentId?: string): Promise<OAut
       'content-type': 'application/json',
       ...(enrollmentIntentId ? { cookie: `enrollment_intent=${enrollmentIntentId}` } : {}),
     },
-    body: JSON.stringify({ provider: 'kakao', callbackURL: '/' }),
+    body: JSON.stringify({ provider: 'discord', callbackURL: '/' }),
   }))
   expect(response.status).toBe(200)
   const body = await response.json() as { readonly url: string }
+  expect(new URL(body.url).searchParams.get('scope')).toBe('identify')
   const state = new URL(body.url).searchParams.get('state')
   expect(state).toBeTruthy()
   return { state: state!, cookies: [cookiePairs(response), ...(enrollmentIntentId ? [`enrollment_intent=${enrollmentIntentId}`] : [])].filter(Boolean).join('; ') }
 }
 
-export async function completeKakaoOAuth(start: OAuthStart, kakaoSubject: string): Promise<Response> {
+export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string): Promise<Response> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input)
-    if (url === 'https://kauth.kakao.com/oauth/token') {
-      return Response.json({ access_token: `token-${kakaoSubject}`, token_type: 'bearer' })
+    if (url === 'https://discord.com/api/oauth2/token') {
+      return Response.json({ access_token: `token-${discordSubject}`, token_type: 'bearer' })
     }
-    if (url === 'https://kapi.kakao.com/v2/user/me') {
-      return Response.json({ id: kakaoSubject, properties: { nickname: `Kakao ${kakaoSubject}`, profile_image: `https://images.example.test/${kakaoSubject}.png` } })
+    if (url === 'https://discord.com/api/users/%40me') {
+      return Response.json({ id: discordSubject, username: `user-${discordSubject}`, global_name: `Discord ${discordSubject}`, avatar: null, discriminator: '0' })
     }
     throw new Error(`Unexpected external request in OAuth test: ${url}`)
   })
   try {
-    return await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/kakao?code=code-${kakaoSubject}&state=${encodeURIComponent(start.state)}`, {
+    return await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
       headers: { cookie: start.cookies },
     }))
   } finally {
@@ -81,26 +82,26 @@ export async function completeKakaoOAuth(start: OAuthStart, kakaoSubject: string
   }
 }
 
-export async function completeKakaoOAuthConcurrently(callbacks: readonly { readonly start: OAuthStart; readonly kakaoSubject: string }[]): Promise<readonly Response[]> {
+export async function completeDiscordOAuthConcurrently(callbacks: readonly { readonly start: OAuthStart; readonly discordSubject: string }[]): Promise<readonly Response[]> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : undefined
     const url = request?.url ?? String(input)
-    if (url === 'https://kauth.kakao.com/oauth/token') {
+    if (url === 'https://discord.com/api/oauth2/token') {
       const body = request ? await request.clone().text() : String(init?.body ?? '')
       const code = new URLSearchParams(body).get('code')
-      if (!code?.startsWith('code-')) throw new Error(`Unexpected Kakao token request: ${body}`)
+      if (!code?.startsWith('code-')) throw new Error(`Unexpected Discord token request: ${body}`)
       return Response.json({ access_token: `token-${code.slice('code-'.length)}`, token_type: 'bearer' })
     }
-    if (url === 'https://kapi.kakao.com/v2/user/me') {
+    if (url === 'https://discord.com/api/users/%40me') {
       const authorization = request?.headers.get('authorization') ?? (init?.headers instanceof Headers ? init.headers.get('authorization') : undefined)
       const subject = authorization?.replace(/^Bearer token-/, '')
-      if (!subject) throw new Error('Kakao user-info request had no test access token.')
-      return Response.json({ id: subject, properties: { nickname: `Kakao ${subject}` } })
+      if (!subject) throw new Error('Discord user-info request had no test access token.')
+      return Response.json({ id: subject, username: `user-${subject}`, global_name: `Discord ${subject}`, avatar: null, discriminator: '0' })
     }
     throw new Error(`Unexpected external request in OAuth test: ${url}`)
   })
   try {
-    return await Promise.all(callbacks.map(({ start, kakaoSubject }) => getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/kakao?code=code-${kakaoSubject}&state=${encodeURIComponent(start.state)}`, {
+    return await Promise.all(callbacks.map(({ start, discordSubject }) => getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
       headers: { cookie: start.cookies },
     }))))
   } finally {

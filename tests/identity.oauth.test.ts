@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth.js'
 import { beginEnrollment, createInvitation, revokeInvitation } from '../src/modules/identity/service.js'
 import { getViewerForRequest } from '../src/server/identity.functions.js'
-import { completeKakaoOAuth, completeKakaoOAuthConcurrently, configureOAuthEnvironment, connectionString, execute, installOAuthFixture, query, sessionCookie, startKakaoOAuth } from './helpers/oauth-fixture.js'
+import { completeDiscordOAuth, completeDiscordOAuthConcurrently, configureOAuthEnvironment, connectionString, execute, installOAuthFixture, query, sessionCookie, startDiscordOAuth } from './helpers/oauth-fixture.js'
 
 configureOAuthEnvironment()
 
-describe('Better Auth Kakao enrollment boundary', () => {
+describe('Better Auth Discord enrollment boundary', () => {
   installOAuthFixture()
 
   beforeAll(() => {
@@ -15,8 +15,8 @@ describe('Better Auth Kakao enrollment boundary', () => {
   afterAll(resetAuthForTesting)
 
   it('allows OAuth start without intent but rejects a new callback before member or session creation', async () => {
-    const start = await startKakaoOAuth()
-    const response = await completeKakaoOAuth(start, 'new-without-intent')
+    const start = await startDiscordOAuth()
+    const response = await completeDiscordOAuth(start, '100000000000000001')
 
     expect(response.status).toBeGreaterThanOrEqual(300)
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
@@ -25,15 +25,19 @@ describe('Better Auth Kakao enrollment boundary', () => {
   it('activates a valid invited account and permits its later login without consuming another invitation', async () => {
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
-    const activation = await completeKakaoOAuth(await startKakaoOAuth(intent.intentId), 'returning-kakao')
+    const activation = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000002')
     const firstCookie = sessionCookie(activation)
 
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: firstCookie } }))).toMatchObject({ displayName: 'Kakao returning-kakao' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: firstCookie } }))).toMatchObject({ displayName: 'Discord 100000000000000002' })
+    expect((await query<{ readonly email: string; readonly email_verified: boolean }>('SELECT email, email_verified FROM "user"'))[0]).toEqual({
+      email: '100000000000000002@discord.placeholder.invalid',
+      email_verified: false,
+    })
     const spareInvitation = await createInvitation()
-    const returning = await completeKakaoOAuth(await startKakaoOAuth(), 'returning-kakao')
+    const returning = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000002')
 
     expect(returning.status).toBeGreaterThanOrEqual(300)
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(returning) } }))).toMatchObject({ displayName: 'Kakao returning-kakao' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(returning) } }))).toMatchObject({ displayName: 'Discord 100000000000000002' })
     await expectCounts({ accounts: 1, members: 1, sessions: 2 })
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [spareInvitation.id]))[0]?.consumed_at).toBeNull()
   })
@@ -41,11 +45,11 @@ describe('Better Auth Kakao enrollment boundary', () => {
   it.each(['revoked', 'expired'] as const)('rejects callback when the intent is %s at callback time', async (condition) => {
     const invitation = await createInvitation()
     const intent = await beginEnrollment(invitation.token)
-    const start = await startKakaoOAuth(intent.intentId)
+    const start = await startDiscordOAuth(intent.intentId)
     if (condition === 'revoked') await revokeInvitation(invitation.id)
     else await execute("UPDATE enrollment_intents SET expires_at = now() - interval '1 second' WHERE id = $1", [intent.intentId])
 
-    const response = await completeKakaoOAuth(start, `callback-${condition}`)
+    const response = await completeDiscordOAuth(start, condition === 'revoked' ? '100000000000000003' : '100000000000000004')
     expect(response.status).toBeGreaterThanOrEqual(300)
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
   })
@@ -56,7 +60,7 @@ describe('Better Auth Kakao enrollment boundary', () => {
     await execute(`
       CREATE OR REPLACE FUNCTION oauth_test_revoke_invitation_after_account_insert() RETURNS trigger AS $$
       BEGIN
-        IF NEW.provider_id = 'kakao' THEN
+        IF NEW.provider_id = 'discord' THEN
           UPDATE invitations SET revoked_at = now()
           WHERE id = (SELECT invitation_id FROM enrollment_intents WHERE id = '${firstIntent.intentId}');
         END IF;
@@ -67,7 +71,7 @@ describe('Better Auth Kakao enrollment boundary', () => {
       AFTER INSERT ON account FOR EACH ROW EXECUTE FUNCTION oauth_test_revoke_invitation_after_account_insert();
     `)
     try {
-      const failed = await completeKakaoOAuth(await startKakaoOAuth(firstIntent.intentId), 'recoverable-pending')
+      const failed = await completeDiscordOAuth(await startDiscordOAuth(firstIntent.intentId), '100000000000000005')
       expect(failed.status).toBeGreaterThanOrEqual(300)
       await expectCounts({ accounts: 1, members: 0, sessions: 0 })
     } finally {
@@ -76,35 +80,35 @@ describe('Better Auth Kakao enrollment boundary', () => {
 
     const secondInvitation = await createInvitation()
     const secondIntent = await beginEnrollment(secondInvitation.token)
-    const recovered = await completeKakaoOAuth(await startKakaoOAuth(secondIntent.intentId), 'recoverable-pending')
+    const recovered = await completeDiscordOAuth(await startDiscordOAuth(secondIntent.intentId), '100000000000000005')
     expect(recovered.status).toBeGreaterThanOrEqual(300)
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(recovered) } }))).toMatchObject({ displayName: 'Kakao recoverable-pending' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(recovered) } }))).toMatchObject({ displayName: 'Discord 100000000000000005' })
     await expectCounts({ accounts: 1, members: 1, sessions: 1 })
   })
 
   it('denies pending identities without a live intent and denies inactive identities even with a new intent', async () => {
-    await execute("INSERT INTO \"user\" (id, name, email) VALUES ('pending-user', 'pending', 'pending@kakao.placeholder.invalid')")
-    await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('pending-account', 'pending-subject', 'kakao', 'pending-user')")
-    const pending = await completeKakaoOAuth(await startKakaoOAuth(), 'pending-subject')
+    await execute("INSERT INTO \"user\" (id, name, email) VALUES ('pending-user', 'pending', 'pending@discord.placeholder.invalid')")
+    await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('pending-account', '100000000000000006', 'discord', 'pending-user')")
+    const pending = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000006')
     expect(pending.status).toBeGreaterThanOrEqual(300)
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count).toBe('0')
 
-    await execute("INSERT INTO \"user\" (id, name, email) VALUES ('inactive-user', 'inactive', 'inactive@kakao.placeholder.invalid')")
-    await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('inactive-account', 'inactive-subject', 'kakao', 'inactive-user')")
-    await execute("INSERT INTO members (auth_user_id, kakao_subject, display_name, status) VALUES ('inactive-user', 'inactive-subject', 'inactive', 'inactive')")
+    await execute("INSERT INTO \"user\" (id, name, email) VALUES ('inactive-user', 'inactive', 'inactive@discord.placeholder.invalid')")
+    await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('inactive-account', '100000000000000007', 'discord', 'inactive-user')")
+    await execute("INSERT INTO members (auth_user_id, discord_subject, display_name, status) VALUES ('inactive-user', '100000000000000007', 'inactive', 'inactive')")
     const invitation = await createInvitation()
-    const inactive = await completeKakaoOAuth(await startKakaoOAuth((await beginEnrollment(invitation.token)).intentId), 'inactive-subject')
+    const inactive = await completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(invitation.token)).intentId), '100000000000000007')
     expect(inactive.status).toBeGreaterThanOrEqual(300)
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count).toBe('0')
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [invitation.id]))[0]?.consumed_at).toBeNull()
   })
 
-  it('serializes callbacks so one invitation activates only one Kakao identity', async () => {
+  it('serializes callbacks so one invitation activates only one Discord identity', async () => {
     const invitation = await createInvitation()
     const [firstIntent, secondIntent] = await Promise.all([beginEnrollment(invitation.token), beginEnrollment(invitation.token)])
-    const responses = await completeKakaoOAuthConcurrently([
-      { start: await startKakaoOAuth(firstIntent.intentId), kakaoSubject: 'race-one' },
-      { start: await startKakaoOAuth(secondIntent.intentId), kakaoSubject: 'race-two' },
+    const responses = await completeDiscordOAuthConcurrently([
+      { start: await startDiscordOAuth(firstIntent.intentId), discordSubject: '100000000000000008' },
+      { start: await startDiscordOAuth(secondIntent.intentId), discordSubject: '100000000000000009' },
     ])
 
     expect(responses.filter((response) => response.status >= 300 && response.status < 400)).toHaveLength(2)
@@ -112,29 +116,29 @@ describe('Better Auth Kakao enrollment boundary', () => {
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM invitations WHERE consumed_at IS NOT NULL'))[0]?.count).toBe('1')
   })
 
-  it('keeps the Kakao provider-account mapping unique during concurrent same-identity callbacks', async () => {
+  it('keeps the Discord provider-account mapping unique during concurrent same-identity callbacks', async () => {
     const firstInvitation = await createInvitation()
     const secondInvitation = await createInvitation()
     const [firstIntent, secondIntent] = await Promise.all([beginEnrollment(firstInvitation.token), beginEnrollment(secondInvitation.token)])
-    const responses = await completeKakaoOAuthConcurrently([
-      { start: await startKakaoOAuth(firstIntent.intentId), kakaoSubject: 'same-kakao' },
-      { start: await startKakaoOAuth(secondIntent.intentId), kakaoSubject: 'same-kakao' },
+    const responses = await completeDiscordOAuthConcurrently([
+      { start: await startDiscordOAuth(firstIntent.intentId), discordSubject: '100000000000000010' },
+      { start: await startDiscordOAuth(secondIntent.intentId), discordSubject: '100000000000000010' },
     ])
 
     expect(responses.filter((response) => response.status >= 300 && response.status < 400)).toHaveLength(2)
-    expect((await query<{ readonly count: string }>("SELECT count(*) FROM account WHERE provider_id = 'kakao' AND account_id = 'same-kakao'"))[0]?.count).toBe('1')
-    expect((await query<{ readonly count: string }>("SELECT count(*) FROM members WHERE kakao_subject = 'same-kakao'"))[0]?.count).toBe('1')
+    expect((await query<{ readonly count: string }>("SELECT count(*) FROM account WHERE provider_id = 'discord' AND account_id = '100000000000000010'"))[0]?.count).toBe('1')
+    expect((await query<{ readonly count: string }>("SELECT count(*) FROM members WHERE discord_subject = '100000000000000010'"))[0]?.count).toBe('1')
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM invitations WHERE consumed_at IS NOT NULL'))[0]?.count).toBe('1')
     expect(Number((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count)).toBeGreaterThanOrEqual(1)
   })
 
-  it('does not expose disabled or non-Kakao Better Auth routes as an enrollment bypass', async () => {
+  it('does not expose disabled or non-Discord Better Auth routes as an enrollment bypass', async () => {
     const paths = ['/link-social', '/unlink-account', '/get-access-token', '/refresh-token', '/account-info', '/sign-in/social']
     for (const path of paths) {
       const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(path === '/sign-in/social' ? { provider: 'discord' } : {}),
+        body: JSON.stringify(path === '/sign-in/social' ? { provider: 'kakao' } : {}),
       }))
       expect(response.status).toBeGreaterThanOrEqual(400)
     }

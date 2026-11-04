@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AppShell } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
+import { safeReturnTo } from '../lib/safe-return-to'
 import { getLoginAvailability } from '../server/identity.functions'
 
 type LoginStartResult = { readonly url: string }
@@ -10,6 +11,7 @@ type LoginStartResult = { readonly url: string }
 type LoginSearch = {
   readonly enrollment?: string
   readonly error?: string
+  readonly returnTo?: string
 }
 
 function loginStartResult(value: unknown): LoginStartResult | undefined {
@@ -28,34 +30,35 @@ export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     enrollment: searchValue(search.enrollment),
     error: searchValue(search.error),
+    returnTo: searchValue(search.returnTo),
   }),
   component: Login,
 })
 
 function Login() {
-  const { kakaoConfigured } = Route.useLoaderData()
-  const { enrollment, error: oauthError } = Route.useSearch()
+  const { discordConfigured } = Route.useLoaderData()
+  const { enrollment, error: oauthError, returnTo } = Route.useSearch()
   const [error, setError] = useState<string>()
   const [isStarting, setIsStarting] = useState(false)
   const enrollmentInvalid = enrollment === 'invalid'
   const oauthFailed = Boolean(oauthError)
 
-  async function beginKakaoLogin() {
+  async function beginDiscordLogin() {
     setError(undefined)
     setIsStarting(true)
     try {
       const response = await fetch('/api/auth/sign-in/social', {
-        body: JSON.stringify({ callbackURL: '/', errorCallbackURL: '/login?error=oauth', provider: 'kakao' }),
+        body: JSON.stringify({ callbackURL: safeReturnTo(returnTo), errorCallbackURL: `/login?error=oauth&returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`, provider: 'discord' }),
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         method: 'POST',
       })
       const payload: unknown = await response.json().catch(() => undefined)
       const result = loginStartResult(payload)
-      if (!response.ok || !result) throw new Error('Kakao sign-in start failed')
+      if (!response.ok || !result) throw new Error('Discord sign-in start failed')
       window.location.assign(result.url)
     } catch {
-      setError('카카오 로그인을 시작하지 못했습니다. 설정을 확인한 뒤 다시 시도해 주세요.')
+      setError('Discord 로그인을 시작하지 못했습니다. 설정을 확인한 뒤 다시 시도해 주세요.')
       setIsStarting(false)
     }
   }
@@ -66,13 +69,13 @@ function Login() {
         <Card className="stack-small">
           <CardHeader>
             <p className="eyebrow">초대받은 친구 전용</p>
-            <h1 className="page-title">카카오로 로그인</h1>
+            <h1 className="page-title">Discord로 로그인</h1>
             <p className="support-text">기존 활성 회원은 새 초대 없이 로그인할 수 있습니다. 처음 가입하는 경우에는 먼저 받은 초대 링크를 열어 주세요.</p>
           </CardHeader>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 관리자에게 새 초대를 요청해 주세요.</p> : null}
-          {oauthFailed ? <p className="field-error" role="alert">카카오 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.</p> : null}
+          {oauthFailed ? <p className="field-error" role="alert">Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.</p> : null}
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
-          {kakaoConfigured ? <Button disabled={isStarting} onClick={beginKakaoLogin}>{isStarting ? '카카오 로그인으로 이동 중' : '카카오로 로그인'}</Button> : <Card className="state-panel state-panel-error" role="alert"><h2 className="section-title">카카오 로그인을 아직 사용할 수 없어요</h2><p className="support-text">운영자가 카카오 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.</p></Card>}
+          {discordConfigured ? <Button disabled={isStarting} onClick={beginDiscordLogin}>{isStarting ? 'Discord 로그인으로 이동 중' : 'Discord로 로그인'}</Button> : <Card className="state-panel state-panel-error" role="alert"><h2 className="section-title">Discord 로그인을 아직 사용할 수 없어요</h2><p className="support-text">운영자가 Discord 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.</p></Card>}
         </Card>
       </main>
     </AppShell>

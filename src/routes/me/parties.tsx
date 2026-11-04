@@ -6,7 +6,7 @@ import { getViewer } from '../../server/identity.functions'
 export const Route = createFileRoute('/me/parties')({
   loader: async (): Promise<Viewer> => {
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login' })
+    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/me/parties' } })
     return viewer
   },
   component: MyParties,

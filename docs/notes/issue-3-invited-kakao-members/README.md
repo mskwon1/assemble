@@ -1,6 +1,6 @@
 # issue-3-invited-kakao-members — 관리자 초대·Discord 단일 로그인
 
-- **상태**: 보류(구현 재개 대기)
+- **상태**: 구현중
 - **갱신일**: 2026-11-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-3-discord-members` (base `main`) · **커밋**: — · **PR**: —
@@ -27,8 +27,8 @@
 
 ## 진행 / 다음 할 일
 
-- [계획 변경 #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따라 새 목표를 정의했다. 구현은 재개하지 않는다.
-- 현재 T03의 a/b는 모두 새 기준으로 검증해야 한다. 과거 시험 PASS는 현재 기준의 완료 근거가 아니다.
+- [계획 변경 #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따라 새 목표를 정의했고, 사용자 재개 요청에 따라 T03a 로컬 구현을 시작했다.
+- T03a는 새 Discord 기준의 독립 검증 1라운드 PASS와 코드 리뷰 APPROVE를 받았다. T03b 실제 로그인은 준비 중이며 전체 이슈는 열어 둔다. 별도 작업 공간 `/private/tmp/game-schedule-implementation`에서 진행하고 원 T04 소스는 보존한다.
 - Kakao T03a는 PR #19로 병합됐다. Kakao b 실제 검증은 방향 변경으로 폐기했으며 완료로 세지 않는다.
 - [전환 지침](../issue-20-discord-first-plan/HANDOFF.md)을 먼저 읽는다.
 
@@ -37,5 +37,6 @@
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 - [AUTH-RESEARCH.md](AUTH-RESEARCH.md) — 과거 Kakao·별도 연결 구현의 근거. 현재 전환은 [새 공식 근거](../issue-20-discord-first-plan/API-RESEARCH.md)를 따른다.
 - 구현 근거: [초기 구현](findings/executor.md), [서버 보완](findings/backend.md), [화면 보완](findings/frontend.md), [OAuth 회귀 시험](findings/oauth-tests.md). 초기 구현의 누락과 독립 판정은 VERIFICATION에 함께 보존한다.
+- 현재 Discord 구현 근거: [인증·DB](findings/discord-backend.md), [화면·복귀 경로](findings/discord-frontend.md). 독립 판정은 VERIFICATION에 추가한다.
 
 - [변경 전 PRD](history/before-discord-first-PRD.txt), [TDD](history/before-discord-first-TDD.txt), [TASKS](history/before-discord-first-TASKS.txt), [README](history/before-discord-first-README.txt) — 과거 계약의 원문 snapshot. 원문 상대 경로는 상위 작업 폴더 기준이며 현재 구현 지시가 아니다.

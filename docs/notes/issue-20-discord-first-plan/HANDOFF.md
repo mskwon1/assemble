@@ -1,6 +1,6 @@
 # 계획 변경 후 재개 지침
 
-앱 구현은 사용자 요청으로 일시정지 상태다. 이번 계획 조정은 구현 재개 요청이 아니다.
+계획 변경을 마친 뒤 사용자가 구현 재개를 요청했다. 현재 실행은 [T03 기록](../issue-3-invited-kakao-members/README.md)과 전체 계획 README를 따른다. 아래 중단 보존 지침은 유지하며 “일시정지”는 계획 작성 당시의 상태다.
 
 - 원 작업 공간 `/Users/nhn/Desktop/git/game-schedule-arrange`의 T04 미커밋 소스·테스트·0002 migration과 findings는 보존한다. 문서 전용 worktree는 `/private/tmp/game-schedule-discord-plan`이다.
 - T03a PR #19의 Kakao 구현/시험은 과거 근거다. 현재 T03은 Discord 단일 로그인 기준을 새로 통과해야 한다. 원래 Kakao b 시험은 방향 변경으로 폐기하며 성공으로 체크하지 않는다.

@@ -41,7 +41,7 @@
 
 Discord는 `disableDefaultScope:true`, `scope:['identify']`로 설정한다. Better Auth의 필수 로컬 email에는 `${profile.id}@discord.placeholder.invalid`, `emailVerified:false`를 mapProfileToUser로 지정한다. 표시 이름은 global_name/username, 아바타는 provider 매핑을 사용한다. 호환 email을 연락처로 노출하거나 이메일 로그인/복구에 쓰지 않는다. `accountLinking.enabled:false`이고 신규 Discord 로그인에 필요한 OAuth account 자체는 유지한다.
 
-초대 소비와 active member 생성은 같은 앱 transaction이다. 인증 계정만 남은 pending은 새 유효 초대로 복구할 수 있지만 inactive 회원은 자동 복원하지 않는다. 이전 Kakao ID를 Discord ID로 추측하지 않는다. migration 전에 실사용자 존재를 확인하고 기존 행이 있으면 소유 확인된 명시적 대응 없이 자동 병합/삭제하지 않는다. 기존 데이터는 보존하고 새 열/고유 제약과 로그인 전환을 실제 PG에서 검증한다.
+초대 소비와 active member 생성은 같은 앱 transaction이다. 인증 계정만 남은 pending은 새 유효 초대로 복구할 수 있지만 inactive 회원은 자동 복원하지 않는다. 이전 Kakao ID를 Discord ID로 추측하지 않는다. migration 전에 실사용자 존재를 확인하고 기존 행이 있으면 소유 확인된 명시적 대응 없이 자동 병합/삭제하지 않는다. 기존 데이터는 보존하고 열/고유 제약과 로그인 전환을 실제 PG에서 검증한다. 이번 초기 전환 migration은 members가 비어 있을 때만 기존 subject 열과 고유 인덱스의 이름을 Discord로 바꾼다. 회원 행이 하나라도 있으면 DDL 전에 오류로 중단하므로 기존 ID를 재해석하지 않는다. 과거 인증·초대 자료는 삭제하지 않으며, 실제 기존 회원 이전은 소유자가 확인한 명시적 대응이 필요한 별도 전환이다.
 
 ## 7. API / 상호작용 (API & Interaction)
 

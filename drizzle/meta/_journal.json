@@ -15,6 +15,13 @@
       "when": 1793774497628,
       "tag": "0001_round_agent_zero",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793780000000,
+      "tag": "0002_discord_identity_cutover",
+      "breakpoints": true
     }
   ]
 }

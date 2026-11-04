@@ -12,23 +12,23 @@ async function expectInvitationDenial({ label, response }: { readonly label: str
 
 test('anonymous product routes redirect to login while the data-free UI gallery remains inspectable', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login\?returnTo=%2F$/)
   await page.goto('/calendar')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fcalendar$/)
   await page.goto('/me/parties')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fme%2Fparties$/)
   await page.goto('/focus-demo')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Ffocus-demo$/)
   await page.goto('/ui')
   await expect(page.getByRole('heading', { name: '공통 UI 상태' })).toBeVisible()
 })
 
-test('member navigation is protected and keeps an active Kakao profile with image fallback', async ({ page }) => {
-  const seeded = await seedBrowserMember({ displayName: '카카오 친구', imageUrl: '/unavailable-kakao-image.png', role: 'member' })
+test('member navigation is protected and keeps an active Discord profile with image fallback', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: 'Discord 친구', imageUrl: '/unavailable-discord-image.png', role: 'member' })
   await applySessionCookie({ cookie: seeded.cookie, page })
-  await page.route('**/unavailable-kakao-image.png', (route) => route.fulfill({ status: 404 }))
+  await page.route('**/unavailable-discord-image.png', (route) => route.fulfill({ status: 404 }))
   await page.goto('/')
-  await expect(page.getByRole('img', { name: '카카오 친구 프로필' })).toHaveText('카카')
+  await expect(page.getByRole('img', { name: 'Discord 친구 프로필' })).toHaveText('Di')
   await page.getByRole('link', { name: '캘린더' }).click()
   await expect(page).toHaveURL(/\/calendar$/)
   await expect(page.getByRole('heading', { name: '캘린더' })).toBeVisible()
@@ -99,7 +99,7 @@ test('direct invitation RPC rejects anonymous, non-admin, pending, inactive, and
       const protectedPage = await context.newPage()
       await applySessionCookie({ cookie: seeded.cookie, page: protectedPage })
       await protectedPage.goto('http://127.0.0.1:3100/')
-      await expect(protectedPage).toHaveURL(/\/login$/)
+      await expect(protectedPage).toHaveURL(/\/login\?returnTo=%2F$/)
     } finally {
       await context.close()
     }
@@ -111,35 +111,35 @@ test('direct invitation RPC rejects anonymous, non-admin, pending, inactive, and
     const protectedPage = await revokedContext.newPage()
     await applySessionCookie({ cookie: revoked.cookie, page: protectedPage })
     await protectedPage.goto('http://127.0.0.1:3100/')
-    await expect(protectedPage).toHaveURL(/\/login$/)
+    await expect(protectedPage).toHaveURL(/\/login\?returnTo=%2F$/)
   } finally {
     await revokedContext.close()
   }
 })
 
-test('login uses the real Better Auth POST and returns from provider cancellation', async ({ page }) => {
+test('login uses the real Better Auth POST and returns from Discord provider cancellation', async ({ page }) => {
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://kauth.kakao.com/**', async (route) => {
+  await page.route('https://discord.com/**', async (route) => {
     const state = new URL(route.request().url()).searchParams.get('state')
-    if (!state) throw new Error('Kakao authorization request did not contain state.')
-    const callbackUrl = `http://127.0.0.1:3100/api/auth/callback/kakao?error=access_denied&state=${encodeURIComponent(state)}`
+    if (!state) throw new Error('Discord authorization request did not contain state.')
+    const callbackUrl = `http://127.0.0.1:3100/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(state)}`
     await route.fulfill({ body: `<script>window.location.replace(${JSON.stringify(callbackUrl)})</script>`, contentType: 'text/html', status: 200 })
   })
-  await page.goto('/login')
+  await page.goto('/login?returnTo=%2Fcalendar')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   const startRequest = page.waitForRequest((request) => request.url().includes('/api/auth/sign-in/social') && request.method() === 'POST')
-  await page.getByRole('button', { name: '카카오로 로그인' }).click()
+  await page.getByRole('button', { name: 'Discord로 로그인' }).click()
   const request = await startRequest
-  expect(request.postData()).toContain('"provider":"kakao"')
-  expect(request.postData()).toContain('"callbackURL":"/"')
-  expect(request.postData()).toContain('"errorCallbackURL":"/login?error=oauth"')
-  await expect(page).toHaveURL(/\/login\?error=oauth$/)
-  await expect(page.getByRole('alert')).toHaveText('카카오 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.')
+  expect(request.postData()).toContain('"provider":"discord"')
+  expect(request.postData()).toContain('"callbackURL":"/calendar"')
+  expect(request.postData()).toContain('"errorCallbackURL":"/login?error=oauth&returnTo=%2Fcalendar"')
+  await expect(page).toHaveURL(/\/login\?error=oauth&returnTo=%2Fcalendar$/)
+  await expect(page.getByRole('alert')).toHaveText('Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.')
   expect(consoleErrors).toEqual([])
   expect(pageErrors).toEqual([])
 })

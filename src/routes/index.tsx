@@ -8,7 +8,7 @@ import { getViewer } from '../server/identity.functions'
 export const Route = createFileRoute('/')({
   loader: async (): Promise<Viewer> => {
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login' })
+    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/' } })
     return viewer
   },
   component: Home,

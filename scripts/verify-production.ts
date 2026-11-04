@@ -97,16 +97,31 @@ async function stopProcess({ child, monitor }: { child: ChildProcess; monitor: P
 }
 
 async function runSmokeCheck(baseUrl: string): Promise<void> {
-  const protectedResponse = await fetch(`${baseUrl}/`, { redirect: 'manual' })
-  if (protectedResponse.status < 300 || protectedResponse.status >= 400 || protectedResponse.headers.get('location') !== '/login') {
+  const protectedResponse = await fetch(`${baseUrl}/calendar`, { redirect: 'manual' })
+  const location = protectedResponse.headers.get('location')
+  const redirectUrl = location ? new URL(location, baseUrl) : undefined
+  if (
+    protectedResponse.status < 300
+    || protectedResponse.status >= 400
+    || !redirectUrl
+    || redirectUrl.origin !== baseUrl
+    || redirectUrl.pathname !== '/login'
+    || redirectUrl.search !== '?returnTo=%2Fcalendar'
+  ) {
     throw new Error('Production server did not redirect an unconfigured protected page to login.')
   }
 
-  const loginResponse = await fetch(`${baseUrl}/login`)
+  const loginResponse = await fetch(redirectUrl)
   const document = await loginResponse.text()
 
-  if (!loginResponse.ok || !document.includes('카카오 로그인을 아직 사용할 수 없어요') || !document.includes('운영자가 카카오 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.')) {
-    throw new Error('Production login did not show the unconfigured Kakao guidance.')
+  if (
+    !loginResponse.ok
+    || !document.includes('Discord 로그인을 아직 사용할 수 없어요')
+    || !document.includes('운영자가 Discord 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.')
+    || document.includes('응답 요청 없음')
+    || document.includes('초대 관리')
+  ) {
+    throw new Error('Production login did not show the unconfigured Discord guidance without private content.')
   }
 
   const assetPath = document.match(/href="(\/assets\/[^\"]+\.css)"/)?.[1]
@@ -132,6 +147,8 @@ async function startAndVerify({ command, arguments_ }: { command: string; argume
       ...process.env,
       BETTER_AUTH_SECRET: '',
       DATABASE_URL: '',
+      DISCORD_CLIENT_ID: '',
+      DISCORD_CLIENT_SECRET: '',
       HOST: '127.0.0.1',
       KAKAO_CLIENT_ID: '',
       KAKAO_CLIENT_SECRET: '',
