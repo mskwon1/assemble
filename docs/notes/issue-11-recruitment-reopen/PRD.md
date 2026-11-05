@@ -55,3 +55,4 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 확정 전 재모집과 확정 후 충원을 다른 명령 의도로 처리한다.
+- [ADR-0002-reopen-and-final-refill.md](ADR-0002-reopen-and-final-refill.md): 재마감 때만 새 회차를 만들고, 확정 충원은 새 participation의 정확한 현재 시각 수락과 신규 알림을 원자적으로 기록한다. 별도 문서 검토를 통과했고 T10a 병합 소스 대조가 남아 있다.

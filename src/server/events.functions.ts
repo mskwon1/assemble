@@ -106,4 +106,20 @@ export const cancelRecruitmentEvent = createServerFn({ method: 'POST' }).validat
   return execute(() => cancelEvent(data, { actorMemberId: id }))
 })
 
+export const reopenRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const id = await memberId(); const { reopenRecruitment } = await eventModule()
+  return execute(() => reopenRecruitment(data, { actorMemberId: id }))
+})
+
+export const acceptRecruitmentFinalTime = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const input = command(value); const recordValue = record(value)
+    if (!recordValue || typeof recordValue.proposalId !== 'string' || !uuidPattern.test(recordValue.proposalId)) throw new Error('확정 시간을 다시 확인해 주세요.')
+    return { ...input, proposalId: recordValue.proposalId }
+  })
+  .handler(async ({ data }) => {
+    const id = await memberId(); const { acceptFinalTime } = await eventModule()
+    return execute(() => acceptFinalTime(data, { actorMemberId: id }))
+  })
+
 const eventModule = createServerOnlyFn(() => import('../modules/events/service.js'))

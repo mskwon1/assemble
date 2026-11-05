@@ -3,7 +3,7 @@
 - **작업**: issue-10-calendar-reminders
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-calendar-query-and-reminder-delivery.md · WEB-CONTRACT.md
-- **진행**: 0/2 완료
+- **진행**: 1/2 완료
 
 ## 개요
 
@@ -14,7 +14,7 @@
 ## 태스크
 
 ### T10a — 확정 캘린더·예약 리마인더 구현과 로컬 검증
-- **상태**: [~] 독립 검증 PASS · PR 병합 대기
+- **상태**: [x] 독립 검증·CI PASS · PR #39 병합
 - **설명(Overview)**: 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. 개인 설정 없이 실행 가능한 구현과 자동 검증을 먼저 완성한다.
 - **산출물(Deliverable)**: 회원 공용 캘린더·일정 상세 연결, 하루 전/1시간 전 작업 생성·유효성 검사.
 - **의존(Dependencies)**: #9의 로컬 검증 구현.

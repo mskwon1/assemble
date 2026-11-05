@@ -2,7 +2,7 @@
 
 > 최신 실행 지침: 2026-11-05 사용자의 명시적 재개 요청에 따라 T09부터 순서대로 구현·검증·PR 병합한다. 아래 일시정지 문구는 이전 이력이며 [T09 인계](issue-9-proposal-consent/HANDOFF.md)를 따른다.
 
-T09까지 6/20 작업을 완료했고 T10a를 이어간다. [T09 인계](issue-9-proposal-consent/HANDOFF.md)에 이전 중단과 재개 이력을 보존한다. #36은 계획을 추가한 작업이며 예약 이벤트 앱 구현과 실제 제공자 검증은 아직 남아 있다.
+T09까지 6/20 작업을 완료했고 T10a를 PR #39로 병합했다. T10b 실제 예약 DM 검증은 열어 두고 T11 구현을 이어간다. [T09 인계](issue-9-proposal-consent/HANDOFF.md)에 이전 중단과 재개 이력을 보존한다. #36은 계획을 추가한 작업이며 예약 이벤트 앱 구현과 실제 제공자 검증은 아직 남아 있다.
 
 계획 변경 [#20](https://github.com/mskwon1/game-schedule-arrange/issues/20)과 [#36](https://github.com/mskwon1/game-schedule-arrange/issues/36)을 반영한 현재 계약이다. 상태는 각 README가 기준이다. T01–T15 번호는 유지하고 D01–D04/W01을 포함해 총 20개 작업을 관리한다.
 

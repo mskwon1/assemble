@@ -113,7 +113,7 @@ test('blocked hydration keeps proposal mutations disabled while hydrated UI enab
     await expect(page.getByLabel('제안 시간 (한국 시간)')).toBeEnabled()
     await createProposal(page, event)
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
-    await expect(page.getByText('2099-11-06 21:00', { exact: true })).toBeVisible()
+    await expect(page.getByText('2099년 11월 6일 금 21:00 (한국 시간)', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: '가능한 시간 다시 받기' }).focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: '가능한 시간을 다시 받을까요?' })).toBeVisible()
