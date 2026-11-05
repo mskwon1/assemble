@@ -31,7 +31,7 @@
 
 - [GitHub #10](https://github.com/mskwon1/game-schedule-arrange/issues/10) · T10 · 선행 이슈 #9.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 새 ADR-0002/TDD/웹 계약은 `t10_plan_verifier_r1`의 조건부 PASS를 받았다. 작성 중인 T09 finalizer와 취소 SQL을 대조했고 새 ADR은 Accepted로 전환했다. T09 PR #38 병합 후 main `16af3b4`의 finalizer signature·호출부·포인터·취소 SQL·worker lease/generation을 대조해 착수 조건을 충족했다. 캘린더 query·server function·reminder helper와 finalizer 연결, 월/주/목록 웹을 구현했다. 구현 담당 자동 회귀는 PG 147개/브라우저 65개를 통과했으며, 독립 구현 verifier `t10_implementation_verifier_r1`의 1라운드 PASS를 받았다. 구현 커밋 `031d488`로 PR #39를 만들었으며 최종 head의 CI·병합을 확인한다. 실제 제공자 예약 DM 수신은 T10b에 남아 있다.
+- 새 ADR-0002/TDD/웹 계약은 `t10_plan_verifier_r1`의 조건부 PASS를 받았다. 작성 중인 T09 finalizer와 취소 SQL을 대조했고 새 ADR은 Accepted로 전환했다. T09 PR #38 병합 후 main `16af3b4`의 finalizer signature·호출부·포인터·취소 SQL·worker lease/generation을 대조해 착수 조건을 충족했다. 캘린더 query·server function·reminder helper와 finalizer 연결, 월/주/목록 웹을 구현했다. 구현 담당 자동 회귀는 PG 147개/브라우저 65개를 통과했으며, 독립 구현 verifier `t10_implementation_verifier_r1`의 1라운드 PASS를 받았다. 구현 커밋 `031d488`과 최종 head `2c688846443f5b5347ad74d727a1b73fbbfe8ed5`의 CI [41993799307](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41993799307)가 통과했다. PR #39는 2026-11-05T08:31:26Z에 `1dfd7a523b1451001491314f1bf83c3d9b4433f2`로 병합했다. 실제 제공자 예약 DM 수신은 T10b에 남아 있다.
 - T10a는 로컬 구현/검증 PR, T10b는 개인 설정 준비 후 실제 제공자 검증이다. a 병합 후에도 b가 남으면 전체 이슈는 미완료다.
 
 ## 부속 산출물 (선택)

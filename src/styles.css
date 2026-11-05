@@ -272,6 +272,10 @@ button:not(:disabled) {
   .viewer-actions a { white-space: nowrap; font-size: var(--type-support-font-size); }
   .focus-header { align-items: flex-start; padding-inline: 20px; }
   .availability-calendar { padding: 8px; }
+  .proposal-summary { grid-template-columns: minmax(0, 1fr); }
+  .dialog-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .dialog-actions .button { min-height: var(--size-touch-min); }
+  .dialog-actions .button-secondary { white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -84,6 +84,7 @@ T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 �
 - props 개념: `date`, `weekday`, `startAt`, `endAt`, `playDuration`, `proposalVersion`, `isCurrent`.
 - 잠정 동의에서는 게임명·날짜·시작/종료·플레이 시간을 빠짐없이 함께 표시한다.
 - 최신 제안이 아니면 동의 행동 대신 변경 안내와 최신 일정으로 이동하는 링크를 제공한다.
+- 실제 공통 일정 사실은 `src/components/scheduling/proposal-ui.tsx`의 `ScheduleTimeFacts`가 시작·종료 날짜/요일/시각과 한국 시간·플레이 시간을 표시한다. 잠정 응답의 `ProposalScheduleSummary`는 여기에 응답 기한을 더하고, 확정 빈자리 상세는 같은 사실 컴포넌트를 사용한다. 자정을 넘으면 종료 날짜도 생략하지 않는다.
 
 ### ParticipantStack
 

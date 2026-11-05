@@ -23,6 +23,9 @@ export type Party = {
   readonly canLeave: boolean
   readonly canClose: boolean
   readonly canCancel: boolean
+  readonly canReopen?: boolean
+  readonly canAcceptFinalTime?: boolean
+  readonly finalSchedule?: { readonly proposalId: string; readonly startsAt: string; readonly endsAt: string } | null
   readonly currentRoundId: string | null
   readonly cancelledAt: string | null
 }
@@ -63,11 +66,43 @@ export function ParticipantStack({ hostId, participants }: { readonly hostId: st
   return <ul aria-label="참가자 명단" className="participant-list">{participants.map((participant) => <li key={participant.id}><Avatar name={participant.member.displayName} src={participant.member.profileImageUrl ?? undefined} /><span>{participant.member.displayName}{participant.member.id === hostId || participant.isHost ? ' · 방장' : ''}</span></li>)}</ul>
 }
 
-export function ConfirmAction({ action, children, description, disabled = false, title }: { readonly action: () => Promise<void>; readonly children: ReactNode; readonly description: string; readonly disabled?: boolean; readonly title: string }) {
+export function ConfirmAction({
+  action,
+  children,
+  description,
+  disabled = false,
+  error,
+  title,
+}: {
+  readonly action: () => Promise<boolean | void>
+  readonly children: ReactNode
+  readonly description: string
+  readonly disabled?: boolean
+  readonly error?: string
+  readonly title: string
+}) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
-  async function confirm() { setPending(true); await action(); setPending(false); setOpen(false) }
-  return <Dialog onOpenChange={setOpen} open={open}><Button disabled={disabled} onClick={() => setOpen(true)} variant={title === '전체 취소' ? 'destructive' : 'secondary'}>{children}</Button><DialogContent><DialogTitle className="section-title">{title}</DialogTitle><DialogDescription className="support-text">{description}</DialogDescription><div className="dialog-actions"><DialogClose className="button button-secondary">돌아가기</DialogClose><Button disabled={pending} onClick={confirm} variant={title === '전체 취소' ? 'destructive' : 'primary'}>{pending ? '처리 중' : title}</Button></div></DialogContent></Dialog>
+  async function confirm() {
+    setPending(true)
+    const completed = await action()
+    setPending(false)
+    if (completed !== false) setOpen(false)
+  }
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <Button disabled={disabled} onClick={() => setOpen(true)} variant={title === '전체 취소' ? 'destructive' : 'secondary'}>{children}</Button>
+      <DialogContent>
+        <DialogTitle className="section-title">{title}</DialogTitle>
+        <DialogDescription className="support-text">{description}</DialogDescription>
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        <div className="dialog-actions">
+          <DialogClose className="button button-secondary">돌아가기</DialogClose>
+          <Button disabled={pending} onClick={confirm} variant={title === '전체 취소' ? 'destructive' : 'primary'}>{pending ? '처리 중' : title}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 export function CopyPartyLink({ disabled = false, eventId }: { readonly disabled?: boolean; readonly eventId: string }) {
