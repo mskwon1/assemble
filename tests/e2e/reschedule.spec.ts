@@ -1,0 +1,159 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { Client } from 'pg'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
+
+const connectionString = 'postgresql://game_schedule:game_schedule_test@127.0.0.1:55433/game_schedule_test'
+const day = 24 * 60 * 60 * 1_000
+const kstOffset = 9 * 60 * 60 * 1_000
+const periodStartsAt = nextMondayKst()
+const periodEndsAt = new Date(periodStartsAt.getTime() + 7 * day)
+const oldStart = new Date(periodStartsAt.getTime() + day + 19 * 60 * 60 * 1_000)
+const newStart = new Date(oldStart.getTime() + day)
+const oldStartsAt = oldStart.toISOString()
+const newStartKst = kstInput(newStart)
+const newStartsAt = newStart.toISOString()
+const newEndsAt = new Date(newStart.getTime() + 120 * 60 * 1_000).toISOString()
+const staleStart = new Date(oldStart.getTime() + 60 * 60 * 1_000)
+
+test.beforeAll(prepareBrowserDatabase)
+test.beforeEach(resetBrowserDatabase)
+
+test('host closes open recruitment, removes the old calendar entry, and returns the new schedule only after every current participant agrees', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '시간 변경 방장', role: 'member' })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '가능 시간을 제출하지 않은 참가자', role: 'member' })
+  if (!host.member.id || !guest.member.id) throw new Error('Both members are required.')
+  const event = await seedFinalEvent(host.member.id, [guest.member.id], 'open')
+  const hostContext = await browser.newContext({ timezoneId: 'UTC' })
+  const guestContext = await browser.newContext({ timezoneId: 'America/Los_Angeles' })
+  try {
+    const hostPage = await hostContext.newPage(); const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: host.cookie, page: hostPage }); await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await hostPage.goto(`/parties/${event.eventId}`)
+    const proposalId = await rescheduleFromDetail(hostPage, event.eventId, newStartKst)
+    await expect(rescheduleSnapshot(event.eventId, event.oldProposalId)).resolves.toEqual({ agrees: 1, oldStartsAt, oldStatus: 'final', phase: 'proposed', proposalRequests: 1, recruitmentStatus: 'closed', startsAt: newStartsAt })
+    await guestPage.goto(`/parties/${event.eventId}/proposals/${event.oldProposalId}`)
+    await expect(guestPage.getByRole('heading', { name: '새 일정 제안이 있어요' })).toBeVisible()
+    await guestPage.getByRole('link', { name: '현재 일정 보기' }).click()
+    await expect(guestPage).toHaveURL(`/parties/${event.eventId}/proposals/${proposalId}`)
+    await guestPage.goto('/calendar')
+    await expect(guestPage.getByTestId('calendar-empty')).toBeVisible()
+    await expect(guestPage.getByText('시간 변경 E2E 게임')).toHaveCount(0)
+    await guestPage.goto(`/parties/${event.eventId}/proposals/${proposalId}`)
+    await expect(guestPage.getByRole('heading', { name: '이 시간은 어떠세요?' })).toBeVisible()
+    await guestPage.getByRole('button', { name: '동의' }).click()
+    await expect(guestPage.getByRole('heading', { name: '시간이 정해졌어요' })).toBeVisible()
+    await guestPage.getByRole('link', { name: '모집으로' }).click()
+    await expect(guestPage).toHaveURL(`/parties/${event.eventId}`)
+    await guestPage.reload()
+    await expect(guestPage.getByText('시간이 정해졌어요.')).toBeVisible()
+    await guestPage.getByRole('link', { name: '캘린더' }).click()
+    await expect(guestPage.getByTestId('calendar-loading')).toBeHidden()
+    if (await guestPage.getByText('시간 변경 E2E 게임').count() === 0) {
+      await guestPage.getByRole('button', { name: '다음' }).click()
+    }
+    await expect(guestPage.getByText('시간 변경 E2E 게임')).toBeVisible()
+    await expect(guestPage.locator('.confirmed-calendar-event').filter({ hasText: calendarRange(newStartsAt, newEndsAt) })).toBeVisible()
+    await expect(guestPage.getByTestId('calendar-empty')).toHaveCount(0)
+  } finally { await hostContext.close(); await guestContext.close() }
+})
+
+test('UTC and Los Angeles browsers persist the same Korean reschedule instant and duration', async ({ browser }) => {
+  for (const timezoneId of ['UTC', 'America/Los_Angeles']) {
+    const host = await seedReadyBrowserMember({ displayName: `${timezoneId} 시간 변경 방장`, role: 'member' })
+    if (!host.member.id) throw new Error('Host is required.')
+    const event = await seedFinalEvent(host.member.id)
+    const context = await browser.newContext({ timezoneId })
+    try {
+      const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page })
+      const proposalId = await rescheduleFromDetail(page, event.eventId, newStartKst)
+      await expect(proposalTimes(proposalId)).resolves.toEqual({ endsAt: newEndsAt, startsAt: newStartsAt })
+      await expect(page.getByText(scheduleLabel(newStartsAt), { exact: true })).toBeVisible()
+      await expect(page.getByText(scheduleLabel(newEndsAt), { exact: true })).toBeVisible()
+    } finally { await context.close() }
+  }
+})
+
+test('stale reschedule input keeps its dialog open and directs the host to refresh the latest schedule', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '오래된 변경 방장', role: 'member' })
+  if (!host.member.id) throw new Error('Host is required.')
+  const event = await seedFinalEvent(host.member.id)
+  await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
+  await page.getByRole('button', { name: '확정 시간 변경' }).click()
+  const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); const start = dialog.getByLabel('새 시작 시간 (한국 시간)')
+  await start.fill(newStartKst); await replaceCurrentFinalProposal(event.eventId)
+  await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click()
+  await expect(dialog).toBeVisible(); await expect(start).toHaveValue(newStartKst)
+  await expect(dialog.getByText('현재 확정 일정이 바뀌었어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
+  await expect(dialog.getByRole('link', { name: '최신 상태 새로고침' })).toBeVisible()
+  await dialog.getByRole('link', { name: '최신 상태 새로고침' }).click()
+  await expect(page.getByRole('definition').filter({ hasText: scheduleLabel(staleStart.toISOString()) }).first()).toBeVisible()
+})
+
+test('a lost reschedule response retains the command and retry creates no duplicate proposal, receipt, or request', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '변경 재시도 방장', role: 'member' }); const guest = await seedAdditionalReadyBrowserMember({ displayName: '변경 재시도 참가자', role: 'member' })
+  if (!host.member.id || !guest.member.id) throw new Error('Both members are required.')
+  const event = await seedFinalEvent(host.member.id, [guest.member.id]); const context = await browser.newContext()
+  try {
+    const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
+    await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' })
+    await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(newStartKst)
+    const bodies: string[] = []; page.on('request', (request) => { if (request.method() === 'POST') bodies.push(request.postData() ?? '') }); let release!: () => void; const held = new Promise<void>((resolve) => { release = resolve })
+    const loseResponse = async (route: Route) => { if (route.request().method() !== 'POST') return route.continue(); await route.fetch(); await held; await route.abort('failed'); await page.unroute('**/*', loseResponse) }
+    await page.route('**/*', loseResponse); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click()
+    await expect(dialog.getByRole('button', { name: '변경 중' })).toBeDisabled(); release()
+    await expect(dialog.getByText('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.')).toBeVisible()
+    await expect(retrySnapshot(event.eventId, host.member.id)).resolves.toEqual({ commands: 1, proposals: 1, requests: 1 })
+    await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${event.eventId}/proposals/`))
+    expect(bodies).toHaveLength(2); expect(bodies[1]).toBe(bodies[0])
+    await expect(retrySnapshot(event.eventId, host.member.id)).resolves.toEqual({ commands: 1, proposals: 1, requests: 1 })
+  } finally { await context.close() }
+})
+
+test('reschedule controls stay disabled before hydration, and the 360px dialog traps keys without horizontal overflow', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '모바일 변경 방장', role: 'member' }); if (!host.member.id) throw new Error('Host is required.')
+  const event = await seedFinalEvent(host.member.id); const blockedContext = await browser.newContext({ viewport: { width: 360, height: 844 } }); const context = await browser.newContext({ viewport: { width: 360, height: 844 } })
+  try {
+    const blocked = await blockedContext.newPage(); await blocked.route('**/*', async (route) => { if (route.request().resourceType() === 'script') await route.abort(); else await route.continue() })
+    await applySessionCookie({ cookie: host.cookie, page: blocked }); await blocked.goto(`/parties/${event.eventId}`, { waitUntil: 'domcontentloaded' }); await expect(blocked.getByRole('button', { name: '확정 시간 변경' })).toBeDisabled()
+    const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
+    const trigger = page.getByRole('button', { name: '확정 시간 변경' }); await expect(trigger).toBeEnabled(); await trigger.focus(); await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog).toBeVisible(); await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
+    await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(newStartKst)
+    await expect(dialog.evaluate((element) => { const rect = element.getBoundingClientRect(); return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.bottom <= window.innerHeight })).resolves.toBe(true)
+    if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-360.png' })
+    await expect(dialog.evaluate((element) => element.scrollHeight > element.clientHeight)).resolves.toBe(true)
+    await dialog.evaluate((element) => { element.scrollTop = element.scrollHeight })
+    await expect(dialog.getByRole('button', { name: '변경하고 다시 동의받기' })).toBeVisible()
+    if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-actions-360.png' })
+    await page.keyboard.press('Shift+Tab'); await expect(dialog.getByRole('button', { name: '변경하고 다시 동의받기' })).toBeFocused(); await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(trigger).toBeFocused()
+    const invalidStart = kstInput(new Date(periodStartsAt.getTime() - day)); await trigger.click(); await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(invalidStart); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(dialog.locator('.field-error')).toBeVisible(); await expect(dialog.getByLabel('새 시작 시간 (한국 시간)')).toHaveValue(invalidStart)
+    if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-error-360.png' })
+  } finally { await blockedContext.close(); await context.close() }
+})
+
+function proposalIdFrom(url: string): string { const proposalId = /\/proposals\/([^/?#]+)/.exec(url)?.[1]; if (!proposalId) throw new Error('Proposal id is required.'); return proposalId }
+function nextMondayKst(): Date { const kst = new Date(Date.now() + kstOffset); const daysAhead = (8 - kst.getUTCDay()) % 7 || 7; return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + daysAhead, -9, 0, 0)) }
+function kstInput(value: Date): string { const kst = new Date(value.getTime() + kstOffset); return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}T${String(kst.getUTCHours()).padStart(2, '0')}:${String(kst.getUTCMinutes()).padStart(2, '0')}` }
+const koreanSchedule = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: '2-digit', hourCycle: 'h23', minute: '2-digit', month: 'long', timeZone: 'Asia/Seoul', weekday: 'short', year: 'numeric' })
+const koreanCalendar = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'long', timeZone: 'Asia/Seoul' })
+function scheduleLabel(value: string): string { return `${koreanSchedule.format(new Date(value))} (한국 시간)` }
+function calendarRange(startsAt: string, endsAt: string): string { return `${koreanCalendar.format(new Date(startsAt))}–${koreanCalendar.format(new Date(endsAt))}` }
+async function rescheduleFromDetail(page: Page, eventId: string, startKst: string): Promise<string> { await page.goto(`/parties/${eventId}`); await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog.getByText(/응답 기한/)).toBeVisible(); await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(startKst); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${eventId}/proposals/`)); return proposalIdFrom(page.url()) }
+
+async function seedFinalEvent(hostMemberId: string, guestMemberIds: readonly string[] = [], recruitmentStatus: 'closed' | 'open' = 'closed'): Promise<{ eventId: string; oldProposalId: string }> {
+  const eventId = randomUUID(), roundId = randomUUID(), oldProposalId = randomUUID(), client = new Client({ connectionString }); await client.connect()
+  try {
+    await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING'); await client.query("INSERT INTO steam_games (app_id,name,image_url) VALUES (992012,'시간 변경 E2E 게임',NULL) ON CONFLICT (app_id) DO UPDATE SET name=EXCLUDED.name")
+    const deadlineAt = new Date(Date.now() + day).toISOString()
+    await client.query(`INSERT INTO events (id,game_app_id,host_member_id,minimum,capacity,duration_minutes,period_kind,period_starts_at,period_ends_at,recruitment_status,phase,current_round_id) VALUES ($1,992012,$2,1,$3,120,'week',$4,$5,$6,'final',$7)`, [eventId, hostMemberId, guestMemberIds.length + 2, periodStartsAt.toISOString(), periodEndsAt.toISOString(), recruitmentStatus, roundId]); await client.query('INSERT INTO availability_rounds (id,event_id,deadline_at) VALUES ($1,$2,$3)', [roundId, eventId, deadlineAt])
+    const participationIds: string[] = []; for (const memberId of [hostMemberId, ...guestMemberIds]) { const row = await client.query<{ id: string }>('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2) RETURNING id', [eventId, memberId]); participationIds.push(row.rows[0]!.id) }
+    await client.query(`INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status,resolved_at) VALUES ($1,$2,$3,(SELECT id FROM event_participations WHERE event_id=$2 AND member_id=$4),$5,$6,$7,'final',now())`, [oldProposalId, eventId, roundId, hostMemberId, oldStartsAt, new Date(oldStart.getTime() + 120 * 60 * 1_000).toISOString(), deadlineAt]); for (const participationId of participationIds) await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree')", [oldProposalId, participationId]); await client.query('UPDATE events SET current_proposal_id=$2 WHERE id=$1', [eventId, oldProposalId])
+  } finally { await client.end() }
+  return { eventId, oldProposalId }
+}
+
+async function rescheduleSnapshot(eventId: string, oldProposalId: string): Promise<{ agrees: number; oldStartsAt: string; oldStatus: string; phase: string; proposalRequests: number; recruitmentStatus: string; startsAt: string }> { const client = new Client({ connectionString }); await client.connect(); try { const row = (await client.query<any>(`SELECT (SELECT count(*) FROM proposal_responses WHERE proposal_id=e.current_proposal_id AND answer='agree') agrees,old.starts_at "oldStartsAt",old.status "oldStatus",e.phase,e.recruitment_status "recruitmentStatus",current.starts_at "startsAt",(SELECT count(*) FROM notification_outbox WHERE kind='proposal-request.v1' AND payload::jsonb->>'proposalId'=e.current_proposal_id::text) "proposalRequests" FROM events e JOIN event_schedule_proposals current ON current.id=e.current_proposal_id JOIN event_schedule_proposals old ON old.id=$2 WHERE e.id=$1`, [eventId, oldProposalId])).rows[0]; if (!row) throw new Error('Snapshot is missing.'); return { ...row, agrees: Number(row.agrees), oldStartsAt: new Date(row.oldStartsAt).toISOString(), proposalRequests: Number(row.proposalRequests), startsAt: new Date(row.startsAt).toISOString() } } finally { await client.end() } }
+async function proposalTimes(proposalId: string): Promise<{ endsAt: string; startsAt: string }> { const client = new Client({ connectionString }); await client.connect(); try { const row = (await client.query<any>('SELECT ends_at "endsAt",starts_at "startsAt" FROM event_schedule_proposals WHERE id=$1', [proposalId])).rows[0]; if (!row) throw new Error('Proposal is missing.'); return { endsAt: new Date(row.endsAt).toISOString(), startsAt: new Date(row.startsAt).toISOString() } } finally { await client.end() } }
+async function retrySnapshot(eventId: string, hostMemberId: string): Promise<{ commands: number; proposals: number; requests: number }> { const client = new Client({ connectionString }); await client.connect(); try { const row = (await client.query<any>(`SELECT (SELECT count(*) FROM event_commands WHERE actor_member_id=$2 AND kind='event-reschedule') commands,(SELECT count(*) FROM event_schedule_proposals WHERE event_id=$1)-1 proposals,(SELECT count(*) FROM notification_outbox WHERE kind='proposal-request.v1' AND payload::jsonb->>'eventId'=$1::text) requests`, [eventId, hostMemberId])).rows[0]; return { commands: Number(row.commands), proposals: Number(row.proposals), requests: Number(row.requests) } } finally { await client.end() } }
+async function replaceCurrentFinalProposal(eventId: string): Promise<void> { const client = new Client({ connectionString }); await client.connect(); try { const current = (await client.query<any>(`SELECT host.id "hostParticipationId",p.source_round_id "sourceRoundId" FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id JOIN event_participations host ON host.event_id=e.id AND host.member_id=e.host_member_id AND host.left_at IS NULL WHERE e.id=$1`, [eventId])).rows[0]; if (!current) throw new Error('Current proposal is missing.'); const proposalId = randomUUID(), startsAt = staleStart.toISOString(); await client.query(`INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status,resolved_at) VALUES ($1,$2,$3,$4,$5,$6,$7,'final',now())`, [proposalId, eventId, current.sourceRoundId, current.hostParticipationId, startsAt, new Date(staleStart.getTime() + 120 * 60 * 1_000).toISOString(), new Date(Date.now() + day).toISOString()]); await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree')", [proposalId, current.hostParticipationId]); await client.query('UPDATE events SET current_proposal_id=$2 WHERE id=$1', [eventId, proposalId]) } finally { await client.end() } }

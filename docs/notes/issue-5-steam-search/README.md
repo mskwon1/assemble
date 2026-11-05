@@ -1,6 +1,6 @@
 # issue-5-steam-search — Steam 게임 검색·선택
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-5-steam-acceptance` (base main `167b294`, T05b) · **커밋**: `85cb896` · **PR**: [#41](https://github.com/mskwon1/game-schedule-arrange/pull/41)
@@ -43,3 +43,5 @@
 - 현재 구현 근거: [동기화·DB·작업자](findings/steam-implementation.md), [검색·선택 화면](findings/steam-frontend.md).
 
 - [실제 제공자 독립 검증 R1](findings/live-verification-r1.md)은 비저장 실제 API 호출·20,000개 저장 상태·통제된 503·검색/선택·기존 자동 회귀 4/4와 타입/린트를 직접 재확인했다.
+
+- PR #41 최종 head `e1c13e63f6821a6607c12523a1832cfd23dd00cd`의 CI [42006843736](https://github.com/mskwon1/game-schedule-arrange/actions/runs/42006843736)가 성공했다. 2026-11-05T10:05:37Z main `3ea8e6666bbddc68febe28688246e66bf5014131`로 병합하고 #5 CLOSED를 확인했다. T05a/b를 완료했다.

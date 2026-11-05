@@ -2,6 +2,7 @@ import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-route
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { scheduleDateTimeLabel, ScheduleTimeFacts } from '../../components/scheduling/proposal-ui'
+import { RescheduleDialog } from '../../components/scheduling/reschedule-dialog'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -10,7 +11,7 @@ import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEve
 import { getViewer } from '../../server/identity.functions'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-type ActionKind = 'accept-final' | 'cancel' | 'close' | 'join' | 'leave' | 'reopen'
+type ActionKind = 'accept-final' | 'cancel' | 'close' | 'join' | 'leave' | 'reopen' | 'reschedule'
 type DetailParty = Party & {
   readonly currentProposalId?: string | null
   readonly participants: readonly {
@@ -104,8 +105,9 @@ function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; reado
             {party.canLeave ? <ConfirmAction action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않아요." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
             {party.canClose ? <ConfirmAction action={() => perform('close')} description={party.phase === 'final' ? '추가 모집만 마감합니다. 이미 확정한 시간과 기존 참가자의 동의는 그대로 유지돼요.' : '현재 참가자 전원에게 가능한 시간 입력을 요청합니다. 최소 희망 인원보다 적어도 마감할 수 있어요.'} disabled={busy} error={message} title="모집 마감">모집 마감</ConfirmAction> : null}
             {party.canReopen ? <ConfirmAction action={() => perform('reopen')} description={party.phase === 'final' ? `${scheduleText}은 유지됩니다. 새 참가자만 이 시간에 동의하고 참가해요.` : '모집을 다시 열고 이전 시간 요청을 닫아요. 모집이 마감되면 전원이 가능한 시간을 다시 제출해야 해요. 기존 입력은 초안으로 남아요.'} disabled={busy} error={message} title="빈자리 모집 열기">빈자리 모집 열기</ConfirmAction> : null}
+            {party.phase === 'final' && schedule && party.host.id === viewer.id ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
             {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없어요." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
-            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.</p> : null}
+            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.</p> : null}
           </section>
         </Card>
       </main>

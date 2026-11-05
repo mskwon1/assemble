@@ -3,7 +3,7 @@ import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { commonAvailabilityWindows, parseOffsetIso, type AvailabilityRange } from './availability.js'
 import { enqueueAvailability, lockedEvent } from './service.js'
 import { EventError, activeMember, existingCommand, saveResult, stablePayload, withEventTransaction, type EventCommandContext } from './internal/command.server.js'
-import { cancelProposalRequests, finalizeProposalIfUnanimous, proposalResult, type ProposalResult } from './internal/proposal-transitions.server.js'
+import { cancelProposalNotifications, cancelProposalRequests, finalizeProposalIfUnanimous, proposalResult, type ProposalResult } from './internal/proposal-transitions.server.js'
 import { enqueueNotification } from '../notifications/service.js'
 
 const slot = 30 * 60 * 1000
@@ -11,6 +11,7 @@ const day = 24 * 60 * 60 * 1000
 export type ProposalCommandResult = ProposalResult | { readonly eventId: string; readonly phase: 'availability'; readonly recruitmentStatus: 'closed'; readonly roundId: string; readonly deadlineAt: string }
 export type ProposalInput = { readonly commandId: string; readonly eventId: string; readonly roundId: string; readonly startAt: string }
 export type ProposalAnswerInput = { readonly commandId: string; readonly eventId: string; readonly proposalId: string; readonly participationId: string; readonly answer: 'agree' | 'reject' }
+export type RescheduleEventInput = { readonly commandId: string; readonly eventId: string; readonly proposalId: string; readonly startAt: string }
 type Proposal = { readonly id: string; readonly eventId: string; readonly sourceRoundId: string; readonly startsAt: Date; readonly endsAt: Date; readonly deadlineAt: Date; readonly status: string }
 type RangeRow = { readonly participationId: string; readonly startAt: Date; readonly endAt: Date }
 
@@ -43,6 +44,37 @@ export async function proposeSchedule(input: ProposalInput, context: EventComman
   const created = await client.query<Proposal>(`INSERT INTO event_schedule_proposals (event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status`, [event.id, input.roundId, host.rows[0]!.id, start, ends, deadlineAt])
   const proposal = created.rows[0]!; await client.query('INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,\'agree\')', [proposal.id, host.rows[0]!.id]); await client.query('UPDATE availability_rounds SET closed_at=now() WHERE id=$1', [input.roundId]); await client.query("UPDATE events SET phase='proposed',recruitment_status='closed',current_proposal_id=$2,updated_at=now() WHERE id=$1", [event.id, proposal.id]); await enqueueProposalRequests(client, proposal)
   const final = await finalizeProposalIfUnanimous(client, event.id); const value = final ?? result(proposal, 'proposed'); await saveResult(client, context.actorMemberId, input.commandId, value); return value
+}) }
+
+export async function rescheduleEvent(input: RescheduleEventInput, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
+  const event = await lockedEvent(client, input.eventId)
+  await activeMember(client, context.actorMemberId)
+  let start: Date
+  try { start = parseOffsetIso(input.startAt) } catch { throw new EventError('Reschedule time is invalid.') }
+  const replay = await existingCommand<ProposalCommandResult>(client, context, input.commandId, 'event-reschedule', stablePayload({ eventId: input.eventId, proposalId: input.proposalId, startAt: start.toISOString() }))
+  if (replay) return replay
+  const oldRow = await client.query<Proposal>(`SELECT id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status
+    FROM event_schedule_proposals WHERE id=$1 FOR UPDATE`, [input.proposalId])
+  const old = oldRow.rows[0]
+  const period = await client.query<{ readonly startsAt: Date; readonly endsAt: Date }>('SELECT period_starts_at AS "startsAt",period_ends_at AS "endsAt" FROM events WHERE id=$1', [event.id])
+  const ends = new Date(start.getTime() + event.durationMinutes * 60_000)
+  const now = new Date()
+  if (event.hostMemberId !== context.actorMemberId) throw new EventError('Proposal is unavailable.')
+  if (!old || old.eventId !== event.id || event.phase !== 'final' || event.currentProposalId !== input.proposalId || old.status !== 'final') throw new EventError('Final schedule is no longer current.')
+  if (start <= now || start.getTime() % slot !== 0 || start.getTime() === old.startsAt.getTime() || start < period.rows[0]!.startsAt || ends > period.rows[0]!.endsAt) throw new EventError('Reschedule time is invalid.')
+  const host = await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.id, context.actorMemberId])
+  if (!host.rowCount) throw new EventError('Proposal is unavailable.')
+  const deadlineAt = new Date(Math.min(now.getTime() + day, start.getTime()))
+  await cancelProposalNotifications(client, old.id, 'event_rescheduled')
+  const created = await client.query<Proposal>(`INSERT INTO event_schedule_proposals (event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status`, [event.id, old.sourceRoundId, host.rows[0]!.id, start, ends, deadlineAt])
+  const proposal = created.rows[0]!
+  await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree')", [proposal.id, host.rows[0]!.id])
+  await client.query("UPDATE events SET phase='proposed',recruitment_status='closed',current_proposal_id=$2,updated_at=now() WHERE id=$1", [event.id, proposal.id])
+  await enqueueProposalRequests(client, proposal)
+  const final = await finalizeProposalIfUnanimous(client, event.id)
+  const value = final ?? result(proposal, 'proposed')
+  await saveResult(client, context.actorMemberId, input.commandId, value)
+  return value
 }) }
 
 async function reopen(client: PoolClient, proposal: Proposal): Promise<ProposalCommandResult> {
