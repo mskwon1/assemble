@@ -7,7 +7,7 @@
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-05
 - `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-05
 - `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 19개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-05
-- `계획` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 방장이 제안한 정확한 시간에 현재 참가자 전원이 동의해야 약속을 확정한다. · 2026-11-04
+- `계획` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 방장이 제안한 정확한 시간에 현재 참가자 전원이 동의해야 약속을 확정한다. · 2026-11-05
 - `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-04
 - `계획` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-04
 - `계획` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-04
