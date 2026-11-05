@@ -54,3 +54,5 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 확정 시간 변경은 새 전원 동의 절차를 시작한다.
+
+- [ADR-0002](ADR-0002-final-time-reproposal.md): 기존 기간 안의 다른 미래 30분 시작, 새 전원 동의, 과거 이력과 current pointer 분리, 충원 경합을 구체화한다. 세부 입력 범위는 작성자 기본안이며 사용자 개별 확정 발언으로 취급하지 않는다.

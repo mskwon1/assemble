@@ -16,6 +16,13 @@ async function cancelRequests(client: PoolClient, proposalId: string, reason: st
       AND state IN ('scheduled','leased','retry_wait','paused_readiness','paused_provider','blocked_unsupported_kind')`, [proposalId, reason])
 }
 
+export async function cancelProposalNotifications(client: PoolClient, proposalId: string, reason: string): Promise<void> {
+  await client.query(`UPDATE notification_outbox SET state='cancelled',failure_code=$2,lease_token=NULL,lease_expires_at=NULL,updated_at=now()
+    WHERE kind IN ('proposal-request.v1','event-confirmed.v1','schedule-reminder.v1')
+      AND semantic_key LIKE 'proposal:' || $1::text || ':%'
+      AND state IN ('scheduled','leased','retry_wait','paused_readiness','paused_provider','blocked_unsupported_kind')`, [proposalId, reason])
+}
+
 export async function finalizeProposalIfUnanimous(client: PoolClient, eventId: string): Promise<ProposalResult | undefined> {
   const selected = await client.query<Proposal>(`SELECT p.id,p.event_id AS "eventId",p.starts_at AS "startsAt",p.ends_at AS "endsAt",p.deadline_at AS "deadlineAt",p.status
     FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id WHERE e.id=$1 AND e.phase='proposed' FOR UPDATE`, [eventId])
