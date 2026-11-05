@@ -26,6 +26,8 @@ Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하�
 
 ## 진행 / 다음 할 일
 
+- 현재 계획·일시정지 인계 갱신: [문서 PR #37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 앱 구현 PR이 아니다.
+
 - [GitHub #24](https://github.com/mskwon1/game-schedule-arrange/issues/24) · 선행 T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, D04a. 계획 변경 #20에서 추가했다. 구현 재개 요청 전에는 실행하지 않는다.
 - 기능별 UI를 마지막에 몰아 만드는 작업이 아니다. T03–T13와 D04a의 완성된 화면을 종합 검증한다.
 

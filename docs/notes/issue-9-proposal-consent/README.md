@@ -29,6 +29,8 @@
 
 ## 진행 / 다음 할 일
 
+- 현재 계획·일시정지 인계 갱신: [문서 PR #37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 앱 구현 PR이 아니다.
+
 - **사용자 요청으로 일시정지**했다. T08은 병합됐고 T09의 schema·웹 공통 컴포넌트 초안을 미커밋으로 보존했다. 실행 중이던 세 담당을 중단했으며 [재개 기록](HANDOFF.md)에 작업 공간·범위·남은 검증을 남겼다. 재개 요청 전에는 구현을 계속하지 않는다.
 - [GitHub #9](https://github.com/mskwon1/game-schedule-arrange/issues/9) · T09 · 선행 이슈 #8.
 - 최초 계획 문서 검토는 1라운드 PASS, 현재 코드에 맞춘 새 구체화 검토는 [2라운드 PASS](findings/plan-verification-r2.md)다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.

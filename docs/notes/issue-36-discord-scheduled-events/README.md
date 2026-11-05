@@ -3,7 +3,7 @@
 - **상태**: 계획
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-36-discord-scheduled-events-plan` (base `main`, 검토된 T09 계획 포함) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-36-discord-scheduled-events-plan` (base `main`, 검토된 T09 계획 포함) · **커밋**: [0a96fb7](https://github.com/mskwon1/game-schedule-arrange/commit/0a96fb7) · **PR**: [#37](https://github.com/mskwon1/game-schedule-arrange/pull/37)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

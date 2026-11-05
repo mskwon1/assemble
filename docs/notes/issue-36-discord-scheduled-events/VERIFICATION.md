@@ -19,3 +19,7 @@
 - 전체 작업 ID 20개/중복 0개, 완료 체크 5개 확인. 기존 Accepted ADR 25개는 `3ea50fe`와 완전 동일. 비밀값 패턴과 `git diff --check` PASS.
 - 원 사용자 작업 폴더의 기존 기준 해시 60/60 동일. T09 미커밋 schema/migration/UI·T10 문서 초안은 별도 작업 공간에 보존했다.
 - 앱 시험·migration·실제 제공자 시험: 실행하지 않음. 문서 PASS를 기능 성공으로 보고하지 않는다.
+
+## 저장소 인계
+
+- 계획 커밋 [0a96fb7](https://github.com/mskwon1/game-schedule-arrange/commit/0a96fb7), 문서 PR [#37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 기존 검토된 T09 계획과 T08 완료 기록을 포함하며 앱 diff는 없다. CI/병합 여부는 PR의 최종 head와 상태를 기준으로 확인한다. 기능 구현은 계속 일시정지다.
