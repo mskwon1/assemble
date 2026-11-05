@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `보류(T08b 추가 문서 검토 허용 대기)` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-05
+- `구현중` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-05
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `구현중` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05

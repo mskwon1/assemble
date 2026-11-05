@@ -39,6 +39,9 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 
 ## T08b 웹 계약 검토
 
+- 2026-11-05 사용자가 “허용할게 통과하면 계속 진행해줘”라고 답해 이번 T08b 문서에 한해 추가 독립 검토 1회를 허용했다. 새 verifier `t08_web_contract_r3`가 보완본을 검토한다. 기존 두 FAIL 기록을 보존하며, PASS 전에는 웹 구현을 시작하지 않는다.
+- [3라운드 최종 판정](findings/web-contract-verification-r3.md)은 **PASS**다. 처음 지적한 초 표기 누락은 기존 계약이 거절되는 형식을 요구하지 않고 ISO 변환·UTC 정규화를 이미 정한다는 실제 parser probe를 통해 구현 주의사항으로 정정됐다. 문서 수정 없이 같은 검토의 판정을 재평가했다. 서버 PR #34 병합 main `136b857`에서 웹 브랜치를 만들고 구현을 재개한다.
+
 - [웹 계약 1라운드](findings/web-contract-verification-r1.md)는 방장 기한·기간 폼과 독립 route 선택의 구체화 부족으로 FAIL이다. 입력 시간대·영향 확인·실패 값 보존을 보완했고 설치된 route generator로 독립 route의 실제 ID·URL·root parent를 확인했다.
 - 새 verifier에게 보완한 계약을 다시 요청한다. 이 검토는 T08a 서버 구현의 기존 PASS를 대체하지 않으며 웹 구현을 시작하기 위한 문서 검증이다.
 
