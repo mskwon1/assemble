@@ -28,6 +28,7 @@
 
 - 개인 github.com 저장소, 관리자 초대 전용, 한국 시간 표시. [현재 요구사항](../../requirements.md)을 따른다.
 - 외부 자격 증명·실기기·실발송 확인은 로컬 대역 시험으로 완료 처리하지 않는다.
+- 작성자가 선택한 세부 기본안: 시작까지 24시간보다 적게 남으면 응답 기한을 시작 시각에 맞추고 이유를 표시한다. 기한·시작이 지나도 미응답 상태를 유지하며, 명시적인 거절/재조율 또는 방장의 전체 취소로 복구한다. 기존 기본 24시간 정책을 구체화한 추천안이며 개별 사용자 확정 발언과 구분한다.
 
 ## 7. 요구사항 / UX (Requirements · Before → After)
 
@@ -55,3 +56,4 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 동의는 불변 제안과 현재 참여자에 결합한다.
+- [ADR-0002-proposal-transitions.md](ADR-0002-proposal-transitions.md): 현재 저장·명령에 맞춘 제안/응답·탈퇴 재평가, 기한과 시작 경계, 명시적 재조율 기본안. 독립 문서 검토 2라운드 PASS 뒤 Accepted.

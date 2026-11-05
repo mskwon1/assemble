@@ -1,5 +1,7 @@
 # 계획 변경 후 재개 지침
 
+> 2026-11-05 현재 실행 지침: 사용자 요청으로 T09 초기 구현을 일시정지했다. 이후 D04는 계획만 추가했다. 아래 재개 이력보다 [T09 일시정지 인계](../issue-9-proposal-consent/HANDOFF.md)를 우선한다.
+
 계획 변경을 마친 뒤 사용자가 구현 재개를 요청했다. 현재 실행은 [T03 기록](../issue-3-invited-kakao-members/README.md)과 전체 계획 README를 따른다. 아래 중단 보존 지침은 유지하며 “일시정지”는 계획 작성 당시의 상태다.
 
 - 원 작업 공간 `/Users/nhn/Desktop/git/game-schedule-arrange`의 T04 미커밋 소스·테스트·0002 migration과 findings는 보존한다. 문서 전용 worktree는 `/private/tmp/game-schedule-discord-plan`이다.
@@ -13,4 +15,4 @@
 
 ## 병합된 계획 기준
 
-[계획 PR #25](https://github.com/mskwon1/game-schedule-arrange/pull/25)는 main `439297925fc0f3b4033732e5c99909551f769632`에 병합됐다. 실제 구현은 여전히 일시정지다. 재개 시 현재 main을 기준으로 새 T03 브랜치를 만들고 이 문서와 해당 이슈의 최신 ADR/TASKS를 읽는다. 원 작업 공간은 중단 당시 `feature/issue-4-discord-readiness`와 미커밋 앱 변경을 보존하며, 문서만 최신 계획으로 동기화한다. 원 브랜치를 그대로 계속하거나 미완성 소스를 문서 기록과 함께 커밋하지 않는다.
+[계획 PR #25](https://github.com/mskwon1/game-schedule-arrange/pull/25)는 main `439297925fc0f3b4033732e5c99909551f769632`에 병합됐다. 계획 병합 당시 실제 구현은 일시정지였으며, 이후 사용자 요청으로 T03부터 재개했다. 현재 단계는 각 이슈의 README와 INDEX를 읽는다. 원 작업 공간은 중단 당시 `feature/issue-4-discord-readiness`와 미커밋 앱 변경을 보존하며, 문서만 최신 계획으로 동기화한다. 원 브랜치를 그대로 계속하거나 미완성 소스를 문서 기록과 함께 커밋하지 않는다.

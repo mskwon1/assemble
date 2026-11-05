@@ -93,3 +93,7 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 ## T08b 독립 구현 검증 — PASS
 
 새 verifier가 최종 소스에서 전체 **117/117**, Chromium **49/49 (36.0초, 재시도 없음)**, 타입·린트·design·diff·build/production 2회·migration·client bundle을 직접 실행해 PASS를 판정했다. [실행 근거](findings/web-verification.md)에 AC 대응과 최종 해시를 보존했다. main은 주요 8개 소스/시험 해시 일치와 원래 사용자 작업 폴더 60/60 파일 보존을 확인했다. PR/CI/병합 단계로 진행한다.
+
+## T08b PR 병합
+
+[PR #35](https://github.com/mskwon1/game-schedule-arrange/pull/35)의 head `72f1aa36c3f32058f5f1bbe2be3fe5c19ae8db2d`에서 [CI 41955433815](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41955433815)가 SUCCESS다. CI의 Chromium 49개도 모두 통과했다. 2026-11-05 02:34:52 UTC에 main `0a4c4bba1a67c975bc9e1691583d70960c71b1c7`로 squash 병합됐다. 서버 PR #34와 웹 PR #35가 전체 T08 수용기준을 충족해 완료 처리한다.
