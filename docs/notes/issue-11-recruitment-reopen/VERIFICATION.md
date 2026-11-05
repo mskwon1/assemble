@@ -57,3 +57,7 @@
 새 `t11_implementation_verifier_r2`가 **PASS**를 판정했다. 보강한 경쟁 시험은 DB에서 실제 승자를 정하고 승자의 갱신 화면·패자의 오류를 기다린다. 초기 경쟁을 없애거나 성공 조건을 약화하지 않았음을 확인했다. 직접 전용 E2E 3회 반복 **21/21**, 최종 전체 E2E stdout/종료 결과 **72/72**, backend **23 files/165 tests**, 타입·린트·빌드·프로덕션 smoke·디자인 동기화·diff/bundle 경계를 통과했다. 상세는 findings/implementation-verification-r2.md다.
 
 main은 원 작업 공간의 기존 파일 SHA256 60건이 모두 그대로임을 재확인했다. 개인 Git 작성자와 github.com origin, 명시적 stage 대상을 확인한 뒤 커밋한다. T11은 PR 병합 전까지 리뷰이며 실제 Discord 예약 수신(T10b)과 이후 기능은 완료로 세지 않는다.
+
+## PR 연결
+
+구현 커밋 `631b2cc5b8974ac097dbed0cc5743a681ed12422`를 개인 origin에 올리고 PR #40을 생성했다. 문서의 PR/커밋 연결을 추가한 최종 head에서 CI를 확인한 뒤 병합한다. 현재 상태는 리뷰이며 이 시점에는 병합을 주장하지 않는다.
