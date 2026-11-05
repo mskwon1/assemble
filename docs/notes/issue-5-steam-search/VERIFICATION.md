@@ -83,3 +83,7 @@ main은 390/1280px 화면을 직접 확인했다. 배치는 정상이나 동기�
 
 - 독립 `t05b_live_verifier_r1`: **PASS**. [상세 근거](findings/live-verification-r1.md)의 실제 비저장 Steam 페이지 조회, 저장 상태 20,000/20,000 unique·cursor 780130, 통제된 503 무변경, 영어/원문 한국어 검색·app ID 선택을 직접 확인했다. 기존 Steam 회귀 4/4, 타입·린트·diff도 통과했다.
 - 검증 중 앱 소스·Accepted ADR를 변경하지 않았다. 전체 카탈로그 완료, 번역 검색, 실제 Discord 발송이나 배포를 의미하지 않는다. 격리 시험 DB는 이후 기능 시험이 재사용하므로 관측 시점과 원본 로그를 LIVE-VERIFICATION에 보존했다.
+
+## 실제 검증 PR 연결
+
+검증 문서 커밋 `85cb896`을 개인 origin에 올리고 PR #41을 만들었다. 최종 head의 CI 성공과 병합을 확인한 뒤 T05 전체를 완료로 기록한다. T05a 구현은 기존 PR #30/main `a53496c`에 보존돼 있다.

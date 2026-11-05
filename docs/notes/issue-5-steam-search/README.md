@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-5-steam-acceptance` (base main `167b294`, T05b) · **커밋**: [a53496c](https://github.com/mskwon1/game-schedule-arrange/commit/a53496cb983537bf054624e040c49ea576629797) · **PR**: [#30](https://github.com/mskwon1/game-schedule-arrange/pull/30)
+- **브랜치**: `feature/issue-5-steam-acceptance` (base main `167b294`, T05b) · **커밋**: `85cb896` · **PR**: [#41](https://github.com/mskwon1/game-schedule-arrange/pull/41)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
