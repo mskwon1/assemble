@@ -1,6 +1,6 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 구현중
+- **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-availability-web` (base `main` `136b857`) · **커밋**: 서버 병합 `136b857` · **PR**: 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 —
@@ -31,6 +31,7 @@
 
 ## 진행 / 다음 할 일
 
+- T08b 웹과 실제 수용시험 구현을 마쳤다. 독립 소스 리뷰 [APPROVE](findings/web-source-review.md), 새 [구현 verifier PASS](findings/web-verification.md)다. main과 verifier가 각각 전체 단위/PG **117개**, Chromium **49개** 및 타입·린트·빌드·production/migration·bundle 경계를 통과했다. PR·CI·병합 전이므로 상태는 리뷰이며 아직 이슈 완료로 처리하지 않는다.
 - [GitHub #8](https://github.com/mskwon1/game-schedule-arrange/issues/8) · T08 · 선행 이슈 #7.
 - 최초 계획의 문서 검토는 1라운드 PASS였다. T07 구현에 맞춘 새 ADR-0002는 1라운드 FAIL의 추적 링크·회귀 검증 기준을 보완하고 새 verifier의 2라운드 PASS를 받았다. T07b PR #33 병합 뒤 저장 모델과 명령 구현에 착수했다. 별도 담당이 실제 PG 수용시험을 작성하며 전체 서버·웹 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
@@ -39,6 +40,8 @@
 
 ## 부속 산출물 (선택)
 
+- [웹 소스 리뷰](findings/web-source-review.md) — 최초 두 지적과 수정본 재검토, hydration 경계 보완.
+- [웹 구현 검증](findings/web-verification.md) — 별도 verifier의 실제 전체 실행과 최종 소스 대조.
 - [웹 계약 3라운드](findings/web-contract-verification-r3.md) — 사용자 허용 범위와 보완 문서의 독립 판정.
 
 - [ADR-0002-response-storage-and-commands.md](ADR-0002-response-storage-and-commands.md) — T07 구현에 맞춘 저장·명령 계약.

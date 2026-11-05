@@ -159,8 +159,12 @@ describe('availability commands (real PostgreSQL)', () => {
 
   it('does not expose a cancelled availability round as a current participant or host-action view', async () => {
     const fixture = await availabilityEvent()
+    await submitAvailability({ commandId: 'host-submit-before-cancel', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: hostRange }, { actorMemberId: fixture.host.id })
+    await submitAvailability({ commandId: 'guest-submit-before-cancel', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.guestParticipationId, ranges: [{ startAt: '2099-01-07T01:00:00+00:00', endAt: '2099-01-07T02:00:00+00:00' }] }, { actorMemberId: fixture.guest.id })
+    const changed = await changeAvailabilityPeriod({ commandId: 'replace-before-cancel', eventId: fixture.eventId, roundId: fixture.roundId, period: { kind: 'month', year: 2099, month: 1 } }, { actorMemberId: fixture.host.id })
     await cancelEvent({ commandId: 'cancel-availability', eventId: fixture.eventId }, { actorMemberId: fixture.host.id })
     await expect(getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: fixture.roundId })).resolves.toBeUndefined()
+    await expect(getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: changed.roundId })).resolves.toBeUndefined()
   })
 
   it('lets the host extend a future deadline and revives only expired, unsubmitted request jobs', async () => {

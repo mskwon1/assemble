@@ -24,6 +24,7 @@ import { Route as NotificationsConfirmRouteImport } from './routes/notifications
 import { Route as PartiesEventIdRouteImport } from './routes/parties/$eventId'
 import { Route as PartiesNewRouteImport } from './routes/parties/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as PartiesEventIdAvailabilityRouteImport } from './routes/parties_.$eventId.availability'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,6 +101,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartiesEventIdAvailabilityRoute =
+  PartiesEventIdAvailabilityRouteImport.update({
+    id: '/parties_/$eventId/availability',
+    path: '/parties/$eventId/availability',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,6 +142,7 @@ export interface FileRoutesByTo {
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,6 +161,7 @@ export interface FileRoutesById {
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/parties_/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/parties/$eventId'
     | '/parties/new'
     | '/api/auth/$'
+    | '/parties/$eventId/availability'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/parties/$eventId'
     | '/parties/new'
     | '/api/auth/$'
+    | '/parties/$eventId/availability'
   id:
     | '__root__'
     | '/'
@@ -205,6 +217,7 @@ export interface FileRouteTypes {
     | '/parties/$eventId'
     | '/parties/new'
     | '/api/auth/$'
+    | '/parties_/$eventId/availability'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -223,6 +236,7 @@ export interface RootRouteChildren {
   PartiesEventIdRoute: typeof PartiesEventIdRoute
   PartiesNewRoute: typeof PartiesNewRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  PartiesEventIdAvailabilityRoute: typeof PartiesEventIdAvailabilityRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -332,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parties_/$eventId/availability': {
+      id: '/parties_/$eventId/availability'
+      path: '/parties/$eventId/availability'
+      fullPath: '/parties/$eventId/availability'
+      preLoaderRoute: typeof PartiesEventIdAvailabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -351,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartiesEventIdRoute: PartiesEventIdRoute,
   PartiesNewRoute: PartiesNewRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  PartiesEventIdAvailabilityRoute: PartiesEventIdAvailabilityRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

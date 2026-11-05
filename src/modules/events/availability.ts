@@ -173,8 +173,8 @@ export async function getAvailability(actorMemberId: string, input: { readonly e
     const value = event.rows[0]
     if (!value || !value.roundId || !value.deadlineAt) return undefined
     const summary: AvailabilityEventSummary = { eventId: value.id, game: { appId: value.appId, name: value.gameName, imageUrl: value.imageUrl }, period: { kind: value.periodKind, startsAt: value.periodStartsAt.toISOString(), endsAt: value.periodEndsAt.toISOString() }, durationMinutes: value.durationMinutes, isHost: value.hostMemberId === actorMemberId }
-    if (input.roundId && input.roundId !== value.roundId) return { ...summary, status: 'stale', requestedRoundId: input.roundId, currentRoundId: value.roundId, participant: false }
     if (value.phase !== 'availability' || value.closedAt) return undefined
+    if (input.roundId && input.roundId !== value.roundId) return { ...summary, status: 'stale', requestedRoundId: input.roundId, currentRoundId: value.roundId, participant: false }
     const mine = await client.query<{ readonly participationId: string; readonly submittedAt: Date | null }>('SELECT p.id AS "participationId",a.submitted_at AS "submittedAt" FROM event_participations p LEFT JOIN availability_responses a ON a.participation_id=p.id AND a.round_id=$2 WHERE p.event_id=$1 AND p.member_id=$3 AND p.left_at IS NULL', [input.eventId, value.roundId, actorMemberId])
     if (!mine.rows[0]) return { ...summary, status: 'forbidden', currentRoundId: value.roundId, participant: false }
     const ranges = await client.query<{ readonly kind: string; readonly startAt: Date; readonly endAt: Date }>('SELECT r.kind,r.starts_at AS "startAt",r.ends_at AS "endAt" FROM availability_responses a JOIN availability_ranges r ON r.response_id=a.id WHERE a.round_id=$1 AND a.participation_id=$2 ORDER BY r.starts_at', [value.roundId, mine.rows[0].participationId])
