@@ -42,6 +42,8 @@ https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot%20a
 2. 등록 화면에서 요구하는 서비스 도메인을 지정하고 발급받은 값을 `STEAM_API_KEY`로 저장한다. 발급 자격이 없거나 등록이 막히면 그 오류만 공유하고 키 값은 공유하지 않는다.
 3. 키를 준비하면 서버에서 목록 API 접근을 시험한다. 사용자 검색 때마다 Steam에 요청하지 않고 목록을 DB에 동기화해 검색한다.
 
+2026-11-05 localhost로 등록했다고 사용자가 알려 준 키로 public 호스트의 실제 목록 접근·20,000개 부분 동기화와 검색을 확인했다. [실제 제공자 검증](notes/issue-5-steam-search/LIVE-VERIFICATION.md)에 범위와 한계를 기록한다. 공개 문서는 localhost 허용 형식/Origin 제한을 명시하지 않으므로 운영 도메인 등록 정보는 배포 때 다시 확인한다.
+
 기존 `ISteamApps/GetAppList`는 공식 문서에서 deprecated다. `IStoreService/GetAppList`를 사용하되 일반 사용자 키와 호스트의 실제 접근 가능 여부는 T05에서 확인한다. 문서의 partner 호스트 예시만으로 일반 키 접근 성공을 가정하지 않는다.
 
 근거: [Web API 키 인증](https://partner.steamgames.com/doc/webapi_overview/auth), [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService), [기존 API 폐기 안내](https://partner.steamgames.com/doc/webapi/ISteamApps).

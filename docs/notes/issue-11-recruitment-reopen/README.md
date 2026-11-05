@@ -1,6 +1,6 @@
 # issue-11-recruitment-reopen — 재모집과 확정 빈자리 충원
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-11-recruitment-reopen` (base main `1dfd7a5`) · **커밋**: `631b2cc` · **PR**: [#40](https://github.com/mskwon1/game-schedule-arrange/pull/40)
@@ -31,7 +31,7 @@
 
 - [GitHub #11](https://github.com/mskwon1/game-schedule-arrange/issues/11) · T11 · 선행 이슈 #10.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 2026-11-05 새 `t11_plan_verifier_r1`이 구체화 문서를 조건부 PASS로 판정했다. 새 ADR-0002를 Accepted로 전환했다. T09/T10a가 병합된 main `1dfd7a5`의 helper·알림 무효화·DTO와 닫힌 round 포인터의 초안 보존 경계를 대조했다. 착수 조건을 충족했고 재모집 서버·상세 화면 구현을 시작했다. 구현 담당의 실제 PG 23개 파일/165개, 브라우저 72개 시험과 타입·린트·빌드·프로덕션 smoke·디자인 동기화를 통과했고 소스 재검토는 SOURCE APPROVE다. 독립 구현 1라운드 기능 PASS 뒤 브라우저 assertion을 보강했고, 새 verifier의 최종 2라운드도 PASS다(전용 브라우저 21/21, 전체 72/72, backend 165/165). 구현 커밋 `631b2cc`로 PR #40을 만들었으며 최종 head의 CI·병합을 확인한다.
+- 2026-11-05 새 `t11_plan_verifier_r1`이 구체화 문서를 조건부 PASS로 판정했다. 새 ADR-0002를 Accepted로 전환했다. T09/T10a가 병합된 main `1dfd7a5`의 helper·알림 무효화·DTO와 닫힌 round 포인터의 초안 보존 경계를 대조했다. 착수 조건을 충족했고 재모집 서버·상세 화면 구현을 시작했다. 구현 담당의 실제 PG 23개 파일/165개, 브라우저 72개 시험과 타입·린트·빌드·프로덕션 smoke·디자인 동기화를 통과했고 소스 재검토는 SOURCE APPROVE다. 독립 구현 1라운드 기능 PASS 뒤 브라우저 assertion을 보강했고, 새 verifier의 최종 2라운드도 PASS다(전용 브라우저 21/21, 전체 72/72, backend 165/165). 구현 커밋 `631b2cc`로 PR #40을 만들었으며 최종 head `7d0181d6099b993b37f21b76d16812b25d122064`의 CI [42003228496](https://github.com/mskwon1/game-schedule-arrange/actions/runs/42003228496)가 성공했고, PR #40을 2026-11-05T09:39:07Z main `167b294fe1f892fc0fa8206bad226bdd8e7c5581`로 병합했다. 이슈 #11은 CLOSED다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
 
 ## 부속 산출물 (선택)
