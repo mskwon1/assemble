@@ -1,6 +1,6 @@
 # issue-9-proposal-consent — 시간 제안·전원 동의·거절 후 재조율
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: [1d59ca7](https://github.com/mskwon1/game-schedule-arrange/commit/1d59ca7) · **PR**: [#38](https://github.com/mskwon1/game-schedule-arrange/pull/38)
@@ -30,7 +30,7 @@
 ## 진행 / 다음 할 일
 
 - 2026-11-05 사용자 요청으로 구현을 재개했다. 최신 main의 별도 작업 공간에 보존된 schema/migration·웹 컴포넌트 초안을 복사했다. 아래 중단 기록은 이전 이력이다.
-- 제안·동의·재조율·기한 변경과 실제 웹 연결을 구현했다. 직접 시험을 보강한 뒤 새 verifier의 최종 2라운드 PASS를 받았다. 실제 PostgreSQL 20개 파일/138개 시험, 브라우저 59개 및 타입·린트·빌드·production smoke·디자인·bundle 검사를 통과했다. [검증 기록](VERIFICATION.md)에 1라운드 FAIL과 시험 판정 오류 수정도 보존했다. PR 병합 후 완료 처리하고 T10a를 이어간다.
+- 제안·동의·재조율·기한 변경과 실제 웹 연결을 구현했다. 직접 시험을 보강한 뒤 새 verifier의 최종 2라운드 PASS를 받았다. 실제 PostgreSQL 20개 파일/138개 시험, 브라우저 59개 및 타입·린트·빌드·production smoke·디자인·bundle 검사를 통과했다. [검증 기록](VERIFICATION.md)에 1라운드 FAIL과 시험 판정 오류 수정도 보존했다. PR #38이 main `16af3b4`에 병합됐고 이슈 #9가 닫혔다. 최신 main에서 T10a를 이어간다.
 
 - 현재 계획·일시정지 인계 갱신: [문서 PR #37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 앱 구현 PR이 아니다.
 
@@ -50,3 +50,5 @@
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+- 병합 근거: 최신 head `6a7587105764f0856e40f8c0c2e02e9aa5fd8d37`, CI [41982974605](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41982974605) SUCCESS, merge `16af3b4f5f89baa0445a2de6244fdcfac0dcbafc` (2026-11-05T06:53:38Z).

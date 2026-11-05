@@ -23,8 +23,20 @@ function partyUrl(origin: string, eventId: string, roundId?: string): string {
 function proposalUrl(origin: string, eventId: string, proposalId: string): string { return new URL(`/parties/${encodeURIComponent(eventId)}/proposals/${encodeURIComponent(proposalId)}`, origin).toString() }
 
 function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
+function kst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(value) }
 
 export const eventNotificationHandlers: readonly NotificationHandler[] = [
+  {
+    kind: 'schedule-reminder.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string' || (payload.offsetHours !== 24 && payload.offsetHours !== 1)) return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt" FROM events e JOIN event_schedule_proposals s ON s.id=$2 AND s.event_id=e.id JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
+      const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_schedule' }
+      const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
+      const reminder = payload.offsetHours === 24 ? '하루 전 알림' : '1시간 전 알림'
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} ${reminder}이에요.\n${kst(value.startsAt)} ~ ${kst(value.endsAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+    },
+  },
   {
     kind: 'proposal-request.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {

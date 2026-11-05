@@ -54,3 +54,4 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 확정 캘린더는 현재 일정 상태를 읽고 알림은 미래만 예약한다.
+- [ADR-0002-calendar-query-and-reminder-delivery.md](ADR-0002-calendar-query-and-reminder-delivery.md): 현재 확정 원본의 기간 조회, 엄격한 미래 예약, 발송 시 현재 참여와 수신 준비 재검사를 구체화한다. 별도 문서 검토와 T09 병합 소스 대조를 마쳤다.
