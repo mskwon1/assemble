@@ -50,3 +50,7 @@ main은 `/private/tmp/t12-final-e2e.exit`의 0과 로그의 **77 passed (57.0s)*
 ## 독립 구현 검증 R1 — PASS
 
 `t12_implementation_verifier_r1`의 [상세 판정](findings/implementation-verification-r1.md)을 main이 읽었다. 독립 실행의 실제 PG 17/17·전체 182/182, 전용 브라우저 5/5·전체 77/77와 타입/린트/build/production/design/diff/public-bundle 검사가 모두 통과했다. PRD AC1–AC4의 로컬 구현 증거 누락은 없다. E2E의 기존 ResizeObserver/router 경고와 의도적인 응답 유실 오류 출력은 남아 있으며 zero-warning 실행이나 외부 제공자 발송 성공으로 확대하지 않는다.
+
+## PR 연결
+
+검증한 구현을 `30385db`로 커밋하고 개인 origin에 PR #42를 만들었다. 이 PR 연결을 포함한 최종 head의 CI 성공을 확인한 뒤 병합한다. 현재 작업 상태는 리뷰다.

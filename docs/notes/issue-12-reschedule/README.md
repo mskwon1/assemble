@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-12-reschedule` (base main `3ea8e66`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-12-reschedule` (base main `3ea8e66`) · **커밋**: `30385db` · **PR**: [#42](https://github.com/mskwon1/game-schedule-arrange/pull/42)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
