@@ -43,3 +43,7 @@ main이 T08 서버 병합 `136b857`을 기준으로 ADR-0002/TDD/TASKS/WEB-CONTR
 ## 구현 선행조건 충족
 
 T08 서버와 웹이 PR #34/#35로 main `0a4c4bb`에 병합됐고 별도 구현 verifier의 117/49 실행을 통과했다. 검토된 T09 계획을 `246aa43`으로 rebase하고 구현 브랜치 `feature/issue-9-proposal-consent`를 만들었다. 기존 ADR-0002 본문과 제품 계약은 바꾸지 않았다. 실제 T08의 시간 편집/변환/route/Server Functions 경로와 연결 지점을 확인했다. T09 앱·DB 실행 결과는 후속으로 별도 기록한다.
+
+## PR / CI
+
+- 구현 커밋 `1d59ca7`, 봇 비교 기록 `025849e`, [PR #38](https://github.com/mskwon1/game-schedule-arrange/pull/38). 정확한 최신 head의 GitHub CI를 확인한 뒤 병합한다.

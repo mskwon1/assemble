@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: 이번 PR의 T09 구현 · **PR**: —
+- **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: [1d59ca7](https://github.com/mskwon1/game-schedule-arrange/commit/1d59ca7) · **PR**: [#38](https://github.com/mskwon1/game-schedule-arrange/pull/38)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

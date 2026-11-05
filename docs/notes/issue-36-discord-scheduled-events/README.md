@@ -37,4 +37,4 @@
 - [API-RESEARCH.md](API-RESEARCH.md) — 공식 API와 기존 DM 구현 조사, 사실·설계·미검증 구분.
 - [VERIFICATION.md](VERIFICATION.md) — 독립 문서 검토와 정적 검증, 실제 구현 미검증 범위.
 
-- [BOT-COMPARISON.md](BOT-COMPARISON.md) — 사용자 요청에 따라 해외를 포함한 Sesh/Apollo/Raid-Helper를 공식 문서로 비교한 참고 조사.
+- [BOT-COMPARISON.md](BOT-COMPARISON.md) — 사용자 요청에 따라 국내 픽가드와 해외 Sesh/Apollo/Raid-Helper를 공식 문서로 비교한 참고 조사.
