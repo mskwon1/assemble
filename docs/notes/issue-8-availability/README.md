@@ -1,9 +1,9 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 보류(T08b 추가 문서 검토 허용 대기)
+- **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-8-availability` (base `main` `3b074b4`) · **커밋**: 계획 `4081366`, 서버 `6459b4a` · **PR**: [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34)
+- **브랜치**: `feature/issue-8-availability-web` (base `main` `136b857`) · **커밋**: 서버 병합 `136b857` · **PR**: 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -31,13 +31,18 @@
 
 ## 진행 / 다음 할 일
 
+- T08b 웹과 실제 수용시험 구현을 마쳤다. 독립 소스 리뷰 [APPROVE](findings/web-source-review.md), 새 [구현 verifier PASS](findings/web-verification.md)다. main과 verifier가 각각 전체 단위/PG **117개**, Chromium **49개** 및 타입·린트·빌드·production/migration·bundle 경계를 통과했다. PR·CI·병합 전이므로 상태는 리뷰이며 아직 이슈 완료로 처리하지 않는다.
 - [GitHub #8](https://github.com/mskwon1/game-schedule-arrange/issues/8) · T08 · 선행 이슈 #7.
 - 최초 계획의 문서 검토는 1라운드 PASS였다. T07 구현에 맞춘 새 ADR-0002는 1라운드 FAIL의 추적 링크·회귀 검증 기준을 보완하고 새 verifier의 2라운드 PASS를 받았다. T07b PR #33 병합 뒤 저장 모델과 명령 구현에 착수했다. 별도 담당이 실제 PG 수용시험을 작성하며 전체 서버·웹 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
-- T08b 웹 계약은 두 번째 검토의 KST 직렬화 명시 부족을 보완했으나 두 라운드 제한으로 구현을 보류한다. 추가 독립 검토 허용이 해소 조건이다. 이 보류는 웹 구현 범위이며 검증된 서버 PR 처리와 구분한다.
+- 사용자가 추가 문서 검토 1회를 허용했고 새 verifier의 [3라운드](findings/web-contract-verification-r3.md)가 PASS다. 시간대 변환 규칙은 준비됐으며 정확한 서버 직렬화와 UTC/미국 브라우저 입력 결과는 구현 시험으로 검증한다. T08b 웹 구현을 재개한다.
 - T08a 서버는 소스 재리뷰 APPROVE와 새 구현 verifier의 2라운드 PASS를 받았고 PR #34에 연결했다. 실제 PG 표적 18/18, 전체 114/114, Chromium 32/32와 타입·린트·빌드·migration·bundle 경계를 확인했다. 이 판정은 웹 편집 화면이나 실제 제공자 발송 성공을 포함하지 않는다.
 
 ## 부속 산출물 (선택)
+
+- [웹 소스 리뷰](findings/web-source-review.md) — 최초 두 지적과 수정본 재검토, hydration 경계 보완.
+- [웹 구현 검증](findings/web-verification.md) — 별도 verifier의 실제 전체 실행과 최종 소스 대조.
+- [웹 계약 3라운드](findings/web-contract-verification-r3.md) — 사용자 허용 범위와 보완 문서의 독립 판정.
 
 - [ADR-0002-response-storage-and-commands.md](ADR-0002-response-storage-and-commands.md) — T07 구현에 맞춘 저장·명령 계약.
 

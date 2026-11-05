@@ -39,6 +39,16 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 
 ## T08b 웹 계약 검토
 
+- 2026-11-05 사용자가 “허용할게 통과하면 계속 진행해줘”라고 답해 이번 T08b 문서에 한해 추가 독립 검토 1회를 허용했다. 새 verifier `t08_web_contract_r3`가 보완본을 검토한다. 기존 두 FAIL 기록을 보존하며, PASS 전에는 웹 구현을 시작하지 않는다.
+- [3라운드 최종 판정](findings/web-contract-verification-r3.md)은 **PASS**다. 처음 지적한 초 표기 누락은 기존 계약이 거절되는 형식을 요구하지 않고 ISO 변환·UTC 정규화를 이미 정한다는 실제 parser probe를 통해 구현 주의사항으로 정정됐다. 문서 수정 없이 같은 검토의 판정을 재평가했다. 서버 PR #34 병합 main `136b857`에서 웹 브랜치를 만들고 구현을 재개한다.
+
+## T08b 초기 구현과 수용시험 보완
+
+- 초기 연결의 전체 Vitest 117개와 기존 포함 Chromium 33개는 통과했으나 실제 캡처에서 FullCalendar CSS 미적용을 확인했다. 새 브라우저 시험은 route 연결 중심이었으며 전체 웹 AC 통과로 세지 않았다.
+- v7 공식 CSS/theme plugin과 locale/API를 대조해 실제 grid를 복구했다. 자정 통과 직접 입력의 추가/수정/저장/제출/삭제를 실제 PG 브라우저로 확인했다. main도 360px 실제 캡처를 열어 확인했다.
+- 초기 빈 응답 제출 비활성화, 성공 후 reload, 같은 과거 payload의 command ID 재사용, 읽기 실패를 not-found로 표시하는 경계, 방장 확인 화면을 보완했다. 다른 구현 담당의 분리된 worktree에서 pointer/keyboard·교차 시간대·실패/회차 변경 뒤 초안 보존 수용시험을 작성한다. DB/build/3100 실행은 한 담당씩 순차 진행한다.
+- route 보완 담당의 표적 서버/단위 16개·브라우저 3개·타입/린트/build 통과를 기록한다. 전체 수용시험과 별도 구현 verifier·소스 리뷰 전에는 웹 완료나 이슈 완료로 처리하지 않는다.
+
 - [웹 계약 1라운드](findings/web-contract-verification-r1.md)는 방장 기한·기간 폼과 독립 route 선택의 구체화 부족으로 FAIL이다. 입력 시간대·영향 확인·실패 값 보존을 보완했고 설치된 route generator로 독립 route의 실제 ID·URL·root parent를 확인했다.
 - 새 verifier에게 보완한 계약을 다시 요청한다. 이 검토는 T08a 서버 구현의 기존 PASS를 대체하지 않으며 웹 구현을 시작하기 위한 문서 검증이다.
 
@@ -65,3 +75,21 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 - R1의 provider-paused 만료 갱신과 leased snapshot 경합, 회차 교체/탈퇴/전체 취소의 상태 무효화, 늦은 완료 덮어쓰기 방지를 실제 PG + 대역 Discord로 확인했다. migration 재적용과 public bundle의 DB/Node/비밀값 표식 부재도 직접 검사했다.
 - [2라운드 실행 근거](findings/backend-verification-r2.md)를 보존한다. main은 변경 문서의 로컬 링크 84개가 존재하고 개인 작성자·github.com remote임을 확인했다. 전체 T08 완료는 FullCalendar 웹·Server Functions·입력 route 검증 이후이며, 실제 DM/Steam 호출의 미완료 조건을 바꾸지 않는다.
 - 커밋 전 두 worker 경합 시험의 짧은 시간 의존을 deferred 신호와 실제 DB lease·시각 확인으로 보완했다. 같은 독립 verifier가 변경 시험 **18/18**, 타입·린트·diff를 재확인해 PASS를 유지했다. main이 105개 검증 입력의 해시를 대조해 앱·스키마는 이전 전체 검증 뒤 그대로이고 해당 시험 파일만 바뀌었음을 확인했다. stage에서 실제 비밀값·환경 파일·회사 호스트가 없음을 검사했다.
+
+## T08b 실제 브라우저 수용시험 — 진행 중
+
+- 추가 수용시험에서 기간 변경이 DB의 새 회차를 만들지만 주소의 roundId는 이전 값으로 남는 결함을 재현했다. 새 회차 이동·초안 초기값과 요청 실패 복구를 보완 중이다. A→B→A 저장의 최초 실패는 저장 완료 전 DB를 읽은 시험 동기화 오류였고, 성공 안내를 기다린 표적 실행은 통과했다.
+- 달력 시험에서 v7 event의 `classNames`가 무시되어 공통 시간 표시가 없는 결함을 재현했다. 설치된 타입의 `className`으로 수정했다. 편집 중 목록 순서가 바뀔 때 다른 항목을 수정할 수 있는 인덱스 경계와 창 크기 변경 시 보기 선택 초기화도 함께 보완한다.
+- UTC/미국 시간대, 빈 제출/기한 연장, 요청 실패의 입력 보존·동일 재시도, 저장 성공과 조회 실패 구분, 이전 회차 초안 복구를 실제 세션·PG로 시험한다. 아직 전체 실행과 독립 구현 검증을 통과하지 않아 웹 완료로 기록하지 않는다.
+
+## T08b main 통합 검증 — 독립 verifier 대기
+
+- 담당자의 실제 세션/PG 수용시험 10개와 달력 조작 시험 3개가 통과했다. 추가 홈 오류 복구 시험은 최초에 자산 요청까지 차단한 시험 결함을 고쳤고, 이후 드러난 SSR 직후 재시도 버튼의 hydration 경계를 수정했다. 업무 성공 응답을 mock하지 않았다.
+- 최종 main 전체 실행: `TEST_DATABASE_URL=… pnpm test` **17개 파일 117/117**, `CI=true pnpm exec playwright test --retries=0` **49/49 (35.7초)**. 실제 Server Functions를 통한 pointer 선택/이동/resize의 저장값 변경, 키보드 추가/수정/삭제/빈 제출, UTC/미국 시간대 입력, 새 회차 URL과 초안 보존을 포함한다.
+- 타입·전체 lint·design 생성 검사·diff·build/production smoke를 통과했다. public JavaScript 30개에서 pg protocol/connection string, Node fs/net/tls와 자격 증명 환경 이름 표식이 없었다. 마지막 홈 변경 뒤 빌드·실행/migration 재적용도 다시 수행하고 별도 verifier가 최종 소스로 재확인한다.
+- main이 실제 hydration 뒤 데스크톱과 360px 캡처를 직접 열어 한국어 달력, 개인/공통 구간의 읽을 수 있는 색·텍스트, 모바일 일 보기와 직접 입력·관리 폼을 확인했다. 고정 행동 영역은 저장/제출 두 개다.
+- [독립 소스 리뷰](findings/web-source-review.md)는 수정 후 **APPROVE**다. 전체 동작의 별도 verifier 판정, PR/CI/병합 전이므로 README/INDEX/TASKS는 리뷰이며 전체 완료 수는 0/1이다. 실제 Discord/Steam 미완료 항목은 별도 이슈에 유지한다.
+
+## T08b 독립 구현 검증 — PASS
+
+새 verifier가 최종 소스에서 전체 **117/117**, Chromium **49/49 (36.0초, 재시도 없음)**, 타입·린트·design·diff·build/production 2회·migration·client bundle을 직접 실행해 PASS를 판정했다. [실행 근거](findings/web-verification.md)에 AC 대응과 최종 해시를 보존했다. main은 주요 8개 소스/시험 해시 일치와 원래 사용자 작업 폴더 60/60 파일 보존을 확인했다. PR/CI/병합 단계로 진행한다.
