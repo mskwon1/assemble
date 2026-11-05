@@ -70,3 +70,8 @@ T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agre
 - `t10_implementation_verifier_r1`, 1라운드 **PASS**. [독립 원본 보고](findings/implementation-verification-r1.md).
 - 별도 검증자가 실제로 focused PG 9/9, 전체 PG 21파일/147개, 캘린더 E2E 6/6, 전체 E2E 65/65와 typecheck/lint/build/verify:production/design sync/diff check를 통과했다. 요구사항·causal oracle·client bundle 경계·metadata/INDEX·Accepted ADR-0001 불변도 대조했다.
 - T10a 자동 구현 범위를 통과한 것이며 실제 예약 DM 제공자 수락/수신 확인은 T10b로 유지한다. PR은 `Refs #10`로 연결하고 전체 이슈를 닫지 않는다.
+
+## 커밋 · PR
+
+- 개인 계정 작성자와 staged diff를 확인하고 구현 커밋 `031d488`을 만들었다. [PR #39](https://github.com/mskwon1/game-schedule-arrange/pull/39), `Refs #10`.
+- 마지막 기록 커밋까지 포함한 PR head의 GitHub CI를 확인한 뒤 병합한다. 실제 제공자 조건이 남아 전체 #10은 열어 둔다.
