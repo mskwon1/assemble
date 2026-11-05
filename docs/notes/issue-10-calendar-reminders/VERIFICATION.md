@@ -1,5 +1,12 @@
 # 검증 기록 — T10 / #10
 
+## 2026-11-05 구체화 문서 검토
+
+- 독립 `t10_plan_verifier_r1`: **조건부 PASS**. PRD AC1–AC4 ↔ TDD §9 ↔ T10a/T10b, 회원 전용 캘린더·엄격히 미래인 24h/1h 예약·transaction/lease/세대·완전한 웹·실제 제공자 분리 조건을 확인했다.
+- 작성 중인 T09의 `finalizeProposalIfUnanimous(client,eventId)`와 supplied transaction, 현재 caller 네 곳, notification lease fencing/동의 세대 정책을 읽어 예정 연결 위치를 확인했다. T09 병합 후 최종 소스 대조가 남아 있으며 이 PASS만으로 T10a를 착수하지 않는다.
+- README 메타 6줄·INDEX 상태/요약/날짜·상대 링크·기존 Accepted ADR-0001 보존·diff check를 확인했다. 새 ADR-0002의 상태만 Accepted로 바꿨다. 실제 앱/DB/브라우저/제공자 시험은 실행하지 않았다.
+- 구현 주의: calendar DB 모듈을 server-only 경계에 둔다. T09의 넓은 `state NOT IN ('delivered','cancelled')` 취소 SQL을 reminder에 그대로 확장하지 않는다. reminder는 recoverable 상태만 취소해 terminal 실패 이력을 보존하고 직접 시험한다.
+
 ## 문서 검토
 
 - 2026-11-04, 독립 verifier `issue2_13_notes_verifier`, 1라운드 **PASS**.
@@ -26,3 +33,45 @@
 ## 현재 전환 문서의 판정
 
 [계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
+
+## 구현 착수 조건 충족 — 2026-11-05
+
+T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agree/leave/deadline 호출, event current proposal 포인터, leave/cancel의 요청 무효화 SQL, worker lease fencing과 수신 동의 세대 정책을 main이 다시 대조했다. 준비 문서의 함수·연결 지점이 동일하며 ADR-0002 본문은 바꾸지 않는다. reminder는 새 helper/kind로 추가하고 broad cancellation SQL이 terminal reminder 이력을 바꾸지 않도록 recoverable 상태만 대상으로 삼는다. T10a 구현 착수 조건을 충족했다.
+
+## 2026-11-05 구현 중간 검사
+
+- backend executor의 실제 PG 4개 신규 시험과 전체 21파일/142개 시험, typecheck/lint/diff check가 통과했다. [원본 기록](findings/backend-completion.md). 이 시점에는 sleep 기반 경합, 6개 취소 상태·경계 epsilon·성공 DM 내용·현재 proposal 불일치 직접 시험이 부족해 T10a 완료 판정에 사용하지 않았다. 새 test-engineer가 해당 경계를 보완 중이다.
+- 독립 source review `t10_source_review`는 8개 앱 파일을 검토하고 **REQUEST CHANGES**를 냈다. 기존 finalizer의 cancelRequests가 terminal 실패 이력을 덮는 인접 문제 1건이다. [근거](findings/source-review.md). recoverable 상태 제한과 실제 회귀를 추가한 뒤 재검토한다. 이 검토는 최종 구현 verifier 라운드와 구분한다.
+- 웹은 별도 DB lease에서 실제 브라우저 시험 중이다. 자동 시험을 실제 Discord 제공자 수락/수신의 증거로 간주하지 않는다.
+
+### 캘린더 초기 상호작용 원인 정정
+
+- 초기 브라우저 실패를 FullCalendar 보기 초기화 문제로 추정했으나, 별도 debugger `t10_calendar_reset_debug`가 설치된 v7 connector를 대조해 이 추정을 정정했다. CalendarDataManager는 React state로 유지되며 초기 보기 설정은 초기화 때만 쓰인다.
+- 데스크톱 시험의 ‘월 선택됨’은 SSR 기본값이라 hydration 완료를 보장하지 않았다. 반대로 모바일 ‘목록 선택됨’은 client effect 후라 해당 시험은 통과했다. 주 보기 클릭이 hydration 전 발생할 수 있는 것이 직접 문제였다.
+- 기존 AppShell/화면의 패턴과 같이 selector를 hydration 전 비활성화하고, 시험은 임의의 50ms 대기 대신 버튼 활성화를 기다리도록 수정했다. 이 소스 진단 자체는 실제 브라우저 재검증을 대신하지 않는다. 최종 실행 근거는 아래에 추가한다.
+
+### 메인 세션의 브라우저·화면 검사
+
+- 서버 경계 시험 보강 후 구현 담당의 실제 PG **21파일/147개**, 타입·린트·diff 검사가 통과했다. [보강 근거](findings/backend-boundaries.md). 실제 leave 명령이 떠난 사람의 예약과 lease를 종료하고 다른 사람·terminal 기록을 보존하는 직접 시험도 포함한다.
+- 메인 세션은 `pnpm exec playwright test tests/e2e/calendar.spec.ts` **6/6**, `pnpm test:e2e` **65/65**, typecheck/lint/build/verify:production/design sync를 직접 통과했다. public bundle에서 pg/Node server 전용 의존과 credential 이름 검색은 결과가 없었다.
+- 브라우저 경합 시험은 서로 겹치지 않는 10월15일/11월15일 실제 PG 일정을 사용한다. 이전 응답을 보류한 채 최신 조회 완료를 기다린 뒤 이전 응답을 풀어도 최신 일정만 남는지 검사했다. 월 경계와 밤샘 때문에 한 일정이 여러 날짜 칸에 표시되는 것을 단일 DOM 요소로 가정하지 않는다.
+- 첫 화면 촬영에서 FullCalendar classic theme 연결 누락을 발견했다. 기존 availability-editor의 theme plugin/CSS를 재사용해 수정 중이다. 위 기능 시험 PASS는 이 시각 결함의 해소를 뜻하지 않으며 수정 후 화면과 관련 게이트를 다시 확인한다.
+- 개발 서버의 기존 ResizeObserver/notFound/의도적 요청 중단 로그는 T08/T09 기록에도 있던 진단이다. 시험 실패나 새 회귀로 확인된 것은 아니지만 로그가 없었다고 주장하지 않는다. 실제 Discord 수신은 여전히 T10b다.
+
+### 최종 구현 담당 게이트 · 독립 검증 인계
+
+- 시각 결함을 수정했다. FullCalendar classic theme를 연결하고 날짜 이동은 공통 Button(44px)과 실제 기간 제목으로 구성했다. v7 palette 변수를 서비스 토큰에 매핑하고 새 T10 영역의 무효한 v6 선택자는 제거했다. [구현 근거](findings/design-alignment.md).
+- 수정된 최종 소스로 메인이 **캘린더 6/6**, **전체 브라우저 65/65**, typecheck/lint/build/verify:production/design sync/diff check를 다시 통과했다. backend 담당의 최종 PG는 **21파일/147개**다. public bundle server 의존 검색 결과는 없다.
+- 실제 촬영한 가상 계정 화면: [1280px 월 보기](screenshots/calendar-month.png), [600px 주 보기](screenshots/calendar-week-600.png). 메인이 격자·공통 버튼·시간/인원 문구·토큰 적용을 확인했다. 360px 기본 목록·키보드·수평 넘침은 별도 브라우저 시험으로 확인했으며 600px 캡처를 360px 증거라고 부르지 않는다.
+- 소스와 구현 담당 게이트가 준비돼 독립 구현 verifier 1라운드에 인계한다. 실제 제공자 예약 발송/수신 조건은 T10b에 남긴다.
+
+## 최종 독립 구현 검증
+
+- `t10_implementation_verifier_r1`, 1라운드 **PASS**. [독립 원본 보고](findings/implementation-verification-r1.md).
+- 별도 검증자가 실제로 focused PG 9/9, 전체 PG 21파일/147개, 캘린더 E2E 6/6, 전체 E2E 65/65와 typecheck/lint/build/verify:production/design sync/diff check를 통과했다. 요구사항·causal oracle·client bundle 경계·metadata/INDEX·Accepted ADR-0001 불변도 대조했다.
+- T10a 자동 구현 범위를 통과한 것이며 실제 예약 DM 제공자 수락/수신 확인은 T10b로 유지한다. PR은 `Refs #10`로 연결하고 전체 이슈를 닫지 않는다.
+
+## 커밋 · PR
+
+- 개인 계정 작성자와 staged diff를 확인하고 구현 커밋 `031d488`을 만들었다. [PR #39](https://github.com/mskwon1/game-schedule-arrange/pull/39), `Refs #10`.
+- 마지막 기록 커밋까지 포함한 PR head의 GitHub CI를 확인한 뒤 병합한다. 실제 제공자 조건이 남아 전체 #10은 열어 둔다.

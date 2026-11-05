@@ -178,6 +178,32 @@ button:not(:disabled) {
 .state-panel-error { border-color: var(--destructive); background: var(--destructive-soft); }
 .state-panel-loading { border-color: var(--primary); }
 .skeleton { height: 18px; border-radius: var(--radius-full); background: linear-gradient(90deg, var(--surface-muted), var(--border), var(--surface-muted)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+.calendar-view-switch, .confirmed-calendar-controls { display: flex; flex-wrap: wrap; gap: var(--space-small); }
+.confirmed-calendar {
+  --fc-classic-background: var(--surface);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--control-border);
+  --fc-classic-foreground: var(--foreground);
+  --fc-classic-muted-foreground: var(--muted-foreground);
+  --fc-classic-primary: var(--primary);
+  --fc-classic-primary-foreground: var(--primary-foreground);
+  --fc-classic-event: var(--selection);
+  --fc-classic-event-contrast: var(--selection-foreground);
+  --fc-classic-today: color-mix(in srgb, var(--selection) 54%, transparent);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: var(--space-small);
+}
+.confirmed-calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); margin-bottom: var(--space-medium); }
+.confirmed-calendar-controls { justify-content: flex-end; }
+.confirmed-calendar-event { display: grid; gap: 2px; padding: 2px 4px; font-size: var(--type-support-font-size); line-height: var(--type-support-line-height); white-space: normal; }
+.confirmed-calendar-event > span:last-child { font-size: var(--type-label-font-size); }
+@media (max-width: 480px) {
+  .confirmed-calendar-toolbar { align-items: flex-start; flex-wrap: wrap; }
+  .confirmed-calendar-controls { width: 100%; justify-content: flex-start; }
+}
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .bottom-nav { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; padding: 8px max(20px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); }
