@@ -20,9 +20,31 @@ function partyUrl(origin: string, eventId: string, roundId?: string): string {
   return url.toString()
 }
 
+function proposalUrl(origin: string, eventId: string, proposalId: string): string { return new URL(`/parties/${encodeURIComponent(eventId)}/proposals/${encodeURIComponent(proposalId)}`, origin).toString() }
+
 function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
 
 export const eventNotificationHandlers: readonly NotificationHandler[] = [
+  {
+    kind: 'proposal-request.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='proposed' AND e.current_proposal_id=s.id AND s.status='pending' AND s.deadline_at > now() AND s.starts_at > now() AND p.left_at IS NULL AND NOT EXISTS (SELECT 1 FROM proposal_responses r WHERE r.proposal_id=s.id AND r.participation_id=p.id)`, [payload.eventId, payload.proposalId, payload.participationId])
+      const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
+      const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 제안 시간에 응답해 주세요.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+    },
+  },
+  {
+    kind: 'event-confirmed.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
+      const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_confirmation' }
+      const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속이 확정되었어요.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+    },
+  },
   {
     kind: 'availability-request.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {

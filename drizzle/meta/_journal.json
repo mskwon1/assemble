@@ -57,6 +57,13 @@
       "when": 1793818778507,
       "tag": "0007_cuddly_marvel_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793820000000,
+      "tag": "0008_proposals",
+      "breakpoints": true
     }
   ]
 }

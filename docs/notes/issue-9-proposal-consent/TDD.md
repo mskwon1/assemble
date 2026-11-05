@@ -2,7 +2,7 @@
 
 - **작업**: issue-9-proposal-consent
 - **작성일**: 2026-11-05
-- **관련**: 브랜치 `feature/issue-9-proposal-consent` · 커밋 — · PR —
+- **관련**: 브랜치 `feature/issue-9-proposal-resume` · 커밋/PR은 [README](README.md) 참조
 - **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md) · [ADR-0002](ADR-0002-proposal-transitions.md) · [웹 계약](WEB-CONTRACT.md)
 
 ## 1. 개요 / 범위 (Overview)
@@ -15,7 +15,7 @@
 
 ## 3. 배경 / 제약 (Context)
 
-선행 이슈 #8 서버 PR #34와 웹 PR #35가 main `0a4c4bb`에 병합됐다. 이번 구체화의 독립 문서 2라운드 PASS와 함께 구현 선행조건을 충족했다. T08의 `AvailabilityEditor`, KST 변환, 독립 입력 route와 실제 Server Functions를 재사용하며 제안 상태·공통 finalizer를 추가한다. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 새 경로는 구현 예정이다. 기존 근거는 `src/modules/events/{service,availability,notifications}.ts`, `src/modules/events/internal/command.server.ts`, `src/db/schema.ts`다. 별도 `t09_current_code_map`이 이 경계를 읽어 확인했다.
+선행 이슈 #8 서버 PR #34와 웹 PR #35가 main `0a4c4bb`에 병합됐다. 구체화의 독립 문서 2라운드 PASS로 구현 선행조건을 충족했고, 2026-11-05 재개 후 main `de1c488` 기반에서 구현했다. T08의 `AvailabilityEditor`, KST 변환, 독립 입력 route와 실제 Server Functions를 재사용하고 제안 상태·공통 finalizer를 추가했다. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 경로는 현재 구현과 대조했으며 실행 판정은 [VERIFICATION](VERIFICATION.md)에 별도로 기록한다. 기존 근거는 `src/modules/events/{service,availability,notifications}.ts`, `src/modules/events/internal/command.server.ts`, `src/db/schema.ts`다.
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
@@ -25,13 +25,13 @@
 
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
-| `src/modules/events/proposals*` | 시간 제안·전원 동의·거절 후 재조율의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
-| `src/server/proposals.functions.ts` | 시간 제안·전원 동의·거절 후 재조율의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/events/proposals.ts` | 제안·응답·재조율·기한과 현재 제안 조회 | 실제 PG 명령/조회 |
+| `src/server/proposals.functions.ts` | 인증 actor·입력 검증·직렬화된 결과 | server-only 호출 경계 |
 | `src/components/scheduling/` | ScheduleSummary·제안 폼·응답 진행·기한 UI | T08 공통 요소 재사용 |
 | `src/routes/parties_.$eventId.proposals.$proposalId.tsx` | 독립 집중 응답 화면 | root parent, ID `/parties_/$eventId/proposals/$proposalId`, URL `/parties/$eventId/proposals/$proposalId` |
 | `src/modules/events/internal/proposal-transitions.server.ts` | 전원 동의 검사와 단일 final/outbox 전이 | 제안·응답·탈퇴·기한 변경에서 공유 |
-| `src/modules/events/internal/availability-round.server.ts` | 조율 시작·전원 요청·초안 승계 | 실제 공유 부분만 기존 서비스에서 이동 |
-| `drizzle/` | 시간 제안·전원 동의·거절 후 재조율의 해당 영역 구현 | 구현 예정; 선행 코드와 실제 이름 대조 |
+| `src/modules/events/proposals.ts`의 `reopen`, `service.ts`의 `enqueueAvailability` | 거절 뒤 새 회차·초안 승계와 전원 요청 | 현재 사용처에 필요한 작은 함수로 유지; 별도 round 파일은 추출하지 않음 |
+| `drizzle/0008_proposals.sql` | 현재 제안 포인터·제안/응답 테이블과 제약 | migration journal·기존 DB 초기화 시험 포함 |
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 

@@ -78,6 +78,11 @@ button:not(:disabled) {
 .party-detail-facts div { display: grid; gap: 2px; }
 .party-detail-facts dt { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
 .party-detail-facts dd { margin: 0; font-weight: 700; }
+.proposal-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-medium); margin: 0; }
+.proposal-summary div { display: grid; gap: 2px; }
+.proposal-summary dt { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.proposal-summary dd { margin: 0; font-weight: 700; }
+.response-progress { margin: 0; color: var(--muted-foreground); font-size: var(--type-support-font-size); }
 .participant-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .participant-list li { display: flex; align-items: center; gap: var(--space-small); }
 .party-actions { flex-wrap: wrap; }
@@ -189,6 +194,7 @@ button:not(:disabled) {
 .focus-action-bar { position: fixed; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; padding: 12px max(20px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--surface); }
 .focus-action-bar > * { width: min(var(--size-content-max), 100%); }
 .availability-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-small); }
+.proposal-actions { display: grid; gap: var(--space-small); }
 .availability-editor { min-width: 0; }
 .availability-calendar { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); padding: var(--space-small); }
 .availability-calendar .fc { min-width: 620px; font-family: inherit; }
@@ -217,9 +223,10 @@ button:not(:disabled) {
 .availability-legend li::before { width: 14px; height: 14px; border-radius: 3px; content: ''; }
 .availability-legend__mine::before { border: 1px solid var(--selection-foreground); background: var(--selection); }
 .availability-legend__common::before { border: 2px solid var(--success); background: var(--success-soft); box-shadow: inset 3px 0 0 var(--success); }
-.availability-range-list, .common-window-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
+.availability-range-list, .common-window-list, .proposal-candidate-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .availability-range-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); padding: var(--space-small); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .common-window-list li { padding: var(--space-small); border-left: 4px solid var(--success); border-radius: var(--radius-control); background: var(--success-soft); color: var(--success); }
+.proposal-candidate-list li { padding: var(--space-small); border-left: 4px solid var(--success); border-radius: var(--radius-control); background: var(--success-soft); }
 
 @media (min-width: 768px) {
   .page { padding-top: var(--space-xlarge); }

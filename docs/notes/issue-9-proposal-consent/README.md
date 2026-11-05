@@ -1,9 +1,9 @@
 # issue-9-proposal-consent — 시간 제안·전원 동의·거절 후 재조율
 
-- **상태**: 보류(사용자 일시정지 요청)
+- **상태**: 리뷰
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-9-proposal-consent` (base `main` `0a4c4bb`) · **커밋**: 검토된 계획 `246aa43` · **PR**: —
+- **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: 이번 PR의 T09 구현 · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -29,9 +29,12 @@
 
 ## 진행 / 다음 할 일
 
+- 2026-11-05 사용자 요청으로 구현을 재개했다. 최신 main의 별도 작업 공간에 보존된 schema/migration·웹 컴포넌트 초안을 복사했다. 아래 중단 기록은 이전 이력이다.
+- 제안·동의·재조율·기한 변경과 실제 웹 연결을 구현했다. 직접 시험을 보강한 뒤 새 verifier의 최종 2라운드 PASS를 받았다. 실제 PostgreSQL 20개 파일/138개 시험, 브라우저 59개 및 타입·린트·빌드·production smoke·디자인·bundle 검사를 통과했다. [검증 기록](VERIFICATION.md)에 1라운드 FAIL과 시험 판정 오류 수정도 보존했다. PR 병합 후 완료 처리하고 T10a를 이어간다.
+
 - 현재 계획·일시정지 인계 갱신: [문서 PR #37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 앱 구현 PR이 아니다.
 
-- **사용자 요청으로 일시정지**했다. T08은 병합됐고 T09의 schema·웹 공통 컴포넌트 초안을 미커밋으로 보존했다. 실행 중이던 세 담당을 중단했으며 [재개 기록](HANDOFF.md)에 작업 공간·범위·남은 검증을 남겼다. 재개 요청 전에는 구현을 계속하지 않는다.
+- 이전 이력: **사용자 요청으로 일시정지**했다. T08은 병합됐고 T09의 schema·웹 공통 컴포넌트 초안을 미커밋으로 보존했다. 실행 중이던 세 담당을 중단했으며 [재개 기록](HANDOFF.md)에 작업 공간·범위·남은 검증을 남겼다. 이후 위의 명시적 재개 요청을 받아 이어간다.
 - [GitHub #9](https://github.com/mskwon1/game-schedule-arrange/issues/9) · T09 · 선행 이슈 #8.
 - 최초 계획 문서 검토는 1라운드 PASS, 현재 코드에 맞춘 새 구체화 검토는 [2라운드 PASS](findings/plan-verification-r2.md)다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 일시정지 전 이력(2026-11-05): T08 서버 `136b857`과 현재 코드 조사에 맞춘 ADR/TDD/웹 계약이 새 독립 검토를 통과했다. T08 웹 PR #35가 main `0a4c4bb`에 병합돼 선행조건을 충족했다. 검토된 계획을 이 main 위로 옮겼고 실제 제안/동의 구현을 시작했다. 아직 T09 실행 성공 근거는 없다.
