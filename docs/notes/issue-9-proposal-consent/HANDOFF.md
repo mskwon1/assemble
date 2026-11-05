@@ -1,5 +1,9 @@
 # 사용자 요청으로 일시정지 — 2026-11-05
 
+> 현재 지침(2026-11-05): 사용자가 다시 구현 재개를 요청했다. 최신 main `de1c488` 기반 `/private/tmp/game-schedule-proposal-resume` / `feature/issue-9-proposal-resume`에서 보존한 코드 초안을 이어간다. 원래 세 공간은 보존한다. 아래는 중단 시점 이력이다.
+
+> 재개 후 현재 근거: T09 구현과 독립 검증 2라운드 PASS, PostgreSQL 138개·브라우저 59개 및 빌드 게이트를 확인했다. PR/CI 병합을 진행한다. `/private/tmp/game-schedule-reminder-notes`의 T10/T11 상세 계약도 각각 별도 문서 검토 조건부 PASS다. 다음 작업의 최신 main 공간에는 해당 이슈 폴더만 옮기고 실제 병합 소스와 대조한다. 이 오래된 공간의 전체 INDEX를 복사하지 않는다.
+
 사용자가 T09 착수 중 일시정지를 요청했다. 추가 구현·시험·PR 작업을 중단했다. 세 native 담당 모두 interrupted이며 활성 OMX mode는 없다. 시험 포트 3100에도 listener가 없다. 원래 사용자 작업 폴더·실제 개발 DB·3000 미리보기는 유지한다.
 
 ## 완료된 선행 작업

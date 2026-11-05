@@ -16,7 +16,7 @@ export type Party = {
   readonly capacity: number
   readonly durationMinutes: number
   readonly recruitmentStatus: 'open' | 'closed'
-  readonly phase: 'uncoordinated' | 'availability' | 'cancelled'
+  readonly phase: 'uncoordinated' | 'availability' | 'proposed' | 'final' | 'cancelled'
   readonly participantCount: number
   readonly joined: boolean
   readonly canJoin: boolean
@@ -38,11 +38,21 @@ export function periodLabel(party: Party): string {
   return `${korea.format(startsAt)}–${korea.format(end)}`
 }
 export function durationLabel(minutes: number): string { return minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` }
-export function scheduleLabel(phase: Party['phase']): string { return phase === 'availability' ? '시간 입력 중' : phase === 'cancelled' ? '전체 취소' : '조율 전' }
-export function recruitmentLabel(party: Party): string { return party.recruitmentStatus === 'closed' ? '모집 마감' : '모집 중' }
+export function scheduleLabel(phase: Party['phase']): string {
+  if (phase === 'availability') return '시간 입력 중'
+  if (phase === 'proposed') return '일정 동의 중'
+  if (phase === 'final') return '일정 확정'
+  if (phase === 'cancelled') return '전체 취소'
+  return '조율 전'
+}
+export function recruitmentLabel(party: Party): string {
+  if (party.recruitmentStatus === 'closed') return '모집 마감'
+  return party.phase === 'final' ? '추가 모집' : '모집 중'
+}
 
 export function PartyStatusPair({ party }: { readonly party: Party }) {
-  return <span className="party-status-pair"><Badge tone={party.phase === 'cancelled' ? 'error' : party.phase === 'availability' ? 'warning' : 'success'}>{recruitmentLabel(party)}</Badge><Badge tone={party.phase === 'cancelled' ? 'error' : party.phase === 'availability' ? 'warning' : 'neutral'}>{scheduleLabel(party.phase)}</Badge></span>
+  const tone = party.phase === 'cancelled' ? 'error' : party.phase === 'availability' || party.phase === 'proposed' ? 'warning' : 'success'
+  return <span className="party-status-pair"><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{scheduleLabel(party.phase)}</Badge></span>
 }
 
 export function PartyCard({ party }: { readonly party: Party }) {

@@ -28,7 +28,7 @@
 
 ## 진행 / 다음 할 일
 
-- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36). 구현 진행 0/2. 사용자는 계획 추가를 승인했으며 **구현 일시정지는 유지**한다. 실제 이벤트·설정·DB를 변경하지 않았다. 독립 문서 검토 R2 PASS 후 새 ADR을 Accepted로 전환했다.
+- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36). 구현 진행 0/2. 계획 추가 당시에는 **구현 일시정지를 유지**했다. 이후 2026-11-05 별도 재개 요청에 따라 T09부터 순서대로 진행하며 D04는 선행 작업 이후다. 실제 이벤트·설정·DB를 변경하지 않았다. 독립 문서 검토 R2 PASS 후 새 ADR을 Accepted로 전환했다.
 - 사용자 재개 요청 후 T09–T13의 실제 계약을 완성하고 D04a를 구현한다. 이후 공개 가능한 시험 웹 주소·guild 설정·봇 권한을 준비해 D04b를 검증한다. T14 배포를 먼저 할 필요는 없다.
 - 현재 UI는 설계뿐이다. 실제 동기화·웹 화면·Discord 가시성은 아직 검증하지 않았다.
 
@@ -36,3 +36,5 @@
 
 - [API-RESEARCH.md](API-RESEARCH.md) — 공식 API와 기존 DM 구현 조사, 사실·설계·미검증 구분.
 - [VERIFICATION.md](VERIFICATION.md) — 독립 문서 검토와 정적 검증, 실제 구현 미검증 범위.
+
+- [BOT-COMPARISON.md](BOT-COMPARISON.md) — 사용자 요청에 따라 국내 픽가드와 해외 Sesh/Apollo/Raid-Helper를 공식 문서로 비교한 참고 조사.

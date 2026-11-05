@@ -173,6 +173,7 @@ export const events = pgTable('events', {
   capacity: integer().notNull(),
   durationMinutes: integer('duration_minutes').notNull(),
   currentRoundId: uuid('current_round_id'),
+  currentProposalId: uuid('current_proposal_id'),
   participantVersion: integer('participant_version').notNull().default(1),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -231,6 +232,34 @@ export const eventCancellations = pgTable('event_cancellations', {
   cancelledByMemberId: uuid('cancelled_by_member_id').notNull().references(() => members.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const eventScheduleProposals = pgTable('event_schedule_proposals', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  sourceRoundId: uuid('source_round_id').notNull().references(() => availabilityRounds.id),
+  proposerParticipationId: uuid('proposer_participation_id').notNull().references(() => eventParticipations.id),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  deadlineAt: timestamp('deadline_at', { withTimezone: true }).notNull(),
+  status: text().notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+}, (table) => [
+  check('event_schedule_proposals_status_check', sql`${table.status} IN ('pending', 'final', 'rejected', 'cancelled')`),
+  check('event_schedule_proposals_order_check', sql`${table.startsAt} < ${table.endsAt}`),
+  index('event_schedule_proposals_event_index').on(table.eventId, table.createdAt),
+])
+
+export const proposalResponses = pgTable('proposal_responses', {
+  id: uuid().defaultRandom().primaryKey(),
+  proposalId: uuid('proposal_id').notNull().references(() => eventScheduleProposals.id, { onDelete: 'cascade' }),
+  participationId: uuid('participation_id').notNull().references(() => eventParticipations.id, { onDelete: 'cascade' }),
+  answer: text().notNull(),
+  respondedAt: timestamp('responded_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('proposal_responses_answer_check', sql`${table.answer} IN ('agree', 'reject')`),
+  uniqueIndex('proposal_responses_proposal_participation_unique').on(table.proposalId, table.participationId),
+])
 
 export const eventCancellationRecipients = pgTable('event_cancellation_recipients', {
   cancellationId: uuid('cancellation_id').notNull().references(() => eventCancellations.id, { onDelete: 'cascade' }),

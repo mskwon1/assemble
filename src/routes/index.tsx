@@ -7,38 +7,47 @@ import { Card } from '../components/ui/card'
 import { listRecruitmentEvents } from '../server/events.functions'
 import { getViewer } from '../server/identity.functions'
 import { listAvailabilityRequests } from '../server/availability.functions'
+import { listProposalRequests } from '../server/proposals.functions'
 
 type AvailabilityRequest = {
   readonly eventId: string
   readonly roundId: string
   readonly deadlineAt: string
 }
+type ProposalRequest = { readonly eventId: string; readonly proposalId: string; readonly deadlineAt: string }
 
 export const Route = createFileRoute('/')({
   loader: async (): Promise<{
     readonly viewer: Viewer
     readonly parties: readonly Party[]
     readonly requests: readonly AvailabilityRequest[]
+    readonly proposalRequests: readonly ProposalRequest[]
     readonly error?: string
     readonly requestsError?: string
+    readonly proposalRequestsError?: string
   }> => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/' } })
     const result = await listRecruitmentEvents()
     const requests = await listAvailabilityRequests()
+    const proposalRequests = await listProposalRequests()
     return result.ok
       ? {
           viewer,
           parties: result.value,
           requests: requests.ok ? requests.value : [],
+          proposalRequests: proposalRequests.ok ? proposalRequests.value : [],
           ...(requests.ok ? {} : { requestsError: requests.message }),
+          ...(proposalRequests.ok ? {} : { proposalRequestsError: proposalRequests.message }),
         }
       : {
           viewer,
           parties: [],
           requests: requests.ok ? requests.value : [],
+          proposalRequests: proposalRequests.ok ? proposalRequests.value : [],
           error: result.message,
           ...(requests.ok ? {} : { requestsError: requests.message }),
+          ...(proposalRequests.ok ? {} : { proposalRequestsError: proposalRequests.message }),
         }
   },
   component: Home,
@@ -50,17 +59,24 @@ function Home() {
     parties,
     requests: initialRequests,
     requestsError: initialRequestsError,
+    proposalRequests: initialProposalRequests,
+    proposalRequestsError: initialProposalRequestsError,
     viewer,
   } = Route.useLoaderData()
   const [requests, setRequests] = useState(initialRequests)
   const [requestsError, setRequestsError] = useState(initialRequestsError)
   const [retryingRequests, setRetryingRequests] = useState(false)
+  const [proposalRequests, setProposalRequests] = useState(initialProposalRequests)
+  const [proposalRequestsError, setProposalRequestsError] = useState(initialProposalRequestsError)
+  const [retryingProposalRequests, setRetryingProposalRequests] = useState(false)
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => {
     setHydrated(true)
     setRequests(initialRequests)
     setRequestsError(initialRequestsError)
-  }, [initialRequests, initialRequestsError])
+    setProposalRequests(initialProposalRequests)
+    setProposalRequestsError(initialProposalRequestsError)
+  }, [initialProposalRequests, initialProposalRequestsError, initialRequests, initialRequestsError])
   const retryRequests = async () => {
     setRetryingRequests(true)
     try {
@@ -74,6 +90,10 @@ function Home() {
     } finally {
       setRetryingRequests(false)
     }
+  }
+  const retryProposalRequests = async () => {
+    setRetryingProposalRequests(true)
+    try { const result = await listProposalRequests(); if (result.ok) { setProposalRequests(result.value); setProposalRequestsError(undefined) } else setProposalRequestsError(result.message) } catch { setProposalRequestsError('일정 동의 요청을 다시 불러오지 못했어요.') } finally { setRetryingProposalRequests(false) }
   }
   return (
     <AppShell viewer={viewer}>
@@ -113,6 +133,7 @@ function Home() {
             </Card>
           </section>
         ) : null}
+        {proposalRequestsError ? <section aria-label="일정 동의 요청" className="stack-small"><Card className="state-panel state-panel-error"><h2 className="section-title">일정 동의 요청을 불러오지 못했어요</h2><p className="support-text">{proposalRequestsError}</p><Button disabled={!hydrated || retryingProposalRequests} onClick={retryProposalRequests} variant="secondary">{retryingProposalRequests ? '다시 불러오는 중' : '다시 시도'}</Button></Card></section> : null}
         {requests.length ? (
           <section aria-label="시간 입력 요청" className="stack-small">
             <h2 className="section-title">내 시간 입력 요청</h2>
@@ -138,6 +159,7 @@ function Home() {
             ))}
           </section>
         ) : null}
+        {proposalRequests.length ? <section aria-label="일정 동의 요청" className="stack-small"><h2 className="section-title">내 일정 동의 요청</h2>{proposalRequests.map((request) => <Card className="party-card" key={request.proposalId}><p className="support-text">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p><Link className="button button-primary" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의</Link></Card>)}</section> : null}
         {!error && parties.length === 0 ? (
           <Card className="state-panel">
             <h2 className="section-title">열린 모집이 없어요</h2>

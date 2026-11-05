@@ -11,6 +11,7 @@ import {
   toKstDateTime,
   type AvailabilityRange,
 } from '../components/scheduling/availability-editor'
+import { ProposalCandidateForm, ProposalScheduleSummary } from '../components/scheduling/proposal-ui'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -30,6 +31,7 @@ import {
   updateAvailabilityDeadline,
   updateAvailabilityPeriod,
 } from '../server/availability.functions'
+import { proposeSchedule } from '../server/proposals.functions'
 
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -45,7 +47,7 @@ type View =
       readonly eventId: string
     }
 type Current = Extract<NonNullable<ServerView>, { readonly status: 'current' }>
-type Pending = 'save' | 'submit' | 'deadline' | 'period' | 'cancel' | undefined
+type Pending = 'save' | 'submit' | 'deadline' | 'period' | 'cancel' | 'propose' | undefined
 
 export const Route = createFileRoute('/parties_/$eventId/availability')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -326,6 +328,7 @@ function CurrentAvailability({
   readonly view: Current
   readonly viewer: Viewer
 }) {
+  const navigate = useNavigate()
   const [draft, setDraft] = useState(initialDraft)
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -349,6 +352,8 @@ function CurrentAvailability({
   const [periodError, setPeriodError] = useState<string>()
   const [managementError, setManagementError] = useState<string>()
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [proposalStart, setProposalStart] = useState<string>()
+  const [proposalOpen, setProposalOpen] = useState(false)
   const [focusedRange, setFocusedRange] = useState<AvailabilityRange>()
   const attempts = useRef(
     new Map<string, { readonly id: string; readonly signature: string }>(),
@@ -540,6 +545,23 @@ function CurrentAvailability({
       setPending(undefined)
     }
   }
+  async function propose() {
+    if (!proposalStart) return
+    const payload = { eventId: view.eventId, roundId: view.roundId, startAt: proposalStart }
+    setPending('propose')
+    setMessage(undefined)
+    try {
+      const result = await proposeSchedule({ data: { ...payload, commandId: commandId('propose', payload) } })
+      if (!result.ok) setMessage(result.message)
+      else if (result.value.phase === 'availability') setMessage('새 시간 입력 회차가 열렸어요. 최신 상태를 확인해 주세요.')
+      else {
+        setProposalOpen(false)
+        await navigate({ params: { eventId: view.eventId, proposalId: result.value.proposalId }, to: '/parties/$eventId/proposals/$proposalId' })
+      }
+    } catch {
+      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.')
+    } finally { setPending(undefined) }
+  }
   const locked = !hydrated || Boolean(pending) || !view.actions.canSave
   const canSubmit =
     !locked &&
@@ -634,6 +656,14 @@ function CurrentAvailability({
             onSelect={(range) => setFocusedRange({ ...range })}
             windows={view.commonWindows}
           />
+          {view.actions.canPropose ? (
+            <ProposalCandidateForm
+              commonWindows={view.commonWindows}
+              disabled={!hydrated || Boolean(pending)}
+              durationMinutes={view.durationMinutes}
+              onPropose={(startAt) => { setProposalStart(startAt); setProposalOpen(true) }}
+            />
+          ) : null}
           {view.isHost ? (
             <HostControls
               canPeriod={view.actions.canChangePeriod}
@@ -748,6 +778,15 @@ function CurrentAvailability({
         open={cancelOpen}
         requestError={managementError}
       />
+      <Dialog onOpenChange={(open) => { if (!dialogLocked) setProposalOpen(open) }} open={proposalOpen}>
+        <DialogContent>
+          <DialogTitle className="section-title">이 시간으로 제안할까요?</DialogTitle>
+          {proposalStart ? <ProposalScheduleSummary durationMinutes={view.durationMinutes} schedule={{ startsAt: proposalStart, endsAt: new Date(new Date(proposalStart).getTime() + view.durationMinutes * 60_000).toISOString(), deadlineAt: new Date(Math.min(Date.now() + 86_400_000, new Date(proposalStart).getTime())).toISOString() }} /> : null}
+          <DialogDescription className="support-text">방장의 동의가 함께 기록돼요. 현재 참가자 전원이 동의하면 확정돼요.</DialogDescription>
+          {proposalStart && new Date(proposalStart).getTime() - Date.now() < 86_400_000 ? <p className="support-text">시작까지 24시간이 남지 않아 응답 기한을 시작 시각으로 맞췄어요.</p> : null}
+          <div className="dialog-actions"><Button disabled={dialogLocked} onClick={() => setProposalOpen(false)} variant="secondary">돌아가기</Button><Button disabled={dialogLocked} onClick={propose}>{pending === 'propose' ? '제안 중' : '일정 제안'}</Button></div>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   )
 }
