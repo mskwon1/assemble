@@ -15,7 +15,7 @@
 
 ## 3. 배경 / 제약 (Context)
 
-선행 이슈 #8 서버는 main `136b857`에 병합됐고 웹은 구현 중이다. T08 전체 병합과 이번 구체화의 별도 문서 검토 PASS 전 T09 앱 구현은 시작하지 않는다. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 새 경로는 구현 예정이다. 기존 근거는 `src/modules/events/{service,availability,notifications}.ts`, `src/modules/events/internal/command.server.ts`, `src/db/schema.ts`다. 별도 `t09_current_code_map`이 이 경계를 읽어 확인했다.
+선행 이슈 #8 서버 PR #34와 웹 PR #35가 main `0a4c4bb`에 병합됐다. 이번 구체화의 독립 문서 2라운드 PASS와 함께 구현 선행조건을 충족했다. T08의 `AvailabilityEditor`, KST 변환, 독립 입력 route와 실제 Server Functions를 재사용하며 제안 상태·공통 finalizer를 추가한다. [아키텍처](../../architecture.md)와 [DESIGN.md](../../../DESIGN.md)를 따른다. 아래 새 경로는 구현 예정이다. 기존 근거는 `src/modules/events/{service,availability,notifications}.ts`, `src/modules/events/internal/command.server.ts`, `src/db/schema.ts`다. 별도 `t09_current_code_map`이 이 경계를 읽어 확인했다.
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 

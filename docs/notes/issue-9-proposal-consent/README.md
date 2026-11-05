@@ -3,7 +3,7 @@
 - **상태**: 계획
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: 계획 `feature/issue-9-proposal-notes` (base `main` `136b857`), 구현 예정 `feature/issue-9-proposal-consent` · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-9-proposal-consent` (base `main` `0a4c4bb`) · **커밋**: 검토된 계획 `246aa43` · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -31,7 +31,7 @@
 
 - [GitHub #9](https://github.com/mskwon1/game-schedule-arrange/issues/9) · T09 · 선행 이슈 #8.
 - 최초 계획 문서 검토는 1라운드 PASS, 현재 코드에 맞춘 새 구체화 검토는 [2라운드 PASS](findings/plan-verification-r2.md)다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
-- 2026-11-05 T08 서버 `136b857`과 현재 코드 조사에 맞춘 ADR/TDD/웹 계약이 새 독립 검토를 통과했다. T08 웹 병합 전 T09 앱 구현은 시작하지 않는다. 현재 상태는 계획이며 실행 증거는 아직 없다.
+- 2026-11-05 T08 서버 `136b857`과 현재 코드 조사에 맞춘 ADR/TDD/웹 계약이 새 독립 검토를 통과했다. T08 웹 PR #35가 main `0a4c4bb`에 병합돼 선행조건을 충족했다. 검토된 계획을 이 main 위로 옮겼고 실제 제안/동의 구현을 시작한다. 아직 T09 실행 성공 근거는 없다.
 - 실제 연동이 필요한 작업은 개인 설정과 승인된 시험 계정을 확보하고 검증한다.
 
 ## 부속 산출물 (선택)

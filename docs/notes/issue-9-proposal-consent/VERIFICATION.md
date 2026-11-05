@@ -27,3 +27,7 @@ main이 T08 서버 병합 `136b857`을 기준으로 ADR-0002/TDD/TASKS/WEB-CONTR
 ## 현재 전환 문서의 판정
 
 [계획 변경 #20의 독립 검증](../issue-20-discord-first-plan/VERIFICATION.md)은 수정 후 새 verifier의 2라운드 PASS다. 현재 계약 문서의 검증이며 앱 구현·실제 제공자 성공·기존 미완료 조건을 완료 처리하지 않는다.
+
+## 구현 선행조건 충족
+
+T08 서버와 웹이 PR #34/#35로 main `0a4c4bb`에 병합됐고 별도 구현 verifier의 117/49 실행을 통과했다. 검토된 T09 계획을 `246aa43`으로 rebase하고 구현 브랜치 `feature/issue-9-proposal-consent`를 만들었다. 기존 ADR-0002 본문과 제품 계약은 바꾸지 않았다. 실제 T08의 시간 편집/변환/route/Server Functions 경로와 연결 지점을 확인했다. T09 앱·DB 실행 결과는 후속으로 별도 기록한다.

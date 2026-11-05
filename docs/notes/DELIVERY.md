@@ -1,6 +1,6 @@
 # 이슈별 구현 순서
 
-계획 변경 [#20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따른 현재 계약이다. 이번 요청은 계획 조정만이며 구현은 일시정지다. 상태는 각 README가 기준이다. T01–T15 번호는 유지하고 D01–D03/W01을 추가한다.
+계획 변경 [#20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따른 현재 계약이다. 사용자의 재개 요청에 따라 이슈별 구현·검증·PR 병합을 진행한다. 상태는 각 README가 기준이다. T01–T15 번호는 유지하고 D01–D03/W01을 추가한다.
 
 | 계획 | 이슈 | 작업 기록 | 의존 |
 | --- | --- | --- | --- |

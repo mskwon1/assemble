@@ -3,7 +3,7 @@
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-response-storage-and-commands.md
-- **진행**: 0/1 완료
+- **진행**: 1/1 완료
 
 ## 개요
 
@@ -12,13 +12,13 @@
 ## 태스크
 
 ### T08 — 가능한 시간 입력·공통 구간·기한 관리
-- **상태**: [ ] 리뷰
+- **상태**: [x] 완료
 - **설명(Overview)**: 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다.
 - **산출물(Deliverable)**: AvailabilityEditor/TimeRangeField/공통 후보 목록, 회차별 제출·교집합 계산, 기간 변경·입력 기한 연장.
 - **의존(Dependencies)**: T07.
 - **구현 계약**: 초안/제출 저장 모델, 명령별 typed receipt, 기한 변경의 expired-only 재활성화, 전원 제출·후보 없음의 기간 변경은 ADR-0002를 따른다. T07 회귀를 유지하며 서버(T08a)와 웹(T08b)의 전체 기준 통과 후 완료 처리한다.
 - **웹 재개**: 사용자가 추가 검토 1회를 허용했고 보완된 웹 계약은 3라운드 PASS다. 기존 서버 명령을 사용하는 FullCalendar·직접 입력·방장 관리·요청 링크를 구현한다. 정확한 초 단위 ISO와 교차 시간대 저장을 실제 브라우저로 검증한다.
-- **웹 구현 검증**: main과 별도 verifier가 각각 117개 단위/PG·49개 Chromium 및 전체 게이트 통과, 독립 소스 APPROVE. PR/CI/병합 전이므로 태스크 완료 수는 0/1을 유지한다.
+- **웹 구현 검증**: main과 별도 verifier가 각각 117개 단위/PG·49개 Chromium 및 전체 게이트 통과, 독립 소스 APPROVE. PR #35의 CI 성공과 main `0a4c4bb` 병합을 확인해 1/1 완료로 기록한다.
 - **서버 검증**: T08a는 독립 구현 검증 2라운드 PASS와 소스 재리뷰 APPROVE다. 실제 PG 표적 18개·전체 114개·기존 Chromium 32개 및 타입/린트/build/production/migration/bundle 검사를 통과했다. 웹 AC가 남아 전체 태스크와 이슈는 완료 처리하지 않는다.
 - **수용기준(Acceptance)**:
   - [x] 30분 구간을 드래그와 직접 입력으로 추가·수정·삭제·제출한다. 기간 밖·잘못된 경계를 서버에서 거절하고 초안과 제출 수를 구분한다.
