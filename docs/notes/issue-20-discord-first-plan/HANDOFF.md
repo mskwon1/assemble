@@ -1,5 +1,7 @@
 # 계획 변경 후 재개 지침
 
+> 2026-11-05 현재 실행 지침: 사용자 요청으로 T09 초기 구현을 일시정지했다. 이후 D04는 계획만 추가했다. 아래 재개 이력보다 [T09 일시정지 인계](../issue-9-proposal-consent/HANDOFF.md)를 우선한다.
+
 계획 변경을 마친 뒤 사용자가 구현 재개를 요청했다. 현재 실행은 [T03 기록](../issue-3-invited-kakao-members/README.md)과 전체 계획 README를 따른다. 아래 중단 보존 지침은 유지하며 “일시정지”는 계획 작성 당시의 상태다.
 
 - 원 작업 공간 `/Users/nhn/Desktop/git/game-schedule-arrange`의 T04 미커밋 소스·테스트·0002 migration과 findings는 보존한다. 문서 전용 worktree는 `/private/tmp/game-schedule-discord-plan`이다.

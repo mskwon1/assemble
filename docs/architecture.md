@@ -181,6 +181,14 @@ HTTP interaction 경로는 raw-body Ed25519 서명·application·timestamp·acto
 
 Discord 수락 직후 기록 전에 프로세스가 종료되면 중복 발송할 수 있고, 마지막 검사 직후 일정이 바뀌면 이전 안내가 도착할 수 있다. DB 중복 예약 방지와 재검사는 이 위험을 줄이지만 외부 발송의 정확히 한 번 처리를 보장하지 않는다. 링크는 항상 최신 웹 상태를 확인한다. [Discord 오류 코드](https://docs.discord.com/developers/topics/opcodes-and-status-codes), [호출 제한](https://docs.discord.com/developers/topics/rate-limits)
 
+## Discord 예약 이벤트 동기화 (D04, 구현 예정)
+
+앱의 최종 확정이 기준이며 한 친구 서버의 External 예약 이벤트로 단방향 게시한다. 게시 범위 확인·관리자 활성화가 선행이고 앱 초대 조건은 유지한다. 재조율/전체 취소는 이전 이벤트를 취소/종료하고 재확정은 새 이벤트다. 충원·개인 탈퇴·양도는 기존 원격 ID를 보존한다. Interested는 앱 참여/동의로 가져오지 않는다.
+
+기존 notification outbox/handler는 member·수신 동의·DM 메시지에 결합되어 있다. 같은 worker 런타임 안에 별도의 guild event binding·sync job·REST adapter를 추가한다. 업무 변경과 sync 의도는 같은 transaction, 외부 호출은 밖에서 수행한다. 현재 proposal/config revision과 lease를 검사하고 생성 후 늦은 취소는 원격 ID를 보존해 정리한다.
+
+POST 결과 유실에는 문서화된 idempotency key를 가정하지 않는다. bot 소유·정확한 binding marker로 조회/조정하며 결과가 모호하면 관리 확인으로 남긴다. 이전 이벤트 정리 전에 재확정 이벤트를 생성하지 않는다. 웹 확정·DM과 동기화 상태는 분리하고 provider 장애가 있어도 웹 관리 흐름은 유지한다. [D04 TDD](notes/issue-36-discord-scheduled-events/TDD.md)에 상태 전이·설정 중지·원격 삭제/불일치·복구·검증을 정의한다.
+
 ## 화면·검색·운영
 
 가능 시간 입력은 초기 버전에서 FullCalendar Standard의 `timeGridDay`·`timeGridWeek`를 사용한다. `slotDuration`과 `snapDuration`을 30분으로 설정하고 interaction 플러그인의 선택 기능을 연결한다. 월 보기는 날짜 탐색에 쓰고 시간 선택은 일·주 보기로 이동한다. 확정 캘린더와 입력 화면은 목적별로 구성하되 같은 라이브러리를 사용한다. 별도 시간 그리드를 처음부터 구현할 필요는 없다. [TimeGrid](https://fullcalendar.io/docs/timegrid-view), [선택](https://fullcalendar.io/docs/selectable), [선택 간격](https://fullcalendar.io/docs/snapDuration)
@@ -207,4 +215,4 @@ Railway의 5분 간격 Cron으로 작업자를 대체하면 상시 비용을 줄
 
 ## 다음 구현 단위
 
-계획 조정 후 사용자 요청으로 구현을 재개했다. T03 Discord 단일 로그인 → T04 수신 준비/T05 Steam → T06 → T07–T13의 완결된 웹 흐름을 구현한다. D01–D03는 선행 웹 업무를 재사용하며 W01은 웹 전체 흐름·반응형·접근성·오류 복구를 종합 검증한다. T14 운영 배포와 T15 실제 1주 관찰은 이후 단계다. 실제 제공자 조건은 로컬 대역 시험과 구분한다.
+현재 T08까지 병합했고 T09 초기 구현은 사용자 요청으로 일시정지했다. [T09 인계](notes/issue-9-proposal-consent/HANDOFF.md)에 보존한 작업과 재개 순서를 기록한다. 재개 후 T09–T13의 완전한 웹을 구현하고 D01–D03 빠른 행동과 D04 예약 이벤트를 해당 선행 기능에 연결한다. W01은 D04a를 포함한 웹 전체 흐름을 검증하고 T14 출시는 D04b 등 실제 제공자 조건까지 요구한다. T15는 실제 1주 관찰이다. 이번 D04 계획 추가는 구현 재개가 아니다.

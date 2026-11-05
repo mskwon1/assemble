@@ -26,6 +26,16 @@ https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot%20a
 
 봇 설치·OAuth scope 동의·서비스 관리자 초대·DM 수신 확인은 서로 다른 절차다. Discord 서버 역할은 앱 가입/관리 권한을 부여하지 않는다. [OAuth2](https://docs.discord.com/developers/topics/oauth2), [명령 등록](https://docs.discord.com/developers/docs/interactions/slash-commands), [Interactions](https://github.com/discord/discord-api-docs/blob/main/developers/interactions/overview.mdx), [DM 수신 설정](https://support.discord.com/hc/en-us/articles/360060145013-Why-isn-t-my-DM-going-through).
 
+## Discord 예약 이벤트 (D04 예정)
+
+기존 개인 앱/봇을 재사용한다. 초기 DM 설치의 권한 0만으로는 이벤트를 만들 수 없다. D04 구현/실제 시험 때 대상 친구 서버의 봇 역할에 서버 수준 **Create Events**를 추가한다. 봇 자신의 이벤트만 관리하므로 Administrator/Manage Events를 기본 요구하지 않는다. 사용자 로그인 OAuth scope는 늘리지 않는다.
+
+첫 유형은 External이고 웹 상세 링크를 location/description에 연결한다. guild ID 한 곳과 접근 가능한 HTTPS 앱 주소가 필요하다. localhost 링크는 친구 기기에서 사용할 수 없으므로 D04b에는 시험 주소를 준비한다. T14 유료 배포를 먼저 할 필요는 없다. 게시 설정은 구현 예정이며 현재 `.env.example`에 없는 값을 이미 지원한다고 가정하지 않는다.
+
+관리자 화면에서 서버 전체에 게임명·시간·웹 링크가 보인다는 안내를 확인하고 게시를 활성화한다. 앱 초대와 서버 가입은 별개다. 비활성화하면 새 게시를 막고 기존 봇 이벤트 정리를 진행한다. 노출 범위가 맞지 않으면 켜지 않는다. 자세한 실제 시험·오류 복구 계약은 [D04 TDD](notes/issue-36-discord-scheduled-events/TDD.md), 공식 근거는 [API 조사](notes/issue-36-discord-scheduled-events/API-RESEARCH.md)에 있다.
+
+현재 구현은 일시정지이며 이 문서 변경으로 봇 권한·설정·원격 이벤트를 변경하지 않았다.
+
 ## Steam 게임 목록
 
 1. 본인 Steam 계정으로 [Web API 키 등록](https://steamcommunity.com/dev/apikey)에 접속해 등록 조건과 약관을 확인한다.
@@ -77,4 +87,4 @@ pnpm identity promote YOUR_DISCORD_SUBJECT
 
 웹과 작업자는 같은 서버 설정을 사용한다. 브라우저로 노출되는 `VITE_` 접두사에 비밀값을 넣지 않는다. 실제 배포 주소는 T14에서 정하고 각 제공자에 HTTPS Redirect URI를 추가한다. 개발용 주소를 운영 주소로 임의 변경하지 않는다.
 
-준비가 끝나면 비밀값 대신 “`.env.local` 설정 완료”와 시험에 사용할 본인 계정이 준비됐는지만 알려주면 된다. 실제 제공자 검증이 끝나기 전에는 T03·T04·T05·T10·D01–D03의 해당 실제 완료 조건을 체크하지 않는다.
+준비가 끝나면 비밀값 대신 “`.env.local` 설정 완료”와 시험에 사용할 본인 계정이 준비됐는지만 알려주면 된다. 실제 제공자 검증이 끝나기 전에는 T03·T04·T05·T10·D01–D04의 해당 실제 완료 조건을 체크하지 않는다.

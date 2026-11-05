@@ -1,6 +1,8 @@
 # 이슈별 구현 순서
 
-계획 변경 [#20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따른 현재 계약이다. 사용자의 재개 요청에 따라 이슈별 구현·검증·PR 병합을 진행한다. 상태는 각 README가 기준이다. T01–T15 번호는 유지하고 D01–D03/W01을 추가한다.
+현재 구현은 사용자 요청으로 일시정지다. [T09 인계](issue-9-proposal-consent/HANDOFF.md)를 우선하며 #36은 계획만 추가했다. T08까지 5/20 작업 완료, 나머지 실행/실제 제공자 검증은 재개 후 이어간다.
+
+계획 변경 [#20](https://github.com/mskwon1/game-schedule-arrange/issues/20)과 [#36](https://github.com/mskwon1/game-schedule-arrange/issues/36)을 반영한 현재 계약이다. 상태는 각 README가 기준이다. T01–T15 번호는 유지하고 D01–D04/W01을 포함해 총 20개 작업을 관리한다.
 
 | 계획 | 이슈 | 작업 기록 | 의존 |
 | --- | --- | --- | --- |
@@ -20,9 +22,10 @@
 | D01 | [#21 Discord 명령 수신·인증·중복 처리](https://github.com/mskwon1/game-schedule-arrange/issues/21) | [issue-21-discord-interactions](issue-21-discord-interactions/README.md) | T03, T06 |
 | D02 | [#22 Discord 모집 조회·생성·참가·마감](https://github.com/mskwon1/game-schedule-arrange/issues/22) | [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) | D01, T07, T11 |
 | D03 | [#23 Discord 잠정 일정 동의·거절 버튼](https://github.com/mskwon1/game-schedule-arrange/issues/23) | [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) | D01, T04, T09, T12 |
-| W01 | [#24 웹 전체 흐름·반응형·접근성 완성도 검증](https://github.com/mskwon1/game-schedule-arrange/issues/24) | [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) | T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13 |
+| D04 | [#36 확정 약속의 Discord 예약 이벤트](https://github.com/mskwon1/game-schedule-arrange/issues/36) | [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) | a: T10–T13, b: a + 시험 서버 설정 |
+| W01 | [#24 웹 전체 흐름·반응형·접근성 완성도 검증](https://github.com/mskwon1/game-schedule-arrange/issues/24) | [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) | T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, D04a |
 
-T14 배포는 T11–T13, D01–D03, W01 및 모든 실제 제공자 조건 이후다. T15는 이후 1주 관찰이며 두 작업의 기존 번호를 바꾸지 않는다.
+T14 배포는 T11–T13, D01–D04(D04b 포함), W01 및 모든 실제 제공자 조건 이후다. T15는 이후 1주 관찰이며 두 작업의 기존 번호를 바꾸지 않는다.
 
 T07은 서버/DB와 웹 UI 두 PR이다. D01a도 프로토콜과 저장형 실행을 두 PR로 나눌 수 있다. a 구현과 b 실제 제공자 검증을 분리하는 이슈는 b 전까지 닫지 않는다. D01b의 실제 명령 관찰은 D02a 등록 후 D02b와 함께 수행할 수 있다.
 
