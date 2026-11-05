@@ -3,7 +3,7 @@
 - **작업**: issue-11-recruitment-reopen
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-reopen-and-final-refill.md · WEB-CONTRACT.md
-- **진행**: 0/1 완료
+- **진행**: 1/1 완료
 
 ## 개요
 
@@ -12,7 +12,7 @@
 ## 태스크
 
 ### T11 — 재모집과 확정 빈자리 충원
-- **상태**: [~] 독립 구현 2라운드 PASS · PR 병합 대기
+- **상태**: [x] 독립 구현·CI PASS · PR #40 병합
 - **설명(Overview)**: 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다.
 - **산출물(Deliverable)**: 재오픈 명령·화면, 확정 시간 참가 명령, 기존/신규 참가자의 응답·알림 처리.
 - **의존(Dependencies)**: T10a의 검증된 로컬 구현. T10b 실제 제공자 검증은 별도 미완료로 유지한다.

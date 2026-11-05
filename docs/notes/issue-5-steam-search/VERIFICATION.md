@@ -74,3 +74,16 @@ main은 390/1280px 화면을 직접 확인했다. 배치는 정상이나 동기�
 - 정확한 head `b2f66259e2fc2256bb9328d9eaa49de59cdaca33`의 [CI 41867430767](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41867430767)가 성공했고, squash `a53496cb983537bf054624e040c49ea576629797`로 main에 병합됐다.
 - 같은 검증 build를 별도 snapshot으로 복사하고 기존 로컬 개발 DB에 추가 migration 0004를 적용했다. 기존 회원/세션과 인증 설정을 유지해 localhost 미리보기를 갱신했다. `/status` 200과 비로그인 `/games`의 `/login` 이동을 확인했다.
 - 실제 Steam 키나 목록을 호출하지 않았고 제품 DB에 시험 카탈로그를 넣지 않았다. 실제 검색 품질과 목록 응답은 T05b로 남는다.
+
+## T05b 재개와 실제 제공자 관측 — 2026-11-05
+
+사용자가 개인 Steam 키를 준비했다. main은 키를 출력하지 않고 공식 public 호스트의 목록 10,000개 접근과 두 페이지 20,000개 DB 저장을 실측했다. 통제된 503의 커서/데이터 보존, 새 프로세스 재개와 로컬 영어/원문 한국어 검색·Steam app ID 선택을 확인했다. 실제 장애와 통제된 실패를 구분하고, 번역 별칭/커버 누락·부분 목록 한계를 [LIVE-VERIFICATION.md](LIVE-VERIFICATION.md)에 기록했다. T05b 독립 검증과 PR 병합은 다음 단계다.
+
+## T05b 독립 검증 R1
+
+- 독립 `t05b_live_verifier_r1`: **PASS**. [상세 근거](findings/live-verification-r1.md)의 실제 비저장 Steam 페이지 조회, 저장 상태 20,000/20,000 unique·cursor 780130, 통제된 503 무변경, 영어/원문 한국어 검색·app ID 선택을 직접 확인했다. 기존 Steam 회귀 4/4, 타입·린트·diff도 통과했다.
+- 검증 중 앱 소스·Accepted ADR를 변경하지 않았다. 전체 카탈로그 완료, 번역 검색, 실제 Discord 발송이나 배포를 의미하지 않는다. 격리 시험 DB는 이후 기능 시험이 재사용하므로 관측 시점과 원본 로그를 LIVE-VERIFICATION에 보존했다.
+
+## 실제 검증 PR 연결
+
+검증 문서 커밋 `85cb896`을 개인 origin에 올리고 PR #41을 만들었다. 최종 head의 CI 성공과 병합을 확인한 뒤 T05 전체를 완료로 기록한다. T05a 구현은 기존 PR #30/main `a53496c`에 보존돼 있다.
