@@ -8,7 +8,7 @@
 
 기존 IPv4 테스트 DB 초기화는 기존 회원 행 삭제 가능성 때문에 자동 승인 검토가 거절했다. 이후 생성한 전용 컨테이너 `game-schedule-t13-isolated-test`만 사용한다. URL은 `postgresql://game_schedule:game_schedule_test@[::1]:55433/game_schedule_test`이며 최초 public 테이블 0개를 확인했다. 기존 `127.0.0.1:55433`과 실제 `55432`는 보존한다. 브라우저 설정과 fixture도 기존 URL guard를 거치는 공통 helper로 이 환경값을 사용한다.
 
-서버 기본 2개·T13 matrix 18개와 전체 서버 회귀 202개, 전체 브라우저 85개가 통과했다. migration/날짜 fixture 누락도 보완했다. 독립 구현 검증 R1은 PASS다. 구현 커밋 `084f685`의 PR #43을 생성했으며 최종 head CI/main 병합은 아직 완료하지 않았다. 이후 결과는 VERIFICATION.md가 소유한다.
+서버 기본 2개·T13 matrix 18개와 전체 서버 회귀 202개, 전체 브라우저 85개가 통과했다. migration/날짜 fixture 누락도 보완했다. 독립 구현 검증 R1은 PASS다. PR #43 최종 head `e9cb5c9`의 CI 42144757432 SUCCESS 후 main `5380985`로 병합했고 #13 CLOSED다. 다음 작업은 D04a이며 실제 제공자 조건은 별도다. 이후 결과는 VERIFICATION.md가 소유한다.
 
 ## 마지막 완료
 

@@ -26,15 +26,23 @@ https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot%20a
 
 봇 설치·OAuth scope 동의·서비스 관리자 초대·DM 수신 확인은 서로 다른 절차다. Discord 서버 역할은 앱 가입/관리 권한을 부여하지 않는다. [OAuth2](https://docs.discord.com/developers/topics/oauth2), [명령 등록](https://docs.discord.com/developers/docs/interactions/slash-commands), [Interactions](https://github.com/discord/discord-api-docs/blob/main/developers/interactions/overview.mdx), [DM 수신 설정](https://support.discord.com/hc/en-us/articles/360060145013-Why-isn-t-my-DM-going-through).
 
-## Discord 예약 이벤트 (D04 예정)
+## Discord 예약 이벤트 (D04a 구현·검증 완료, D04b 실제 시험 준비)
 
 기존 개인 앱/봇을 재사용한다. 초기 DM 설치의 권한 0만으로는 이벤트를 만들 수 없다. D04 구현/실제 시험 때 대상 친구 서버의 봇 역할에 서버 수준 **Create Events**를 추가한다. 봇 자신의 이벤트만 관리하므로 Administrator/Manage Events를 기본 요구하지 않는다. 사용자 로그인 OAuth scope는 늘리지 않는다.
 
-첫 유형은 External이고 웹 상세 링크를 location/description에 연결한다. guild ID 한 곳과 접근 가능한 HTTPS 앱 주소가 필요하다. localhost 링크는 친구 기기에서 사용할 수 없으므로 D04b에는 시험 주소를 준비한다. T14 유료 배포를 먼저 할 필요는 없다. 게시 설정은 구현 예정이며 현재 `.env.example`에 없는 값을 이미 지원한다고 가정하지 않는다.
+첫 유형은 External이고 웹 상세 링크를 location/description에 연결한다. 로컬 구현·자동 검증에는 실제 서버 설정을 바꿀 필요가 없다. D04b 실제 검증 때 다음을 준비한다.
+
+1. **시험 서버**: 친구들과 사용할 서버 한 곳을 정한다. Discord의 개발자 모드를 켠 뒤 서버 메뉴에서 서버 ID를 복사한다. ID는 비밀키가 아니며 서버 설정 `DISCORD_GUILD_ID`에 넣는다.
+2. **봇 역할**: 서버 설정 → 역할에서 설치한 봇의 역할에 **이벤트 만들기(Create Events)** 권한을 부여한다. 기존 봇을 다시 만들거나 토큰을 새로 발급할 필요는 없다. 봇이 만든 이벤트만 다루므로 관리자 권한은 요구하지 않는다.
+3. **시험 주소**: 친구 기기에서도 열리는 HTTPS 앱 주소를 준비한다. `localhost`는 다른 기기에서 사용할 수 없다. 유료 도메인·T14 배포가 선행 조건은 아니며 시험 환경이나 임시 공개 주소를 사용할 수 있다. 주소가 정해지면 Discord OAuth Redirect URI에도 그 주소의 `/api/auth/callback/discord`를 등록하고 실제 앱의 인증 주소를 맞춘다.
+4. **게시 동의**: 앱 관리자 화면에서 서버 전체에 게임명·시각·웹 링크가 보이는 범위를 확인한 뒤 게시를 켠다. 앱에 가입하지 않은 서버 멤버에게도 이벤트의 요약 정보가 보이므로 친구 서버의 구성원 범위를 먼저 확인한다.
+5. **시험 참여자**: 본인 외에 초대 가입·DM 수신 확인을 마친 친구 또는 시험 계정 한 명을 준비하면 전원 동의·취소·재확정과 예약 DM을 함께 검증할 수 있다.
+
+공개 링크의 기준은 서버 설정 `DISCORD_EVENTS_PUBLIC_ORIGIN`이며, 생략하면 `BETTER_AUTH_URL`을 사용한다. HTTPS·자격 증명 없음·localhost/loopback 아님을 검사한다. 관리자 활성화 때 서버 ID와 origin을 저장하고, 이후 환경값이 바뀌면 다시 확인해야 한다. 실제 운영에서는 이 origin을 실제 앱 주소와 일치시킨다. 자동 브라우저 시험의 가상 HTTPS origin은 외부 접속 성공의 근거가 아니다.
 
 관리자 화면에서 서버 전체에 게임명·시간·웹 링크가 보인다는 안내를 확인하고 게시를 활성화한다. 앱 초대와 서버 가입은 별개다. 비활성화하면 새 게시를 막고 기존 봇 이벤트 정리를 진행한다. 노출 범위가 맞지 않으면 켜지 않는다. 자세한 실제 시험·오류 복구 계약은 [D04 TDD](notes/issue-36-discord-scheduled-events/TDD.md), 공식 근거는 [API 조사](notes/issue-36-discord-scheduled-events/API-RESEARCH.md)에 있다.
 
-2026-11-06 T13 구현을 재개했다. 예약 이벤트는 후속 작업이며 이 안내만으로 봇 권한·설정·원격 이벤트를 변경하지 않는다.
+활성화는 게시 요청을 허용하는 설정이며 연결 성공을 보장하지 않는다. 작업자가 실제 봇 신원을 확인한 뒤 게시하고, 웹에 결과를 표시한다. 활성화 전에 확정한 약속을 소급 게시하지 않는다. 상세·관리 화면의 로컬 검증과 실제 Discord 서버에서의 검증은 [D04 작업 기록](notes/issue-36-discord-scheduled-events/README.md)에서 구분한다. 이 안내를 작성하면서 실제 봇 권한·서버 설정·원격 이벤트를 변경하지 않았다.
 
 ## Steam 게임 목록
 
@@ -58,10 +66,12 @@ BETTER_AUTH_URL=http://localhost:3000
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 DISCORD_BOT_TOKEN=
+# D04 예약 이벤트. 실제 시험 주소를 정한 뒤 설정한다.
+DISCORD_GUILD_ID=
+DISCORD_EVENTS_PUBLIC_ORIGIN=
 # 다음 값은 D01에서 추가할 예정이며 현재 코드가 읽는다고 가정하지 않는다.
 DISCORD_APPLICATION_ID=
 DISCORD_PUBLIC_KEY=
-DISCORD_GUILD_ID=
 DISCORD_COMMAND_CHANNEL_ID=
 DISCORD_INTERACTION_ENCRYPTION_KEY=
 STEAM_API_KEY=

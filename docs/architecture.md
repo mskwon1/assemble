@@ -181,13 +181,19 @@ HTTP interaction 경로는 raw-body Ed25519 서명·application·timestamp·acto
 
 Discord 수락 직후 기록 전에 프로세스가 종료되면 중복 발송할 수 있고, 마지막 검사 직후 일정이 바뀌면 이전 안내가 도착할 수 있다. DB 중복 예약 방지와 재검사는 이 위험을 줄이지만 외부 발송의 정확히 한 번 처리를 보장하지 않는다. 링크는 항상 최신 웹 상태를 확인한다. [Discord 오류 코드](https://docs.discord.com/developers/topics/opcodes-and-status-codes), [호출 제한](https://docs.discord.com/developers/topics/rate-limits)
 
-## Discord 예약 이벤트 동기화 (D04, 구현 예정)
+## Discord 예약 이벤트 동기화 (D04, 로컬 구현·검증 완료)
 
 앱의 최종 확정이 기준이며 한 친구 서버의 External 예약 이벤트로 단방향 게시한다. 게시 범위 확인·관리자 활성화가 선행이고 앱 초대 조건은 유지한다. 재조율/전체 취소는 이전 이벤트를 취소/종료하고 재확정은 새 이벤트다. 충원·개인 탈퇴·양도는 기존 원격 ID를 보존한다. Interested는 앱 참여/동의로 가져오지 않는다.
 
 기존 notification outbox/handler는 member·수신 동의·DM 메시지에 결합되어 있다. 같은 worker 런타임 안에 별도의 guild event binding·sync job·REST adapter를 추가한다. 업무 변경과 sync 의도는 같은 transaction, 외부 호출은 밖에서 수행한다. 현재 proposal/config revision과 lease를 검사하고 생성 후 늦은 취소는 원격 ID를 보존해 정리한다.
 
 POST 결과 유실에는 문서화된 idempotency key를 가정하지 않는다. bot 소유·정확한 binding marker로 조회/조정하며 결과가 모호하면 관리 확인으로 남긴다. 이전 이벤트 정리 전에 재확정 이벤트를 생성하지 않는다. 웹 확정·DM과 동기화 상태는 분리하고 provider 장애가 있어도 웹 관리 흐름은 유지한다. [D04 TDD](notes/issue-36-discord-scheduled-events/TDD.md)에 상태 전이·설정 중지·원격 삭제/불일치·복구·검증을 정의한다.
+
+설정·binding·job과 별도로 요청 시작과 늦게 도착한 결과를 보존하는 attempt를 둔다. HTTP를 보내기 전에 attempt를 저장하고, lease가 바뀌어도 원격 ID를 receipt에 남겨 현재 작업자가 채택하거나 정리한다. 목록에 이벤트가 없다는 이유만으로 결과가 불명확한 POST를 반복하지 않는다. 관리자의 재생성은 중복 위험 확인과 현재 일정·설정 재검사를 거친다.
+
+공통 확정 함수와 worker는 event → settings `FOR SHARE` → binding → job/attempt 순서로 잠근다. 게시 중지는 settings `FOR UPDATE` → binding/job 순서이며 event를 역순으로 잠그지 않는다. 서버의 단일 guild와 HTTPS 공개 origin을 설정 revision에 저장하고, 환경값이 달라지면 새 게시·복원을 막아 관리자 재확인을 요구한다. 기존 이벤트 정리는 저장된 대상에 대해 계속할 수 있다. 봇 신원은 worker가 실제 토큰으로 원격 쓰기 전에 확인한다.
+
+DM·Steam·이벤트는 별도 루프로 실행한다. 봇 토큰 오류와 전역 호출 제한은 기존 provider control을 공유하고 이벤트 전용 호출 제한은 DM을 막지 않는다. 상세와 관리자 화면은 DB의 게시 상태를 읽으며 원격 재조회·복구는 작업으로 예약한다. 상세 경계와 로컬/실제 검증 구분은 [구현 계약](notes/issue-36-discord-scheduled-events/IMPLEMENTATION-CONTRACT.md)을 따른다.
 
 ## 화면·검색·운영
 
@@ -215,4 +221,4 @@ Railway의 5분 간격 Cron으로 작업자를 대체하면 상시 비용을 줄
 
 ## 다음 구현 단위
 
-2026-11-05 사용자 재개 요청에 따라 T09를 PR #38, T10a의 캘린더·예약 알림 로컬 구현을 PR #39로 병합했다. T10b의 실제 예약 DM 수신 검증은 남겨 두고 T11 재모집·충원을 이어간다. [T09 인계](notes/issue-9-proposal-consent/HANDOFF.md)에 보존한 작업과 재개 순서를 기록한다. 남은 T10–T13의 완전한 웹을 구현하고 D01–D03 빠른 행동과 D04 예약 이벤트를 해당 선행 기능에 연결한다. W01은 D04a를 포함한 웹 전체 흐름을 검증하고 T14 출시는 D04b 등 실제 제공자 조건까지 요구한다. T15는 실제 1주 관찰이다. D04 계획 PR #37은 문서 작업이며 구현 재개는 이후의 별도 사용자 지시에 따른다.
+2026-11-06 T13 방장 양도까지 PR #43/main `5380985`에 병합했다. T10b의 실제 예약 DM 수신 검증은 남겨 두고 D04a의 저장형 예약 이벤트와 웹 관리를 구현하고 독립 검증을 완료했다. D04b에는 실제 시험 서버·권한·HTTPS 주소와 게시 범위 확인이 필요하다. D01–D03의 명령·버튼은 별도 후속 작업이다. W01은 D04a를 포함한 웹 전체 흐름을 검증하고 T14 출시는 D04b 등 실제 제공자 조건까지 요구한다. T15는 실제 1주 관찰이다. 과거 중단·재개 이력은 각 작업 README와 인계 문서에 보존한다.

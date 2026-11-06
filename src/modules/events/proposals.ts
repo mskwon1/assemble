@@ -5,6 +5,7 @@ import { enqueueAvailability, lockedEvent } from './service.js'
 import { EventError, activeMember, existingCommand, saveResult, stablePayload, withEventTransaction, type EventCommandContext } from './internal/command.server.js'
 import { cancelProposalNotifications, cancelProposalRequests, finalizeProposalIfUnanimous, proposalResult, type ProposalResult } from './internal/proposal-transitions.server.js'
 import { enqueueNotification } from '../notifications/service.js'
+import { recordPublicationCleanupIntent } from '../discord-events/transitions.server.js'
 
 const slot = 30 * 60 * 1000
 const day = 24 * 60 * 60 * 1000
@@ -65,6 +66,7 @@ export async function rescheduleEvent(input: RescheduleEventInput, context: Even
   const host = await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.id, context.actorMemberId])
   if (!host.rowCount) throw new EventError('Proposal is unavailable.')
   const deadlineAt = new Date(Math.min(now.getTime() + day, start.getTime()))
+  await recordPublicationCleanupIntent(client, { eventId: event.id, reason: 'event_rescheduled' })
   await cancelProposalNotifications(client, old.id, 'event_rescheduled')
   const created = await client.query<Proposal>(`INSERT INTO event_schedule_proposals (event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status`, [event.id, old.sourceRoundId, host.rows[0]!.id, start, ends, deadlineAt])
   const proposal = created.rows[0]!

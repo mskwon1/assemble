@@ -12,10 +12,27 @@ describe('worker orchestration', () => {
       once: true,
       steamConfigured: true,
       pollNotifications: async () => { notificationStarted!(); return 1 },
+      pollDiscordEvents: async () => 0,
       runSteamOnce: async () => steamPending,
     })
     await notificationStart
     finishSteam!()
+    await expect(worker).resolves.toBeUndefined()
+  })
+
+  it('starts a due-notification poll while the Discord event batch is slow', async () => {
+    let notificationStarted: (() => void) | undefined
+    const notificationStart = new Promise<void>((resolve) => { notificationStarted = resolve })
+    let finishEvents: (() => void) | undefined
+    const eventsPending = new Promise<number>((resolve) => { finishEvents = () => resolve(1) })
+    const worker = runWorker({
+      once: true,
+      steamConfigured: false,
+      pollNotifications: async () => { notificationStarted!(); return 1 },
+      pollDiscordEvents: async () => eventsPending,
+    })
+    await notificationStart
+    finishEvents!()
     await expect(worker).resolves.toBeUndefined()
   })
 
@@ -29,6 +46,7 @@ describe('worker orchestration', () => {
       steamConfigured: true,
       pollIntervalMilliseconds: 60_000,
       pollNotifications: async () => 0,
+      pollDiscordEvents: async () => 0,
       runSteamLoop: async (_isRunning, signal) => {
         receivedSignal = signal
         loopStarted!()
@@ -65,6 +83,7 @@ describe('worker orchestration', () => {
         signal: controller.signal,
         steamConfigured: false,
         pollNotifications: async () => { controller.abort(); throw new Error('payload: private-content') },
+        pollDiscordEvents: async () => 0,
       })
       expect(write).toHaveBeenCalledWith('Notification worker polling failed.\n')
     } finally {

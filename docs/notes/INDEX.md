@@ -1,6 +1,9 @@
 # 작업 기록
 
-- `리뷰` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-06
+- `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-11-06
+- `완료` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-06
+- `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-06
+- `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-06
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
 - `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-05
@@ -11,9 +14,6 @@
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-05
 - `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다. · 2026-11-05
-- `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-06
-- `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-05
-- `계획` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-11-05
 - `계획` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-04
 - `계획` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-04
 - `계획` [issue-21-discord-interactions](issue-21-discord-interactions/README.md) — 서명된 Discord 요청을 같은 서비스 회원과 업무 명령으로 안전하게 연결한다. · 2026-11-04

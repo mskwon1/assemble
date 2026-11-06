@@ -54,7 +54,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
         </div>
         <div className="viewer-actions">
           <Link className="button button-ghost button-compact" to="/settings">내 설정</Link>
-          {viewer.role === 'admin' ? <Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link> : null}
+          {viewer.role === 'admin' ? <><Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link><Link className="button button-secondary button-compact" to="/admin/discord-events">Discord 이벤트</Link></> : null}
           <Button compact disabled={!hydrated || isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
         </div>
         {logoutError ? <p aria-live="polite" className="field-error viewer-error" role="alert">{logoutError}</p> : null}

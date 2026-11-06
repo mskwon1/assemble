@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { enqueueNotification } from '../../notifications/service.js'
 import { enqueueScheduleReminders } from './reminders.server.js'
+import { recordFinalPublicationIntent } from '../../discord-events/transitions.server.js'
 
 export type ProposalResult = { readonly eventId: string; readonly phase: 'proposed' | 'final'; readonly recruitmentStatus: 'closed'; readonly proposalId: string; readonly startsAt: string; readonly endsAt: string; readonly deadlineAt: string }
 
@@ -37,6 +38,7 @@ export async function finalizeProposalIfUnanimous(client: PoolClient, eventId: s
   const changed = await client.query(`UPDATE event_schedule_proposals SET status='final',resolved_at=now() WHERE id=$1 AND status='pending' RETURNING id`, [proposal.id])
   if (!changed.rowCount) return undefined
   await client.query("UPDATE events SET phase='final',recruitment_status='closed',updated_at=now() WHERE id=$1", [eventId])
+  await recordFinalPublicationIntent(client, { eventId, proposalId: proposal.id })
   await cancelRequests(client, proposal.id, 'proposal_finalized')
   await enqueueScheduleReminders(client, { eventId, proposalId: proposal.id, now })
   const recipients = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p JOIN discord_delivery_preferences d ON d.member_id=p.member_id WHERE p.event_id=$1 AND p.left_at IS NULL`, [eventId])

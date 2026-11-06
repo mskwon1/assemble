@@ -1,9 +1,9 @@
 # issue-36-discord-scheduled-events — Discord 예약 이벤트 연동
 
-- **상태**: 계획
-- **갱신일**: 2026-11-05
+- **상태**: 구현중
+- **갱신일**: 2026-11-06
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-36-discord-scheduled-events-plan` (base `main`, 검토된 T09 계획 포함) · **커밋**: [0a96fb7](https://github.com/mskwon1/game-schedule-arrange/commit/0a96fb7) · **PR**: [#37](https://github.com/mskwon1/game-schedule-arrange/pull/37)
+- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841) · **PR**: [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -17,6 +17,8 @@
 | --- | --- |
 | [PRD.md](PRD.md) | 사용자 범위·공개 경계·AC01–AC07 |
 | [TDD.md](TDD.md) | 동기화 작업·원격 결과 조정·웹 상태·검증 |
+| [IMPLEMENTATION-CONTRACT.md](IMPLEMENTATION-CONTRACT.md) | 현재 소스·저장/잠금/API/웹·검증의 실행 계약 |
+| [ADR-0002](ADR-0002-durable-attempts-and-server-settings.md) | durable attempt와 서버 설정 구체화 |
 | [TASKS.md](TASKS.md) | D04a 로컬 구현과 D04b 실제 제공자 검증 |
 | [ADR-0001-one-way-events.md](ADR-0001-one-way-events.md) | 앱 기준 단방향·External 이벤트와 DM 분리 |
 
@@ -28,13 +30,17 @@
 
 ## 진행 / 다음 할 일
 
-- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36). 구현 진행 0/2. 계획 추가 당시에는 **구현 일시정지를 유지**했다. 이후 2026-11-05 별도 재개 요청에 따라 T09부터 순서대로 진행하며 D04는 선행 작업 이후다. 실제 이벤트·설정·DB를 변경하지 않았다. 독립 문서 검토 R2 PASS 후 새 ADR을 Accepted로 전환했다.
-- 사용자 재개 요청 후 T09–T13의 실제 계약을 완성하고 D04a를 구현한다. 이후 공개 가능한 시험 웹 주소·guild 설정·봇 권한을 준비해 D04b를 검증한다. T14 배포를 먼저 할 필요는 없다.
-- 현재 UI는 설계뿐이다. 실제 동기화·웹 화면·Discord 가시성은 아직 검증하지 않았다.
+- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36), **1/2**. D04a의 저장형 동기화·웹 상세/관리·복구를 구현하고 독립 구현 R2 PASS를 받았다. 앱 소스 [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841)을 [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)로 제출했다. 최종 head의 CI와 병합 상태는 PR에서 확인한다. D04b 실제 검증 전에는 이슈를 닫지 않는다.
+- 최종 서버 회귀 **253/253**, 브라우저 **92/92**, 타입·린트·빌드·프로덕션·디자인 검사를 통과했다. R1의 AC03 실행 증거 공백을 실제 충원·개인 취소·양도 명령의 binding/시간/작업 보존 시험으로 보완했다. R2에서는 그 시험 외 앱/브라우저 소스가 동일함을 확인했다. PR CI의 재조율 브라우저 시험 1건 재시도 통과는 로컬 결과와 구분해 VERIFICATION과 W01에 기록했다.
+- 전원 동의/기존 DM 유지, 한 친구 서버에 게임명·시간·링크를 게시하는 관리자 노출 동의 계약은 그대로다. Sesh 질의에 따른 기능 확대는 없다.
+- D04b에는 시험 서버 ID·Create Events 권한·접근 가능한 HTTPS 주소와 관리자 게시 설정이 필요하다. 실제 이벤트·봇 권한·개발 DB는 이 구현 검증에서 변경하지 않았다. T14 유료 배포가 먼저 필요하지 않다.
 
 ## 부속 산출물 (선택)
 
 - [API-RESEARCH.md](API-RESEARCH.md) — 공식 API와 기존 DM 구현 조사, 사실·설계·미검증 구분.
-- [VERIFICATION.md](VERIFICATION.md) — 독립 문서 검토와 정적 검증, 실제 구현 미검증 범위.
+- [VERIFICATION.md](VERIFICATION.md) — 독립 검토와 실행 검증 근거.
+- [LIVE-VERIFICATION.md](LIVE-VERIFICATION.md) — 아직 실행하지 않은 실제 시험의 준비·순서·결과 기록.
+- [HANDOFF.md](HANDOFF.md) — 작업 checkout·시험 DB 승인 범위·남은 검증.
+- [TEST-MATRIX.md](TEST-MATRIX.md) — 구현 계약의 실행 증거 대응표.
 
 - [BOT-COMPARISON.md](BOT-COMPARISON.md) — 사용자 요청에 따라 국내 픽가드와 해외 Sesh/Apollo/Raid-Helper를 공식 문서로 비교한 참고 조사.

@@ -1,11 +1,11 @@
 # 게임 약속
 
-관리자가 초대한 친구들이 Steam 게임을 정하고, 가능한 시간을 모아 전원 동의로 약속을 확정하는 개인 프로젝트입니다. T09의 제안·전원 동의와 T10a의 캘린더·예약 알림을 병합했으며, T11 재모집·빈자리 충원과 실제 Steam 연동 검증을 완료했고 T12 확정 시간 변경도 완료해 T13 방장 양도를 구현·검증합니다. 실제 예약 DM 수신 검증은 남아 있습니다. Discord 초대 로그인과 첫 DM 수신·확인은 실제 환경에서 확인했으며, 알림 예외 흐름·배포 검증은 남아 있습니다.
+관리자가 초대한 친구들이 Steam 게임을 정하고, 가능한 시간을 모아 전원 동의로 약속을 확정하는 개인 프로젝트입니다. T09의 제안·전원 동의와 T10a의 캘린더·예약 알림을 병합했으며, T11 재모집·빈자리 충원과 실제 Steam 연동 검증을 완료했고 T12 확정 시간 변경과 T13 방장 양도까지 완료했습니다. 다음은 Discord 예약 이벤트 연동입니다. 실제 예약 DM 수신 검증은 남아 있습니다. Discord 초대 로그인과 첫 DM 수신·확인은 실제 환경에서 확인했으며, 알림 예외 흐름·배포 검증은 남아 있습니다.
 
 [개인 GitHub private 저장소](https://github.com/mskwon1/game-schedule-arrange)에서 코드와 기록을 함께 관리합니다. 회사 업무 시스템과는 연결하지 않습니다.
 
 - [Discord 전환 계획](docs/notes/issue-20-discord-first-plan/README.md): 단일 로그인·빠른 명령·완성형 웹과 재개 순서
-- [Discord 예약 이벤트 계획](docs/notes/issue-36-discord-scheduled-events/README.md): 확정 일정 게시·변경/취소 동기화, 구현은 아직 미착수
+- [Discord 예약 이벤트 연동](docs/notes/issue-36-discord-scheduled-events/README.md): 확정 일정 게시·변경/취소 동기화, 로컬 구현·검증 완료와 실제 시험 준비
 - [웹과 Discord의 기능 계약](docs/surfaces.md): 웹 필수 기능과 품질·검증 기준
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
 - [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): T01–T15와 D01–D04/W01, 총 20개 작업의 의존성·완료 조건
