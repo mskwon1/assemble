@@ -34,7 +34,7 @@ https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot%20a
 
 관리자 화면에서 서버 전체에 게임명·시간·웹 링크가 보인다는 안내를 확인하고 게시를 활성화한다. 앱 초대와 서버 가입은 별개다. 비활성화하면 새 게시를 막고 기존 봇 이벤트 정리를 진행한다. 노출 범위가 맞지 않으면 켜지 않는다. 자세한 실제 시험·오류 복구 계약은 [D04 TDD](notes/issue-36-discord-scheduled-events/TDD.md), 공식 근거는 [API 조사](notes/issue-36-discord-scheduled-events/API-RESEARCH.md)에 있다.
 
-현재 구현은 일시정지이며 이 문서 변경으로 봇 권한·설정·원격 이벤트를 변경하지 않았다.
+2026-11-06 T13 구현을 재개했다. 예약 이벤트는 후속 작업이며 이 안내만으로 봇 권한·설정·원격 이벤트를 변경하지 않는다.
 
 ## Steam 게임 목록
 

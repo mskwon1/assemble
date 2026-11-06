@@ -26,6 +26,7 @@ import { Route as PartiesNewRouteImport } from './routes/parties/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PartiesEventIdAvailabilityRouteImport } from './routes/parties_.$eventId.availability'
 import { Route as PartiesEventIdProposalsProposalIdRouteImport } from './routes/parties_.$eventId.proposals.$proposalId'
+import { Route as PartiesEventIdTransfersTransferIdRouteImport } from './routes/parties_.$eventId.transfers.$transferId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -114,6 +115,12 @@ const PartiesEventIdProposalsProposalIdRoute =
     path: '/parties/$eventId/proposals/$proposalId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PartiesEventIdTransfersTransferIdRoute =
+  PartiesEventIdTransfersTransferIdRouteImport.update({
+    id: '/parties_/$eventId/transfers/$transferId',
+    path: '/parties/$eventId/transfers/$transferId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
   '/parties/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
+  '/parties/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -152,6 +160,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
   '/parties/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
+  '/parties/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,6 +181,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/parties_/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
   '/parties_/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
+  '/parties_/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/parties/$eventId/availability'
     | '/parties/$eventId/proposals/$proposalId'
+    | '/parties/$eventId/transfers/$transferId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/parties/$eventId/availability'
     | '/parties/$eventId/proposals/$proposalId'
+    | '/parties/$eventId/transfers/$transferId'
   id:
     | '__root__'
     | '/'
@@ -231,6 +243,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/parties_/$eventId/availability'
     | '/parties_/$eventId/proposals/$proposalId'
+    | '/parties_/$eventId/transfers/$transferId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -251,6 +264,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   PartiesEventIdAvailabilityRoute: typeof PartiesEventIdAvailabilityRoute
   PartiesEventIdProposalsProposalIdRoute: typeof PartiesEventIdProposalsProposalIdRoute
+  PartiesEventIdTransfersTransferIdRoute: typeof PartiesEventIdTransfersTransferIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -374,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartiesEventIdProposalsProposalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parties_/$eventId/transfers/$transferId': {
+      id: '/parties_/$eventId/transfers/$transferId'
+      path: '/parties/$eventId/transfers/$transferId'
+      fullPath: '/parties/$eventId/transfers/$transferId'
+      preLoaderRoute: typeof PartiesEventIdTransfersTransferIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -396,6 +417,8 @@ const rootRouteChildren: RootRouteChildren = {
   PartiesEventIdAvailabilityRoute: PartiesEventIdAvailabilityRoute,
   PartiesEventIdProposalsProposalIdRoute:
     PartiesEventIdProposalsProposalIdRoute,
+  PartiesEventIdTransfersTransferIdRoute:
+    PartiesEventIdTransfersTransferIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

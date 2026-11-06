@@ -1,6 +1,7 @@
 import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
+import { HostTransferControls, type PendingHostTransfer } from '../../components/parties/host-transfer'
 import { scheduleDateTimeLabel, ScheduleTimeFacts } from '../../components/scheduling/proposal-ui'
 import { RescheduleDialog } from '../../components/scheduling/reschedule-dialog'
 import { Badge } from '../../components/ui/badge'
@@ -9,9 +10,10 @@ import { Card } from '../../components/ui/card'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
 import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEvent, getRecruitmentEvent, joinRecruitmentEvent, leaveRecruitmentEvent, reopenRecruitmentEvent } from '../../server/events.functions'
 import { getViewer } from '../../server/identity.functions'
+import { requestHostTransfer } from '../../server/transfers.functions'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-type ActionKind = 'accept-final' | 'cancel' | 'close' | 'join' | 'leave' | 'reopen' | 'reschedule'
+type ActionKind = 'accept-final' | 'cancel' | 'close' | 'join' | 'leave' | 'reopen' | 'reschedule' | 'host-transfer'
 type DetailParty = Party & {
   readonly currentProposalId?: string | null
   readonly participants: readonly {
@@ -19,6 +21,7 @@ type DetailParty = Party & {
     readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
     readonly isHost: boolean
   }[]
+  readonly pendingHostTransfer: PendingHostTransfer | null
 }
 
 export const Route = createFileRoute('/parties/$eventId')({
@@ -53,6 +56,14 @@ function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; reado
   const schedule = party.finalSchedule
   const scheduleText = schedule ? `시작 ${scheduleDateTimeLabel(schedule.startsAt)} · 종료 ${scheduleDateTimeLabel(schedule.endsAt)} · ${durationLabel(party.durationMinutes)}` : undefined
   const canUseProposalPage = party.joined && Boolean(party.currentProposalId)
+  const hostTransferCandidates = party.host.id === viewer.id
+    ? party.participants.filter((participant) => participant.member.id !== viewer.id).map((participant) => ({
+      participationId: participant.id,
+      memberId: participant.member.id,
+      displayName: participant.member.displayName,
+      profileImageUrl: participant.member.profileImageUrl,
+    }))
+    : []
 
   async function perform(kind: Exclude<ActionKind, 'accept-final'>): Promise<boolean> {
     setPending(kind); setMessage(undefined)
@@ -71,6 +82,14 @@ function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; reado
       if (!response.ok) { setMessage(response.message); return false }
       window.location.reload(); return true
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
+  }
+  async function requestTransfer(targetParticipationId: string, commandId: string): Promise<true | string> {
+    setPending('host-transfer'); setMessage(undefined)
+    try {
+      const response = await requestHostTransfer({ data: { commandId, eventId: party.id, targetParticipationId } })
+      if (!response.ok) { setMessage(response.message); return response.message }
+      window.location.reload(); return true
+    } catch { const error = '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.'; setMessage(error); return error } finally { setPending(undefined) }
   }
 
   return (
@@ -106,6 +125,7 @@ function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; reado
             {party.canClose ? <ConfirmAction action={() => perform('close')} description={party.phase === 'final' ? '추가 모집만 마감합니다. 이미 확정한 시간과 기존 참가자의 동의는 그대로 유지돼요.' : '현재 참가자 전원에게 가능한 시간 입력을 요청합니다. 최소 희망 인원보다 적어도 마감할 수 있어요.'} disabled={busy} error={message} title="모집 마감">모집 마감</ConfirmAction> : null}
             {party.canReopen ? <ConfirmAction action={() => perform('reopen')} description={party.phase === 'final' ? `${scheduleText}은 유지됩니다. 새 참가자만 이 시간에 동의하고 참가해요.` : '모집을 다시 열고 이전 시간 요청을 닫아요. 모집이 마감되면 전원이 가능한 시간을 다시 제출해야 해요. 기존 입력은 초안으로 남아요.'} disabled={busy} error={message} title="빈자리 모집 열기">빈자리 모집 열기</ConfirmAction> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
+            {party.host.id === viewer.id ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
             {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없어요." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
             {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.</p> : null}
           </section>

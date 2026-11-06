@@ -54,3 +54,7 @@ main은 `/private/tmp/t12-final-e2e.exit`의 0과 로그의 **77 passed (57.0s)*
 ## PR 연결
 
 검증한 구현을 `30385db`로 커밋하고 개인 origin에 PR #42를 만들었다. 이 PR 연결을 포함한 최종 head의 CI 성공을 확인한 뒤 병합한다. 현재 작업 상태는 리뷰다.
+
+## 병합 확인
+
+최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI 42013001649 SUCCESS 뒤 PR #42를 2026-11-05T10:50:23Z에 main `9bdb22d4d59ddb6ea1d4fde6a5eabd2c80124ff5`로 병합했다. GitHub #12는 10:50:25Z CLOSED로 전환됐음을 확인했다. README/INDEX/TASKS를 완료로 맞췄다.

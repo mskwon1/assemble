@@ -233,6 +233,20 @@ export const eventCancellations = pgTable('event_cancellations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+export const eventHostTransfers = pgTable('event_host_transfers', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  fromMemberId: uuid('from_member_id').notNull().references(() => members.id),
+  toParticipationId: uuid('to_participation_id').notNull().references(() => eventParticipations.id),
+  status: text().notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+}, (table) => [
+  check('event_host_transfers_status_check', sql`${table.status} IN ('pending', 'accepted', 'rejected', 'superseded', 'cancelled')`),
+  uniqueIndex('event_host_transfers_pending_event_unique').on(table.eventId).where(sql`${table.status} = 'pending'`),
+  index('event_host_transfers_target_index').on(table.toParticipationId, table.createdAt),
+])
+
 export const eventScheduleProposals = pgTable('event_schedule_proposals', {
   id: uuid().defaultRandom().primaryKey(),
   eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),

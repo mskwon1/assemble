@@ -3,7 +3,7 @@
 - **작업**: issue-12-reschedule
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-final-time-reproposal.md · WEB-CONTRACT.md
-- **진행**: 0/1 완료
+- **진행**: 1/1 완료
 
 ## 개요
 
@@ -12,7 +12,7 @@
 ## 태스크
 
 ### T12 — 확정 시간 변경·이전 응답 무효화
-- **상태**: [~] 독립 구현 R1 PASS · PR 병합 대기
+- **상태**: [x] 독립 구현·CI PASS · PR #42 병합
 - **설명(Overview)**: 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다.
 - **산출물(Deliverable)**: 방장 재제안 명령·변경 안내, 이전 캘린더/동의/알림 무효화, 최신 일정 유도.
 - **의존(Dependencies)**: T10a, T11.

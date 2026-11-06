@@ -2,7 +2,7 @@
 
 - **작업**: issue-13-host-transfer
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 — · PR — · Dooray 업무 — · [GitHub #13](https://github.com/mskwon1/game-schedule-arrange/issues/13)
+- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 `084f685` · PR [#43](https://github.com/mskwon1/game-schedule-arrange/pull/43) · Dooray 업무 — · [GitHub #13](https://github.com/mskwon1/game-schedule-arrange/issues/13)
 
 ## 1. 문제 (Problem)
 
@@ -37,10 +37,10 @@
 
 ## 8. 수용 기준 (Acceptance)
 
-- [ ] AC1: 현재 참가자에게 요청하고 수락 전까지 기존 방장만 관리 권한을 가진다. 수락하면 새 방장 한 명으로 바뀌고 이전 방장은 일반 참가자로 남는다.
-- [ ] AC2: 거절·오래된 요청·대상 참가 취소에는 방장이 바뀌지 않는다. 수락/탈퇴 경합과 중복 수락 후에도 유일한 활성 방장 조건을 만족한다.
-- [ ] AC3: 이전 방장은 양도 완료 뒤 자유롭게 불참할 수 있다. 양도 대상이 없으면 전체 취소로 안내하며 활성 약속을 방장 없이 남기지 않는다.
-- [ ] AC4: 모집·시간 입력·잠정·확정·재모집에서 시간/동의/기한이 유지된다. 이후 방장 대상 DM은 현재 방장에게 보내고 양도 요청의 유효성을 재검사한다.
+- [x] AC1: 현재 참가자에게 요청하고 수락 전까지 기존 방장만 관리 권한을 가진다. 수락하면 새 방장 한 명으로 바뀌고 이전 방장은 일반 참가자로 남는다.
+- [x] AC2: 거절·오래된 요청·대상 참가 취소에는 방장이 바뀌지 않는다. 수락/탈퇴 경합과 중복 수락 후에도 유일한 활성 방장 조건을 만족한다.
+- [x] AC3: 이전 방장은 양도 완료 뒤 자유롭게 불참할 수 있다. 양도 대상이 없으면 전체 취소로 안내하며 활성 약속을 방장 없이 남기지 않는다.
+- [x] AC4: 모집·시간 입력·잠정·확정·재모집에서 시간/동의/기한이 유지된다. 이후 방장 대상 DM은 현재 방장에게 보내고 양도 요청의 유효성을 재검사한다.
 
 ## 9. 성공 지표 (Success Metrics)
 
@@ -54,3 +54,5 @@
 ## 11. 결정 로그 (Decisions)
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 방장 양도는 현재 참가자의 명시적 수락으로 끝낸다.
+
+- [ADR-0002-current-participation-transfer.md](ADR-0002-current-participation-transfer.md): 현재 참여에 묶인 요청·명시적 수락·권한 전환·알림의 구체화.

@@ -61,6 +61,15 @@ T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 �
 | PartyCard / PartyStatusPair / ParticipantStack | `src/components/parties/party-ui.tsx`: 모집 홈·내 약속·상세의 같은 정보·상태·참가자 표시 |
 | ConfirmAction / CopyPartyLink | 같은 파일: 영향 설명을 가진 확인 dialog와 clipboard 실패 시 직접 복사 대안 |
 | KST 기간 기본값 | `src/components/parties/party-date.ts`: 서버가 계산해 전달한 현재 주 월요일·연·월 기본값으로 hydration과 시간대를 일치시킴 |
+| HostTransferControls | `src/components/parties/host-transfer.tsx`: 현재 후보 선택·양도 요청/교체·수락 대기 안내; 기존 Dialog/Button/Avatar와 입력 토큰을 재사용 |
+
+### HostTransferControls
+
+- 현재 참가자 후보와 진행 중 요청, 비활성 상태, 요청 callback을 받는다. 회원·방장 권한은 서버가 판정한다.
+- 수락 전 기존 방장을 유지하고 수락 뒤 일반 참가자로 남는다는 영향을 설명한다. 새 요청이 이전 요청을 종료한다는 점도 표시한다.
+- 실패 시 후보와 같은 요청 식별자를 유지한다. 대상을 바꾸면 새 요청 식별자를 사용하며 처리 중 중복 행동을 막는다.
+- 후보가 없으면 전체 취소로 안내한다. 실제 응답 화면은 정확한 요청 ID를 사용하며 수락·거절·이전 요청·권한 없음 상태를 구분한다.
+- 실행 검증은 [T13 검증 기록](../notes/issue-13-host-transfer/VERIFICATION.md)에서 관리한다.
 
 ### PartyCard
 

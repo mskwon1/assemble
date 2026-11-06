@@ -21,11 +21,39 @@ function partyUrl(origin: string, eventId: string, roundId?: string): string {
 }
 
 function proposalUrl(origin: string, eventId: string, proposalId: string): string { return new URL(`/parties/${encodeURIComponent(eventId)}/proposals/${encodeURIComponent(proposalId)}`, origin).toString() }
+function hostTransferUrl(origin: string, eventId: string, transferId: string): string { return new URL(`/parties/${encodeURIComponent(eventId)}/transfers/${encodeURIComponent(transferId)}`, origin).toString() }
 
 function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
 function kst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(value) }
 
 export const eventNotificationHandlers: readonly NotificationHandler[] = [
+  {
+    kind: 'host-transfer-request.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.transferId !== 'string' || typeof payload.toParticipationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM event_host_transfers t
+        JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=t.to_participation_id AND p.event_id=e.id
+        JOIN steam_games g ON g.app_id=e.game_app_id WHERE t.id=$2 AND t.event_id=$1 AND t.to_participation_id=$3 AND t.status='pending'
+          AND e.phase <> 'cancelled' AND e.host_member_id=t.from_member_id AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.toParticipationId])
+      const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_transfer' }
+      const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 방장을 맡아 달라는 요청이 왔어요.\n${hostTransferUrl(origin, payload.eventId, payload.transferId)}` }
+    },
+  },
+  {
+    kind: 'host-changed.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.transferId !== 'string' || typeof payload.recipientParticipationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly hostName: string }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",m.display_name AS "hostName" FROM event_host_transfers t
+        JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=$3 AND p.event_id=e.id
+        JOIN steam_games g ON g.app_id=e.game_app_id JOIN members m ON m.id=e.host_member_id
+        WHERE t.id=$2 AND t.event_id=$1 AND t.status='accepted' AND e.host_member_id=(SELECT target.member_id FROM event_participations target WHERE target.id=t.to_participation_id)
+          AND e.phase <> 'cancelled' AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.recipientParticipationId])
+      const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_change' }
+      const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 새 방장은 ${value.hostName}님이에요.\n${partyUrl(origin, payload.eventId)}` }
+    },
+  },
   {
     kind: 'schedule-reminder.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {

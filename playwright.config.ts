@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
+import { testDatabaseUrl } from './tests/e2e/test-database'
 
-const testDatabaseUrl = 'postgresql://game_schedule:game_schedule_test@127.0.0.1:55433/game_schedule_test'
 const testAuthSecret = 't03-browser-fixture-secret-for-local-test-only'
 
 export default defineConfig({
