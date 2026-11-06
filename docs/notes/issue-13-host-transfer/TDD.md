@@ -2,7 +2,7 @@
 
 - **작업**: issue-13-host-transfer
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 — · PR —
+- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 `084f685` · PR [#43](https://github.com/mskwon1/game-schedule-arrange/pull/43)
 - **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-implementation-boundary.md) · [ADR-0002](ADR-0002-current-participation-transfer.md) · [WEB-CONTRACT](WEB-CONTRACT.md)
 
 ## 1. 개요 / 범위 (Overview)

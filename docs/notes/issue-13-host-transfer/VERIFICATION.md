@@ -68,3 +68,7 @@ T12 PR #42는 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI 42013
 2026-11-06 별도 verifier가 [원본 보고서](findings/implementation-verification-r1.md)에서 AC1–AC4와 웹 계약을 **PASS**로 판정했다. 직접 실행한 서버 **29파일/202개**, 새 서버를 사용하는 CI 모드 브라우저 **85개**가 모두 통과했다. typecheck/lint/build/프로덕션 SSR/design 생성/diff와 client bundle 경계 검사도 통과했다. 구현 검증은 1라운드다.
 
 검증 중 앱·시험·migration·설정 소스 150개의 SHA256이 바뀌지 않았음을 메인이 대조했다. 보고서의 문서 정리 의견은 backend findings의 초기 미실행 문구를 과거 인계 시점으로 표시하고 후속 전체 결과를 연결해 반영했다. 실제 DM 수신·배포·원격 Discord 이벤트는 이 검증 범위가 아니다. PR/CI/main 병합 결과는 이후 추가한다.
+
+## PR 제출
+
+검증한 소스를 개인 작성자 정보로 `084f685473b7b303466bbf8ca03c8e5791642c27`에 커밋하고 [PR #43](https://github.com/mskwon1/game-schedule-arrange/pull/43)을 생성했다. 기록 메타 갱신 뒤 최종 head의 CI 결과를 확인하고 병합한다. 아직 main 완료로 표시하지 않는다.

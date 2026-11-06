@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-06
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: [1d59ca7](https://github.com/mskwon1/game-schedule-arrange/commit/1d59ca7) · **PR**: [#38](https://github.com/mskwon1/game-schedule-arrange/pull/38)
+- **브랜치**: `feature/issue-13-host-transfer` (base `main` `9bdb22d`) · **커밋**: [084f685](https://github.com/mskwon1/game-schedule-arrange/commit/084f685473b7b303466bbf8ca03c8e5791642c27) · **PR**: [#43](https://github.com/mskwon1/game-schedule-arrange/pull/43)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -52,4 +52,4 @@ Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업
 
 - T05a/b는 PR #41/main `3ea8e66`까지 독립 검증·CI를 통과해 전체 완료했다. T12 확정 시간 변경의 서버·웹 구현과 검증을 진행한다.
 
-- T12는 실제 PG 182/182·브라우저 77/77과 독립 구현/CI PASS 후 PR #42/main `9bdb22d`로 완료했다. T13은 보강 계약 검토와 선행 소스 대조를 거쳐 구현했으며, 구현 담당 PG 202/202·브라우저 85/85 통과 후 독립 구현 검증 중이다.
+- T12는 실제 PG 182/182·브라우저 77/77과 독립 구현/CI PASS 후 PR #42/main `9bdb22d`로 완료했다. T13은 보강 계약 검토와 선행 소스 대조를 거쳐 구현했으며, PG 202/202·브라우저 85/85와 독립 구현 R1 PASS 후 PR #43의 CI/병합을 진행한다.
