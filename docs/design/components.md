@@ -62,6 +62,17 @@ T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 �
 | ConfirmAction / CopyPartyLink | 같은 파일: 영향 설명을 가진 확인 dialog와 clipboard 실패 시 직접 복사 대안 |
 | KST 기간 기본값 | `src/components/parties/party-date.ts`: 서버가 계산해 전달한 현재 주 월요일·연·월 기본값으로 hydration과 시간대를 일치시킴 |
 | HostTransferControls | `src/components/parties/host-transfer.tsx`: 현재 후보 선택·양도 요청/교체·수락 대기 안내; 기존 Dialog/Button/Avatar와 입력 토큰을 재사용 |
+| DiscordEventPublication | `src/components/parties/discord-event-publication.tsx`: 약속 확정과 분리된 Discord 게시 상태·현재 이벤트 링크·재조회 행동; 기존 Card/Badge/Button 재사용 |
+
+### DiscordEventPublication과 게시 관리
+
+- 약속의 확정 여부는 기존 일정 상태로 표시한다. Discord 게시 대기·실패를 약속의 미확정으로 바꾸지 않는다.
+- 미설정·게시 꺼짐·미게시·대기·게시됨·이전 이벤트 정리·관리 확인·삭제·불일치·종료를 한국어로 설명한다. 내부 상태 enum이나 원격 오류 원문을 사용자 안내로 노출하지 않는다.
+- 현재 제안의 유효한 게시 링크만 제공한다. 이전 일정의 링크를 현재 약속으로 열게 하지 않는다.
+- 상태 조회 실패는 게시 실패와 다르게 표시하고 재조회를 제공한다. 게시 오류가 나도 기존 약속·캘린더 화면은 사용할 수 있다.
+- 관리자 설정은 서버 전체에 게임명·시각·웹 링크가 보이는 범위를 먼저 확인받는다. 설정 활성화와 실제 연결·게시 성공은 별개로 표시한다.
+- 정리·게시 중지의 영향 확인은 기존 ConfirmAction/Dialog를 사용한다. 복구는 서버가 허용한 행동을 표시하고, 처리 중 중복 요청을 막는다. 실패·오래된 revision에도 입력과 확인 값을 보존한다.
+- 모바일 관리자 탐색은 줄바꿈해 주요 화면을 가리지 않도록 한다. 실행·접근성 검증은 [D04 검증 기록](../notes/issue-36-discord-scheduled-events/VERIFICATION.md)에 남긴다.
 
 ### HostTransferControls
 

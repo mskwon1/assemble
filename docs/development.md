@@ -28,7 +28,9 @@ pnpm build
 pnpm worker
 ```
 
-작업자는 15초마다 만기 알림을 처리하고 Steam 목록 동기화를 별도 루프로 실행한다. Steam 키가 없으면 알림 루프만 실행한다. `pnpm worker -- --once`는 만기 알림 한 batch와 설정된 Steam 한 페이지를 함께 시작한 뒤 종료하므로 실제 DM 발송이 일어날 수 있다. `Ctrl+C` 또는 `SIGTERM`에서 새 발송을 멈추고 대기·외부 요청을 중단한다.
+작업자는 만기 DM, Steam 목록, Discord 예약 이벤트를 별도 루프로 실행한다. DM과 예약 이벤트는 기본 15초마다 확인하며 Steam 키가 없으면 목록 동기화만 생략한다. `pnpm worker -- --once`는 각 작업의 한 batch를 함께 시작한 뒤 종료한다. 실행 환경의 설정과 대기 작업에 따라 실제 DM 발송·이벤트 생성/정리가 일어날 수 있다. `Ctrl+C` 또는 `SIGTERM`에서 새 발송을 멈추고 대기·외부 요청을 중단한다.
+
+예약 이벤트는 관리자 게시 설정을 활성화한 뒤 새로 확정하는 약속부터 처리한다. 게시를 꺼도 기존 이벤트의 정리 작업은 처리한다. `/admin/discord-events`에서 DB에 기록된 게시 상태를 읽고 원격 상태 확인·복구를 요청한다. 조회 실패와 원격 게시 실패는 별개이며, 활성화 자체가 Discord 연결 성공의 근거는 아니다. 실제 서버 검증 준비는 [예약 이벤트 연동 안내](integrations.md#discord-예약-이벤트-d04-구현-중)를 따른다.
 
 Discord 인증 오류로 전체 발송이 보류되면 로컬 환경의 봇 설정을 고친 뒤 운영자 CLI로 해제한다. 호출 제한은 제공자가 준 시각까지 기다리며 DM 차단은 해당 수신자의 실패로 남긴다.
 
@@ -45,6 +47,8 @@ pnpm notifications requeue <notification-id>
 pnpm db:migrate:test
 TEST_DATABASE_URL=postgresql://game_schedule:game_schedule_test@localhost:55433/game_schedule_test pnpm test
 ```
+
+시험 URL은 실행할 전용 DB를 명시한다. 같은 기기에서 IPv4와 IPv6 시험 DB를 분리한 경우 `[::1]:55433`을 명시하면 브라우저 fixture와 앱 시험 서버도 같은 DB를 사용한다. 마이그레이션 시험은 시험용 스키마·데이터를 초기화하므로 실제 사용할 개발 데이터와 분리된 DB에서 실행한다. 동시에 여러 담당이 같은 시험 DB나 브라우저 포트 3100을 초기화하지 않도록 순서대로 검증한다.
 
 ## 검증과 프로덕션 출력
 

@@ -9,7 +9,7 @@
 - `proposals.ts`의 `rescheduleEvent`, `service.ts`의 `cancelEvent`에 같은 event transaction의 cleanup 의도를 연결한다. 확정 상태의 재모집·개인 불참·방장 양도는 binding/시각을 바꾸지 않는다.
 - `notifications/service.ts`에 `discordProviderBlocked`와 `recordDiscordProviderFailure`가 이미 공개돼 있다. 401/global 429는 우선 이 경계를 재사용한다. 필요 없는 공통 모듈 추출은 하지 않는다.
 - `worker/index.ts`는 DM·Steam을 독립 실행한다. D04도 별도 제한 루프로 추가하며 같은 PoolClient를 병렬 lane에 공유하지 않는다.
-- migration 0009는 T13이 사용했다. 다음 migration은 0010이다. 기존 snapshot을 재생성하지 않는다.
+- migration 0009는 T13이 사용했다. 기본 네 테이블은 0010, 관리자 복구 요청 근거의 추가 열은 0011로 분리한다. 시험 DB에 적용했던 0010의 원문 해시를 보존하며 기존 snapshot을 재생성하지 않는다.
 
 ## 2. 서버 설정과 게시 활성화
 
@@ -33,6 +33,8 @@
 `(event, proposal, guild)`는 unique다. 기대 payload는 제목·UTC 시작/종료·웹 링크·location·marker만 포함한다. 참여자/응답/초대/DM 확인 토큰은 포함하지 않는다. 제목·길이·mention 표현은 Discord 제한에 맞게 처리한다.
 
 create는 같은 binding/revision에 하나다. 추가 원격 ID의 cleanup은 operation_key에 원격 ID를 포함해 서로 다른 정리 작업을 기록할 수 있다. 이 구체화는 기본 `(binding, revision, operation)` 의미 키에 원격 대상 구분을 더한 것이다. 같은 이벤트의 이전 binding이 정리되지 않았거나 POST 결과가 미확인이면 새 binding의 POST를 막는다.
+
+관리자 복구 job에는 요청 actor·원격 대상·소유 확인/중복 위험 확인 시각을 불변 요청 메타로 보존한다. 재시도는 실행 상태만 바꾸고 최초 요청의 확인 근거를 덮지 않는다. 재생성은 새 binding revision의 create job에 요청 근거를 기록하고, 이전 미확인 attempt의 해제 actor/time도 보존한다. 이는 네 테이블 안에서 §5의 관리자 확인 이력을 구체화한 것이며 별도 제공자 호출 성공을 의미하지 않는다.
 
 ## 4. 잠금과 전이
 

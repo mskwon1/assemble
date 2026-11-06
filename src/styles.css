@@ -44,6 +44,7 @@ button:not(:disabled) {
 
 .viewer-bar { display: flex; position: relative; align-items: center; justify-content: space-between; gap: var(--space-medium); padding: var(--space-small) max(20px, calc((100% - var(--size-content-max)) / 2)); border-bottom: 1px solid var(--border); background: var(--surface); }
 .viewer-profile, .viewer-actions { display: flex; align-items: center; gap: var(--space-small); }
+.viewer-actions { flex-wrap: wrap; justify-content: flex-end; }
 .viewer-profile .support-text { margin: 0; }
 .viewer-error { position: absolute; right: var(--space-card); bottom: calc(-1 * var(--space-section)); max-width: 22rem; margin: 0; padding: var(--space-small); border: 1px solid var(--destructive); border-radius: var(--radius-control); background: var(--destructive-soft); }
 .login-page { max-width: 36rem; }
@@ -266,9 +267,9 @@ button:not(:disabled) {
 }
 
 @media (max-width: 480px) {
-  .viewer-bar { align-items: flex-start; gap: 8px; padding-inline: 16px; }
+  .viewer-bar { flex-wrap: wrap; align-items: flex-start; gap: 8px; padding-inline: 16px; }
   .viewer-profile { min-width: 0; }
-  .viewer-actions { flex: 0 0 auto; gap: 12px; }
+  .viewer-actions { width: 100%; flex: 1 1 100%; justify-content: flex-start; gap: 12px; }
   .viewer-actions a { white-space: nowrap; font-size: var(--type-support-font-size); }
   .focus-header { align-items: flex-start; padding-inline: 20px; }
   .availability-calendar { padding: 8px; }

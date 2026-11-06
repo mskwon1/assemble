@@ -1,9 +1,9 @@
 # issue-36-discord-scheduled-events — Discord 예약 이벤트 연동
 
-- **상태**: 계획
+- **상태**: 구현중
 - **갱신일**: 2026-11-06
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: `bcc2e95` (계약) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -30,14 +30,17 @@
 
 ## 진행 / 다음 할 일
 
-- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36), 0/2. 최초 계획은 PR #37과 독립 문서 R2 PASS로 기록했다. 이후 사용자가 구현을 재개했고 T13은 PR #43/main `5380985`로 완료했다.
-- 2026-11-06 실제 공통 finalizer·취소 경계·provider control·worker를 대조하고 구현 계약과 ADR-0002 초안을 작성했다. 별도 소스/계약 R1 PASS를 받아 ADR-0002를 채택했다. D04a 상태/서버·transport/worker·웹 구현에 착수한다. 실제 앱 검증은 아직 없다.
-- 한 친구 서버 External 게시, 전원 동의/기존 DM 유지와 관리자 노출 동의 계약은 그대로다. Sesh 질의는 기능 추가로 취급하지 않는다.
-- D04b에는 시험 guild·Create Events 권한·HTTPS 앱 주소와 관리자 게시 설정이 필요하다. 실제 이벤트·봇 권한은 아직 변경하지 않았다. T14 유료 배포가 먼저 필요하지 않다.
+- [이슈 #36](https://github.com/mskwon1/game-schedule-arrange/issues/36), **1/2**. D04a의 저장형 동기화·웹 상세/관리·복구를 구현하고 독립 구현 R2 PASS를 받았다. 앱 커밋과 PR/CI를 진행한다. D04b 실제 검증 전에는 이슈를 닫지 않는다.
+- 최종 서버 회귀 **253/253**, 브라우저 **92/92**, 타입·린트·빌드·프로덕션·디자인 검사를 통과했다. R1의 AC03 실행 증거 공백을 실제 충원·개인 취소·양도 명령의 binding/시간/작업 보존 시험으로 보완했다. R2에서는 그 시험 외 앱/브라우저 소스가 동일함을 확인했다.
+- 전원 동의/기존 DM 유지, 한 친구 서버에 게임명·시간·링크를 게시하는 관리자 노출 동의 계약은 그대로다. Sesh 질의에 따른 기능 확대는 없다.
+- D04b에는 시험 서버 ID·Create Events 권한·접근 가능한 HTTPS 주소와 관리자 게시 설정이 필요하다. 실제 이벤트·봇 권한·개발 DB는 이 구현 검증에서 변경하지 않았다. T14 유료 배포가 먼저 필요하지 않다.
 
 ## 부속 산출물 (선택)
 
 - [API-RESEARCH.md](API-RESEARCH.md) — 공식 API와 기존 DM 구현 조사, 사실·설계·미검증 구분.
-- [VERIFICATION.md](VERIFICATION.md) — 독립 문서 검토와 정적 검증, 실제 구현 미검증 범위.
+- [VERIFICATION.md](VERIFICATION.md) — 독립 검토와 실행 검증 근거.
+- [LIVE-VERIFICATION.md](LIVE-VERIFICATION.md) — 아직 실행하지 않은 실제 시험의 준비·순서·결과 기록.
+- [HANDOFF.md](HANDOFF.md) — 작업 checkout·시험 DB 승인 범위·남은 검증.
+- [TEST-MATRIX.md](TEST-MATRIX.md) — 구현 계약의 실행 증거 대응표.
 
 - [BOT-COMPARISON.md](BOT-COMPARISON.md) — 사용자 요청에 따라 국내 픽가드와 해외 Sesh/Apollo/Raid-Helper를 공식 문서로 비교한 참고 조사.

@@ -1,0 +1,8 @@
+# D04 backend lane findings
+
+- 2026-11-06: Added migration 0010 with settings, binding, durable job, and immutable attempt tables. The isolated IPv6 test database migrated successfully.
+- The central unanimous finalizer now records a publication intent. Reschedule records predecessor cleanup before it creates a replacement proposal.
+- Targeted PostgreSQL tests cover a duplicated final intent, cleanup fencing, rollback, and migration journal/table shape.
+- Remaining backend acceptance work before independent verification: add the cancel hook, expand product-command/race/ACL/configuration-swap tests, and harden the service recovery actions. The worker lane reported separately that its claim query initially failed in the full suite and must be repaired before any full-regression claim.
+- The migration was amended before final verification to retain the four-table contract and put immutable administrator request provenance on sync jobs. The pre-existing isolated database has the earlier 0010 shape; the required full schema reset was rejected by automatic approval review as destructive. No alternate reset path was attempted. Fresh migration evidence therefore remains pending explicit authorization or a newly provisioned empty test database.
+- The user later explicitly authorized resetting only the task-created IPv6 test database. `0010` was restored to the applied SHA-256 (`ddccb247a6b7085e25f459fbe358f935f9d26f6be33e48bc5e68bd02e5eae924`) and provenance changes moved to additive `0011`. A fresh public schema and migration ledger applied all 12 migrations; the three new sync-job provenance columns were observed afterward.

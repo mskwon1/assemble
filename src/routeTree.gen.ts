@@ -17,6 +17,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as UiRouteImport } from './routes/ui'
+import { Route as AdminDiscordEventsRouteImport } from './routes/admin/discord-events'
 import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
@@ -66,6 +67,11 @@ const StatusRoute = StatusRouteImport.update({
 const UiRoute = UiRouteImport.update({
   id: '/ui',
   path: '/ui',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminDiscordEventsRoute = AdminDiscordEventsRouteImport.update({
+  id: '/admin/discord-events',
+  path: '/admin/discord-events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminInvitationsRoute = AdminInvitationsRouteImport.update({
@@ -131,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
     | '/me/parties'
@@ -255,6 +267,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
   UiRoute: typeof UiRoute
+  AdminDiscordEventsRoute: typeof AdminDiscordEventsRoute
   AdminInvitationsRoute: typeof AdminInvitationsRoute
   InviteTokenRoute: typeof InviteTokenRoute
   MePartiesRoute: typeof MePartiesRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       path: '/ui'
       fullPath: '/ui'
       preLoaderRoute: typeof UiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/discord-events': {
+      id: '/admin/discord-events'
+      path: '/admin/discord-events'
+      fullPath: '/admin/discord-events'
+      preLoaderRoute: typeof AdminDiscordEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/invitations': {
@@ -407,6 +427,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
   UiRoute: UiRoute,
+  AdminDiscordEventsRoute: AdminDiscordEventsRoute,
   AdminInvitationsRoute: AdminInvitationsRoute,
   InviteTokenRoute: InviteTokenRoute,
   MePartiesRoute: MePartiesRoute,

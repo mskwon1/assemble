@@ -2,6 +2,7 @@ import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-route
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { HostTransferControls, type PendingHostTransfer } from '../../components/parties/host-transfer'
+import { DiscordEventPublication } from '../../components/parties/discord-event-publication'
 import { scheduleDateTimeLabel, ScheduleTimeFacts } from '../../components/scheduling/proposal-ui'
 import { RescheduleDialog } from '../../components/scheduling/reschedule-dialog'
 import { Badge } from '../../components/ui/badge'
@@ -11,6 +12,8 @@ import { AppShell, type Viewer } from '../../components/layout/app-shell'
 import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEvent, getRecruitmentEvent, joinRecruitmentEvent, leaveRecruitmentEvent, reopenRecruitmentEvent } from '../../server/events.functions'
 import { getViewer } from '../../server/identity.functions'
 import { requestHostTransfer } from '../../server/transfers.functions'
+import { getEventPublication } from '../../server/discord-events.functions'
+import type { EventPublication } from '../../modules/discord-events/types.js'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 type ActionKind = 'accept-final' | 'cancel' | 'close' | 'join' | 'leave' | 'reopen' | 'reschedule' | 'host-transfer'
@@ -24,28 +27,39 @@ type DetailParty = Party & {
   readonly pendingHostTransfer: PendingHostTransfer | null
 }
 
+type PartyDetailData = {
+  readonly viewer: Viewer
+  readonly party?: DetailParty
+  readonly error?: string
+  readonly publication?: EventPublication
+  readonly publicationError?: string
+}
+
 export const Route = createFileRoute('/parties/$eventId')({
-  loader: async ({ params }): Promise<{ readonly viewer: Viewer; readonly party?: DetailParty; readonly error?: string }> => {
+  loader: async ({ params }): Promise<PartyDetailData> => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
     if (!uuidPattern.test(params.eventId)) throw notFound()
     const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
     if (!result.ok) return { viewer, error: result.message }
     if (!result.value) throw notFound()
-    return { viewer, party: result.value }
+    const publication = await getEventPublication({ data: { eventId: params.eventId } })
+    return publication.ok
+      ? { viewer, party: result.value, publication: publication.value }
+      : { viewer, party: result.value, publicationError: publication.message }
   },
   component: PartyDetail,
   notFoundComponent: MissingParty,
 })
 
 function PartyDetail() {
-  const { error, party, viewer } = Route.useLoaderData()
+  const { error, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
   if (error || !party) return <AppShell viewer={viewer}><main className="page stack"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
-  return <PartyDetailBody party={party} viewer={viewer} />
+  return <PartyDetailBody party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
-function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; readonly viewer: Viewer }) {
+function PartyDetailBody({ party, publication, publicationError, viewer }: { readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
   const command = useRef<Partial<Record<ActionKind, string>>>({})
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -111,6 +125,8 @@ function PartyDetailBody({ party, viewer }: { readonly party: DetailParty; reado
             <div><dt>참여 인원</dt><dd>{party.participantCount}/{party.capacity}명 · 최소 {party.minimum}명</dd></div>
           </dl>
           <ScheduleStatus party={party} schedule={schedule} scheduleText={scheduleText} canUseProposalPage={canUseProposalPage} />
+          {party.phase === 'final' && publication ? <DiscordEventPublication publication={publication} onRefresh={() => window.location.reload()} pending={!hydrated} /> : null}
+          {party.phase === 'final' && publicationError ? <Card aria-labelledby="discord-event-publication-error" className="state-panel state-panel-error"><h2 className="section-title" id="discord-event-publication-error">Discord 예약 이벤트 상태를 불러오지 못했어요</h2><p className="support-text">{publicationError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></Card> : null}
           {party.phase === 'cancelled' ? <p className="state-panel state-panel-error">이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.</p> : null}
           {message ? <p className="field-error" role="alert">{message} <a href={`/parties/${party.id}`}>최신 상태 새로고침</a></p> : null}
           <section className="stack-small">

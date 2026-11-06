@@ -247,6 +247,95 @@ export const eventHostTransfers = pgTable('event_host_transfers', {
   index('event_host_transfers_target_index').on(table.toParticipationId, table.createdAt),
 ])
 
+export const discordEventPublicationSettings = pgTable('discord_event_publication_settings', {
+  id: integer().primaryKey(),
+  enabled: boolean().notNull().default(false),
+  revision: integer().notNull().default(0),
+  guildId: text('guild_id'),
+  publicOrigin: text('public_origin'),
+  verifiedBotUserId: text('verified_bot_user_id'),
+  exposureAcknowledgedByMemberId: uuid('exposure_acknowledged_by_member_id').references(() => members.id),
+  exposureAcknowledgedAt: timestamp('exposure_acknowledged_at', { withTimezone: true }),
+  enabledAt: timestamp('enabled_at', { withTimezone: true }),
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [check('discord_event_publication_settings_id_one', sql`${table.id} = 1`)])
+
+export const discordEventBindings = pgTable('discord_event_bindings', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  proposalId: uuid('proposal_id').notNull().references(() => eventScheduleProposals.id, { onDelete: 'cascade' }),
+  guildId: text('guild_id').notNull(),
+  settingsRevision: integer('settings_revision').notNull(),
+  botUserId: text('bot_user_id'),
+  marker: text().notNull(),
+  providerEventId: text('provider_event_id'),
+  desiredState: text('desired_state').notNull().default('scheduled'),
+  observedState: text('observed_state').notNull().default('unknown'),
+  syncState: text('sync_state').notNull().default('pending'),
+  desiredRevision: integer('desired_revision').notNull().default(1),
+  errorCode: text('error_code'),
+  desiredPayload: text('desired_payload').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('discord_event_bindings_desired_state_check', sql`${table.desiredState} IN ('scheduled', 'absent')`),
+  check('discord_event_bindings_observed_state_check', sql`${table.observedState} IN ('unknown', 'scheduled', 'active', 'completed', 'cancelled', 'deleted', 'mismatch')`),
+  check('discord_event_bindings_sync_state_check', sql`${table.syncState} IN ('pending', 'syncing', 'succeeded', 'failed', 'needs_attention')`),
+  uniqueIndex('discord_event_bindings_event_proposal_guild_unique').on(table.eventId, table.proposalId, table.guildId),
+  uniqueIndex('discord_event_bindings_provider_event_unique').on(table.providerEventId).where(sql`${table.providerEventId} IS NOT NULL`),
+  index('discord_event_bindings_event_index').on(table.eventId, table.createdAt),
+])
+
+export const discordEventSyncJobs = pgTable('discord_event_sync_jobs', {
+  id: uuid().defaultRandom().primaryKey(),
+  bindingId: uuid('binding_id').notNull().references(() => discordEventBindings.id, { onDelete: 'cascade' }),
+  revision: integer().notNull(),
+  operation: text().notNull(),
+  operationKey: text('operation_key').notNull(),
+  state: text().notNull().default('pending'),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  remoteTargetId: text('remote_target_id'),
+  requestedByMemberId: uuid('requested_by_member_id').references(() => members.id),
+  remoteOwnershipAcknowledgedAt: timestamp('remote_ownership_acknowledged_at', { withTimezone: true }),
+  duplicateRiskAcknowledgedAt: timestamp('duplicate_risk_acknowledged_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('discord_event_sync_jobs_operation_check', sql`${table.operation} IN ('create', 'reconcile', 'inspect', 'restore', 'cleanup', 'adopt')`),
+  check('discord_event_sync_jobs_state_check', sql`${table.state} IN ('pending', 'leased', 'retry', 'blocked', 'succeeded', 'obsolete')`),
+  uniqueIndex('discord_event_sync_jobs_binding_revision_operation_key_unique').on(table.bindingId, table.revision, table.operationKey),
+  index('discord_event_sync_jobs_due_index').on(table.state, table.nextAttemptAt),
+])
+
+export const discordEventSyncAttempts = pgTable('discord_event_sync_attempts', {
+  id: uuid().defaultRandom().primaryKey(),
+  jobId: uuid('job_id').notNull().references(() => discordEventSyncJobs.id, { onDelete: 'cascade' }),
+  bindingId: uuid('binding_id').notNull().references(() => discordEventBindings.id, { onDelete: 'cascade' }),
+  revision: integer().notNull(),
+  operation: text().notNull(),
+  attemptId: uuid('attempt_id').notNull().defaultRandom(),
+  requestStartedAt: timestamp('request_started_at', { withTimezone: true }).notNull().defaultNow(),
+  requestTargetId: text('request_target_id'),
+  requestMarker: text('request_marker'),
+  outcome: text(),
+  observedAt: timestamp('observed_at', { withTimezone: true }),
+  candidateProviderEventId: text('candidate_provider_event_id'),
+  operatorReleasedAt: timestamp('operator_released_at', { withTimezone: true }),
+  operatorReleasedByMemberId: uuid('operator_released_by_member_id').references(() => members.id),
+  operatorAction: text('operator_action'),
+  operatorAcknowledgement: text('operator_acknowledgement'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('discord_event_sync_attempts_attempt_id_unique').on(table.attemptId),
+  index('discord_event_sync_attempts_job_index').on(table.jobId, table.createdAt),
+])
+
 export const eventScheduleProposals = pgTable('event_schedule_proposals', {
   id: uuid().defaultRandom().primaryKey(),
   eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),

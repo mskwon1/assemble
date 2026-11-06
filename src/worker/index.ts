@@ -31,7 +31,9 @@ async function runConfiguredSteamCatalogLoop(isRunning: () => boolean, signal?: 
 export type WorkerDependencies = {
   readonly once?: boolean
   readonly signal?: AbortSignal
+  readonly discordEventPollIntervalMilliseconds?: number
   readonly pollIntervalMilliseconds?: number
+  readonly pollDiscordEvents?: () => Promise<number>
   readonly pollNotifications?: () => Promise<number>
   readonly runSteamOnce?: () => Promise<string>
   readonly runSteamLoop?: (isRunning: () => boolean, signal?: AbortSignal) => Promise<void>
@@ -53,16 +55,18 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const signal = input.signal
   const isRunning = () => !signal?.aborted
   const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => runNotificationBatch({ client, registry: productionNotificationRegistry, signal })))
+  const pollDiscordEvents = input.pollDiscordEvents ?? (() => import('../modules/discord-events/worker.server.js').then(async ({ runDiscordEventSyncBatch }) => runDiscordEventSyncBatch({ signal })))
   const steamConfigured = input.steamConfigured ?? Boolean(process.env.STEAM_API_KEY)
   const runSteamOnce = input.runSteamOnce ?? (() => import('../modules/games/service.js').then(async ({ synchronizeSteamCatalogPage }) => synchronizeSteamCatalogPage({ signal })))
   const runLoop = input.runSteamLoop ?? ((running) => runConfiguredSteamCatalogLoop(running, signal))
   if (once) {
     const notifications = pollNotifications()
+    const events = pollDiscordEvents()
     const steam = steamConfigured
       ? runSteamOnce()
       : Promise.resolve('not configured')
-    const [count, result] = await Promise.all([notifications, steam])
-    process.stdout.write(`Notification batch: ${count}.\nSteam catalog synchronization: ${result}.\n`)
+    const [count, eventCount, result] = await Promise.all([notifications, events, steam])
+    process.stdout.write(`Notification batch: ${count}.\nDiscord event batch: ${eventCount}.\nSteam catalog synchronization: ${result}.\n`)
     return
   }
 
@@ -73,8 +77,14 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
     }
   })()
   const steam = steamConfigured ? runLoop(isRunning, signal) : Promise.resolve()
+  const discordEvents = (async () => {
+    while (isRunning()) {
+      await pollDiscordEvents().catch(() => process.stderr.write('Discord event worker polling failed.\n'))
+      await sleep(input.discordEventPollIntervalMilliseconds ?? 15_000, signal)
+    }
+  })()
   if (!steamConfigured) process.stdout.write('Steam catalog synchronization is not configured.\n')
-  await Promise.all([notifications, steam])
+  await Promise.all([notifications, discordEvents, steam])
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

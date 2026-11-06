@@ -22,6 +22,8 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       DISCORD_CLIENT_ID: 'browser-test-discord-client',
       DISCORD_CLIENT_SECRET: 'browser-test-discord-secret',
+      DISCORD_EVENTS_PUBLIC_ORIGIN: 'https://game-schedule.example',
+      DISCORD_GUILD_ID: 'browser-test-guild',
       TEST_DATABASE_URL: testDatabaseUrl,
     },
     url: 'http://127.0.0.1:3100/status',
