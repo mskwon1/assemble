@@ -23,3 +23,13 @@
 ## 저장소 인계
 
 - 계획 커밋 [0a96fb7](https://github.com/mskwon1/game-schedule-arrange/commit/0a96fb7), 문서 PR [#37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 기존 검토된 T09 계획과 T08 완료 기록을 포함하며 앱 diff는 없다. CI/병합 여부는 PR의 최종 head와 상태를 기준으로 확인한다. 기능 구현은 계속 일시정지다.
+
+## 구현 재개 전 소스/계약 보강 — 2026-11-06
+
+T13 PR #43/main `5380985`와 검증 head `e9cb5c9`의 앱/시험/migration/의존성/브라우저 설정 diff 0을 확인했다. 읽기 전용 explore·architect 자문으로 실제 공통 finalizer/취소/provider control/worker 경계를 대조하고 researcher가 공식 API를 재확인했다. FOR KEY SHARE 대신 FOR SHARE와 기존 provider API 재사용을 확정했다. 이는 자문이며 독립 소스 계약 gate를 대체하지 않는다.
+
+새 IMPLEMENTATION-CONTRACT와 Proposed ADR-0002를 별도 verifier에게 검토 요청한다. 앱·DB·원격 Discord 변경은 아직 없다. 초기 계획 R2 PASS를 보강 계약이나 실제 구현의 PASS로 재사용하지 않는다.
+
+## 보강 소스/계약 R1 — PASS
+
+별도 `d04_source_contract_verifier_r1`이 [소스 계약 검토](findings/source-contract-verification-r1.md)를 PASS로 판정했다. AC01–AC07 연결, 실제 source hook/provider/worker, schema/잠금/늦은 receipt/복구/웹·실제 검증 분리와 템플릿을 대조했다. diff/design 생성 검사와 Accepted ADR-0001 불변을 확인했다. ADR-0002는 상태 줄만 Accepted로 바꾼다. D04a 구현에 착수하며 이 PASS를 앱 기능의 성공으로 간주하지 않는다.

@@ -72,3 +72,7 @@ T12 PR #42는 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI 42013
 ## PR 제출
 
 검증한 소스를 개인 작성자 정보로 `084f685473b7b303466bbf8ca03c8e5791642c27`에 커밋하고 [PR #43](https://github.com/mskwon1/game-schedule-arrange/pull/43)을 생성했다. 기록 메타 갱신 뒤 최종 head의 CI 결과를 확인하고 병합한다. 아직 main 완료로 표시하지 않는다.
+
+## 병합 완료
+
+최종 head `e9cb5c9abdfd478492f7b964593b40c84e52af6a`의 CI 42144757432가 2026-11-06T01:39:40Z에 SUCCESS로 끝났다. PR #43은 같은 head를 지정해 01:40:30Z에 main `53809855181c5a47e032724754e6f79a49af9c05`로 squash 병합됐고 #13은 01:40:31Z CLOSED다. 검증 source `084f685`→최종 head→landed main의 앱/시험/migration/의존성/브라우저 설정 diff는 모두 0이다. 이 완료 기록은 다음 작업 브랜치에서 함께 보존한다.

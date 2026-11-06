@@ -28,3 +28,15 @@ Interested는 이벤트에 관심을 표시하고 시작 안내를 받는 Discor
 별도 sync 저장소·worker 재사용·단방향·External 기본·명시적 게시 설정·marker 조정은 이 프로젝트의 결정이며 Discord가 자동 보장하는 기능이 아니다. 단일 POST의 부작용 여부를 알 수 없는 장애는 관리자 확인까지 남을 수 있다.
 
 실제 guild 권한·게시/취소·가시성·링크·오류 응답은 아직 실행하지 않았다. D04b에서 공식 문서와 비교하고 차이를 기록한다. API/도움말의 자동 취소 지연 안내는 표현이 다르므로 정확한 몇 시간이라는 값을 업무 규칙으로 쓰지 않는다.
+
+## 2026-11-06 공식 문서 재확인
+
+독립 researcher가 [Guild Scheduled Event API](https://docs.discord.com/developers/resources/guild-scheduled-event)와 [Rate Limits](https://docs.discord.com/developers/topics/rate-limits)를 다시 읽었다. 실제 API 호출/credential 조회는 하지 않았다.
+
+- External은 null channel, location, 종료 시각과 GUILD_ONLY를 사용한다. 서버 수준 Create Events로 생성하고 봇 자신의 이벤트를 관리할 수 있다.
+- SCHEDULED→CANCELED와 ACTIVE→COMPLETED를 구분한다. External은 시작/종료 시각에 자동 전환되므로 cleanup 직전 상태를 재검사한다.
+- 생성 idempotency/nonce, marker 필드·서버 필터는 문서화돼 있지 않다. 목록 API에는 사용자 수 옵션만 명시되며 subscriber 목록의 pagination과 혼동하지 않는다.
+- creator_id와 앱 marker/mapping을 함께 대조한다. marker만으로 원격 권한이 생기지 않는다.
+- bot global 429/401은 기존 DM과 공유하고, 이벤트의 non-global 제한/403/404를 회원 readiness 실패로 취급하지 않는다.
+
+현재 source 기준은 main `5380985`다. 실제 연결 위치와 설정은 IMPLEMENTATION-CONTRACT를 따르며 이전 조사 시점의 미구현 표기는 역사적 기록이다.

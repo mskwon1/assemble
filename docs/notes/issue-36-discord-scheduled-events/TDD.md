@@ -2,7 +2,7 @@
 
 - **작업**: issue-36-discord-scheduled-events
 - **작성일**: 2026-11-05
-- **관련**: 브랜치 `feature/issue-36-discord-scheduled-events-plan` · 커밋 — · PR —
+- **관련**: 브랜치 `feature/issue-36-discord-events` · 커밋 — · PR —
 - **입력 문서**: [PRD.md](PRD.md) · [ADR-0001](ADR-0001-one-way-events.md)
 
 ## 1. 개요 / 범위 (Overview)
@@ -20,7 +20,7 @@ D04a는 T10–T13의 검증된 실제 상태 전이에 예약 이벤트 동기�
 
 현재 `src/modules/notifications/service.ts`의 enqueue/handler는 회원·동의 세대·DM content를 요구한다. `discord-client.ts`는 DM 생성/메시지 전송만 지원하며 nonce는 메시지용이다. `src/worker/index.ts`의 루프가 새 batch 실행 진입점이다. 자세한 위치는 [API-RESEARCH](API-RESEARCH.md)에 있다.
 
-T09–T13은 미완성이다. 아래 hook 명칭은 API 약속이 아니며 구현 재개 시 실제 소스·잠금 순서와 맞춘다. T09의 현재 제안·receipt·전원 동의 finalizer 계약을 바꾸지 않는다.
+T09–T13의 로컬 구현은 main `5380985`까지 병합·검증됐다. [실행 계약](IMPLEMENTATION-CONTRACT.md)이 실제 hook/API·잠금 순서와 아래 초기 설계를 구체화한다. 공통 finalizer의 전원 동의·receipt 계약은 바꾸지 않는다.
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
@@ -111,7 +111,7 @@ External 게시가 서버 전체에 보임을 활성화 화면에서 안내한�
 
 ## 10. 범위 밖 (Out of Scope)
 
-Voice/Stage·복수 guild·역동기화·Interested 자동 등록/이전·Gateway·네이티브 알림으로 DM 대체·실시간 원격 drift 감시. 실제 이벤트 작성/시험 및 앱 구현은 현재 문서 작업에 포함하지 않는다.
+Voice/Stage·복수 guild·역동기화·Interested 자동 등록/이전·Gateway·네이티브 알림으로 DM 대체·실시간 원격 drift 감시. 실제 이벤트 작성/시험은 D04b에서 별도 조건으로 수행한다. 현재 보강 문서 검토가 PASS인 뒤 D04a 앱 구현을 시작한다.
 
 ## 11. 기각한 접근 (Alternatives Considered)
 
@@ -119,3 +119,7 @@ Voice/Stage·복수 guild·역동기화·Interested 자동 등록/이전·Gatewa
 2. **재조율 중 기존 이벤트 시간만 변경** — 새 시간에 아직 동의하지 않았으므로 이전 이벤트를 정리하고 재확정 후 새 ID를 만든다.
 3. **DM 수신 준비를 서버 게시의 동의로 사용** — 대상과 공개 범위가 달라 관리자 게시 설정으로 분리한다.
 4. **모든 서버 이벤트를 자동 수정** — bot 소유·정확한 mapping만 다뤄 수동 이벤트를 건드리지 않는다.
+
+## 현재 실행 계약
+
+[IMPLEMENTATION-CONTRACT.md](IMPLEMENTATION-CONTRACT.md) §1–8과 [ADR-0002](ADR-0002-durable-attempts-and-server-settings.md)을 독립 소스/계약 검토를 통과한 현재 구현 경계로 따른다. 기존 목표·전원 동의·단방향·공개 범위·DM 분리 의미는 바뀌지 않는다. 구체화 사항은 attempt receipt 표, 원격 대상별 operation key, settings FOR SHARE 잠금, 서버 공개 origin snapshot, 기존 provider control API 재사용이다. 실제 구현/제공자 완료로 표시하지 않는다.
