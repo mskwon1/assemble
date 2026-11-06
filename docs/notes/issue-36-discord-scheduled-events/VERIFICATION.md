@@ -72,3 +72,9 @@ T13 PR #43/main `5380985`와 검증 head `e9cb5c9`의 앱/시험/migration/의�
 - 새 실행: PostgreSQL **33개 파일 253/253**(29.76초), state **11/11**, typecheck/lint/design/diffcheck PASS. 원격 Discord나 실제 개발 DB는 사용하지 않았다.
 - 고정 소스 manifest SHA-256은 `dd9736d3f0b56fc33dbb63280c44c9ef9417f6a52af1e4a83caf72b021d5d832`(162개)다. R1 뒤 변경은 state 시험 파일 하나뿐이며 앱/브라우저/build/config는 동일하다. 따라서 R1이 직접 실행한 Playwright **92/92**, build/production/client-boundary 근거를 유지한다. 이를 R2가 재실행했다고 표현하지 않는다.
 - D04a는 로컬 구현·검증 완료, D04b는 미실행이다. #36은 열린 상태로 유지한다. 앱 커밋·PR의 최종 head CI와 병합 여부는 해당 PR을 기준으로 확인한다.
+
+
+## 커밋과 PR 인계
+
+- 검증한 앱 소스는 [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841), 제출 PR은 [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)다. 최종 PR head에서 CI 통과와 병합을 확인한다. D04b 미실행으로 #36은 닫지 않는다.
+- 커밋 직전 staged source manifest 162/162 일치, 상대 Markdown 링크 726개 누락 0, 비밀 패턴 0, diffcheck PASS를 확인했다. 인계 메타 후속 커밋은 문서만 변경한다.

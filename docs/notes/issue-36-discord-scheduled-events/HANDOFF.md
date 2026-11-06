@@ -5,7 +5,7 @@ D04a의 **로컬 구현·독립 검증 R2를 완료**했다. D04b 실제 Discord
 ## 작업 위치와 보존 범위
 
 - 작업 checkout: `/private/tmp/game-schedule-discord-events`, branch `feature/issue-36-discord-events`.
-- base main `5380985`는 T13 PR #43 병합이다. 계획 보강 커밋은 `bcc2e95`이며 그 뒤의 앱·시험·문서는 아직 미커밋이다.
+- base main `5380985`는 T13 PR #43 병합이다. 계획 보강 커밋은 `bcc2e95`, 검증한 앱 소스는 `a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841`이며 PR은 [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)다. 이후 인계 메타 갱신은 문서만 변경한다.
 - 원래 `/Users/nhn/Desktop/git/game-schedule-arrange`의 미완성 변경과 실제 `.env.local`은 별도로 보존한다. 현재 checkout으로 덮거나 reset하지 않는다.
 - 실제 localhost:3000 미리보기의 최신 코드 반영은 이 작업에서 확인하지 않았다.
 

@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-06
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-13-host-transfer` (base `main` `9bdb22d`) · **커밋**: [084f685](https://github.com/mskwon1/game-schedule-arrange/commit/084f685473b7b303466bbf8ca03c8e5791642c27) · **PR**: [#43](https://github.com/mskwon1/game-schedule-arrange/pull/43)
+- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841) · **PR**: [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
