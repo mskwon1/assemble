@@ -64,6 +64,13 @@
       "when": 1793820000000,
       "tag": "0008_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793906400000,
+      "tag": "0009_host_transfers",
+      "breakpoints": true
     }
   ]
 }

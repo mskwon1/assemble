@@ -48,7 +48,7 @@ export function scheduleLabel(phase: Party['phase']): string {
   if (phase === 'cancelled') return '전체 취소'
   return '조율 전'
 }
-export function recruitmentLabel(party: Party): string {
+export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus'>): string {
   if (party.recruitmentStatus === 'closed') return '모집 마감'
   return party.phase === 'final' ? '추가 모집' : '모집 중'
 }

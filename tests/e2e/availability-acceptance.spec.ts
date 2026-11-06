@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
+import { testDatabaseUrl } from './test-database'
 
-const connectionString = 'postgresql://game_schedule:game_schedule_test@127.0.0.1:55433/game_schedule_test'
+const connectionString = testDatabaseUrl
 const baseURL = 'http://127.0.0.1:3100'
 type FixturePeriod = { readonly startsAt: string; readonly endsAt: string; readonly monday: string }
 

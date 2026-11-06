@@ -2,8 +2,9 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
+import { testDatabaseUrl } from './test-database'
 
-const connectionString = 'postgresql://game_schedule:game_schedule_test@127.0.0.1:55433/game_schedule_test'
+const connectionString = testDatabaseUrl
 const day = 24 * 60 * 60 * 1_000
 const kstOffset = 9 * 60 * 60 * 1_000
 const periodStartsAt = nextMondayKst()

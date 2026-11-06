@@ -1,6 +1,6 @@
 # issue-12-reschedule — 확정 시간 변경·이전 응답 무효화
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-12-reschedule` (base main `3ea8e66`) · **커밋**: `30385db` · **PR**: [#42](https://github.com/mskwon1/game-schedule-arrange/pull/42)
@@ -43,3 +43,5 @@
 - Steam 검증 문서만 추가된 main `3ea8e66`을 fast-forward로 반영했다. T12 앱 변경과 시험을 보존했으며 원본 작업 공간은 수정하지 않았다.
 
 - 구현 담당의 최종 실제 PG 182/182, 브라우저 77/77와 전용 흐름 5/5를 확인했다. 원 소스 리뷰의 3건을 수정하고 T09 오류 메시지 보존도 확인했다. 별도 verifier의 독립 구현 R1도 PASS다. PG 17/17·전체 182/182, 브라우저 5/5·전체 77/77, 타입·린트·빌드·프로덕션 smoke·디자인·공개 bundle 경계를 직접 재검증했다. 다음은 PR/CI 병합이다.
+
+- 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI [42013001649](https://github.com/mskwon1/game-schedule-arrange/actions/runs/42013001649)가 SUCCESS였다. PR #42는 2026-11-05T10:50:23Z main `9bdb22d4d59ddb6ea1d4fde6a5eabd2c80124ff5`로 병합됐으며 #12 CLOSED를 확인했다.
