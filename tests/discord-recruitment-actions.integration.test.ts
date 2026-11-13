@@ -1,0 +1,124 @@
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { Pool, type PoolClient } from 'pg'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
+import { migrateDatabase } from '../src/db/migrate.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { productionComponentPurposes, productionInteractionAutocompleteRegistry, productionInteractionCommands, productionInteractionRegistry } from '../src/modules/discord/commands/production.server.js'
+import { createEvent, joinEvent, leaveEvent, listEventPage, listEvents } from '../src/modules/events/service.js'
+
+const connectionString = databaseUrlFromEnvironment({ purpose: 'test' }); const keys = generateKeyPairSync('ed25519'); const configuration: InteractionConfiguration = { applicationId: 'recruitment-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'recruitment-guild', commandChannelId: 'recruitment-channel', encryptionKey: randomBytes(32).toString('base64') }
+const epoch = 1_420_070_400_000; const issuedAt = Date.now()
+function id(label: string): string { let hash = 0; for (const character of label) hash = (hash * 31 + character.charCodeAt(0)) & 0x3fffff; return ((BigInt(issuedAt - epoch) << 22n) | BigInt(hash)).toString() }
+async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> { const pool = new Pool({ connectionString }); const client = await pool.connect(); try { return await operation(client) } finally { client.release(); await pool.end() } }
+async function reset(): Promise<void> { await db((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, events, steam_games, members, account, session, verification, "user" CASCADE')) }
+async function member(subject: string): Promise<string> { return db(async (client) => { const user = `user-${subject}`; await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [user, subject, `${subject}@fixture.invalid`]); const row = await client.query<{ readonly id: string }>("INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,'active') RETURNING id", [user, subject, subject]); await client.query('INSERT INTO discord_delivery_preferences (member_id,generation,consent_at,confirmed_at) VALUES ($1,1,now(),now())', [row.rows[0]!.id]); return row.rows[0]!.id }) }
+function request(body: object): Request { const raw = JSON.stringify(body); const timestamp = String(Math.floor(Date.now() / 1000)); return new Request('http://fixture.invalid', { method: 'POST', body: raw, headers: { 'X-Signature-Timestamp': timestamp, 'X-Signature-Ed25519': sign(null, Buffer.from(`${timestamp}${raw}`), keys.privateKey).toString('hex') } }) }
+function slash(label: string, subject: string, option: object): object { return { id: id(label), application_id: configuration.applicationId, token: `token-${label}`, type: 2, guild_id: configuration.guildId, channel_id: configuration.commandChannelId, member: { user: { id: subject } }, data: { name: '약속', options: [option] } } }
+function component(label: string, subject: string, customId: string, messageId: string): object { return { id: id(label), application_id: configuration.applicationId, token: `token-${label}`, type: 3, guild_id: configuration.guildId, channel_id: configuration.commandChannelId, member: { user: { id: subject } }, message: { id: messageId }, data: { custom_id: customId } } }
+async function receive(body: object): Promise<void> { expect((await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })).status).toBe(200) }
+async function work(): Promise<void> { await db((client) => runDiscordInteractionBatch({ client, configuration, registry: productionInteractionRegistry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } })) }
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) }); beforeEach(reset); afterAll(reset)
+
+describe('Discord recruitment actions', () => {
+  it.each([['Stardew', 'name'], ['9007199254740992', 'unsafe'], ['0', 'zero'], ['-1', 'negative'], ['123.5', 'decimal'], [123, 'numeric']])('rejects invalid selected game %s without event writes', async (game, label) => {
+    await member('host')
+    const interaction = `invalid-game-${label}`
+    await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: game }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임, 기간, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.') })
+  })
+
+  it('uses only the configured URL origin in cards and omits invalid origins with a Korean message', async () => {
+    await member('host'); await member('guest'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (81,'URL fixture')"))
+    await receive(slash('url-create', 'host', { name: '만들기', options: [{ name: '게임', value: '81' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    const eventId = await db(async (client) => (await client.query<{ readonly id: string }>('SELECT id FROM events')).rows[0]!.id)
+    const previous = process.env.BETTER_AUTH_URL
+    try {
+      process.env.BETTER_AUTH_URL = 'https://cards.fixture/ignored/path?value=untrusted'
+      await receive(slash('url-valid', 'guest', { name: '목록', options: [] })); await work()
+      await db(async (client) => { const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('url-valid')]); expect(receipt.rows[0]!.receipt).toContain(`https://cards.fixture/parties/${eventId}`); expect(receipt.rows[0]!.receipt).not.toContain('/ignored/path') })
+      process.env.BETTER_AUTH_URL = 'https://user:password@cards.fixture/'
+      await receive(slash('url-invalid', 'guest', { name: '목록', options: [] })); await work()
+      await db(async (client) => { const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('url-invalid')]); expect(receipt.rows[0]!.receipt).toContain('웹 주소 설정이 필요해요.'); expect(receipt.rows[0]!.receipt).not.toContain('cards.fixture') })
+    } finally { if (previous === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previous }
+  })
+
+  it('returns no autocomplete choices for unfocused or non-create options without a write', async () => {
+    await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (82,'Negative autocomplete')"))
+    for (const [label, option] of [['unfocused', { name: '만들기', options: [{ name: '게임', value: 'Negative', focused: false }] }], ['wrong-subcommand', { name: '목록', options: [{ name: '게임', value: 'Negative', focused: true }] }]] as const) {
+      const body = { id: id(label), application_id: configuration.applicationId, token: `${label}-token`, type: 4, guild_id: configuration.guildId, channel_id: configuration.commandChannelId, member: { user: { id: 'host' } }, data: { name: '약속', options: [option] } }
+      const response = await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes, autocompleteRegistry: productionInteractionAutocompleteRegistry })
+      expect(response.status).toBe(200); expect((await response.json() as { readonly data: { readonly choices: readonly unknown[] } }).data.choices).toEqual([])
+    }
+    await db(async (client) => { expect((await client.query('SELECT 1 FROM discord_interaction_inbox')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM discord_interaction_action_bindings')).rowCount).toBe(0) })
+  })
+
+  it('admits exactly one participant when a web join races a signed Discord last-seat button', async () => {
+    await member('host'); const discordMember = await member('discord'); const webMember = await member('web'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (80,'Last seat')"))
+    await receive(slash('seat-create', 'host', { name: '만들기', options: [{ name: '게임', value: '80' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] })); await work()
+    const eventId = await db(async (client) => (await client.query<{ readonly id: string }>('SELECT id FROM events')).rows[0]!.id)
+    await receive(slash('seat-list', 'discord', { name: '목록', options: [] })); await work()
+    const binding = await db(async (client) => (await client.query<{ readonly key: string; readonly message: string }>("SELECT action_key AS key,message_id AS message FROM discord_interaction_action_bindings WHERE purpose='event.join.v1'")).rows[0]!)
+    await receive(component('seat-discord', 'discord', binding.key, binding.message))
+    const outcomes = await Promise.allSettled([joinEvent({ commandId: 'web-last-seat', eventId }, { actorMemberId: webMember }), work()])
+    expect(outcomes.some((outcome) => outcome.status === 'fulfilled')).toBe(true)
+    await db(async (client) => {
+      expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM event_participations WHERE event_id=$1 AND left_at IS NULL', [eventId])).rows).toEqual([{ count: '2' }])
+      const admitted = await client.query<{ readonly memberId: string }>('SELECT member_id AS "memberId" FROM event_participations WHERE event_id=$1 AND member_id IN ($2,$3) AND left_at IS NULL', [eventId, discordMember, webMember])
+      expect(admitted.rowCount).toBe(1)
+      const command = await client.query<{ readonly result: string }>("SELECT result FROM event_commands WHERE command_id=$1", [`discord:${configuration.applicationId}:${id('seat-discord')}`])
+      expect(command.rowCount === 0 || command.rows[0]!.result !== '{}').toBe(true)
+    })
+  })
+
+  it('returns at most twenty focused create-game autocomplete choices without an inbox write', async () => {
+    await member('host'); await db(async (client) => { for (let index = 1; index <= 21; index += 1) await client.query('INSERT INTO steam_games (app_id,name) VALUES ($1,$2)', [100 + index, `Focus ${index}`]) })
+    const body = { id: id('autocomplete'), application_id: configuration.applicationId, token: 'autocomplete-token', type: 4, guild_id: configuration.guildId, channel_id: configuration.commandChannelId, member: { user: { id: 'host' } }, data: { name: '약속', options: [{ name: '만들기', options: [{ name: '게임', value: 'Focus', focused: true }] }] } }
+    const response = await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes, autocompleteRegistry: productionInteractionAutocompleteRegistry })
+    expect(response.status).toBe(200); expect((await response.json() as { readonly data: { readonly choices: readonly unknown[] } }).data.choices).toHaveLength(20)
+    await db(async (client) => expect((await client.query('SELECT 1 FROM discord_interaction_inbox')).rowCount).toBe(0))
+  })
+
+  it('keeps Discord pages at four items with a stable cursor while web listing stays unlimited', async () => {
+    const host = await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (79,'Page fixture')"))
+    for (let index = 0; index < 5; index += 1) await createEvent({ commandId: `web-page-${index}`, gameAppId: 79, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    const first = await db((client) => listEventPage(client, { actorMemberId: host, mode: 'all' }))
+    expect(first.events).toHaveLength(4); expect(first.nextCursor).not.toBeNull()
+    const second = await db((client) => listEventPage(client, { actorMemberId: host, mode: 'all', cursor: first.nextCursor! }))
+    expect(second.events).toHaveLength(1); expect(second.nextCursor).toBeNull()
+    await expect(listEvents(host)).resolves.toHaveLength(5)
+  })
+
+  it('rejects a stale Discord leave card after web leave and rejoin', async () => {
+    await member('host'); const guest = await member('guest'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (78,'Stale fixture')"))
+    await receive(slash('stale-create', 'host', { name: '만들기', options: [{ name: '게임', value: '78' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    const eventId = await db(async (client) => (await client.query<{ readonly id: string }>('SELECT id FROM events')).rows[0]!.id)
+    await joinEvent({ commandId: 'web-join-first', eventId }, { actorMemberId: guest })
+    await receive(slash('stale-list', 'guest', { name: '내일정', options: [] })); await work()
+    const old = await db(async (client) => (await client.query<{ readonly key: string; readonly message: string }>("SELECT action_key AS key,message_id AS message FROM discord_interaction_action_bindings WHERE purpose='event.leave.v1'")).rows[0]!)
+    await leaveEvent({ commandId: 'web-leave', eventId }, { actorMemberId: guest }); await joinEvent({ commandId: 'web-rejoin', eventId }, { actorMemberId: guest })
+    await receive(component('stale-leave', 'guest', old.key, old.message)); await work()
+    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [eventId, guest])).rows).toEqual([{ count: '1' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('stale-leave')]); expect(receipt.rows[0]!.receipt).toContain('요청을 처리할 수 없어요.') })
+  })
+
+  it('rolls back an expected create failure to its savepoint while keeping a failure receipt', async () => {
+    await member('host')
+    await receive(slash('invalid-create', 'host', { name: '만들기', options: [{ name: '게임', value: '999' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    await db(async (client) => {
+      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
+      const inbox = await client.query<{ readonly receipt: string; readonly state: string }>('SELECT receipt,state FROM discord_interaction_inbox WHERE interaction_id=$1', [id('invalid-create')])
+      expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('요청을 처리할 수 없어요.')
+    })
+  })
+
+  it('creates, lists, and joins through a trusted actor-bound card', async () => {
+    await member('host'); await member('guest'); await member('outsider'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (77,'Fixture game')"))
+    await receive(slash('create', 'host', { name: '만들기', options: [{ name: '게임', value: '77' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    await receive(slash('list', 'guest', { name: '목록', options: [] })); await work()
+    const binding = await db(async (client) => (await client.query<{ readonly key: string; readonly source: string; readonly message: string }>("SELECT action_key AS key,source_kind AS source,message_id AS message FROM discord_interaction_action_bindings WHERE purpose='event.join.v1'")).rows[0])
+    expect(binding).toMatchObject({ source: 'guild_component', message: '123456789012345678' })
+    expect((await handleDiscordInteraction({ request: request(component('wrong-actor', 'outsider', binding!.key, binding!.message)), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })).status).toBe(403)
+    await receive(component('join', 'guest', binding!.key, binding!.message)); await work()
+    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM event_participations WHERE left_at IS NULL')).rows).toEqual([{ count: '2' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('list')]); expect(receipt.rows[0]!.receipt).toContain('1. Fixture game'); expect(receipt.rows[0]!.receipt).toContain('참가 · 1번 Fixture game') })
+  })
+})

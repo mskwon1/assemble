@@ -58,7 +58,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const isRunning = () => !signal?.aborted
   const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => runNotificationBatch({ client, registry: productionNotificationRegistry, signal })))
   const pollDiscordEvents = input.pollDiscordEvents ?? (() => import('../modules/discord-events/worker.server.js').then(async ({ runDiscordEventSyncBatch }) => runDiscordEventSyncBatch({ signal })))
-  const pollDiscordInteractions = input.pollDiscordInteractions ?? (() => import('../modules/discord/interactions.server.js').then(async ({ runDiscordInteractionBatch }) => runDiscordInteractionBatch({ signal })))
+  const pollDiscordInteractions = input.pollDiscordInteractions ?? (() => Promise.all([import('../modules/discord/interactions.server.js'), import('../modules/discord/commands/production.server.js')]).then(async ([interactions, commands]) => interactions.runDiscordInteractionBatch({ signal, registry: commands.productionInteractionRegistry })))
   const steamConfigured = input.steamConfigured ?? Boolean(process.env.STEAM_API_KEY)
   const runSteamOnce = input.runSteamOnce ?? (() => import('../modules/games/service.js').then(async ({ synchronizeSteamCatalogPage }) => synchronizeSteamCatalogPage({ signal })))
   const runLoop = input.runSteamLoop ?? ((running) => runConfiguredSteamCatalogLoop(running, signal))

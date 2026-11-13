@@ -18,13 +18,17 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
   try { return await operation(client) } finally { client.release(); await connection.end() }
 }
 
-export async function searchCatalogGames(query: string): Promise<readonly CatalogGame[]> {
+export async function searchCatalogGamesWith(client: PoolClient, query: string): Promise<readonly CatalogGame[]> {
   const normalized = query.trim()
   if (!normalized) return []
-  return withPool(async (client) => (await client.query<CatalogGame>(
+  return (await client.query<CatalogGame>(
     'SELECT app_id AS "appId", name, image_url AS "imageUrl" FROM steam_games WHERE name ILIKE $1 ORDER BY name NULLS LAST, app_id LIMIT 20',
     [`%${normalized}%`],
-  )).rows)
+  )).rows
+}
+
+export async function searchCatalogGames(query: string): Promise<readonly CatalogGame[]> {
+  return withPool((client) => searchCatalogGamesWith(client, query))
 }
 
 export async function catalogGameByAppId(appId: number): Promise<CatalogGame | undefined> {

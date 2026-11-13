@@ -1,9 +1,9 @@
 # issue-22-discord-recruitment-actions — Discord 모집 조회·생성·참가·마감
 
-- **상태**: 보류 — 구현 계약 R2 FAIL
+- **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-22-discord-recruitment-actions` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `0210991`) · **커밋**: — · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -37,3 +37,9 @@
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토와 이후 구현 검증 근거.
 
 - 이 변경은 보류 상태와 두 차례 검토 근거를 저장하는 문서 기록이다. 실패한 계획의 승인이나 D02a 구현 완료를 뜻하지 않는다.
+
+## 사용자 재개 요청 — v2
+
+기존 두 FAIL 기록을 보존하고, DB purpose를 inbox command_name에 저장한 뒤 worker가 잠근 binding과 대조하는 경로를 명시했다. handler에도 immutable actionBindingId/bindingPurpose를 전달한다. NULL/unknown·변조·소비 후 중복·수신 후 purpose 변경 시험을 추가했다. 이 수정 계약의 독립 검토 후 D02a를 구현한다.
+
+- [v2 계약 검토 R1](findings/v2-contract-verification-r1.md) PASS에 따라 D02a 구현을 시작한다. 기존 FAIL 기록은 변경하지 않는다. 수신/receipt 기반과 모집 adapter를 분리해 구현하고 전체 통합 검증은 별도 verifier가 수행한다.

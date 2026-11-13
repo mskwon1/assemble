@@ -2,8 +2,11 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createServerOnlyFn } from '@tanstack/react-start'
 
 const handleInteractionOnServer = createServerOnlyFn(async (request: Request) => {
-  const { handleDiscordInteraction } = await import('../../../modules/discord/interactions.server.js')
-  return handleDiscordInteraction({ request })
+  const [{ handleDiscordInteraction }, commands] = await Promise.all([
+    import('../../../modules/discord/interactions.server.js'),
+    import('../../../modules/discord/commands/production.server.js'),
+  ])
+  return handleDiscordInteraction({ request, allowedCommands: commands.productionInteractionCommands, componentPurposes: commands.productionComponentPurposes, autocompleteRegistry: commands.productionInteractionAutocompleteRegistry })
 })
 
 export const Route = createFileRoute('/api/discord/interactions')({

@@ -17,3 +17,18 @@
 ## 후속 상태 기록
 
 선행 D01a는 PR #46 / main `8d9b61a`로 병합됐다. 이는 D02 계약 R2의 purpose 전달 누락을 해소하지 않으므로 D02a 보류를 유지한다. 이번 문서 저장은 세 번째 계획 검증이나 구현 승인이 아니다.
+
+## 사용자 재개 요청에 따른 v2 수정 주기
+
+이전 R1/R2 FAIL을 유지한다. authoritative dispatch key를 inbox.command_name에 저장한 DB purpose 하나로 고정하고, handler context와 worker 재검사·중복 digest·legacy 거절을 구체화했다. 새 독립 검증은 이 수정 계약의 준비성을 판정하며 이전 FAIL을 PASS로 바꾸지 않는다.
+
+## v2 계약 R1 — PASS
+
+[독립 근거](findings/v2-contract-verification-r1.md). DB purpose snapshot·worker 재검사·handler context·duplicate 변조 검사 경로가 준비됐다. Typecheck는 현재 merged D01 기준에서 통과했다. 이는 구현/제공자 PASS가 아니다. receipt 복구가 이미 소비한 binding 때문에 차단되지 않는 순서와 카드15분 만료를 구현 상세로 명시하고 해당 회귀를 요구한다.
+
+## v2 author partial verification
+
+- Core plus migration: 3 files / 40 tests passed on the approved isolated PostgreSQL database. Migration0014 is additive; journal count15.
+- Product adapter: 8 signed-ingress/worker/database tests passed, covering expected-error SAVEPOINT, create/list/join, actor rejection, stale leave, four-item pagination without limiting the web list, cache autocomplete, web/Discord last-seat race, canonical URLs and focused-option validation.
+- Registration CLI: 2 injected-fetch tests passed; preview does not mutate commands.
+- Typecheck and diff check passed. Additional source-card retirement/queued-button and final-vacancy/stale-proposal/host-transfer/unexpected-SQL tests remain in progress. Whole regression and independent implementation review are pending. These partial results do not complete D02a or the separate D02b actual-provider conditions.
