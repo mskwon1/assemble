@@ -15,3 +15,21 @@ Fresh plan verifier R1 판정 전에는 앱 구현을 시작하지 않는다. �
 ## 2026-11-13 상세 계획 R1 PASS와 구현 착수
 
 새 verifier가 [상세 계약 검증](findings/contract-verification-r1.md)을 PASS로 판정했다. 전달 완료 시 consent·confirmation·generation을 함께 확인하고, 저장된 component_mode를 입구/worker에서 유지하며, preference→outbox→binding 잠금 순서를 구현 체크포인트로 남겼다. ADR-0002 상태만 Accepted로 전환했다. 알림 전달·응답 처리·통합 시험을 독립 파일 소유권으로 배정하고 실제 제공자 호출 없이 D03a를 진행한다.
+
+구현 잠금 점검: 현재 setDiscordConsent는 member→preference를 잠근다. Completion이 member도 잠글 때에는 member→preference→outbox→binding 순서를 사용하고 preference 뒤 member 잠금으로 역전하지 않는다. 이는 기존 계약의 preference→outbox→binding 상대 순서를 보존하는 구현 체크포인트다.
+
+## 2026-11-13 D03a 작성자 구현·회귀 검증
+
+- 알림 outbox가 두 pending 버튼을 소유하고, 전송 성공 후 현재 수신 동의·확인·generation과 lease를 다시 검사해 활성화와 delivered를 원자적으로 저장한다. 실패 재시도는 custom ID와 nonce를 유지한다.
+- 서명 ingress와 worker에서 D03에만 action/status 모드를 적용한다. status는 action으로 승격되지 않으며, 조회 응답은 업무 명령·새 버튼·retirement를 만들지 않는다. 기존 D02 기본 거절 정책은 유지한다.
+- fresh 응답은 SAVEPOINT와 기존 answerProposal을 사용한다. 전원 동의·거절·웹 경합·옛 제안·탈퇴·수신 세대 변경을 실제 PG와 서명 요청으로 검증했다. 기한 이후 웹 reject 정책은 유지한다.
+- source retirement는 기존 interaction completion의 owner별 CTE로 확장했다. 사용되지 않는 별도 retirement helper는 제거했다. 원문 DM 버튼 제거는 commit 뒤 시간 제한을 가진 보조 호출이며 실패가 업무를 되돌리지 않는다.
+- 마이그레이션0015는 outbox owner와 unique/check 및 component_mode를 추가한다. Drizzle schema에도 같은 제약을 기록했다. 이전 applied migration은 수정하지 않았다.
+
+시험 파일: `tests/discord-proposal-actions.integration.test.ts`(12개), `tests/discord-proposal-notifications.integration.test.ts`(9개), `tests/discord-interactions.integration.test.ts`(18개; 기존 포함), `tests/discord-delivery.test.ts`, `tests/migrate.integration.test.ts`.
+
+작성자 검증: 전체 server 43 files/351 tests PASS(`/private/tmp/d03-author-backend.log`), typecheck·lint·build·production smoke·design sync·diff check PASS. PostgreSQL client의 기존 concurrent query deprecation 경고는 시험 실패가 아니며 이 작업에서 pg 업그레이드는 하지 않았다. 브라우저 전체 검증과 독립 구현 검토는 진행 중이다.
+
+중간 테스트에서 source outbox sibling retirement 누락을 발견해 수정했고, notification의 in-flight 오류를 한 fixture에 연달아 시험해 후속 분기가 실행되지 않던 시험을 독립 fixture·명시적 send barrier로 고쳤다. 최종 테스트는 이를 반영한다. HTTP 성공 뒤 DB 완료0row에서 rollback하고 같은 ID/nonce로 재전달하는 복구도 검증했다. 중간 실행 횟수를 최종 회귀 결과로 합산하지 않는다.
+
+작성자 브라우저 전체 118/118 PASS, retries=0, unexpected/flaky/skipped=0(`/private/tmp/d03-author-browser.json`, `.log`). 기존 로그인·로그아웃, 캘린더 drag, 모바일360/390/430와1280 전체 흐름을 포함한다. 로컬 빌드와 production smoke도 PASS다. 실제 Discord DM UI/HTTPS는 D03b로 남긴다. 독립 구현 R1을 요청한다.

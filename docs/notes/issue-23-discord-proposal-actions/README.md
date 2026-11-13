@@ -1,9 +1,9 @@
 # issue-23-discord-proposal-actions — Discord 잠정 일정 동의·거절 버튼
 
-- **상태**: 계획
+- **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `8070ed5` (reviewed plan) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

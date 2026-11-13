@@ -1,4 +1,4 @@
-import type { NotificationHandler } from '../notifications/service.js'
+import type { NotificationActionDescriptor, NotificationHandler } from '../notifications/service.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null }
 
@@ -25,6 +25,14 @@ function hostTransferUrl(origin: string, eventId: string, transferId: string): s
 
 function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
 function kst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(value) }
+function proposalKst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(value) }
+function proposalActions(input: { readonly eventId: string; readonly proposalId: string; readonly participationId: string; readonly expiresAt: Date }): readonly NotificationActionDescriptor[] {
+  const normalizedPayload = JSON.stringify({ v: 1, eventId: input.eventId, proposalId: input.proposalId, participationId: input.participationId })
+  return [
+    { purpose: 'proposal.agree.v1', label: '동의', style: 1, normalizedPayload, expiresAt: input.expiresAt },
+    { purpose: 'proposal.reject.v1', label: '어려워요', style: 4, normalizedPayload, expiresAt: input.expiresAt },
+  ]
+}
 
 export const eventNotificationHandlers: readonly NotificationHandler[] = [
   {
@@ -69,10 +77,11 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'proposal-request.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='proposed' AND e.current_proposal_id=s.id AND s.status='pending' AND s.deadline_at > now() AND s.starts_at > now() AND p.left_at IS NULL AND NOT EXISTS (SELECT 1 FROM proposal_responses r WHERE r.proposal_id=s.id AND r.participation_id=p.id)`, [payload.eventId, payload.proposalId, payload.participationId])
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date; readonly deadlineAt: Date; readonly durationMinutes: number }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.deadline_at AS "deadlineAt",e.duration_minutes AS "durationMinutes" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='proposed' AND e.current_proposal_id=s.id AND s.status='pending' AND s.deadline_at > now() AND s.starts_at > now() AND p.left_at IS NULL AND NOT EXISTS (SELECT 1 FROM proposal_responses r WHERE r.proposal_id=s.id AND r.participation_id=p.id)`, [payload.eventId, payload.proposalId, payload.participationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 제안 시간에 응답해 주세요.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+      const expiresAt = new Date(Math.min(value.deadlineAt.getTime(), value.startsAt.getTime()))
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 제안 시간에 응답해 주세요.\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
     },
   },
   {

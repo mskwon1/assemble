@@ -18,7 +18,7 @@ T09의 기한 정책을 바꾸지 않는다. agree/final은 기한과 시작 이
 - events/notifications.ts의 proposal-request.v1 resolver가 현재 제안의 표시 내용과 두 action descriptor를 만든다. resolve는 읽기만 하며 reevaluateReadiness 호출에서 binding을 생성하지 않는다.
 - NotificationHandler의 send 결과에 optional actions를 추가한다. Descriptor는 purpose, label, style, versioned payload, expiresAt을 담는다. custom ID와 수신 generation은 worker가 확정한다.
 - notifications/service.ts는 기존 prepare/outbox lease 흐름에서 pending bindings를 준비하고 HTTP 밖/안 경계를 유지한다.
-- discord/action-bindings.server.ts(예정)는 outbox pending binding 재사용·활성화·source별 retirement의 SQL만 맡는다. 업무 명령을 import하지 않는다.
+- discord/action-bindings.server.ts는 outbox pending binding 재사용·활성화 SQL을 맡는다. 업무 명령을 import하지 않는다. 기존 interaction delivery의 source retirement는 inbox/outbox owner를 구분하는 CTE로 확장한다.
 - discord/commands/proposal-actions.server.ts(예정)는 fresh/status handler를 제공하고, D02 production composition root가 두 purpose와 status policy를 주입한다. Core가 제품 adapter를 역참조하지 않는다.
 - 공유 component 타입은 현재 D02 타입을 type-only로 재사용한다. enqueueNotification이나 기존 event 모듈을 불필요하게 옮기지 않는다. 새 패키지는 추가하지 않는다.
 

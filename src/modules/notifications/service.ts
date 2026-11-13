@@ -3,10 +3,12 @@ import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { eventNotificationHandlers } from '../events/notifications.js'
 import { createDiscordClient, hasDiscordBotToken, type DiscordClient, type DiscordDeliveryFailure } from './discord-client.js'
+import { activateOutboxActionBindings, prepareOutboxActionBindings, type NotificationActionDescriptor, type PreparedOutboxAction } from '../discord/action-bindings.server.js'
 
 export type NotificationState = 'scheduled' | 'leased' | 'retry_wait' | 'paused_readiness' | 'paused_provider' | 'blocked_unsupported_kind' | 'delivered' | 'failed_terminal' | 'cancelled'
 export type EnqueueInput = { readonly kind: string; readonly payload: unknown; readonly payloadVersion: number; readonly semanticKey: string; readonly recipientKey: string; readonly recipientMemberId: string; readonly deliveryGeneration: number; readonly scheduledAt: Date; readonly expiresAt: Date }
-export type NotificationHandler = { readonly kind: string; readonly payloadVersion: number; readonly resolve: (input: { readonly client: PoolClient; readonly payload: unknown; readonly recipientKey: string }) => Promise<{ readonly status: 'send'; readonly recipientMemberId: string; readonly content: string } | { readonly status: 'cancel'; readonly reason: string } | { readonly status: 'defer'; readonly reason: string }> }
+export type { NotificationActionDescriptor } from '../discord/action-bindings.server.js'
+export type NotificationHandler = { readonly kind: string; readonly payloadVersion: number; readonly resolve: (input: { readonly client: PoolClient; readonly payload: unknown; readonly recipientKey: string }) => Promise<{ readonly status: 'send'; readonly recipientMemberId: string; readonly content: string; readonly actions?: readonly NotificationActionDescriptor[] } | { readonly status: 'cancel'; readonly reason: string } | { readonly status: 'defer'; readonly reason: string }> }
 export type NotificationRegistry = ReadonlyMap<string, NotificationHandler>
 
 type Job = { readonly id: string; readonly kind: string; readonly payloadVersion: number; readonly payload: string; readonly recipientKey: string; readonly resolvedRecipientMemberId: string | null; readonly resolvedDeliveryGeneration: number | null; readonly state: NotificationState; readonly scheduledAt: Date; readonly nextAttemptAt: Date; readonly expiresAt: Date; readonly leaseToken: string; readonly deliveryCycleCount: number }
@@ -67,7 +69,7 @@ async function finish(client: PoolClient, job: Job, values: { readonly state: No
     WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now()`, [job.id, job.leaseToken, values.state, values.failureCode ?? null, values.nextAttemptAt ?? null, values.messageId ?? null, values.channelId ?? null])
 }
 
-async function prepare(client: PoolClient, job: Job, registry: NotificationRegistry, signal?: AbortSignal): Promise<{ readonly memberId: string; readonly generation: number; readonly recipientId: string; readonly content: string } | undefined> {
+async function prepare(client: PoolClient, job: Job, registry: NotificationRegistry, signal?: AbortSignal): Promise<{ readonly memberId: string; readonly generation: number; readonly recipientId: string; readonly content: string; readonly actions: readonly PreparedOutboxAction[] } | undefined> {
   return transaction(client, async () => {
     if (signal?.aborted) { await finish(client, job, { state: 'retry_wait', nextAttemptAt: new Date() }); return undefined }
     const handler = registry.get(`${job.kind}:${job.payloadVersion}`)
@@ -90,10 +92,47 @@ async function prepare(client: PoolClient, job: Job, registry: NotificationRegis
     if (isLateSameMemberReconfirmation(job, resolved.recipientMemberId, recipient)) { await finish(client, job, { state: 'cancelled', failureCode: 'missed_after_reconfirmation' }); return undefined }
     if (job.deliveryCycleCount >= maxCycles) { await finish(client, job, { state: 'failed_terminal', failureCode: 'cycle_limit' }); return undefined }
     if (signal?.aborted) { await finish(client, job, { state: 'retry_wait', nextAttemptAt: new Date() }); return undefined }
+    const actions = resolved.actions ?? []
+    const preparedActions = actions.length ? await prepareOutboxActionBindings(client, { outboxId: job.id, memberId: resolved.recipientMemberId, deliveryGeneration: recipient.generation, outboxExpiresAt: leased.rows[0]!.expiresAt, actions }) : []
+    if (!preparedActions) { await finish(client, job, { state: 'cancelled', failureCode: 'invalid_actions' }); return undefined }
     const increment = await client.query(`UPDATE notification_outbox SET resolved_recipient_member_id=$3, resolved_delivery_generation=$4, delivery_cycle_count=delivery_cycle_count+1,
       first_attempted_at=COALESCE(first_attempted_at,now()), last_attempted_at=now(), updated_at=now() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now()`, [job.id, job.leaseToken, resolved.recipientMemberId, recipient.generation])
     if (increment.rowCount !== 1) return undefined
-    return { memberId: resolved.recipientMemberId, generation: recipient.generation, recipientId: recipient.discordSubject, content: resolved.content }
+    return { memberId: resolved.recipientMemberId, generation: recipient.generation, recipientId: recipient.discordSubject, content: resolved.content, actions: preparedActions }
+  })
+}
+
+function snowflake(value: string): boolean { return /^\d{6,25}$/.test(value) }
+
+async function completionTarget(client: PoolClient, memberId: string): Promise<Target | undefined> {
+  const member = await client.query<{ readonly discordSubject: string }>("SELECT discord_subject AS \"discordSubject\" FROM members WHERE id=$1 AND status='active' FOR KEY SHARE", [memberId])
+  if (!member.rows[0]) return undefined
+  const preference = await client.query<{ readonly generation: number; readonly confirmedAt: Date | null }>('SELECT generation,confirmed_at AS "confirmedAt" FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL FOR SHARE', [memberId])
+  const row = preference.rows[0]
+  return row ? { discordSubject: member.rows[0].discordSubject, generation: row.generation, confirmedAt: row.confirmedAt } : undefined
+}
+
+async function finishDelivery(client: PoolClient, job: Job, delivery: { readonly memberId: string; readonly generation: number; readonly actions: readonly PreparedOutboxAction[] }, messageId: string, channelId: string, registry: NotificationRegistry): Promise<boolean> {
+  return transaction(client, async () => {
+    // member -> preference -> outbox -> binding: revoke takes member then preference.
+    const recipient = await completionTarget(client, delivery.memberId)
+    if (!recipient?.confirmedAt || recipient.generation !== delivery.generation) return false
+    const outbox = await client.query<{ readonly expiresAt: Date }>(`SELECT expires_at AS "expiresAt" FROM notification_outbox
+      WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp() FOR UPDATE`, [job.id, job.leaseToken])
+    if (!outbox.rows[0] || outbox.rows[0].expiresAt <= new Date()) return false
+    const handler = registry.get(`${job.kind}:${job.payloadVersion}`)
+    let payload: unknown
+    try { payload = JSON.parse(job.payload) } catch { return false }
+    const resolved = handler && await handler.resolve({ client, payload, recipientKey: job.recipientKey })
+    if (!resolved || resolved.status !== 'send' || resolved.recipientMemberId !== delivery.memberId || (resolved.actions ?? []).some((action) => action.expiresAt <= new Date())) return false
+    if (delivery.actions.length) {
+      if (!snowflake(messageId) || !snowflake(channelId)) return false
+      if (!await activateOutboxActionBindings(client, { outboxId: job.id, memberId: delivery.memberId, deliveryGeneration: delivery.generation, channelId, messageId })) return false
+    }
+    const updated = await client.query(`UPDATE notification_outbox SET state='delivered',sent_at=now(),final_message_id=$3,final_channel_id=$4,lease_token=NULL,lease_expires_at=NULL,updated_at=now()
+      WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken, messageId, channelId])
+    if (updated.rowCount !== 1) throw new Error('Lost notification lease during delivery completion.')
+    return true
   })
 }
 
@@ -118,8 +157,13 @@ export async function runNotificationBatch(input: { readonly client: PoolClient;
     if (input.signal?.aborted) break
     const delivery = await prepare(input.client, job, registry, input.signal)
     if (!delivery) continue
-    const result = await discord.sendMessage({ recipientId: delivery.recipientId, content: delivery.content, nonce: nonce(job.id, delivery.memberId, delivery.generation), signal: input.signal })
-    if (result.ok) await finish(input.client, job, { state: 'delivered', messageId: result.messageId, channelId: result.channelId })
+    const components = delivery.actions.length ? [{ type: 1 as const, components: delivery.actions.map((action) => ({ type: 2 as const, style: action.style, label: action.label, custom_id: action.actionKey })) }] : undefined
+    const result = await discord.sendMessage({ recipientId: delivery.recipientId, content: delivery.content, nonce: nonce(job.id, delivery.memberId, delivery.generation), ...(components ? { components } : {}), signal: input.signal })
+    if (result.ok) {
+      let completed = false
+      try { completed = await finishDelivery(input.client, job, delivery, result.messageId, result.channelId, registry) } catch { completed = false }
+      if (!completed) await finish(input.client, job, { state: 'retry_wait', failureCode: 'completion_fenced', nextAttemptAt: new Date() })
+    }
     else await recordFailure(input.client, job, result.failure)
   }
   return jobs.length
