@@ -45,3 +45,5 @@
 - [v2 계약 검토 R1](findings/v2-contract-verification-r1.md) PASS에 따라 D02a 구현을 시작한다. 기존 FAIL 기록은 변경하지 않는다. 수신/receipt 기반과 모집 adapter를 분리해 구현하고 전체 통합 검증은 별도 verifier가 수행한다.
 
 작성자 전체 통합 검증은 서버322/322·브라우저118/118(retry0) 및 정적·프로덕션 검사를 통과했다. 독립 구현 검토와 PR/CI가 남아 있으며 실제 제공자 D02b는 별도다.
+
+독립 v2 구현 R1도 서버322/322·브라우저118/118과 전체 정적 검사를 새로 실행해 PASS했다. [검토 보고서](findings/v2-implementation-verification-r1.md). PR/CI 병합 확인 뒤 D02a를 완료로 기록한다.
