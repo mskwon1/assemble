@@ -148,6 +148,8 @@ FullCalendar 등 캘린더 구현을 제품 조합에서 격리한다. 이 계�
 
 ### AvailabilityEditor
 
+- 서버와 첫 클라이언트 렌더에는 같은 높이의 `role="status"` 준비 안내를 둔다. 달력은 mount 후 표시하고, 직접 입력·범례·현재 구간과 초안 상태는 유지한다. 서로 다른 서버/브라우저 날짜 포맷으로 페이지 전체를 재생성하지 않아야 한다.
+
 - 30분 단위의 내 가능 시간을 작성·수정·삭제하고 초안과 제출본을 구분한다.
 - props 개념: `period`, `slotMinutes`, `draftRanges`, `submittedRanges`, `editable`, `onDraftChange`, `onSubmit`.
 - 모바일 일별 기본/주별 전환, PC 주별 기본을 지원한다.

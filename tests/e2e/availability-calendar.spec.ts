@@ -15,8 +15,13 @@ test('common submitted windows remain visible but do not intercept the availabil
   const event = await seedAvailabilityEvent(host.member.id)
   await seedSubmittedCommonWindow(event)
   await applySessionCookie({ cookie: host.cookie, page })
+  const hydrationErrors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Hydration failed')) hydrationErrors.push(message.text())
+  })
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
   const common = page.getByTestId('availability-calendar').locator('.availability-calendar__common')
   const mine = page.getByTestId('availability-calendar').locator('.availability-calendar__mine')
   await expect(common).toHaveCount(2)
@@ -24,11 +29,27 @@ test('common submitted windows remain visible but do not intercept the availabil
   await expect(common.first()).toContainText('전원 공통')
   await expect(common.first()).toHaveCSS('pointer-events', 'none')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
+  expect(hydrationErrors).toEqual([])
   await capture(page, 't08-calendar-hydrated.png')
   await page.setViewportSize({ width: 360, height: 844 })
   await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   await capture(page, 't08-calendar-hydrated-360.png')
 })
+
+for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1280, '주']] as const) {
+  test(`the initial ${width}px availability calendar applies the responsive view after client mount`, async ({ page }) => {
+    const host = await seedReadyBrowserMember({ displayName: `${width}px 초기 달력 방장`, role: 'member' })
+    if (!host.member.id) throw new Error('Host member is required.')
+    const event = await seedAvailabilityEvent(host.member.id)
+    await applySessionCookie({ cookie: host.cookie, page })
+    await page.setViewportSize({ width, height: 844 })
+
+    await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+    const calendar = page.getByTestId('availability-calendar')
+    await expect(calendar).toHaveAttribute('aria-busy', 'false')
+    await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
+  })
+}
 
 test('keyboard-only direct input edits, deletes, and submits through the real availability command', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '키보드 입력 방장', role: 'member' })
@@ -41,18 +62,18 @@ test('keyboard-only direct input edits, deletes, and submits through the real av
   const end = page.getByLabel('종료 (한국 시간)')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
   await start.focus()
-  await start.fill('2026-11-06T21:30')
+  await start.fill('2099-11-06T21:30')
   await page.keyboard.press('Tab')
   await end.focus()
   await expect(end).toBeFocused()
-  await end.fill('2026-11-07T00:30')
+  await end.fill('2099-11-07T00:30')
   await page.getByRole('button', { name: '직접 시간 추가' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2026-11-06 21:30')
+  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-11-06 21:30')
   await page.getByRole('button', { name: '수정' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
-  await end.fill('2026-11-07T01:00')
+  await end.fill('2099-11-07T01:00')
   await page.getByRole('button', { name: '시간 수정' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: '삭제' }).focus()
@@ -80,7 +101,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await expect(page.getByLabel('달력 범례')).toContainText('전원 공통 시간 (읽기 전용)')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
 
-  const day = calendar.getByRole('columnheader', { name: '2026년 11월 2일' })
+  const day = calendar.getByRole('columnheader', { name: '2099년 11월 2일' })
   const hour = calendar.getByText('오후 5시', { exact: true })
   await hour.scrollIntoViewIfNeeded()
   const dayBox = await day.boundingBox()
@@ -140,7 +161,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
   await page.getByLabel('종료 (한국 시간)').focus()
   await page.keyboard.press('Control+A')
-  await page.getByLabel('종료 (한국 시간)').fill('2026-11-08T00:30')
+  await page.getByLabel('종료 (한국 시간)').fill('2099-11-08T00:30')
   await page.getByRole('button', { name: '시간 수정' }).focus()
   await page.keyboard.press('Enter')
   const deleteButton = page.getByRole('button', { name: '삭제' })
@@ -164,7 +185,7 @@ async function seedAvailabilityEvent(hostMemberId: string): Promise<{ readonly e
     await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
     await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES (990018, $1, NULL) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name', ['달력 조작 테스트 게임'])
     await client.query(`INSERT INTO events (id, game_app_id, host_member_id, minimum, capacity, duration_minutes, period_kind, period_starts_at, period_ends_at, recruitment_status, phase, current_round_id)
-      VALUES ($1, 990018, $2, 1, 1, 60, 'week', '2026-11-01T15:00:00.000Z', '2026-11-08T15:00:00.000Z', 'closed', 'availability', $3)`, [eventId, hostMemberId, roundId])
+      VALUES ($1, 990018, $2, 1, 1, 60, 'week', '2099-11-01T15:00:00.000Z', '2099-11-08T15:00:00.000Z', 'closed', 'availability', $3)`, [eventId, hostMemberId, roundId])
     await client.query('INSERT INTO event_participations (id, event_id, member_id) VALUES ($1, $2, $3)', [participationId, eventId, hostMemberId])
     await client.query("INSERT INTO availability_rounds (id, event_id, deadline_at) VALUES ($1, $2, now() + interval '1 day')", [roundId, eventId])
   } finally { await client.end() }
@@ -176,7 +197,7 @@ async function seedSubmittedCommonWindow({ participationId, roundId }: { readonl
   await client.connect()
   try {
     const response = await client.query<{ readonly id: string }>('INSERT INTO availability_responses (round_id, participation_id, submitted_at) VALUES ($1, $2, now()) RETURNING id', [roundId, participationId])
-    await client.query("INSERT INTO availability_ranges (response_id, kind, starts_at, ends_at) VALUES ($1, 'submitted', '2026-11-06T12:30:00.000Z', '2026-11-06T16:00:00.000Z'), ($1, 'draft', '2026-11-06T12:30:00.000Z', '2026-11-06T16:00:00.000Z')", [response.rows[0]!.id])
+    await client.query("INSERT INTO availability_ranges (response_id, kind, starts_at, ends_at) VALUES ($1, 'submitted', '2099-11-06T12:30:00.000Z', '2099-11-06T16:00:00.000Z'), ($1, 'draft', '2099-11-06T12:30:00.000Z', '2099-11-06T16:00:00.000Z')", [response.rows[0]!.id])
   } finally { await client.end() }
 }
 
@@ -195,7 +216,7 @@ async function submissionRecorded(roundId: string): Promise<boolean> {
 async function savedDraftsAreHalfHours(roundId: string): Promise<boolean> {
   const client = new Client({ connectionString })
   await client.connect()
-  try { return (await client.query<{ readonly valid: boolean }>("SELECT bool_and(mod(extract(epoch FROM starts_at)::integer, 1800)=0 AND mod(extract(epoch FROM ends_at)::integer, 1800)=0) AS valid FROM availability_ranges r JOIN availability_responses response ON response.id=r.response_id WHERE response.round_id=$1 AND r.kind='draft'", [roundId])).rows[0]?.valid === true } finally { await client.end() }
+  try { return (await client.query<{ readonly valid: boolean }>("SELECT bool_and(mod(extract(epoch FROM starts_at)::bigint, 1800)=0 AND mod(extract(epoch FROM ends_at)::bigint, 1800)=0) AS valid FROM availability_ranges r JOIN availability_responses response ON response.id=r.response_id WHERE response.round_id=$1 AND r.kind='draft'", [roundId])).rows[0]?.valid === true } finally { await client.end() }
 }
 
 async function draftRange(roundId: string): Promise<{ readonly startAt: Date; readonly endAt: Date } | undefined> {

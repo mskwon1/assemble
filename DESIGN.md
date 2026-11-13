@@ -146,7 +146,7 @@ Use a 4px rhythm: 4/8/12/16/24/32/48px. Mobile gutters 20px; card gaps 16px; sec
 
 기본 UI는 T02에서 검증한 로컬 Button/Field/Card/Badge/Avatar/Dialog와 프로젝트 토큰을 재사용한다. 제품 공통 UI가 원시 데이터나 서버 권한을 결정하지 않도록 한다. React props는 표시 데이터와 동작 콜백으로 구성하고, 불가능한 상태를 만드는 여러 boolean 대신 의미 있는 variant를 사용한다. 같은 상태 문구와 표시 매핑은 한 모듈이 소유한다.
 
-FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳에서 관리한다. 페이지마다 라이브러리 CSS를 덮어쓰거나 자체 칸·버튼을 복제하지 않는다. 시안의 캘린더는 FullCalendar로 구현할 수 있는 일·주 시간표 모양을 기준으로 한다.
+FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳에서 관리한다. 페이지마다 라이브러리 CSS를 덮어쓰거나 자체 칸·버튼을 복제하지 않는다. 시안의 캘린더는 FullCalendar로 구현할 수 있는 일·주 시간표 모양을 기준으로 한다. 가능 시간 달력은 서버와 첫 클라이언트 화면에 동일한 높이의 읽을 수 있는 준비 안내를 표시하고, 클라이언트 준비 후 달력을 연결한다. 기간·기한·직접 입력 폼은 유지해 달력 초기화가 페이지 전체의 의미나 초안을 바꾸지 않게 한다.
 
 ## Accessibility
 
