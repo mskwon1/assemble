@@ -67,3 +67,9 @@ pnpm test:e2e
 `pnpm test:e2e`는 360px, 390px, 430px, 데스크톱에서 공통 UI와 키보드 Dialog 동작을 검사한다. 처음 한 번 Chromium을 설치해야 한다. 시험 서버는 일반 개발 포트와 분리된 `127.0.0.1:3100`에서 시작하며 포트 충돌 시 다른 포트로 이동하지 않는다. `CI=true pnpm test:e2e`로 기존 서버를 재사용하지 않는 시작부터 확인한다. 이미 이 시험 포트를 사용 중이면 먼저 자신이 실행한 시험 서버를 종료한다.
 
 새 checkout에서도 `pnpm install --frozen-lockfile`을 사용한다. `.env.local`과 실제 OAuth·Discord·Steam 키는 커밋하지 않는다. 제공자별 준비는 [integrations.md](integrations.md)를 따른다.
+
+## Discord 수신 작업자
+
+D01 수신부는 inbox와 암호화된 응답 토큰을 저장하고 기존 worker의 독립 loop가 기본 1초 간격으로 처리한다. 실제 제품 명령을 등록하기 전에는 production handler 목록이 비어 있다. 웹 화면과 기존 DM·Steam·예약 이벤트 loop는 별도로 동작한다. `.env.example`의 Discord interaction 설정은 웹과 worker에 동일하게 전달한다.
+
+`pnpm test`의 interaction 시험은 시험용 서명과 실제 격리 PostgreSQL을 사용한다. HTTP 시험은 별도의 로컬 포트에서 서버를 시작하고 종료한다. 실제 Discord에 endpoint를 등록하거나 메시지를 보내는 시험은 아니다. `tests/discord-interactions*.test.ts` 및 `docs/notes/issue-21-discord-interactions/TEST-MATRIX.md`에 검증 범위를 기록한다.

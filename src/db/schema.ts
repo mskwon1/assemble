@@ -379,3 +379,52 @@ export const eventCommands = pgTable('event_commands', {
   result: text().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('event_commands_actor_command_unique').on(table.actorMemberId, table.commandId)])
+
+export const discordInteractionInbox = pgTable('discord_interaction_inbox', {
+  id: uuid().defaultRandom().primaryKey(),
+  applicationId: text('application_id').notNull(),
+  interactionId: text('interaction_id').notNull(),
+  actorMemberId: uuid('actor_member_id').notNull().references(() => members.id),
+  actorSubject: text('actor_subject').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  guildId: text('guild_id'),
+  channelId: text('channel_id'),
+  sourceMessageId: text('source_message_id'),
+  actionBindingId: uuid('action_binding_id'),
+  commandName: text('command_name').notNull(),
+  normalizedPayload: text('normalized_payload').notNull(),
+  payloadDigest: text('payload_digest').notNull(),
+  encryptedWebhookToken: text('encrypted_webhook_token'),
+  tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }).notNull(),
+  state: text().notNull().default('pending'),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  receipt: text(),
+  deliveryState: text('delivery_state').notNull().default('pending'),
+  deliveryFailureCode: text('delivery_failure_code'),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('discord_interaction_inbox_source_kind_check', sql`${table.sourceKind} IN ('guild_command', 'dm_component')`),
+  check('discord_interaction_inbox_state_check', sql`${table.state} IN ('pending', 'leased', 'retry', 'completed', 'expired', 'failed')`),
+  check('discord_interaction_inbox_delivery_state_check', sql`${table.deliveryState} IN ('pending', 'delivered', 'retry', 'failed', 'expired')`),
+  uniqueIndex('discord_interaction_inbox_application_interaction_unique').on(table.applicationId, table.interactionId),
+  index('discord_interaction_inbox_due_index').on(table.state, table.nextAttemptAt),
+])
+
+export const discordInteractionActionBindings = pgTable('discord_interaction_action_bindings', {
+  id: uuid().defaultRandom().primaryKey(),
+  memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+  actionKey: text('action_key').notNull(),
+  normalizedPayload: text('normalized_payload').notNull(),
+  messageId: text('message_id'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('discord_interaction_action_bindings_action_key_unique').on(table.actionKey),
+  index('discord_interaction_action_bindings_member_expiry_index').on(table.memberId, table.expiresAt),
+])

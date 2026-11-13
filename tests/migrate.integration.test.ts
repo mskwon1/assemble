@@ -10,7 +10,7 @@ async function resetTestDatabase(): Promise<void> {
   const client = new Client({ connectionString: testConnectionString })
   await client.connect()
   try {
-    await client.query('DROP TABLE IF EXISTS discord_event_sync_attempts, discord_event_sync_jobs, discord_event_bindings, discord_event_publication_settings, event_host_transfers, proposal_responses, event_schedule_proposals, availability_ranges, availability_responses, event_cancellation_recipients, event_cancellations, availability_rounds, event_participations, event_commands, events, notification_outbox, notification_provider_controls, steam_games, steam_catalog_sync, discord_delivery_challenges, discord_delivery_preferences, discord_link_intents, discord_bindings, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+    await client.query('DROP TABLE IF EXISTS discord_interaction_inbox, discord_interaction_action_bindings, discord_event_sync_attempts, discord_event_sync_jobs, discord_event_bindings, discord_event_publication_settings, event_host_transfers, proposal_responses, event_schedule_proposals, availability_ranges, availability_responses, event_cancellation_recipients, event_cancellations, availability_rounds, event_participations, event_commands, events, notification_outbox, notification_provider_controls, steam_games, steam_catalog_sync, discord_delivery_challenges, discord_delivery_preferences, discord_link_intents, discord_bindings, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
     await client.query('DELETE FROM drizzle."__drizzle_migrations"')
   } catch (error: unknown) {
     const code =
@@ -58,7 +58,7 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(12)
+    expect(firstState.journal).toHaveLength(14)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',
@@ -71,6 +71,8 @@ describe('runtime migration', () => {
       'discord_event_publication_settings',
       'discord_event_sync_attempts',
       'discord_event_sync_jobs',
+      'discord_interaction_action_bindings',
+      'discord_interaction_inbox',
       'enrollment_intents',
       'event_cancellation_recipients',
       'event_cancellations',

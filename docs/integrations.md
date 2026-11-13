@@ -69,7 +69,7 @@ DISCORD_BOT_TOKEN=
 # D04 예약 이벤트. 실제 시험 주소를 정한 뒤 설정한다.
 DISCORD_GUILD_ID=
 DISCORD_EVENTS_PUBLIC_ORIGIN=
-# 다음 값은 D01에서 추가할 예정이며 현재 코드가 읽는다고 가정하지 않는다.
+# D01 수신부 설정. 제품 명령은 D02 등록 후 사용한다.
 DISCORD_APPLICATION_ID=
 DISCORD_PUBLIC_KEY=
 DISCORD_COMMAND_CHANNEL_ID=
@@ -77,7 +77,7 @@ DISCORD_INTERACTION_ENCRYPTION_KEY=
 STEAM_API_KEY=
 ```
 
-`BETTER_AUTH_SECRET`은 `openssl rand -base64 32`처럼 무작위로 생성한 서버 전용 값이며, `.env.local`에서만 관리한다. 출력 값을 대화·이슈에 붙이지 않는다. `BETTER_AUTH_URL`은 등록한 Redirect URI의 origin과 맞춘다. D01의 `DISCORD_INTERACTION_ENCRYPTION_KEY`는 별도의 무작위 32바이트 키를 생성해 서버에서만 사용하며 인증된 암호화 형식은 구현 시 검사한다. 비어 있거나 Discord 로그인 키가 없으면 로그인 시작은 실패하며 대체 로그인은 제공하지 않는다.
+`BETTER_AUTH_SECRET`은 `openssl rand -base64 32`처럼 무작위로 생성한 서버 전용 값이며, `.env.local`에서만 관리한다. 출력 값을 대화·이슈에 붙이지 않는다. `BETTER_AUTH_URL`은 등록한 Redirect URI의 origin과 맞춘다. D01의 `DISCORD_INTERACTION_ENCRYPTION_KEY`는 별도의 무작위 32바이트 키를 생성해 서버에서만 사용하며 AES-256-GCM 암호화에 사용한다. 수신부 설정이 빠지면 요청을 접수하지 않는다. 비어 있거나 Discord 로그인 키가 없으면 로그인 시작은 실패하며 대체 로그인은 제공하지 않는다.
 
 ## 최초 관리자 준비
 
@@ -100,3 +100,11 @@ pnpm identity promote YOUR_DISCORD_SUBJECT
 웹과 작업자는 같은 서버 설정을 사용한다. 브라우저로 노출되는 `VITE_` 접두사에 비밀값을 넣지 않는다. 실제 배포 주소는 T14에서 정하고 각 제공자에 HTTPS Redirect URI를 추가한다. 개발용 주소를 운영 주소로 임의 변경하지 않는다.
 
 준비가 끝나면 비밀값 대신 “`.env.local` 설정 완료”와 시험에 사용할 본인 계정이 준비됐는지만 알려주면 된다. 실제 제공자 검증이 끝나기 전에는 T03·T04·T05·T10·D01–D04의 해당 실제 완료 조건을 체크하지 않는다.
+
+## Discord 수신부 로컬 검증과 실제 연결의 구분
+
+D01은 `/api/discord/interactions`에서 원문 서명과 호출 위치를 검사하고, 접수한 작업을 DB에 저장해 별도 worker가 처리한다. `DISCORD_APPLICATION_ID`는 같은 Discord 앱의 Application ID이며 OAuth Client ID와 같은 앱을 가리켜야 한다. `DISCORD_PUBLIC_KEY`는 해당 앱 General Information의 공개 키다. `DISCORD_COMMAND_CHANNEL_ID`는 명령을 허용할 단일 서버 채널이다. 암호화 키는 로그인 secret·bot token과 별도로 생성한다.
+
+웹과 worker에 같은 설정을 전달한다. 키를 바꾸면 이전 키로 저장한 짧은 수명의 응답 토큰은 복호화되지 않으므로, 진행 중 작업이 없는 시점에 교체한다. 토큰·서명 요청 원문은 대화나 이슈에 올리지 않는다.
+
+D01 단계의 기본 명령 목록은 비어 있다. 서명된 PING에 응답하는 것과 모집 명령/DM 버튼을 실제 사용할 수 있는 것은 구분한다. D02/D03의 명령 연결과 D01b–D03b의 실제 HTTPS 검증은 별도다. 로컬 시험은 생성한 시험 서명과 격리 DB를 사용하며 실제 Discord 계정으로 메시지를 보내지 않는다.
