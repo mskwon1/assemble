@@ -137,3 +137,5 @@ D03a는 로컬 구현·독립 자동 검증을 마쳤으며 실제 Discord 성�
 5. 원문 버튼 제거에 실패해 버튼이 남아도 이미 저장한 응답을 되돌리지 않고, 재클릭 시 현재 상태를 안내하는지 확인한다. 실제 DM에서 응답 표시 방식도 확인한다.
 
 시험 결과는 [D03 검증 기록](notes/issue-23-discord-proposal-actions/VERIFICATION.md)에 남긴다. 토큰·개인 DM 본문·개인 프로필은 기록하지 않는다. API 대역 테스트 통과는 이 실제 D03b 검증을 대신하지 않는다.
+
+공개 주소가 아직 없다면 [개발용 HTTPS 준비](development-https.md)의 Quick Tunnel·정확한 Vite hostname 허용·Discord Portal 설정 순서를 따른다.

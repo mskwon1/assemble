@@ -43,3 +43,6 @@ D02a PR #49/main422dd9f의 binding·receipt 기반을 선행으로 사용한다.
 ## D03a 검증 완료와 남은 조건
 
 구현 `fd66347`은 [독립 구현 R1](findings/implementation-verification-r1.md) PASS다. 작성자와 별도 verifier 모두 server351/351·browser118/118(retries=0), migration·typecheck·lint·build·production·design 검사를 통과했다. 실제 D03b는 아직 미완료이므로 전체 작업 상태는 구현중으로 둔다. 실제 시험 절차는 [연동 안내](../../integrations.md#d03-제안-dm-버튼-시험)에 정리했다.
+
+- [CI 시험 보완 검토](findings/ci-delta-verification-r2.md) — 첫 CI의 dev-server timeout을 분리한 시험 변경의 독립 PASS.
+- [HTTPS 준비 안내](../../development-https.md) — 실제 Discord 시험에 필요한 로컬·Portal 설정. 아직 실행하지 않았다.

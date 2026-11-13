@@ -39,3 +39,11 @@ Fresh plan verifier R1 판정 전에는 앱 구현을 시작하지 않는다. �
 [독립 보고서](findings/implementation-verification-r1.md)가 구현 `fd66347`을 PASS로 판정했다. 새 migration2/2·server43files/351·browser118/118(retry0/flaky0), typecheck/lint/build/production/design 모두 별도로 재실행했다. 원문 호출이나 credential을 사용하지 않았다. 브라우저의 비차단 ResizeObserver 진단은 알려진 한계로 남긴다. 실제 D03b를 완료하거나 이슈를 닫은 것으로 해석하지 않는다.
 
 재시작 후 원래 작업 경로의 읽기 접근은 복구됐지만, 그곳의 기존 미커밋 변경은 보존했다. 이번 구현·검증·커밋은 `/private/tmp/game-schedule-proposal-actions-20261113`에서 수행했으며 개인 origin을 기준으로 PR에 반영한다.
+
+## PR #50 첫 CI 실패와 시험 경계 보완
+
+CI43369253999는 server350/351 통과 후 기존 `discord-interactions-http.test.ts`의 기본5초 timeout으로 실패했다. 이 시험은 Vite 서버 시작·첫 라우트 컴파일·두 HTTP 요청을 한 test에 묶고 있었다. 서버 준비를 beforeEach로 분리하고 각 요청에는5초 AbortSignal, 두 요청 test에는 합계10초 상한을 두었다. 실제 수신부의2.5초 응답 기한·서명/PING/401 assertions와 애플리케이션 코드는 변경하지 않았다. 이는 cold dev-server smoke의 실행 예산이며 Discord3초 응답 성능 검증을 대체하지 않는다.
+
+보완 뒤 해당 HTTP1/1과 전체 server351/351, typecheck/lint PASS. 제품 소스는 독립 R1 검증 이후 동일하므로 browser118 및 build/production 근거를 재사용한다. 별도 verifier가 시험 변경만 추가 검토한다. 사용자는 실제 HTTPS 주소가 아직 없다고 답했고 [설정 안내](../../development-https.md)를 추가했다. 아직 터널을 공개하거나 실제 앱 설정을 변경하지 않았다.
+
+[추가 독립 검토 R2](findings/ci-delta-verification-r2.md) PASS: HTTP1/1, typecheck/lint/diff check를 새 verifier가 재실행했다. 실제3초 SLA를 입증하는 시험으로 해석하지 않으며 제품 소스는 R1과 동일하다.

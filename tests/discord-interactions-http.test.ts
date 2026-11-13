@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { createServer } from 'node:net'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const keys = generateKeyPairSync('ed25519')
 const applicationId = 'http-interaction-application'
@@ -13,6 +13,8 @@ const configuration = {
   DISCORD_INTERACTION_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
 }
 const children: ChildProcess[] = []
+const requestTimeoutMilliseconds = 5_000
+let baseUrl: string
 
 async function unusedPort(): Promise<number> {
   const server = createServer()
@@ -49,7 +51,7 @@ afterEach(async () => {
 })
 
 describe('Discord interaction HTTP route', () => {
-  it('verifies a signed PING and rejects a bad signature through a fresh local server', async () => {
+  beforeEach(async () => {
     const port = await unusedPort()
     const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
       cwd: process.cwd(),
@@ -57,13 +59,16 @@ describe('Discord interaction HTTP route', () => {
       stdio: 'ignore',
     })
     children.push(child)
-    const baseUrl = `http://127.0.0.1:${port}`
+    baseUrl = `http://127.0.0.1:${port}`
     await waitForServer(baseUrl, child)
+  }, 10_000)
+
+  it('verifies a signed PING and rejects a bad signature through a fresh local server', async () => {
     const ping = JSON.stringify({ id: 'http-ping', application_id: applicationId, token: 'not-stored', type: 1 })
-    const pong = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: signedHeaders(ping) })
+    const pong = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: signedHeaders(ping), signal: AbortSignal.timeout(requestTimeoutMilliseconds) })
     expect(pong.status).toBe(200)
     await expect(pong.json()).resolves.toEqual({ type: 1 })
-    const rejected = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: { 'Content-Type': 'application/json', 'X-Signature-Timestamp': String(Math.floor(Date.now() / 1000)), 'X-Signature-Ed25519': '00'.repeat(64) } })
+    const rejected = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: { 'Content-Type': 'application/json', 'X-Signature-Timestamp': String(Math.floor(Date.now() / 1000)), 'X-Signature-Ed25519': '00'.repeat(64) }, signal: AbortSignal.timeout(requestTimeoutMilliseconds) })
     expect(rejected.status).toBe(401)
-  })
+  }, 2 * requestTimeoutMilliseconds)
 })
