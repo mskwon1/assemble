@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `fd66347` (구현), `8070ed5` (계획) · **PR**: —
+- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `fd66347` (구현), `8070ed5` (계획) · **PR**: [#50](https://github.com/mskwon1/game-schedule-arrange/pull/50)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
