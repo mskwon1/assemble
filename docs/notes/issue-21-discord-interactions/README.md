@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-21-discord-interactions` (base `main` `039c6c7`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-21-discord-interactions` (base `main` `039c6c7`) · **커밋**: `a79aa44` · **PR**: [#46](https://github.com/mskwon1/game-schedule-arrange/pull/46)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
