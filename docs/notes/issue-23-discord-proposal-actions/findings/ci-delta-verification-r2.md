@@ -25,3 +25,18 @@
 ## Risks
 
 - CI 런너 부하가 10초를 넘으면 beforeEach가 다시 실패할 수 있다. 이번 분리는 product regression을 숨기지 않고 준비 시간이 원인인지 분명히 한다.
+
+## 2026-11-13 CI retry addendum
+
+PR #50의 두 번째 CI 실행은 첫 수정 뒤에도 `/status` readiness가 약 5.4초에 도달해, 이전의 **내부** 5초 readiness 제한에서 실패했다. 제품 코드에는 변경이 없었다.
+
+현재 시험 수정은 서버 준비 한도를 30초로 넓히고 probe당 1초 제한을 둔다. 실패하면 경과 시간·마지막 readiness 결과·Vite stdout/stderr 마지막 4KiB를 남긴다. PING과 bad-signature HTTP 요청은 각각 5초 abort, body는 10초 제한으로 유지한다. 종료된 child를 다시 기다리지 않도록 teardown도 보완했다.
+
+| 기준 | 독립 근거 | 결과 |
+| --- | --- | --- |
+| CI 지연 진단 가능성 | `captureChildOutput`은 stdout/stderr 마지막 4KiB, `waitForServer`는 경과 시간과 마지막 probe 결과를 오류에 포함한다. | PASS |
+| 검증 범위 보존 | signed PING의 `200`/`{ type: 1 }` 및 invalid signature의 `401` assertion은 변경되지 않았다. | PASS |
+| 반복 로컬 서버 검증 | `pnpm exec vitest run tests/discord-interactions-http.test.ts`를 fresh Vite server로 3회 연속 실행해 3/3 PASS (1.58s, 1.13s, 1.14s)였다. | PASS |
+| 정적 검사 | `pnpm typecheck`, `pnpm lint`, `git diff --check` — PASS. | PASS |
+
+**Addendum verdict: PASS.** 이번 변경은 CI의 cold-start/first-compile 대기 경계를 진단 가능하게 확장할 뿐, Discord interaction 응답 3초 SLA를 측정하거나 실제 Discord/공개 HTTPS 동작을 증명하지는 않는다. 새 CI 결과가 통과하기 전에는 해결됐다고 주장하지 않는다.

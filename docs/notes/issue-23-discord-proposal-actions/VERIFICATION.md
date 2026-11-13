@@ -47,3 +47,11 @@ CI43369253999는 server350/351 통과 후 기존 `discord-interactions-http.test
 보완 뒤 해당 HTTP1/1과 전체 server351/351, typecheck/lint PASS. 제품 소스는 독립 R1 검증 이후 동일하므로 browser118 및 build/production 근거를 재사용한다. 별도 verifier가 시험 변경만 추가 검토한다. 사용자는 실제 HTTPS 주소가 아직 없다고 답했고 [설정 안내](../../development-https.md)를 추가했다. 아직 터널을 공개하거나 실제 앱 설정을 변경하지 않았다.
 
 [추가 독립 검토 R2](findings/ci-delta-verification-r2.md) PASS: HTTP1/1, typecheck/lint/diff check를 새 verifier가 재실행했다. 실제3초 SLA를 입증하는 시험으로 해석하지 않으며 제품 소스는 R1과 동일하다.
+
+## CI 재실행의 준비 단계 진단
+
+CI43370149007 역시350/351을 통과했지만, 이번에는 `waitForServer` 내부5초 준비 제한이 5.4초 무렵 먼저 실패했음을 확인했다. 첫 보완의 바깥 hook/test 분리만으로 내부 기한은 바뀌지 않았으므로 충분하지 않았다. child가 종료됐다는 오류는 없었고 stderr/stdout을 버리고 있어 느린 초기 컴파일과 서버 오류를 구별할 근거도 부족했다. 로컬 성공만으로 CI 해결을 주장하지 않는다.
+
+추가 보완은 dev-server 준비에만30초의 유한 상한을 주고, 준비 시간과 제한된 child 로그·마지막 응답 상태를 남기는 시험 변경이다. 이30초는 제품 응답 SLA가 아닌 개발 서버 시작 진단 예산이다. 개별 HTTP5초/test10초 및 실제 수신부2.5초 기한은 유지한다. CI 성공 여부는 새 실행으로 판정한다.
+
+추가 준비 단계 보완을 독립 verifier가 다시 검토했다. fresh-server HTTP 시험3회 모두PASS, typecheck/lint/diff PASS이며 기존 보고서에 추가 근거를 보존했다. 제품 코드는 계속 동일하고 새 CI 통과 전에는 해결 완료로 표시하지 않는다.
