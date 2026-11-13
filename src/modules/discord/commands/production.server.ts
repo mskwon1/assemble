@@ -3,14 +3,16 @@ import type { PoolClient } from 'pg'
 import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
 import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, type EventPageMode, type EventSummary } from '../../events/service.js'
 import { searchCatalogGamesWith } from '../../games/service.js'
+import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const rootCommand = '약속'
-const purposes = ['event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1'] as const
+const purposes = ['event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
 export const productionInteractionCommands: ReadonlySet<string> = new Set([rootCommand])
 export const productionComponentPurposes: ReadonlySet<string> = new Set(purposes)
+export const productionStatusComponentPurposes: ReadonlySet<string> = new Set(proposalActionPurposes)
 
-type Purpose = typeof purposes[number]
+type Purpose = Exclude<typeof purposes[number], typeof proposalActionPurposes[number]>
 type BindingPayload = { readonly v: 1; readonly eventId?: string; readonly participationId?: string; readonly proposalId?: string; readonly mode?: EventPageMode; readonly cursor?: { readonly createdAt: string; readonly id: string } }
 type Option = { readonly name?: unknown; readonly value?: unknown; readonly options?: unknown }
 
@@ -112,7 +114,8 @@ async function component(command: InteractionCommand): Promise<InteractionReceip
 
 async function handle(command: InteractionCommand): Promise<InteractionReceipt> { return command.sourceKind === 'guild_command' ? slash(command) : component(command) }
 
-export const productionInteractionRegistry: InteractionRegistry = new Map([[rootCommand, handle], ...purposes.map((purpose) => [purpose, handle] as const)])
+export const productionInteractionRegistry: InteractionRegistry = new Map([[rootCommand, handle], ...purposes.filter((purpose): purpose is Purpose => !productionStatusComponentPurposes.has(purpose)).map((purpose) => [purpose, handle] as const), ...proposalActionRegistry])
+export const productionInteractionStatusRegistry = proposalStatusRegistry
 
 export async function autocompleteGames(client: PoolClient, focused: unknown): Promise<readonly { readonly name: string; readonly value: string }[]> {
   if (typeof focused !== 'string') return []

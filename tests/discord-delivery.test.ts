@@ -219,4 +219,18 @@ describe('Discord REST client', () => {
     await expect(createDiscordClient(vi.fn<typeof fetch>().mockRejectedValue(new Error('network'))).sendTestMessage({ recipientId: 'subject', confirmationUrl: 'http://localhost/confirm?token=private' })).resolves.toEqual({ ok: false, failure: { code: 'network' } })
     await expect(createDiscordClient(vi.fn<typeof fetch>().mockRejectedValue(new DOMException('aborted', 'AbortError'))).sendTestMessage({ recipientId: 'subject', confirmationUrl: 'http://localhost/confirm?token=private' })).resolves.toEqual({ ok: false, failure: { code: 'timeout' } })
   })
+
+  it('sends optional action rows without mentions and clears a source message best-effort', async () => {
+    process.env.DISCORD_BOT_TOKEN = 'test-bot-token'
+    const fetchImplementation = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ id: '123456789012345678' }))
+      .mockResolvedValueOnce(Response.json({ id: '123456789012345679' }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    const client = createDiscordClient(fetchImplementation)
+    await expect(client.sendMessage({ recipientId: 'subject', content: 'proposal', nonce: 'nonce', components: [{ type: 1, components: [{ type: 2, style: 1, label: '동의', custom_id: 'action' }] }] })).resolves.toMatchObject({ ok: true })
+    expect(JSON.parse(String(fetchImplementation.mock.calls[1]?.[1]?.body))).toMatchObject({ allowed_mentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, label: '동의', custom_id: 'action' }] }] })
+    await expect(client.clearMessageComponents?.({ channelId: '123456789012345678', messageId: '123456789012345679' })).resolves.toBeUndefined()
+    expect(fetchImplementation.mock.calls[2]?.[1]).toMatchObject({ method: 'PATCH' })
+    expect(JSON.parse(String(fetchImplementation.mock.calls[2]?.[1]?.body))).toEqual({ components: [], allowed_mentions: { parse: [] } })
+  })
 })

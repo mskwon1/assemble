@@ -3,7 +3,7 @@
 - **작업**: issue-22-discord-recruitment-actions
 - **작성일**: 2026-11-04
 - **입력 문서**: PRD.md · TDD.md · ADR-0001
-- **진행**: 0/2 완료
+- **진행**: 1/2 완료
 
 ## 개요
 
@@ -12,7 +12,7 @@
 ## 태스크
 
 ### D02a — 로컬 구현과 자동 검증
-- **상태**: [ ] 리뷰 - author backend322/322, browser118/118; independent v2 R1 PASS; PR/CI pending
+- **상태**: [x] 완료 — PR #49/main422dd9f 병합, 실제 D02b는 미완료
 - **설명(Overview)**: 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다.
 - **산출물(Deliverable)**: TDD §5의 해당 구현과 실제 DB/브라우저 자동 검증 근거.
 - **의존(Dependencies)**: D01, T07, T11의 해당 로컬 구현 검증.

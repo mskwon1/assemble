@@ -37,6 +37,20 @@ async function member(subject = 'discord-user'): Promise<string> {
   })
 }
 
+async function proposalOutbox(client: PoolClient, memberId: string, key: string): Promise<string> {
+  const row = await client.query<{ readonly id: string }>(`INSERT INTO notification_outbox (kind,payload_version,payload,semantic_key,recipient_key,resolved_recipient_member_id,resolved_delivery_generation,scheduled_at,next_attempt_at,expires_at)
+    VALUES ('proposal-fixture',1,'{}',$1,$2,$3,1,now(),now(),now()+interval '1 hour') RETURNING id`, [key, `member:${memberId}`, memberId])
+  return row.rows[0]!.id
+}
+
+async function proposalBinding(input: { readonly actorId: string; readonly key: string; readonly actionKey: string; readonly messageId: string; readonly expired?: boolean }): Promise<void> {
+  await db(async (client) => {
+    const outboxId = await proposalOutbox(client, input.actorId, input.key)
+    await client.query(`INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_outbox_id,activated_at,expires_at)
+      VALUES ($1,$2,'{"v":1}',$3,'proposal.agree.v1','dm_component',$4,now(),CASE WHEN $5 THEN now()-interval '1 second' ELSE now()+interval '1 hour' END)`, [input.actorId, input.actionKey, input.messageId, outboxId, input.expired === true])
+  })
+}
+
 function request(body: unknown, options: { readonly raw?: string; readonly signature?: boolean } = {}): Request {
   const raw = options.raw ?? JSON.stringify(body)
   const signature = options.signature === false ? '00'.repeat(64) : sign(null, Buffer.from(`${timestamp}${raw}`), keys.privateKey).toString('hex')
@@ -106,6 +120,90 @@ describe('Discord interaction ingress and worker', () => {
     expect((await handleDiscordInteraction({ request: request(component('dm-other', 'dm-other', 'opaque-action', 'message-owner')), configuration })).status).toBe(403)
     expect((await handleDiscordInteraction({ request: request(component('dm-message', 'dm-owner', 'opaque-action', 'wrong-message')), configuration })).status).toBe(403)
     await db(async (client) => expect((await client.query<{ readonly payload: string }>('SELECT normalized_payload AS payload FROM discord_interaction_inbox WHERE interaction_id=$1', [fixtureId('dm-ok')])).rows[0]!.payload).toBe('{"purpose":"bound"}'))
+  })
+
+  it('does not admit ownerless or guild-sourced proposal status actions through the DM status policy', async () => {
+    const actor = await member('proposal-ownerless')
+    await db(async (client) => {
+      await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'proposal.agree.v1','dm_component',now(),now()-interval '1 second')", [actor, 'ownerless-proposal', '{"v":1}', 'proposal-message'])
+      await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,guild_id,channel_id,activated_at,expires_at) VALUES ($1,$2,$3,$4,'proposal.agree.v1','guild_component',$5,$6,now(),now()-interval '1 second')", [actor, 'guild-proposal', '{"v":1}', 'guild-message', configuration.guildId, configuration.commandChannelId])
+    })
+    const policy = new Set(['proposal.agree.v1'])
+    expect((await handleDiscordInteraction({ request: request(component('ownerless-proposal', 'proposal-ownerless', 'ownerless-proposal', 'proposal-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(403)
+    expect((await handleDiscordInteraction({ request: request(component('guild-proposal', 'proposal-ownerless', 'guild-proposal', 'guild-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(403)
+  })
+
+  it('persists a status admission and never upgrades it to an action after the binding becomes live', async () => {
+    const actor = await member('status-persisted')
+    await proposalBinding({ actorId: actor, key: 'status-persisted', actionKey: 'status-persisted-action', messageId: 'status-persisted-message', expired: true })
+    const policy = new Set(['proposal.agree.v1'])
+    expect((await handleDiscordInteraction({ request: request(component('status-persisted', 'status-persisted', 'status-persisted-action', 'status-persisted-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(200)
+    await db((client) => client.query("UPDATE discord_interaction_action_bindings SET expires_at=now()+interval '1 hour' WHERE action_key='status-persisted-action'"))
+    let actions = 0; let statuses = 0
+    await db((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map([['proposal.agree.v1', async () => { actions += 1; return { version: 1 as const, content: 'action' } }]]), statusRegistry: new Map([['proposal.agree.v1', async () => { statuses += 1; return { version: 1 as const, content: 'status' } }]]), webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    expect({ actions, statuses }).toEqual({ actions: 0, statuses: 1 })
+    await db(async (client) => expect((await client.query<{ readonly mode: string }>('SELECT component_mode AS mode FROM discord_interaction_inbox WHERE interaction_id=$1', [fixtureId('status-persisted')])).rows).toEqual([{ mode: 'status' }]))
+  })
+
+  it('downgrades an admitted action to status when the binding is consumed before the worker runs', async () => {
+    const actor = await member('action-downgrade')
+    await proposalBinding({ actorId: actor, key: 'action-downgrade', actionKey: 'action-downgrade-action', messageId: 'action-downgrade-message' })
+    const policy = new Set(['proposal.agree.v1'])
+    expect((await handleDiscordInteraction({ request: request(component('action-downgrade', 'action-downgrade', 'action-downgrade-action', 'action-downgrade-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(200)
+    await db((client) => client.query("UPDATE discord_interaction_action_bindings SET consumed_at=now() WHERE action_key='action-downgrade-action'"))
+    let actions = 0; let statuses = 0
+    await db((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map([['proposal.agree.v1', async () => { actions += 1; return { version: 1 as const, content: 'action' } }]]), statusRegistry: new Map([['proposal.agree.v1', async () => { statuses += 1; return { version: 1 as const, content: 'status' } }]]), webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    expect({ actions, statuses }).toEqual({ actions: 0, statuses: 1 })
+  })
+
+  it('keeps D02-style expired component bindings strict without an explicit status policy', async () => {
+    const actor = await member('strict-component')
+    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,'strict-action','{}','strict-message','fixture','dm_component',now(),now()-interval '1 second')", [actor]) })
+    expect((await handleDiscordInteraction({ request: request(component('strict-component', 'strict-component', 'strict-action', 'strict-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(403)
+  })
+
+  it('rejects a mutating receipt from a status handler and rolls its transaction back', async () => {
+    const actor = await member('status-mutating')
+    await proposalBinding({ actorId: actor, key: 'status-mutating', actionKey: 'status-mutating-action', messageId: 'status-mutating-message', expired: true })
+    const policy = new Set(['proposal.agree.v1'])
+    expect((await handleDiscordInteraction({ request: request(component('status-mutating', 'status-mutating', 'status-mutating-action', 'status-mutating-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(200)
+    const statusRegistry = new Map([['proposal.agree.v1', async ({ client }: { readonly client: PoolClient }) => { await client.query("INSERT INTO event_commands (actor_member_id,command_id,kind,normalized_payload,result) VALUES ($1,'status-mutating','fixture','{}','{}')", [actor]); return { version: 1 as const, content: 'bad', bindingTransition: { activateBindingIds: [], retireSource: false } } }]])
+    await expect(db((client) => runDiscordInteractionBatch({ client, configuration, statusRegistry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))).rejects.toThrow('Status receipt cannot mutate bindings.')
+    await db(async (client) => {
+      expect((await client.query("SELECT 1 FROM event_commands WHERE command_id='status-mutating'")).rowCount).toBe(0)
+      expect((await client.query('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [fixtureId('status-mutating')])).rows[0]!.receipt).toBeNull()
+    })
+  })
+
+  it('isolates a failed source-message cleanup after retiring all outbox siblings', async () => {
+    const actor = await member('cleanup-failure')
+    await proposalBinding({ actorId: actor, key: 'cleanup-failure', actionKey: 'cleanup-failure-action', messageId: 'cleanup-failure-message' })
+    await db(async (client) => { await client.query(`INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_outbox_id,activated_at,expires_at)
+      SELECT member_id,'cleanup-failure-sibling',normalized_payload,message_id,'proposal.reject.v1',source_kind,source_outbox_id,activated_at,expires_at FROM discord_interaction_action_bindings WHERE action_key='cleanup-failure-action'`) })
+    const policy = new Set(['proposal.agree.v1', 'proposal.reject.v1'])
+    expect((await handleDiscordInteraction({ request: request(component('cleanup-failure', 'cleanup-failure', 'cleanup-failure-action', 'cleanup-failure-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(200)
+    await db((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map([['proposal.agree.v1', async () => ({ version: 1 as const, content: 'done', bindingTransition: { activateBindingIds: [], retireSource: true } })]]), webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) }, sourceMessageUpdater: { clearMessageComponents: async () => { throw new Error('cosmetic failure') } } }))
+    await db(async (client) => {
+      expect((await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [fixtureId('cleanup-failure')])).rows[0]).toMatchObject({ state: 'completed' })
+      expect((await client.query("SELECT 1 FROM discord_interaction_action_bindings WHERE action_key IN ('cleanup-failure-action','cleanup-failure-sibling') AND consumed_at IS NULL")).rowCount).toBe(0)
+    })
+  })
+
+  it('rolls back source retirement when final interaction completion loses its row', async () => {
+    const actor = await member('completion-fence')
+    await proposalBinding({ actorId: actor, key: 'completion-fence', actionKey: 'completion-fence-action', messageId: 'completion-fence-message' })
+    await db(async (client) => { await client.query(`INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_outbox_id,activated_at,expires_at)
+      SELECT member_id,'completion-fence-sibling',normalized_payload,message_id,'proposal.reject.v1',source_kind,source_outbox_id,activated_at,expires_at FROM discord_interaction_action_bindings WHERE action_key='completion-fence-action'`)
+      await client.query("CREATE FUNCTION block_interaction_completion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.state='completed' THEN RETURN NULL; END IF; RETURN NEW; END $$; CREATE TRIGGER block_interaction_completion BEFORE UPDATE ON discord_interaction_inbox FOR EACH ROW EXECUTE FUNCTION block_interaction_completion()") })
+    try {
+      const policy = new Set(['proposal.agree.v1', 'proposal.reject.v1'])
+      expect((await handleDiscordInteraction({ request: request(component('completion-fence', 'completion-fence', 'completion-fence-action', 'completion-fence-message')), configuration, componentPurposes: policy, statusComponentPurposes: policy })).status).toBe(200)
+      await expect(db((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map([['proposal.agree.v1', async () => ({ version: 1 as const, content: 'done', bindingTransition: { activateBindingIds: [], retireSource: true } })]]), webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))).rejects.toThrow('Lost interaction lease.')
+      await db(async (client) => {
+        expect((await client.query("SELECT 1 FROM discord_interaction_action_bindings WHERE action_key='completion-fence-sibling' AND consumed_at IS NOT NULL")).rowCount).toBe(0)
+        expect((await client.query("SELECT 1 FROM discord_interaction_action_bindings WHERE action_key='completion-fence-action' AND consumed_at IS NOT NULL")).rowCount).toBe(1)
+      })
+    } finally { await db((client) => client.query('DROP TRIGGER IF EXISTS block_interaction_completion ON discord_interaction_inbox; DROP FUNCTION IF EXISTS block_interaction_completion()')) }
   })
 
   it('rolls back a timed-out acknowledgement without a late inbox commit', async () => {

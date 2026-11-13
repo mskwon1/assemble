@@ -45,3 +45,5 @@
 ## v2 독립 구현 R1 — PASS
 
 [독립 보고서](findings/v2-implementation-verification-r1.md)는 소스574d26c를 기준으로 검토했다. Fresh migration2/2, 서버41files322/322, 브라우저118/118(retry0/flaky0), 타입·lint·build·production·design·diff를 통과했다. 신규 binding의 권한·소비·활성화·retire, SAVEPOINT와 경합·오래된 카드, STRING 자동완성·등록 manifest를 확인했다. 실제 제공자 D02b는 미완료로 두고 Refs #22 PR을 진행한다.
+
+PR #49의 head6094a99는 CI43363944399에서 서버322/322·브라우저118/118, flaky/retry 표기 없이 통과했다. main422dd9f 병합 확인. CI 로그: /private/tmp/d02-pr49-ci.log. 실제 제공자 D02b는 이 결과에 포함하지 않는다.

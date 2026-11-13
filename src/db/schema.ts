@@ -391,6 +391,7 @@ export const discordInteractionInbox = pgTable('discord_interaction_inbox', {
   channelId: text('channel_id'),
   sourceMessageId: text('source_message_id'),
   actionBindingId: uuid('action_binding_id'),
+  componentMode: text('component_mode').notNull().default('action'),
   commandName: text('command_name').notNull(),
   normalizedPayload: text('normalized_payload').notNull(),
   payloadDigest: text('payload_digest').notNull(),
@@ -408,6 +409,7 @@ export const discordInteractionInbox = pgTable('discord_interaction_inbox', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check('discord_interaction_inbox_component_mode_check', sql`${table.componentMode} IN ('action', 'status')`),
   check('discord_interaction_inbox_source_kind_check', sql`${table.sourceKind} IN ('guild_command', 'guild_component', 'dm_component')`),
   check('discord_interaction_inbox_state_check', sql`${table.state} IN ('pending', 'leased', 'retry', 'completed', 'expired', 'failed')`),
   check('discord_interaction_inbox_delivery_state_check', sql`${table.deliveryState} IN ('pending', 'delivered', 'retry', 'failed', 'expired')`),
@@ -426,11 +428,14 @@ export const discordInteractionActionBindings = pgTable('discord_interaction_act
   guildId: text('guild_id'),
   channelId: text('channel_id'),
   sourceInboxId: uuid('source_inbox_id').references(() => discordInteractionInbox.id),
+  sourceOutboxId: uuid('source_outbox_id').references(() => notificationOutbox.id, { onDelete: 'cascade' }),
   activatedAt: timestamp('activated_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   consumedAt: timestamp('consumed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check('discord_interaction_action_bindings_one_source_owner_check', sql`num_nonnulls(${table.sourceInboxId}, ${table.sourceOutboxId}) <= 1`),
   uniqueIndex('discord_interaction_action_bindings_action_key_unique').on(table.actionKey),
+  uniqueIndex('discord_interaction_action_bindings_outbox_purpose_unique').on(table.sourceOutboxId, table.purpose).where(sql`${table.sourceOutboxId} IS NOT NULL`),
   index('discord_interaction_action_bindings_member_expiry_index').on(table.memberId, table.expiresAt),
 ])

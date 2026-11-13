@@ -1,9 +1,9 @@
 # issue-22-discord-recruitment-actions — Discord 모집 조회·생성·참가·마감
 
-- **상태**: 리뷰
+- **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `f921912` · **PR**: —
+- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `6094a99` · **PR**: [#49](https://github.com/mskwon1/game-schedule-arrange/pull/49)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -47,3 +47,7 @@
 작성자 전체 통합 검증은 서버322/322·브라우저118/118(retry0) 및 정적·프로덕션 검사를 통과했다. 독립 구현 검토와 PR/CI가 남아 있으며 실제 제공자 D02b는 별도다.
 
 독립 v2 구현 R1도 서버322/322·브라우저118/118과 전체 정적 검사를 새로 실행해 PASS했다. [검토 보고서](findings/v2-implementation-verification-r1.md). PR/CI 병합 확인 뒤 D02a를 완료로 기록한다.
+
+## D02a 병합 완료
+
+PR #49은 CI43363944399의 서버322/322·브라우저118/118(no flaky)을 통과해 main422dd9f0f9306d97a1803a47910173db9e34b1d2에 병합됐다. D02a 로컬 구현을 완료했고, 실제 명령 등록·HTTPS·Discord UI 비교 D02b가 남아 있어 이슈 #22는 열린 상태다.

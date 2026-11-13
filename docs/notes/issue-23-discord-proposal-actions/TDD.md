@@ -2,7 +2,7 @@
 
 - **작업**: issue-23-discord-proposal-actions
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-23-discord-proposal-actions` · 커밋 — · PR —
+- **관련**: 브랜치 `feature/issue-23-proposal-actions` · 커밋 — · PR —
 - **입력 문서**: PRD.md · ADR-0001-surface-boundary.md
 
 ## 1. 개요 / 범위 (Overview)
@@ -15,7 +15,7 @@
 
 ## 3. 배경 / 제약 (Context)
 
-선행 D01, T04, T09, T12. 아래 경로와 인터페이스는 구현 예정이며 설치 버전의 실제 타입/소스는 착수 시 대조한다. 기존 앱의 실행 기반·DB·UI는 재사용한다.
+선행 D01, D02a, T04, T09, T12. 아래 경로와 인터페이스는 구현 예정이며 설치 버전의 실제 타입/소스는 착수 시 대조한다. 기존 앱의 실행 기반·DB·UI는 재사용한다.
 
 ## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
 
@@ -57,3 +57,5 @@ DM에서 30분 시간표 편집, 채팅 문장 해석, 방장 제안·양도 UI�
 
 1. **클라이언트 상태를 최종 판단으로 사용** — 현재 DB 권한·기한·버전과 다를 수 있어 거절한다.
 2. **실패를 숨기고 다음 단계 진행** — 현재 결과·재시도/웹 복귀 경로를 명시한다.
+
+착수 시 구체화한 상세 계약은 [IMPLEMENTATION-CONTRACT.md](IMPLEMENTATION-CONTRACT.md), 경계별 시험은 [TEST-MATRIX.md](TEST-MATRIX.md)를 따른다. Outbox-owned pending→active binding, action/status inbox mode, 제한된 status registry와 atomic delivery를 사용한다. T09의 기한 이후 웹 reject 정책은 그대로 두고 만료된 DM은 조회 안내만 제공한다.
