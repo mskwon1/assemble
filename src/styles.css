@@ -224,6 +224,8 @@ button:not(:disabled) {
 .proposal-actions { display: grid; gap: var(--space-small); }
 .availability-editor { min-width: 0; }
 .availability-calendar { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); padding: var(--space-small); }
+.availability-calendar:has(.availability-calendar-loading) { min-height: 538px; }
+.availability-calendar-loading { display: grid; min-height: 520px; place-items: center; margin: 0; color: var(--muted-foreground); }
 .availability-calendar .fc { min-width: 620px; font-family: inherit; }
 .availability-calendar .fc-header-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); margin-bottom: var(--space-medium); }
 .availability-calendar .fc-toolbar-chunk { display: flex; align-items: center; gap: 4px; }

@@ -337,6 +337,7 @@ function CurrentAvailability({
   const [deadlineOpen, setDeadlineOpen] = useState(false)
   const [deadlineConfirm, setDeadlineConfirm] = useState(false)
   const [deadline, setDeadline] = useState(toKstDateTime(view.deadlineAt))
+  const [deadlineMinimum, setDeadlineMinimum] = useState<string>()
   const [deadlineError, setDeadlineError] = useState<string>()
   const [periodOpen, setPeriodOpen] = useState(false)
   const [periodConfirm, setPeriodConfirm] = useState(false)
@@ -358,7 +359,10 @@ function CurrentAvailability({
   const attempts = useRef(
     new Map<string, { readonly id: string; readonly signature: string }>(),
   )
-  useEffect(() => setHydrated(true), [])
+  useEffect(() => {
+    setHydrated(true)
+    setDeadlineMinimum(toKstDateTime(new Date().toISOString()))
+  }, [])
   const updateDraft = (ranges: readonly AvailabilityRange[]) => {
     attempts.current.delete('save')
     attempts.current.delete('submit')
@@ -739,6 +743,7 @@ function CurrentAvailability({
         deadline={deadline}
         disabled={dialogLocked}
         error={deadlineError}
+        minimum={deadlineMinimum}
         onChange={setDeadline}
         onClose={() => {
           if (!dialogLocked) setDeadlineOpen(false)
@@ -796,6 +801,7 @@ function DeadlineDialog({
   deadline,
   disabled,
   error,
+  minimum,
   onChange,
   onClose,
   onSubmit,
@@ -811,6 +817,7 @@ function DeadlineDialog({
   readonly onClose: () => void
   readonly onSubmit: () => void
   readonly open: boolean
+  readonly minimum?: string
   readonly previous: string
   readonly requestError?: string
 }) {
@@ -836,7 +843,7 @@ function DeadlineDialog({
             disabled={disabled}
             error={error}
             label="새 기한 (한국 시간)"
-            min={toKstDateTime(new Date().toISOString())}
+            min={minimum}
             onChange={(event) => onChange(event.target.value)}
             type="datetime-local"
             value={deadline}

@@ -40,9 +40,12 @@ function validationError(start: string, end: string, period: AvailabilityPeriod)
 
 export function AvailabilityEditor({ commonWindows, disabled, focusedRange, ranges, onChange, period }: { readonly commonWindows: readonly AvailabilityRange[]; readonly disabled: boolean; readonly focusedRange?: AvailabilityRange; readonly ranges: readonly AvailabilityRange[]; readonly onChange: (ranges: readonly AvailabilityRange[]) => void; readonly period: AvailabilityPeriod }) {
   const [start, setStart] = useState(''); const [end, setEnd] = useState(''); const [editing, setEditing] = useState<number>(); const [error, setError] = useState<string>()
+  const [calendarReady, setCalendarReady] = useState(false)
   const calendar = useRef<CalendarRef>(null)
   const responsiveView = useRef<'timeGridDay' | 'timeGridWeek' | undefined>(undefined)
+  useEffect(() => setCalendarReady(true), [])
   useEffect(() => {
+    if (!calendarReady) return
     const setView = () => {
       const nextView = window.innerWidth < 1024 ? 'timeGridDay' : 'timeGridWeek'
       if (responsiveView.current === nextView) return
@@ -51,13 +54,13 @@ export function AvailabilityEditor({ commonWindows, disabled, focusedRange, rang
     }
     setView(); window.addEventListener('resize', setView)
     return () => window.removeEventListener('resize', setView)
-  }, [])
+  }, [calendarReady])
   useEffect(() => {
-    if (!focusedRange) return
+    if (!calendarReady || !focusedRange) return
     const api = calendar.current?.getApi()
     api?.gotoDate(focusedRange.startAt)
     api?.scrollToTime(toKstDateTime(focusedRange.startAt).slice(11))
-  }, [focusedRange])
+  }, [calendarReady, focusedRange])
   const update = (next: readonly AvailabilityRange[]) => { setEditing(undefined); onChange(ordered(next)) }
   function clearForm() { setStart(''); setEnd(''); setEditing(undefined); setError(undefined) }
   function addOrUpdate() {
@@ -75,7 +78,7 @@ export function AvailabilityEditor({ commonWindows, disabled, focusedRange, rang
   const events = useMemo(() => [...commonWindows.map((range, index) => ({ id: `common-${index}`, start: range.startAt, end: range.endAt, title: '전원 공통', className: 'availability-calendar__common', durationEditable: false, editable: false, startEditable: false })), ...ranges.map((range, index) => ({ id: `mine-${index}`, start: range.startAt, end: range.endAt, title: '내 가능 시간', editable: !disabled, className: 'availability-calendar__mine' }))], [commonWindows, disabled, ranges])
   return <section aria-label="내 가능한 시간" className="availability-editor stack-small">
     <div><h2 className="section-title">내 가능한 시간</h2><p className="support-text">한국 시간 기준, 30분 단위예요. 달력과 직접 입력은 같은 초안을 편집해요.</p><ul aria-label="달력 범례" className="availability-legend"><li className="availability-legend__mine">보라색: 내 가능 시간 (편집 가능)</li><li className="availability-legend__common">초록색 띠: 전원 공통 시간 (읽기 전용)</li></ul></div>
-    <div className="availability-calendar" data-testid="availability-calendar"><FullCalendar allDaySlot={false} editable={!disabled} eventOverlap events={events} firstDay={1} headerToolbar={{ left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }} height={520} initialDate={period.startsAt} initialView="timeGridWeek" locale="ko" locales={[koLocale]} plugins={[timeGridPlugin, interactionPlugin, classicTheme]} ref={calendar} scrollTime="18:00:00" select={(selection) => { if (!disabled) calendarChange(-1, selection.start.toISOString(), selection.end.toISOString()); selection.view.calendar.unselect() }} selectable={!disabled} selectAllow={(selection) => !disabled && validRange({ startAt: selection.start.toISOString(), endAt: selection.end.toISOString() }, period)} eventClick={(click) => { if (!disabled && click.event.id.startsWith('mine-')) edit(Number(click.event.id.slice(5))) }} eventDrop={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} eventResize={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} slotDuration="00:30:00" snapDuration="00:30:00" timeZone="Asia/Seoul" validRange={{ start: period.startsAt, end: period.endsAt }} /></div>
+    <div aria-busy={!calendarReady} className="availability-calendar" data-testid="availability-calendar">{calendarReady ? <FullCalendar allDaySlot={false} editable={!disabled} eventOverlap events={events} firstDay={1} headerToolbar={{ left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }} height={520} initialDate={period.startsAt} initialView="timeGridWeek" locale="ko" locales={[koLocale]} plugins={[timeGridPlugin, interactionPlugin, classicTheme]} ref={calendar} scrollTime="18:00:00" select={(selection) => { if (!disabled) calendarChange(-1, selection.start.toISOString(), selection.end.toISOString()); selection.view.calendar.unselect() }} selectable={!disabled} selectAllow={(selection) => !disabled && validRange({ startAt: selection.start.toISOString(), endAt: selection.end.toISOString() }, period)} eventClick={(click) => { if (!disabled && click.event.id.startsWith('mine-')) edit(Number(click.event.id.slice(5))) }} eventDrop={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} eventResize={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} slotDuration="00:30:00" snapDuration="00:30:00" timeZone="Asia/Seoul" validRange={{ start: period.startsAt, end: period.endsAt }} /> : <p className="availability-calendar-loading" role="status">달력을 준비하고 있어요.</p>}</div>
     <div className="field-grid"><Field disabled={disabled} error={error} label="시작 (한국 시간)" onChange={(event) => setStart(event.target.value)} step="1800" type="datetime-local" value={start} /><Field disabled={disabled} error={error} label="종료 (한국 시간)" onChange={(event) => setEnd(event.target.value)} step="1800" type="datetime-local" value={end} /></div>
     <div className="form-actions"><Button disabled={disabled} onClick={addOrUpdate} variant="secondary">{editing === undefined ? '직접 시간 추가' : '시간 수정'}</Button>{editing === undefined ? null : <Button disabled={disabled} onClick={clearForm} variant="ghost">수정 취소</Button>}</div>
     <ul aria-label="입력한 가능 시간" className="availability-range-list">{ranges.map((range, index) => <li key={`${range.startAt}-${range.endAt}`}><span>{toKstDateTime(range.startAt).replace('T', ' ')}–{toKstDateTime(range.endAt).replace('T', ' ')}</span><span className="availability-range-actions"><Button compact disabled={disabled} onClick={() => edit(index)} variant="ghost">수정</Button><Button compact disabled={disabled} onClick={() => { update(ranges.filter((_, current) => current !== index)); if (editing === index) clearForm() }} variant="ghost">삭제</Button></span></li>)}</ul>
