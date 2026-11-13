@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `fix/issue-24-calendar-readiness` (base `main` `612b12f`) · **커밋**: — · **PR**: —
+- **브랜치**: `fix/issue-24-calendar-readiness` (base `main` `612b12f`) · **커밋**: `43b3dc3` · **PR**: [#45](https://github.com/mskwon1/game-schedule-arrange/pull/45)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -40,5 +40,5 @@ Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하�
 ## 2026-11-13 제한된 보완
 
 - 재조율 캘린더의 표시 기간을 읽고 한국 시간 기준 목표 월로 이동하도록 E2E를 보완했다. 이벤트가 잠시 보이지 않는다는 이유만으로 다음 달로 이동하지 않는다.
-- 재시도 없이 대상 흐름 10회와 관련 캘린더·재조율 11개 시험이 통과했다. 독립 verifier가 변경 시험 1/1과 타입·린트·diff 검사를 다시 통과해 제한된 수정에 PASS를 판정했다. PR은 후속 기록한다.
+- 재시도 없이 대상 흐름 10회와 관련 캘린더·재조율 11개 시험이 통과했다. 독립 verifier가 변경 시험 1/1과 타입·린트·diff 검사를 다시 통과해 제한된 수정에 PASS를 판정했다. [PR #45](https://github.com/mskwon1/game-schedule-arrange/pull/45)에서 CI를 확인한다.
 - [구현 근거](findings/calendar-readiness.md). 전체 반응형·접근성·실패 상태 검증은 남아 있다. 브라우저의 hydration 경고는 별도 확인 대상으로 남긴다.
