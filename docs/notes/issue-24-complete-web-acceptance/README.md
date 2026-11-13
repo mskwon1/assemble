@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `fix/issue-24-calendar-readiness` (base `main` `612b12f`) · **커밋**: `43b3dc3` · **PR**: [#45](https://github.com/mskwon1/game-schedule-arrange/pull/45)
+- **브랜치**: `fix/issue-24-calendar-readiness` (base `main` `612b12f`) · **커밋**: `e296f9b` · **PR**: [#45](https://github.com/mskwon1/game-schedule-arrange/pull/45)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
