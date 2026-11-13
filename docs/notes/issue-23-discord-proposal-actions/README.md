@@ -3,7 +3,7 @@
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `8070ed5` (reviewed plan) · **PR**: —
+- **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `fd66347` (구현), `8070ed5` (계획) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -35,7 +35,11 @@
 
 ## 2026-11-13 구체화한 계획
 
-D02a PR #49/main422dd9f의 binding·receipt 기반을 선행으로 사용한다. 현재 브랜치는 feature/issue-23-proposal-actions, 기준 main422dd9f다. [구현 계약](IMPLEMENTATION-CONTRACT.md), [시험 매트릭스](TEST-MATRIX.md), [Accepted ADR-0002](ADR-0002-outbox-owned-proposal-actions.md), [공식 API 근거](API-RESEARCH.md)는 [별도 계획 verifier R1](findings/contract-verification-r1.md)에서 PASS를 받았다. 아직 D03 앱 구현이나 실제 DM 시험을 완료한 것은 아니다.
+D02a PR #49/main422dd9f의 binding·receipt 기반을 선행으로 사용한다. 현재 브랜치는 feature/issue-23-proposal-actions, 기준 main422dd9f다. [구현 계약](IMPLEMENTATION-CONTRACT.md), [시험 매트릭스](TEST-MATRIX.md), [Accepted ADR-0002](ADR-0002-outbox-owned-proposal-actions.md), [공식 API 근거](API-RESEARCH.md)는 [별도 계획 verifier R1](findings/contract-verification-r1.md)에서 PASS를 받았다. 계획 검토 당시에는 앱 구현 전이었다. 현재 구현 근거와 남은 실제 DM 시험은 아래 검증 완료 절을 따른다.
 
 - [구현 소유권](IMPLEMENTATION-SLICES.md) — 알림·응답·통합 시험 담당 경계와 단독 DB 검증 원칙.
 - [계획 검증 R1](findings/contract-verification-r1.md) — 구현 전 계약의 독립 PASS 근거.
+
+## D03a 검증 완료와 남은 조건
+
+구현 `fd66347`은 [독립 구현 R1](findings/implementation-verification-r1.md) PASS다. 작성자와 별도 verifier 모두 server351/351·browser118/118(retries=0), migration·typecheck·lint·build·production·design 검사를 통과했다. 실제 D03b는 아직 미완료이므로 전체 작업 상태는 구현중으로 둔다. 실제 시험 절차는 [연동 안내](../../integrations.md#d03-제안-dm-버튼-시험)에 정리했다.

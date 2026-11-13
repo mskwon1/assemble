@@ -33,3 +33,9 @@ Fresh plan verifier R1 판정 전에는 앱 구현을 시작하지 않는다. �
 중간 테스트에서 source outbox sibling retirement 누락을 발견해 수정했고, notification의 in-flight 오류를 한 fixture에 연달아 시험해 후속 분기가 실행되지 않던 시험을 독립 fixture·명시적 send barrier로 고쳤다. 최종 테스트는 이를 반영한다. HTTP 성공 뒤 DB 완료0row에서 rollback하고 같은 ID/nonce로 재전달하는 복구도 검증했다. 중간 실행 횟수를 최종 회귀 결과로 합산하지 않는다.
 
 작성자 브라우저 전체 118/118 PASS, retries=0, unexpected/flaky/skipped=0(`/private/tmp/d03-author-browser.json`, `.log`). 기존 로그인·로그아웃, 캘린더 drag, 모바일360/390/430와1280 전체 흐름을 포함한다. 로컬 빌드와 production smoke도 PASS다. 실제 Discord DM UI/HTTPS는 D03b로 남긴다. 독립 구현 R1을 요청한다.
+
+## 2026-11-13 독립 구현 R1 PASS
+
+[독립 보고서](findings/implementation-verification-r1.md)가 구현 `fd66347`을 PASS로 판정했다. 새 migration2/2·server43files/351·browser118/118(retry0/flaky0), typecheck/lint/build/production/design 모두 별도로 재실행했다. 원문 호출이나 credential을 사용하지 않았다. 브라우저의 비차단 ResizeObserver 진단은 알려진 한계로 남긴다. 실제 D03b를 완료하거나 이슈를 닫은 것으로 해석하지 않는다.
+
+재시작 후 원래 작업 경로의 읽기 접근은 복구됐지만, 그곳의 기존 미커밋 변경은 보존했다. 이번 구현·검증·커밋은 `/private/tmp/game-schedule-proposal-actions-20261113`에서 수행했으며 개인 origin을 기준으로 PR에 반영한다.
