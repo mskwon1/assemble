@@ -49,3 +49,25 @@ FullCalendar v7의 실제 버튼은 해시가 붙은 fc-classic 클래스이므�
 ## 전체 구현 독립 검증 R2 — FAIL / 병합 보류
 
 [최종 판정](findings/web-implementation-verification-r2.md). 서버38파일293개와 정적·production·design 검사는 통과했다. 보존된 브라우저 JSON은117통과/1실패이며 대상 재현도6통과/1실패였다. `availability-calendar.spec.ts:90`의 드래그 이동 후 저장 구간 검증이 같은 방식으로 실패한다. 실제 앱 회귀인지 시험 좌표/타이밍 문제인지는 입증되지 않았으므로 어느 쪽으로도 단정하지 않는다. 44px 보완과21개 반응형 검사는 통과했지만 전체 W01 완료나 병합 근거로 대체하지 않는다. 정식2라운드 한도에 따라 수정안·캡처·실패 근거를 보존하고 W01을 보류한다.
+
+## 사용자 재개 요청 — 별도 원인 확인 주기
+
+main `0210991`의 새 작업 트리에 기존 수정 파일6개를 SHA-256 동일하게 복사했다. 이전 작업 트리/실패 근거/bundle은 보존한다. 새로운 진단은 동일 fixture와 브라우저로 기준 버전과 수정안을 비교하며, 원인이 입증되기 전 앱 회귀/시험 문제 중 어느 쪽으로도 판정하지 않는다.
+
+## 드래그 보완 v2 작성자 대상 검증
+
+- 툴바 전용 selector만 적용:27/28, 기존 이동 저장 실패 유지. 실패를 숨기지 않고 후보를 기각했다.
+- 전용 selector와 실제 height528 prop: 드래그1/1 및 availability+W01 acceptance28/28, retry0. 타입·lint·build·design 검사 통과.
+- 일반 sandbox의 전체 서버 실행은 loopback EPERM으로 실패해 회귀 근거로 사용하지 않는다. 승인된 격리 DB lease 반환 후 elevated 실행으로 전체 검증한다.
+- 이 결과는 아직 전체 W01 통과나 독립 검증을 뜻하지 않는다.
+
+## 드래그 보완 v2 전체 작성자 회귀
+
+- 승인된 IPv6 격리 DB에서 baseline14개 마이그레이션 재구성:2/2.
+- 서버 전체:38files293/293 (38.27s), `/private/tmp/w01-v2-author-backend.log`.
+- 브라우저 전체:118/118, skipped0/flaky0/retry0 (1.6m), `/private/tmp/w01-v2-author-browser.json` 및 `.log`.
+- 현재 height528·toolbar scope·546px 준비 영역 수정까지 포함한 소스이며 독립 구현 검토는 아직 진행 전이다.
+
+## 드래그 보완 v2 독립 구현 R1 — PASS
+
+[독립 보고서](findings/v2-implementation-verification-r1.md): fresh migration2/2, backend293/293, browser118/118 retry0/flaky0, 타입·lint·build·production·design·diff PASS. 360/1280 최신 화면을 시각 확인했다. 이전 FAIL 기록은 보존하며 이 새 주기의 검증 결과로 PR을 진행한다. 실제 기기·배포·Discord 실연동은 각각 후속 범위다.

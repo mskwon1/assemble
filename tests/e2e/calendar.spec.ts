@@ -9,6 +9,19 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
+test('confirmed calendar mounts after hydration without a calendar mismatch', async ({ page }) => {
+  const viewer = await seedReadyBrowserMember({ displayName: '수화 검증 회원', role: 'member' })
+  const hydrationErrors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('A tree hydrated but some attributes')) hydrationErrors.push(message.text())
+  })
+  await page.clock.install({ time: new Date('2026-11-05T00:00:00.000Z') })
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  await page.goto('/calendar')
+  await expect(page.getByTestId('confirmed-calendar')).toHaveAttribute('aria-busy', 'false')
+  expect(hydrationErrors).toEqual([])
+})
+
 test('an active invited nonparticipant sees final schedules through SSR, reload, and client navigation', async ({ browser }) => {
   const host = await seedReadyBrowserMember({ displayName: '캘린더 방장', role: 'member' })
   const viewer = await seedAdditionalReadyBrowserMember({ displayName: '캘린더 구경꾼', role: 'member' })
@@ -17,7 +30,6 @@ test('an active invited nonparticipant sees final schedules through SSR, reload,
   const context = await browser.newContext({ timezoneId: 'America/Los_Angeles' })
   try {
     const page = await context.newPage()
-    await page.clock.install({ time: new Date('2026-11-05T00:00:00.000Z') })
     await applySessionCookie({ cookie: viewer.cookie, page })
     await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { level: 1, name: '캘린더' })).toBeVisible()
@@ -39,7 +51,6 @@ test('calendar controls remain keyboard usable on mobile and retain a user view 
   const context = await browser.newContext({ viewport: { width: 360, height: 844 } })
   try {
     const page = await context.newPage()
-    await page.clock.install({ time: new Date('2026-11-05T00:00:00.000Z') })
     await applySessionCookie({ cookie: viewer.cookie, page })
     await page.goto('/calendar')
     await expect(page.getByRole('button', { name: '목록', pressed: true })).toBeVisible()
