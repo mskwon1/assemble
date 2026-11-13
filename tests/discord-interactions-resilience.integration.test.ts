@@ -58,6 +58,10 @@ async function receiveCommand(id: string, subject?: string): Promise<Response> {
   return handleDiscordInteraction({ request: signedRequest(command(id, subject)), configuration, allowedCommands })
 }
 
+async function seedBinding(memberId: string, actionKey: string, messageId: string, purpose: string | null = 'fixture'): Promise<void> {
+  await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,'{\"v\":1,\"purpose\":\"untrusted\"}',$3,$4,'dm_component',clock_timestamp(),clock_timestamp()+interval '1 hour')", [memberId, actionKey, messageId, purpose]))
+}
+
 beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) })
 beforeEach(() => withClient((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, members, account, session, verification, "user" CASCADE').then(() => undefined)))
 afterAll(() => withClient((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, members, account, session, verification, "user" CASCADE').then(() => undefined)))
@@ -90,6 +94,8 @@ describe('Discord interaction resilience', () => {
     expect((await handleDiscordInteraction({ request: signedRequest(command(id, 'second-actor')), configuration, allowedCommands })).status).toBe(409)
     const differentChannel = { ...command(id, 'first-actor') as Record<string, unknown>, channel_id: 'other-channel' }
     expect((await handleDiscordInteraction({ request: signedRequest(differentChannel), configuration, allowedCommands })).status).toBe(409)
+    const changedName = { ...command(id, 'first-actor') as Record<string, unknown>, data: { name: 'other-fixture', options: { value: 'one' } } }
+    expect((await handleDiscordInteraction({ request: signedRequest(changedName), configuration, allowedCommands: new Set(['fixture', 'other-fixture']) })).status).toBe(409)
   })
 
   it('derives a fixed token expiry from a valid snowflake and rejects an invalid interaction id', async () => {
@@ -108,11 +114,11 @@ describe('Discord interaction resilience', () => {
   it('does not execute a DM action after its accepted binding is consumed', async () => {
     const memberId = await seedMember('binding-owner')
     const id = interactionId()
-    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,expires_at) VALUES ($1,$2,$3,$4,clock_timestamp()+interval '1 hour')", [memberId, 'opaque-binding', '{"purpose":"fixture"}', 'message-one']))
-    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'binding-owner', 'opaque-binding', 'message-one')), configuration })).status).toBe(200)
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component',clock_timestamp(),clock_timestamp()+interval '1 hour')", [memberId, 'opaque-binding', '{"purpose":"fixture"}', 'message-one']))
+    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'binding-owner', 'opaque-binding', 'message-one')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
     await withClient((client) => client.query("UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE action_key='opaque-binding'"))
     let calls = 0
-    const registry: InteractionRegistry = new Map([['opaque-binding', async () => { calls += 1; return { content: 'unexpected' } }]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'unexpected' } }]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry }))
     expect(calls).toBe(0)
     await withClient(async (client) => expect((await client.query<{ readonly failure: string }>('SELECT delivery_failure_code AS failure FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]!.failure).toBe('invalid_binding'))
@@ -121,11 +127,11 @@ describe('Discord interaction resilience', () => {
   it('does not execute a DM action when its source message no longer matches the binding', async () => {
     const memberId = await seedMember('message-owner')
     const id = interactionId()
-    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,expires_at) VALUES ($1,$2,$3,$4,clock_timestamp()+interval '1 hour')", [memberId, 'message-binding', '{"purpose":"fixture"}', 'message-one']))
-    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'message-owner', 'message-binding', 'message-one')), configuration })).status).toBe(200)
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component',clock_timestamp(),clock_timestamp()+interval '1 hour')", [memberId, 'message-binding', '{"purpose":"fixture"}', 'message-one']))
+    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'message-owner', 'message-binding', 'message-one')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
     await withClient((client) => client.query("UPDATE discord_interaction_action_bindings SET message_id='message-two' WHERE action_key='message-binding'"))
     let calls = 0
-    const registry: InteractionRegistry = new Map([['message-binding', async () => { calls += 1; return { content: 'unexpected' } }]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'unexpected' } }]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry }))
     expect(calls).toBe(0)
     await withClient(async (client) => expect((await client.query<{ readonly failure: string }>('SELECT delivery_failure_code AS failure FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]!.failure).toBe('invalid_binding'))
@@ -134,8 +140,8 @@ describe('Discord interaction resilience', () => {
   it('rejects a duplicate DM interaction whose source message changes', async () => {
     const memberId = await seedMember('duplicate-message-owner')
     const id = interactionId()
-    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,expires_at) VALUES ($1,$2,$3,$4,clock_timestamp()+interval '1 hour')", [memberId, 'duplicate-message-binding', '{"purpose":"fixture"}', 'message-one']))
-    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'duplicate-message-owner', 'duplicate-message-binding', 'message-one')), configuration })).status).toBe(200)
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component',clock_timestamp(),clock_timestamp()+interval '1 hour')", [memberId, 'duplicate-message-binding', '{"purpose":"fixture"}', 'message-one']))
+    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'duplicate-message-owner', 'duplicate-message-binding', 'message-one')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
     expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'duplicate-message-owner', 'duplicate-message-binding', 'message-two')), configuration })).status).toBe(409)
   })
 
@@ -143,11 +149,11 @@ describe('Discord interaction resilience', () => {
     await seedMember()
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
-    await withClient((client) => client.query("UPDATE discord_interaction_inbox SET state='leased',receipt=$2,lease_expires_at=clock_timestamp()-interval '1 second',lease_token=gen_random_uuid(),delivery_state='pending' WHERE interaction_id=$1", [id, '{"content":"committed"}']))
+    await withClient((client) => client.query("UPDATE discord_interaction_inbox SET state='leased',receipt=$2,lease_expires_at=clock_timestamp()-interval '1 second',lease_token=gen_random_uuid(),delivery_state='pending' WHERE interaction_id=$1", [id, '{"version":1,"content":"committed"}']))
     let businessCalls = 0
     let deliveries = 0
-    const registry: InteractionRegistry = new Map([['fixture', async () => { businessCalls += 1; return { content: 'must not run' } }]])
-    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async ({ content }) => { deliveries += 1; expect(content).toContain('committed'); return { ok: true } } } }))
+    const registry: InteractionRegistry = new Map([['fixture', async () => { businessCalls += 1; return { version: 1, content: 'must not run' } }]])
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async ({ content }) => { deliveries += 1; expect(content).toContain('committed'); return { ok: true, messageId: '123456789012345678' } } } }))
     expect(businessCalls).toBe(0)
     expect(deliveries).toBe(1)
     await withClient(async (client) => expect((await client.query<{ readonly state: string; readonly delivery: string }>('SELECT state,delivery_state AS delivery FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]).toEqual({ state: 'completed', delivery: 'delivered' }))
@@ -159,7 +165,7 @@ describe('Discord interaction resilience', () => {
     expect((await receiveCommand(id)).status).toBe(200)
     await withClient((client) => client.query("UPDATE discord_interaction_inbox SET guild_id='different-guild' WHERE interaction_id=$1", [id]))
     let calls = 0
-    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { content: 'unexpected' } }]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'unexpected' } }]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry }))
     expect(calls).toBe(0)
     await withClient(async (client) => expect((await client.query<{ readonly failure: string }>('SELECT delivery_failure_code AS failure FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]!.failure).toBe('invalid_scope'))
@@ -211,7 +217,7 @@ describe('Discord interaction resilience', () => {
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
     let observedAbort = false
-    const registry: InteractionRegistry = new Map([['fixture', async () => ({ content: 'done' })]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'done' })]])
     const webhook = { editOriginal: async ({ signal }: { readonly signal?: AbortSignal }) => new Promise<{ readonly ok: boolean }>((resolve) => {
       signal?.addEventListener('abort', () => { observedAbort = true; resolve({ ok: false }) }, { once: true })
     }) }
@@ -227,7 +233,7 @@ describe('Discord interaction resilience', () => {
     await seedMember()
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
-    const registry: InteractionRegistry = new Map([['fixture', async () => ({ content: 'done' })]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'done' })]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: false, status: 429, retryAfterMilliseconds: 1_000 }) } }))
     await withClient(async (client) => {
       const row = await client.query<{ readonly state: string; readonly delivery: string; readonly wait: number }>("SELECT state,delivery_state AS delivery,EXTRACT(EPOCH FROM next_attempt_at-clock_timestamp())::integer AS wait FROM discord_interaction_inbox WHERE interaction_id=$1", [id])
@@ -243,7 +249,7 @@ describe('Discord interaction resilience', () => {
     await seedMember()
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
-    const registry: InteractionRegistry = new Map([['fixture', async () => ({ content: 'done' })]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'done' })]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: false, status }) } }))
     await withClient(async (client) => {
       const row = await client.query<{ readonly state: string; readonly delivery: string; readonly failure: string; readonly token: string | null }>('SELECT state,delivery_state AS delivery,delivery_failure_code AS failure,encrypted_webhook_token AS token FROM discord_interaction_inbox WHERE interaction_id=$1', [id])
@@ -260,12 +266,12 @@ describe('Discord interaction resilience', () => {
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
     let calls = 0
-    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { content: 'done' } }]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'done' } }]])
     await withClient((client) => runDiscordInteractionBatch({ client, configuration: deliveryConfiguration, registry }))
     expect(calls).toBe(1)
     await withClient(async (client) => {
       const row = await client.query<{ readonly state: string; readonly delivery: string; readonly failure: string; readonly token: string | null; readonly receipt: string }>('SELECT state,delivery_state AS delivery,delivery_failure_code AS failure,encrypted_webhook_token AS token,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id])
-      expect(row.rows[0]).toEqual({ state: 'failed', delivery: 'failed', failure: 'token_unavailable', token: null, receipt: '{"content":"done"}' })
+      expect(row.rows[0]).toEqual({ state: 'failed', delivery: 'failed', failure: 'token_unavailable', token: null, receipt: '{"content":"done","version":1}' })
     })
   })
 
@@ -280,7 +286,7 @@ describe('Discord interaction resilience', () => {
       markWebhookStarted!()
       return new Promise<{ readonly ok: boolean }>((resolve) => { releaseWebhook = () => resolve({ ok: false }) })
     } }
-    const registry: InteractionRegistry = new Map([['fixture', async () => ({ content: 'done' })]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'done' })]])
     const first = withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook }))
     await webhookStarted
     await withClient((client) => client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE interaction_id=$1", [id]))
@@ -302,12 +308,142 @@ describe('Discord interaction resilience', () => {
   })
 
   it('uses only the interaction webhook PATCH endpoint with mentions disabled', async () => {
-    const fetch = vi.fn(async () => new Response('', { status: 200 }))
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ id: '123456789012345678' }), { status: 200 }))
     vi.stubGlobal('fetch', fetch)
     try {
-      const result = await createInteractionWebhook().editOriginal({ applicationId: 'application id', token: 'secret/token', content: 'result' })
-      expect(result).toEqual({ ok: true, status: 200 })
+      const result = await createInteractionWebhook().editOriginal({ applicationId: 'application id', token: 'secret/token', content: 'result', receipt: { version: 1, content: 'result' } })
+      expect(result).toEqual({ ok: true, messageId: '123456789012345678' })
       expect(fetch).toHaveBeenCalledWith('https://discord.com/api/v10/webhooks/application%20id/secret%2Ftoken/messages/@original', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ content: 'result', allowed_mentions: { parse: [] } }) }))
     } finally { vi.unstubAllGlobals() }
+  })
+
+  it('uses the binding purpose, rejects legacy or unknown purpose, and preserves no inbox row', async () => {
+    const memberId = await seedMember('purpose-owner')
+    await seedBinding(memberId, 'purpose-ok', 'purpose-message')
+    await seedBinding(memberId, 'purpose-null', 'null-message', null)
+    await seedBinding(memberId, 'purpose-unknown', 'unknown-message', 'unknown.v1')
+    await seedBinding(memberId, 'purpose-slash-name', 'slash-name-message', '약속')
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,guild_id,channel_id,activated_at,expires_at) VALUES ($1,'guild-scope','{}','guild-message','fixture','guild_component',$2,$3,clock_timestamp(),clock_timestamp()+interval '1 hour')", [memberId, configuration.guildId, configuration.commandChannelId]))
+    const acceptedId = interactionId()
+    expect((await handleDiscordInteraction({ request: signedRequest(component(acceptedId, 'purpose-owner', 'purpose-ok', 'purpose-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
+    await withClient(async (client) => expect((await client.query<{ readonly commandName: string }>('SELECT command_name AS "commandName" FROM discord_interaction_inbox WHERE interaction_id=$1', [acceptedId])).rows[0]!.commandName).toBe('fixture'))
+    expect((await handleDiscordInteraction({ request: signedRequest(component(interactionId(), 'purpose-owner', 'purpose-null', 'null-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(403)
+    expect((await handleDiscordInteraction({ request: signedRequest(component(interactionId(), 'purpose-owner', 'purpose-unknown', 'unknown-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(403)
+    expect((await handleDiscordInteraction({ request: signedRequest(component(interactionId(), 'purpose-owner', 'purpose-slash-name', 'slash-name-message')), configuration, allowedCommands: new Set(['약속']) })).status).toBe(403)
+    const wrongGuildComponent = { ...component(interactionId(), 'purpose-owner', 'guild-scope', 'guild-message') as Record<string, unknown>, guild_id: 'other-guild', channel_id: configuration.commandChannelId }
+    expect((await handleDiscordInteraction({ request: signedRequest(wrongGuildComponent), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(403)
+  })
+
+  it('acknowledges exact duplicate after consumption but rejects a changed custom id and purpose mutation before worker dispatch', async () => {
+    const memberId = await seedMember('purpose-duplicate')
+    const id = interactionId()
+    await seedBinding(memberId, 'purpose-duplicate', 'duplicate-purpose-message')
+    const receive = () => handleDiscordInteraction({ request: signedRequest(component(id, 'purpose-duplicate', 'purpose-duplicate', 'duplicate-purpose-message')), configuration, componentPurposes: new Set(['fixture']) })
+    expect((await receive()).status).toBe(200)
+    await withClient((client) => client.query("UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp(),purpose='other.v1' WHERE action_key='purpose-duplicate'"))
+    expect((await receive()).status).toBe(200)
+    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'purpose-duplicate', 'changed-custom-id', 'duplicate-purpose-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(409)
+    let calls = 0
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'unexpected' } }]]) }))
+    expect(calls).toBe(0)
+  })
+
+  it('allows only one business execution for concurrent interactions sharing one binding and recovers its consumed receipt', async () => {
+    const memberId = await seedMember('claim-owner')
+    await seedBinding(memberId, 'claim-binding', 'claim-message')
+    const first = interactionId(); const second = interactionId()
+    for (const id of [first, second]) expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'claim-owner', 'claim-binding', 'claim-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
+    let calls = 0
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'claimed' } }]])
+    await Promise.all([withClient((client) => runDiscordInteractionBatch({ client, configuration, registry })), withClient((client) => runDiscordInteractionBatch({ client, configuration, registry }))])
+    expect(calls).toBe(1)
+    await withClient(async (client) => {
+      const row = await client.query<{ readonly interactionId: string }>('SELECT interaction_id AS "interactionId" FROM discord_interaction_inbox WHERE interaction_id = ANY($1::text[]) AND receipt IS NOT NULL', [[first, second]])
+      const current = row.rows[0]!.interactionId
+      await client.query("UPDATE discord_interaction_inbox SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=clock_timestamp()-interval '1 second',delivery_state='pending' WHERE interaction_id=$1", [current])
+    })
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    expect(calls).toBe(1)
+  })
+
+  it('fails closed for malformed receipts and retries a successful PATCH without a snowflake id', async () => {
+    await seedMember('receipt-owner')
+    const id = interactionId()
+    expect((await receiveCommand(id, 'receipt-owner')).status).toBe(200)
+    await withClient((client) => client.query("UPDATE discord_interaction_inbox SET receipt='{\"version\":1,\"content\":\"ok\",\"unexpected\":true}' WHERE interaction_id=$1", [id]))
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry: new Map() }))
+    await withClient(async (client) => expect((await client.query<{ readonly failure: string }>('SELECT delivery_failure_code AS failure FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]!.failure).toBe('invalid_receipt'))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
+    try { expect(await createInteractionWebhook().editOriginal({ applicationId: 'app', token: 'token', content: 'ok', receipt: { version: 1, content: 'ok' } })).toEqual({ ok: false, status: 200 }) } finally { vi.unstubAllGlobals() }
+  })
+
+  it('activates only pending bindings owned by the delivered inbox and fences a lost delivery lease', async () => {
+    const memberId = await seedMember('activation-owner')
+    const id = interactionId()
+    expect((await receiveCommand(id, 'activation-owner')).status).toBe(200)
+    let pendingId = ''
+    const registry: InteractionRegistry = new Map([['fixture', async ({ client, interactionInboxId }) => {
+      pendingId = (await client.query<{ readonly id: string }>("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,purpose,source_kind,source_inbox_id,expires_at) VALUES ($1,'pending-action','{}','fixture','dm_component',$2,clock_timestamp()+interval '15 minutes') RETURNING id", [memberId, interactionInboxId])).rows[0]!.id
+      return { version: 1, content: 'pending', bindingTransition: { activateBindingIds: [pendingId], retireSource: false } }
+    }]])
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    await withClient(async (client) => expect((await client.query<{ readonly messageId: string | null; readonly activated: Date | null }>('SELECT message_id AS "messageId",activated_at AS activated FROM discord_interaction_action_bindings WHERE id=$1', [pendingId])).rows[0]).toMatchObject({ messageId: '123456789012345678' }))
+  })
+
+  it('rolls back a handler that tries to activate another inbox binding', async () => {
+    const memberId = await seedMember('foreign-activation-owner')
+    const id = interactionId()
+    expect((await receiveCommand(id, 'foreign-activation-owner')).status).toBe(200)
+    const foreign = await withClient(async (client) => (await client.query<{ readonly id: string }>("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,purpose,source_kind,expires_at) VALUES ($1,'foreign-action','{}','fixture','dm_component',clock_timestamp()+interval '15 minutes') RETURNING id", [memberId])).rows[0]!.id)
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'bad', bindingTransition: { activateBindingIds: [foreign], retireSource: false } })]])
+    await expect(withClient((client) => runDiscordInteractionBatch({ client, configuration, registry }))).rejects.toThrow('outside its inbox')
+    await withClient(async (client) => expect((await client.query<{ readonly receipt: string | null }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0]!.receipt).toBeNull())
+  })
+
+  it('retires every old-card binding after one successful page transition and rejects its queued sibling', async () => {
+    const memberId = await seedMember('page-owner')
+    const sourceInteraction = interactionId()
+    expect((await receiveCommand(sourceInteraction, 'page-owner')).status).toBe(200)
+    const sourceInboxId = await withClient(async (client) => {
+      const row = await client.query<{ readonly id: string }>('SELECT id FROM discord_interaction_inbox WHERE interaction_id=$1', [sourceInteraction])
+      await client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',encrypted_webhook_token=NULL WHERE id=$1", [row.rows[0]!.id])
+      return row.rows[0]!.id
+    })
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_inbox_id,activated_at,expires_at) VALUES ($1,'page-a','{}','old-page','fixture','dm_component',$2,clock_timestamp(),clock_timestamp()+interval '15 minutes'),($1,'page-b','{}','old-page','fixture','dm_component',$2,clock_timestamp(),clock_timestamp()+interval '15 minutes')", [memberId, sourceInboxId]))
+    const first = interactionId(); const second = interactionId()
+    for (const [id, key] of [[first, 'page-a'], [second, 'page-b']] as const) expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'page-owner', key, 'old-page')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
+    let calls = 0; let pendingId = ''
+    const registry: InteractionRegistry = new Map([['fixture', async ({ client, interactionInboxId }) => {
+      calls += 1
+      pendingId = (await client.query<{ readonly id: string }>("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,purpose,source_kind,source_inbox_id,expires_at) VALUES ($1,'new-page','{}','fixture','dm_component',$2,clock_timestamp()+interval '15 minutes') RETURNING id", [memberId, interactionInboxId])).rows[0]!.id
+      return { version: 1, content: 'next', bindingTransition: { activateBindingIds: [pendingId], retireSource: true } }
+    }]])
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    expect(calls).toBe(1)
+    await withClient(async (client) => {
+      expect((await client.query('SELECT 1 FROM discord_interaction_action_bindings WHERE source_inbox_id=$1 AND consumed_at IS NULL', [sourceInboxId])).rowCount).toBe(0)
+      expect((await client.query<{ readonly messageId: string | null }>('SELECT message_id AS "messageId" FROM discord_interaction_action_bindings WHERE id=$1', [pendingId])).rows[0]!.messageId).toBe('123456789012345678')
+      expect((await client.query<{ readonly failure: string }>('SELECT delivery_failure_code AS failure FROM discord_interaction_inbox WHERE interaction_id=$1', [second])).rows[0]!.failure).toBe('invalid_binding')
+    })
+  })
+
+  it('keeps sibling old-card bindings active after an expected failure receipt', async () => {
+    const memberId = await seedMember('failure-page-owner')
+    const sourceInteraction = interactionId()
+    expect((await receiveCommand(sourceInteraction, 'failure-page-owner')).status).toBe(200)
+    const sourceInboxId = await withClient(async (client) => {
+      const row = await client.query<{ readonly id: string }>('SELECT id FROM discord_interaction_inbox WHERE interaction_id=$1', [sourceInteraction])
+      await client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',encrypted_webhook_token=NULL WHERE id=$1", [row.rows[0]!.id])
+      return row.rows[0]!.id
+    })
+    await withClient((client) => client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_inbox_id,activated_at,expires_at) VALUES ($1,'failure-a','{}','old-failure','fixture','dm_component',$2,clock_timestamp(),clock_timestamp()+interval '15 minutes'),($1,'failure-b','{}','old-failure','fixture','dm_component',$2,clock_timestamp(),clock_timestamp()+interval '15 minutes')", [memberId, sourceInboxId]))
+    const id = interactionId()
+    expect((await handleDiscordInteraction({ request: signedRequest(component(id, 'failure-page-owner', 'failure-a', 'old-failure')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'failed', bindingTransition: { activateBindingIds: [], retireSource: false } })]])
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '223456789012345678' }) } }))
+    await withClient(async (client) => {
+      expect((await client.query('SELECT 1 FROM discord_interaction_action_bindings WHERE action_key=$1 AND consumed_at IS NOT NULL', ['failure-a'])).rowCount).toBe(1)
+      expect((await client.query('SELECT 1 FROM discord_interaction_action_bindings WHERE action_key=$1 AND consumed_at IS NULL', ['failure-b'])).rowCount).toBe(1)
+    })
   })
 })

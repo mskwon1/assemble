@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto'
+import type { PoolClient } from 'pg'
+import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
+import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, type EventPageMode, type EventSummary } from '../../events/service.js'
+import { searchCatalogGamesWith } from '../../games/service.js'
+
+const bindingLifetimeMilliseconds = 15 * 60 * 1000
+const rootCommand = '약속'
+const purposes = ['event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1'] as const
+export const productionInteractionCommands: ReadonlySet<string> = new Set([rootCommand])
+export const productionComponentPurposes: ReadonlySet<string> = new Set(purposes)
+
+type Purpose = typeof purposes[number]
+type BindingPayload = { readonly v: 1; readonly eventId?: string; readonly participationId?: string; readonly proposalId?: string; readonly mode?: EventPageMode; readonly cursor?: { readonly createdAt: string; readonly id: string } }
+type Option = { readonly name?: unknown; readonly value?: unknown; readonly options?: unknown }
+
+function options(value: unknown): readonly Option[] { return Array.isArray(value) ? value.filter((item): item is Option => Boolean(item) && typeof item === 'object') : [] }
+function optionValue(input: unknown, name: string): unknown { for (const option of options(input)) { if (option.name === name) return option.value; const nested = optionValue(option.options, name); if (nested !== undefined) return nested } return undefined }
+function stringOption(input: unknown, name: string): string | undefined { const value = optionValue(input, name); return typeof value === 'string' ? value : undefined }
+function integerOption(input: unknown, name: string): number | undefined { const value = optionValue(input, name); return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined }
+function selectedGameAppId(input: unknown): number | undefined { const value = stringOption(input, '게임'); if (!value || !/^[1-9]\d*$/.test(value)) return undefined; const appId = Number(value); return Number.isSafeInteger(appId) ? appId : undefined }
+function subcommand(input: unknown): string | undefined { for (const option of options(input)) { if ((option.name === '목록' || option.name === '내일정' || option.name === '만들기' || option.name === '마감') && (option.options !== undefined || option.value === undefined)) return option.name } return undefined }
+function korea(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
+function koreaTime(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
+function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_URL; if (!raw) return undefined; try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined } catch { return undefined } }
+function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
+function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
+function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
+
+async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload): Promise<{ readonly id: string; readonly actionKey: string }> {
+  if (!command.interactionInboxId || !command.guildId || !command.channelId) throw new Error('Guild context is unavailable.')
+  const id = randomUUID(); const actionKey = randomUUID()
+  await client.query(`INSERT INTO discord_interaction_action_bindings (id,member_id,action_key,normalized_payload,purpose,source_kind,guild_id,channel_id,source_inbox_id,expires_at)
+    VALUES ($1,$2,$3,$4,$5,'guild_component',$6,$7,$8,$9)`, [id, command.actorMemberId, actionKey, JSON.stringify(value), purpose, command.guildId, command.channelId, command.interactionInboxId, new Date(Date.now() + bindingLifetimeMilliseconds)])
+  return { id, actionKey }
+}
+
+type Button = { readonly type: 2; readonly style: 1 | 2 | 4; readonly label: string; readonly custom_id: string }
+function actionLabel(action: string, event: EventSummary, cardNumber: number): string { return `${action} · ${cardNumber}번 ${(event.game.name ?? `Steam #${event.game.appId}`).slice(0, 64)}`.slice(0, 80) }
+async function eventButtons(command: InteractionCommand, event: EventSummary & { readonly actorParticipationId: string | null }, cardNumber: number): Promise<{ readonly buttons: readonly Button[]; readonly bindingIds: readonly string[] }> {
+  const actions: { readonly purpose: Purpose; readonly label: string; readonly style: 1 | 2 | 4; readonly value: BindingPayload }[] = []
+  if (event.canJoin) actions.push({ purpose: 'event.join.v1', label: actionLabel('참가', event, cardNumber), style: 1, value: { v: 1, eventId: event.id } })
+  if (event.canLeave && event.actorParticipationId) actions.push({ purpose: 'event.leave.v1', label: actionLabel('참가 취소', event, cardNumber), style: 4, value: { v: 1, eventId: event.id, participationId: event.actorParticipationId } })
+  if (event.canClose) actions.push({ purpose: 'event.close.v1', label: actionLabel('모집 마감', event, cardNumber), style: 4, value: { v: 1, eventId: event.id } })
+  if (event.canAcceptFinalTime && event.finalSchedule) actions.push({ purpose: 'event.accept-final.v1', label: actionLabel('이 시간에 참가', event, cardNumber), style: 1, value: { v: 1, eventId: event.id, proposalId: event.finalSchedule.proposalId } })
+  const bindings = await Promise.all(actions.map((action) => pendingBinding(command.client, command, action.purpose, action.value)))
+  return { buttons: bindings.map((binding, index) => ({ type: 2, style: actions[index]!.style, label: actions[index]!.label, custom_id: binding.actionKey })), bindingIds: bindings.map((binding) => binding.id) }
+}
+
+async function eventPage(command: InteractionCommand, mode: EventPageMode, cursor?: { readonly createdAt: string; readonly id: string }): Promise<InteractionReceipt> {
+  const page = await listEventPage(command.client, { actorMemberId: command.actorMemberId, mode, cursor })
+  const rows: { readonly type: 1; readonly components: readonly Button[] }[] = []; const bindingIds: string[] = []
+  const embeds = []
+  for (const [index, event] of page.events.entries()) {
+    const cardNumber = index + 1; const actions = await eventButtons(command, event, cardNumber); bindingIds.push(...actions.bindingIds)
+    if (actions.buttons.length) rows.push({ type: 1, components: actions.buttons })
+    const schedule = event.finalSchedule ? `\n확정: ${koreaTime(event.finalSchedule.startsAt)} ~ ${koreaTime(event.finalSchedule.endsAt)}` : ''
+    const link = canonicalEventUrl(event.id)
+    const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
+    embeds.push({ title: `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, 256), description: `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 동안 사용할 수 있어요. 만료되면 /약속 목록으로 새로고침해 주세요.` })
+  }
+  if (page.nextCursor) { const next = await pendingBinding(command.client, command, 'event.page.v1', { v: 1, mode, cursor: page.nextCursor }); bindingIds.push(next.id); rows.push({ type: 1, components: [{ type: 2, style: 2, label: '다음 목록', custom_id: next.actionKey }] }) }
+  return { version: 1, content: content([page.events.length ? '' : '표시할 모집이 없어요.', webOrigin() ? '' : '웹 주소 설정이 필요해요.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
+}
+
+async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
+  const action = subcommand(command.payload)
+  if (action === '목록') return eventPage(command, 'all')
+  if (action === '내일정') return eventPage(command, 'mine')
+  if (action === '마감') return eventPage(command, 'host-closeable')
+  if (action !== '만들기') return { version: 1, content: '약속 목록, 내 일정, 만들기, 마감 중 하나를 선택해 주세요.' }
+  const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간')
+  if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 기간, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.' }
+  const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 }
+  await command.client.query('SAVEPOINT discord_business')
+  let result
+  try {
+    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period }, { actorMemberId: command.actorMemberId, client: command.client })
+    await command.client.query('RELEASE SAVEPOINT discord_business')
+  } catch (error) {
+    await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
+    await command.client.query('RELEASE SAVEPOINT discord_business')
+    if (error instanceof EventError) return { version: 1, content: '요청을 처리할 수 없어요. 입력과 최신 모집 상태를 확인해 주세요.' }
+    throw error
+  }
+  const link = canonicalEventUrl(result.eventId)
+  return { version: 1, content: content(['모집을 만들었어요.', link ?? '웹 주소 설정이 필요해요.']) }
+}
+
+async function component(command: InteractionCommand): Promise<InteractionReceipt> {
+  const input = payload(command.payload); if (!input || !command.bindingPurpose) return { version: 1, content: '이 버튼은 더 이상 사용할 수 없어요.' }
+  if (command.bindingPurpose === 'event.page.v1') return eventPage(command, input.mode ?? 'all', input.cursor)
+  if (!input.eventId) return { version: 1, content: '모집 정보를 찾을 수 없어요.' }
+  await command.client.query('SAVEPOINT discord_business')
+  try {
+    if (command.bindingPurpose === 'event.join.v1') await joinEvent({ commandId: command.commandId, eventId: input.eventId }, { actorMemberId: command.actorMemberId, client: command.client })
+    else if (command.bindingPurpose === 'event.leave.v1' && input.participationId) await leaveEvent({ commandId: command.commandId, eventId: input.eventId, expectedParticipationId: input.participationId }, { actorMemberId: command.actorMemberId, client: command.client })
+    else if (command.bindingPurpose === 'event.close.v1') await closeEvent({ commandId: command.commandId, eventId: input.eventId }, { actorMemberId: command.actorMemberId, client: command.client })
+    else if (command.bindingPurpose === 'event.accept-final.v1' && input.proposalId) await acceptFinalTime({ commandId: command.commandId, eventId: input.eventId, proposalId: input.proposalId }, { actorMemberId: command.actorMemberId, client: command.client })
+    else return { version: 1, content: '이 버튼은 더 이상 사용할 수 없어요.' }
+    await command.client.query('RELEASE SAVEPOINT discord_business')
+  } catch (error) {
+    await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
+    await command.client.query('RELEASE SAVEPOINT discord_business')
+    if (!(error instanceof EventError)) throw error
+    if (command.actionBindingId) await command.client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE id=$1 AND consumed_at IS NULL', [command.actionBindingId])
+    return { version: 1, content: '요청을 처리할 수 없어요. 최신 모집 상태를 확인해 주세요.', bindingTransition: { activateBindingIds: [], retireSource: false } }
+  }
+  const link = canonicalEventUrl(input.eventId)
+  return { version: 1, content: content(['처리했어요.', link ?? '웹 주소 설정이 필요해요.']), bindingTransition: { activateBindingIds: [], retireSource: true } }
+}
+
+async function handle(command: InteractionCommand): Promise<InteractionReceipt> { return command.sourceKind === 'guild_command' ? slash(command) : component(command) }
+
+export const productionInteractionRegistry: InteractionRegistry = new Map([[rootCommand, handle], ...purposes.map((purpose) => [purpose, handle] as const)])
+
+export async function autocompleteGames(client: PoolClient, focused: unknown): Promise<readonly { readonly name: string; readonly value: string }[]> {
+  if (typeof focused !== 'string') return []
+  return (await searchCatalogGamesWith(client, focused)).map((game) => ({ name: game.name ? `${game.name} (${game.appId})`.slice(0, 100) : String(game.appId), value: String(game.appId) }))
+}
+function focusedGameQuery(input: unknown, insideCreate = false): string | undefined { for (const option of options(input)) { const create = insideCreate || option.name === '만들기'; if (create && option.name === '게임' && (option as Record<string, unknown>).focused === true && typeof option.value === 'string') return option.value; const nested = focusedGameQuery(option.options, create); if (nested !== undefined) return nested } return undefined }
+export const productionInteractionAutocompleteRegistry: InteractionAutocompleteRegistry = new Map([[rootCommand, async (command) => autocompleteGames(command.client, focusedGameQuery(command.payload))]])

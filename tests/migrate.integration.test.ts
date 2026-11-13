@@ -58,7 +58,7 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(14)
+    expect(firstState.journal).toHaveLength(15)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',

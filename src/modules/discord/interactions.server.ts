@@ -17,16 +17,36 @@ export type InteractionConfiguration = {
   readonly encryptionKey: string
 }
 
-export type InteractionCommand = {
+type InteractionCommandBase = {
+  readonly interactionInboxId: string
   readonly actorMemberId: string
   readonly commandId: string
   readonly payload: unknown
   readonly client: PoolClient
+  readonly guildId: string | null
+  readonly channelId: string | null
+  readonly sourceMessageId: string | null
 }
+export type InteractionCommand = InteractionCommandBase & (
+  | Readonly<{ sourceKind: 'guild_command'; actionBindingId: null; bindingPurpose: null }>
+  | Readonly<{ sourceKind: 'guild_component' | 'dm_component'; actionBindingId: string; bindingPurpose: string }>
+)
 
-export type InteractionRegistry = ReadonlyMap<string, (command: InteractionCommand) => Promise<unknown>>
+export type InteractionEmbed = Readonly<{ title?: string; description?: string; url?: string; footer?: Readonly<{ text: string }>; fields?: readonly Readonly<{ name: string; value: string; inline?: boolean }>[] }>
+export type InteractionComponent = Readonly<{ type: 1; components: readonly Readonly<{ type: 2; style: number; label: string; custom_id?: string; url?: string; disabled?: boolean }>[] }>
+export type InteractionReceipt = Readonly<{
+  version: 1
+  content?: string
+  embeds?: readonly InteractionEmbed[]
+  components?: readonly InteractionComponent[]
+  bindingTransition?: Readonly<{ activateBindingIds: readonly string[]; retireSource: boolean }>
+}>
+export type InteractionRegistry = ReadonlyMap<string, (command: InteractionCommand) => Promise<InteractionReceipt>>
+export type InteractionAutocompleteCommand = Readonly<{ actorMemberId: string; client: PoolClient; payload: unknown; guildId: string; channelId: string }>
+export type InteractionAutocompleteRegistry = ReadonlyMap<string, (command: InteractionAutocompleteCommand) => Promise<readonly Readonly<{ name: string; value: string | number }>[]>>
 export const productionInteractionRegistry: InteractionRegistry = new Map()
 export const productionInteractionCommands: ReadonlySet<string> = new Set()
+export const productionInteractionAutocompleteRegistry: InteractionAutocompleteRegistry = new Map()
 
 type ParsedInteraction = {
   readonly id: string
@@ -48,7 +68,7 @@ type InboxJob = {
   readonly interactionId: string
   readonly actorMemberId: string
   readonly actorSubject: string
-  readonly sourceKind: 'guild_command' | 'dm_component'
+  readonly sourceKind: 'guild_command' | 'guild_component' | 'dm_component'
   readonly actionBindingId: string | null
   readonly sourceMessageId: string | null
   readonly guildId: string | null
@@ -61,6 +81,8 @@ type InboxJob = {
   readonly attemptCount: number
   readonly receipt: string | null
 }
+
+type Binding = Readonly<{ id: string; purpose: string | null; normalizedPayload: string; messageId: string | null; sourceKind: string | null; guildId: string | null; channelId: string | null; sourceInboxId: string | null }>
 
 export function interactionConfiguration(env: NodeJS.ProcessEnv = process.env): InteractionConfiguration | undefined {
   const applicationId = env.DISCORD_APPLICATION_ID
@@ -209,31 +231,33 @@ async function activeMember(client: PoolClient, subject: string): Promise<{ read
   return result.rows[0]
 }
 
-async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date): Promise<'accepted' | 'conflict' | 'forbidden'> {
+async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden'> {
   const member = await activeMember(client, interaction.subject)
   if (!member) return 'forbidden'
-  const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
+  const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null; readonly sourceMessageId: string | null; readonly actionBindingId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId",source_message_id AS "sourceMessageId",action_binding_id AS "actionBindingId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
   const stored = existing.rows[0]
   if (stored) {
-    const sourceKind = interaction.type === 2 ? 'guild_command' : interaction.type === 3 ? 'dm_component' : ''
-    const commandName = interaction.type === 2 ? interaction.commandName : interaction.customId
-    if (!sourceKind || !commandName || stored.actorSubject !== interaction.subject || stored.sourceKind !== sourceKind || stored.commandName !== commandName) return 'conflict'
-    const payload = interaction.type === 2 ? interaction.payload : JSON.parse(stored.normalizedPayload)
-    const expected = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, payload })
+    const sourceKind = interaction.type === 2 ? 'guild_command' : interaction.type === 3 ? (interaction.guildId ? 'guild_component' : 'dm_component') : ''
+    if (!sourceKind || stored.actorSubject !== interaction.subject || stored.sourceKind !== sourceKind || stored.guildId !== (interaction.guildId ?? null) || stored.channelId !== (interaction.channelId ?? null) || stored.sourceMessageId !== (interaction.messageId ?? null) || (interaction.type === 2 && stored.commandName !== interaction.commandName)) return 'conflict'
+    const rawCustomId = interaction.type === 3 ? interaction.customId : null
+    const expected = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName: stored.commandName, actionBindingId: stored.actionBindingId, rawCustomId, payload: interaction.type === 2 ? interaction.payload : JSON.parse(stored.normalizedPayload) })
     return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(stored.payloadDigest, 'hex')) ? 'accepted' : 'conflict'
   }
-  let sourceKind: 'guild_command' | 'dm_component'; let commandName: string; let payload: unknown; let actionBindingId: string | undefined
+  let sourceKind: 'guild_command' | 'guild_component' | 'dm_component'; let commandName: string; let payload: unknown; let actionBindingId: string | undefined
   if (interaction.type === 2) {
     if (interaction.guildId !== configuration.guildId || interaction.channelId !== configuration.commandChannelId || !interaction.commandName) return 'forbidden'
     sourceKind = 'guild_command'; commandName = interaction.commandName; payload = interaction.payload
   } else if (interaction.type === 3) {
-    if (interaction.guildId || !interaction.customId) return 'forbidden'
-    const binding = await client.query<{ readonly id: string; readonly normalizedPayload: string }>(`SELECT id,normalized_payload AS "normalizedPayload" FROM discord_interaction_action_bindings WHERE action_key=$1 AND member_id=$2 AND expires_at > now() AND (message_id IS NULL OR message_id=$3) FOR KEY SHARE`, [interaction.customId, member.id, interaction.messageId ?? null])
+    if (!interaction.customId || !interaction.messageId) return 'forbidden'
+    if (interaction.guildId && (interaction.guildId !== configuration.guildId || interaction.channelId !== configuration.commandChannelId)) return 'forbidden'
+    const binding = await client.query<Binding>(`SELECT id,purpose,normalized_payload AS "normalizedPayload",message_id AS "messageId",source_kind AS "sourceKind",guild_id AS "guildId",channel_id AS "channelId",source_inbox_id AS "sourceInboxId" FROM discord_interaction_action_bindings WHERE action_key=$1 AND member_id=$2 AND activated_at IS NOT NULL AND expires_at > now() AND consumed_at IS NULL AND message_id=$3 FOR KEY SHARE`, [interaction.customId, member.id, interaction.messageId])
     const row = binding.rows[0]; if (!row) return 'forbidden'
-    sourceKind = 'dm_component'; commandName = interaction.customId; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
+    const componentSourceKind = interaction.guildId ? 'guild_component' : 'dm_component'
+    if (!row.purpose || !componentPurposes.has(row.purpose) || row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'forbidden'
+    sourceKind = componentSourceKind; commandName = row.purpose; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
   } else return 'forbidden'
   const normalizedPayload = canonical(payload)
-  const payloadDigest = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, payload: JSON.parse(normalizedPayload) })
+  const payloadDigest = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, actionBindingId: actionBindingId ?? null, rawCustomId: interaction.type === 3 ? interaction.customId : null, payload: JSON.parse(normalizedPayload) })
   const createdAt = interactionCreatedAt(interaction.id, receivedAt)
   if (!createdAt) return 'forbidden'
   const tokenExpiresAt = new Date(createdAt.getTime() + tokenLifetimeMilliseconds)
@@ -268,7 +292,7 @@ async function withAcknowledgementClient<T>(deadline: AcknowledgementDeadline, o
   }
 }
 
-export async function handleDiscordInteraction(input: { readonly request: Request; readonly configuration?: InteractionConfiguration; readonly allowedCommands?: ReadonlySet<string>; readonly acknowledgementTimeoutMilliseconds?: number; readonly now?: Date }): Promise<Response> {
+export async function handleDiscordInteraction(input: { readonly request: Request; readonly configuration?: InteractionConfiguration; readonly allowedCommands?: ReadonlySet<string>; readonly componentPurposes?: ReadonlySet<string>; readonly autocompleteRegistry?: InteractionAutocompleteRegistry; readonly acknowledgementTimeoutMilliseconds?: number; readonly now?: Date }): Promise<Response> {
   const acknowledgementTimeoutMilliseconds = input.acknowledgementTimeoutMilliseconds ?? 2_500
   const acknowledgement = acknowledgementDeadline(acknowledgementTimeoutMilliseconds)
   const deadline = AbortSignal.timeout(Math.max(1, remainingMilliseconds(acknowledgement.responseAt)))
@@ -286,15 +310,21 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (!interaction.commandName || !(input.allowedCommands ?? productionInteractionCommands).has(interaction.commandName)) return new Response(null, { status: 404 })
     if (interaction.guildId !== configuration.guildId || interaction.channelId !== configuration.commandChannelId) return new Response(null, { status: 403 })
     try {
-      const member = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => activeMember(client, interaction.subject), acknowledgement))
-      if (deadline.aborted || !member) return new Response(null, { status: 403 })
-      return Response.json({ type: 8, data: { choices: [] } })
+      const autocomplete = (input.autocompleteRegistry ?? productionInteractionAutocompleteRegistry).get(interaction.commandName)
+      const member = await withAcknowledgementClient(acknowledgement, async (client) => transaction(client, async () => {
+        const active = await activeMember(client, interaction.subject)
+        if (!active || !autocomplete) return { member: active, choices: [] as const }
+        return { member: active, choices: await autocomplete({ actorMemberId: active.id, client, payload: interaction.payload, guildId: interaction.guildId!, channelId: interaction.channelId! }) }
+      }, acknowledgement))
+      if (deadline.aborted || !member.member) return new Response(null, { status: 403 })
+      return Response.json({ type: 8, data: { choices: member.choices } })
     } catch { return new Response(null, { status: 503 }) }
   }
   if (interaction.type === 2 && (!interaction.commandName || !(input.allowedCommands ?? productionInteractionCommands).has(interaction.commandName))) return new Response(null, { status: 404 })
   try {
     if (deadline.aborted) return new Response(null, { status: 503 })
-    const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date()), acknowledgement))
+    const componentPurposes = input.componentPurposes ?? new Set<string>()
+    const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes), acknowledgement))
     if (outcome === 'conflict') return new Response(null, { status: 409 })
     if (outcome === 'forbidden') return new Response(null, { status: 403 })
     return Response.json({ type: 5, data: { flags: 64 } })
@@ -314,41 +344,105 @@ async function expire(client: PoolClient): Promise<void> {
   await client.query("UPDATE discord_interaction_inbox SET state=CASE WHEN receipt IS NULL THEN 'expired' ELSE state END,delivery_state=CASE WHEN delivery_state='delivered' THEN 'delivered' ELSE 'expired' END,encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE token_expires_at <= now() AND encrypted_webhook_token IS NOT NULL")
 }
 
+function receipt(value: unknown): InteractionReceipt {
+  if (!value || typeof value !== 'object' || (value as { version?: unknown }).version !== 1) throw new Error('Invalid interaction receipt.')
+  const allowedReceiptKeys = new Set(['version', 'content', 'embeds', 'components', 'bindingTransition'])
+  if (Object.keys(value as object).some((key) => !allowedReceiptKeys.has(key))) throw new Error('Invalid interaction receipt field.')
+  const candidate = value as InteractionReceipt
+  if (candidate.content !== undefined && (typeof candidate.content !== 'string' || candidate.content.length > 2_000)) throw new Error('Invalid interaction receipt content.')
+  if (candidate.embeds !== undefined && (!Array.isArray(candidate.embeds) || candidate.embeds.length > 10)) throw new Error('Too many interaction embeds.')
+  let embedTextLength = 0
+  for (const embed of candidate.embeds ?? []) {
+    const fields = embed?.fields
+    const invalidField = fields !== undefined && (!Array.isArray(fields) || fields.length > 25 || fields.some((field) => !field || typeof field !== 'object' || Object.keys(field).some((key) => !['name', 'value', 'inline'].includes(key)) || typeof field.name !== 'string' || field.name.length > 256 || typeof field.value !== 'string' || field.value.length > 1_024 || (field.inline !== undefined && typeof field.inline !== 'boolean')))
+    const footer = embed?.footer
+    if (!embed || typeof embed !== 'object' || Object.keys(embed).some((key) => !['title', 'description', 'url', 'footer', 'fields'].includes(key)) || (embed.title !== undefined && (typeof embed.title !== 'string' || embed.title.length > 256)) || (embed.description !== undefined && (typeof embed.description !== 'string' || embed.description.length > 4_096)) || (embed.url !== undefined && !validUrl(embed.url)) || (footer !== undefined && (!footer || typeof footer !== 'object' || Object.keys(footer).some((key) => key !== 'text') || typeof footer.text !== 'string' || footer.text.length > 2_048)) || invalidField) throw new Error('Invalid interaction embed.')
+    embedTextLength += (embed.title?.length ?? 0) + (embed.description?.length ?? 0) + (embed.footer?.text.length ?? 0) + ((embed.fields as readonly Readonly<{ name: string; value: string }>[] | undefined)?.reduce((total: number, field) => total + field.name.length + field.value.length, 0) ?? 0)
+  }
+  if (embedTextLength > 6_000) throw new Error('Interaction embeds exceed total text limit.')
+  if (candidate.components !== undefined && (!Array.isArray(candidate.components) || candidate.components.length > 5)) throw new Error('Too many interaction component rows.')
+  for (const row of candidate.components ?? []) {
+    if (!row || typeof row !== 'object' || Object.keys(row).some((key) => !['type', 'components'].includes(key)) || row.type !== 1 || !Array.isArray(row.components) || row.components.length < 1 || row.components.length > 5) throw new Error('Invalid interaction component row.')
+    for (const component of row.components) {
+      if (!component || typeof component !== 'object' || Object.keys(component).some((key) => !['type', 'style', 'label', 'custom_id', 'url', 'disabled'].includes(key)) || component.type !== 2 || !Number.isInteger(component.style) || component.style < 1 || component.style > 5 || typeof component.label !== 'string' || component.label.length < 1 || component.label.length > 80 || (component.disabled !== undefined && typeof component.disabled !== 'boolean') || ((component.custom_id === undefined) === (component.url === undefined)) || (component.custom_id !== undefined && (typeof component.custom_id !== 'string' || component.custom_id.length < 1 || component.custom_id.length > 100)) || (component.url !== undefined && (!validUrl(component.url) || component.style !== 5)) || (component.custom_id !== undefined && component.style === 5)) throw new Error('Invalid interaction component.')
+    }
+  }
+  if (candidate.bindingTransition && (!Array.isArray(candidate.bindingTransition.activateBindingIds) || typeof candidate.bindingTransition.retireSource !== 'boolean' || candidate.bindingTransition.activateBindingIds.some((id) => typeof id !== 'string'))) throw new Error('Invalid interaction binding transition.')
+  return candidate
+}
+
+function validUrl(value: string): boolean {
+  try { const url = new URL(value); return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password } catch { return false }
+}
+
+function safeReceipt(value: string): InteractionReceipt | undefined {
+  try { return receipt(JSON.parse(value)) } catch { return undefined }
+}
+
+async function fail(client: PoolClient, job: InboxJob, code: string): Promise<void> {
+  await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code=$3,encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken, code])
+}
+
 async function execute(client: PoolClient, job: InboxJob, registry: InteractionRegistry, configuration: InteractionConfiguration): Promise<void> {
   await transaction(client, async () => {
     const live = await client.query<{ readonly encryptedWebhookToken: string | null; readonly receipt: string | null }>("SELECT encrypted_webhook_token AS \"encryptedWebhookToken\",receipt FROM discord_interaction_inbox WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now() AND token_expires_at > now()", [job.id, job.leaseToken])
     const row = live.rows[0]; if (!row) return
-    const member = await client.query("SELECT 1 FROM members WHERE id=$1 AND discord_subject=$2 AND status='active' FOR KEY SHARE", [job.actorMemberId, job.actorSubject]); if (member.rowCount !== 1) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='inactive_member',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
-    if (job.sourceKind === 'guild_command' && (job.guildId !== configuration.guildId || job.channelId !== configuration.commandChannelId)) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='invalid_scope',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
-    if (job.sourceKind === 'dm_component') {
-      const binding = await client.query('SELECT 1 FROM discord_interaction_action_bindings WHERE id=$1 AND member_id=$2 AND expires_at > clock_timestamp() AND consumed_at IS NULL AND (message_id IS NULL OR message_id=$3) FOR KEY SHARE', [job.actionBindingId, job.actorMemberId, job.sourceMessageId])
-      if (binding.rowCount !== 1) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='invalid_binding',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
+    const member = await client.query("SELECT 1 FROM members WHERE id=$1 AND discord_subject=$2 AND status='active' FOR KEY SHARE", [job.actorMemberId, job.actorSubject]); if (member.rowCount !== 1) { await fail(client, job, 'inactive_member'); return }
+    if ((job.sourceKind === 'guild_command' || job.sourceKind === 'guild_component') && (job.guildId !== configuration.guildId || job.channelId !== configuration.commandChannelId)) { await fail(client, job, 'invalid_scope'); return }
+    // A committed receipt is recovery-only: do not re-run mutable binding checks after
+    // business work has consumed the binding, but never forward malformed legacy JSON.
+    if (row.receipt) { if (!safeReceipt(row.receipt)) await fail(client, job, 'invalid_receipt'); return }
+    if (job.sourceKind === 'dm_component' || job.sourceKind === 'guild_component') {
+      const binding = await client.query<Binding>('SELECT id,purpose,normalized_payload AS "normalizedPayload",message_id AS "messageId",source_kind AS "sourceKind",guild_id AS "guildId",channel_id AS "channelId",source_inbox_id AS "sourceInboxId" FROM discord_interaction_action_bindings WHERE id=$1 AND member_id=$2 AND activated_at IS NOT NULL AND expires_at > clock_timestamp() AND consumed_at IS NULL AND message_id=$3 FOR UPDATE', [job.actionBindingId, job.actorMemberId, job.sourceMessageId])
+      const current = binding.rows[0]
+      if (!current || current.purpose !== job.commandName || current.sourceKind !== job.sourceKind || current.guildId !== job.guildId || current.channelId !== job.channelId) { await fail(client, job, 'invalid_binding'); return }
+      const claimed = await client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE id=$1 AND consumed_at IS NULL', [job.actionBindingId])
+      if (claimed.rowCount !== 1) { await fail(client, job, 'invalid_binding'); return }
     }
-    if (row.receipt) return
     const handler = registry.get(job.commandName)
-    if (!handler) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='unsupported_command',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
-    const receipt = canonical(await handler({ client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload) }))
-    if (typeof receipt !== 'string') throw new Error('Interaction handler result is not serializable.')
-    const saved = await client.query(`UPDATE discord_interaction_inbox SET receipt=$3,lease_expires_at=clock_timestamp()+interval '${leaseSeconds} seconds',updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken, receipt])
+    if (!handler) { await fail(client, job, 'unsupported_command'); return }
+    const command: InteractionCommand = job.sourceKind === 'guild_command'
+      ? { interactionInboxId: job.id, client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: 'guild_command', guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: null, bindingPurpose: null }
+      : { interactionInboxId: job.id, client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: job.sourceKind, guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: job.actionBindingId!, bindingPurpose: job.commandName }
+    const output = receipt(await handler(command))
+    if (output.bindingTransition) {
+      const bindingIds = output.bindingTransition.activateBindingIds
+      if (bindingIds.length) {
+        const own = await client.query('SELECT id FROM discord_interaction_action_bindings WHERE source_inbox_id=$1 AND activated_at IS NULL AND id = ANY($2::uuid[]) FOR KEY SHARE', [job.id, bindingIds])
+        if (own.rowCount !== bindingIds.length) throw new Error('Receipt activates a binding outside its inbox.')
+      }
+    }
+    const saved = await client.query(`UPDATE discord_interaction_inbox SET receipt=$3,lease_expires_at=clock_timestamp()+interval '${leaseSeconds} seconds',updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken, canonical(output)])
     if (saved.rowCount !== 1) throw new Error('Lost interaction lease.')
   })
 }
 
-export type InteractionWebhook = { readonly editOriginal: (input: { readonly applicationId: string; readonly token: string; readonly content: string; readonly signal?: AbortSignal }) => Promise<{ readonly ok: boolean; readonly status?: number; readonly retryAfterMilliseconds?: number }> }
+export type InteractionWebhook = { readonly editOriginal: (input: { readonly applicationId: string; readonly token: string; readonly receipt: InteractionReceipt; readonly content: string; readonly signal?: AbortSignal }) => Promise<{ readonly ok: boolean; readonly messageId?: string; readonly status?: number; readonly retryAfterMilliseconds?: number }> }
 
 export function createInteractionWebhook(): InteractionWebhook {
-  return { editOriginal: async ({ applicationId, token, content, signal }) => {
-    try { const response = await fetch(`https://discord.com/api/v10/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(token)}/messages/@original`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal }); const retry = Number(response.headers.get('retry-after')); return { ok: response.ok, status: response.status, ...(response.status === 429 && Number.isFinite(retry) ? { retryAfterMilliseconds: retry * 1000 } : {}) } } catch { return { ok: false } }
+  return { editOriginal: async ({ applicationId, token, receipt, signal }) => {
+    try { const response = await fetch(`https://discord.com/api/v10/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(token)}/messages/@original`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(receipt.content === undefined ? {} : { content: receipt.content }), ...(receipt.embeds ? { embeds: receipt.embeds } : {}), ...(receipt.components ? { components: receipt.components } : {}), allowed_mentions: { parse: [] } }), signal }); const retry = Number(response.headers.get('retry-after')); if (!response.ok) return { ok: false, status: response.status, ...(response.status === 429 && Number.isFinite(retry) ? { retryAfterMilliseconds: retry * 1000 } : {}) }; const body = await response.json().catch(() => undefined) as { id?: unknown } | undefined; return typeof body?.id === 'string' && /^\d+$/.test(body.id) ? { ok: true, messageId: body.id } : { ok: false, status: response.status } } catch { return { ok: false } }
   } }
 }
 
 async function deliver(client: PoolClient, job: InboxJob, configuration: InteractionConfiguration, webhook: InteractionWebhook, signal?: AbortSignal, webhookTimeoutMilliseconds = 30_000): Promise<void> {
   const row = await client.query<{ readonly receipt: string | null; readonly encryptedWebhookToken: string | null; readonly tokenExpiresAt: Date }>("SELECT receipt,encrypted_webhook_token AS \"encryptedWebhookToken\",token_expires_at AS \"tokenExpiresAt\" FROM discord_interaction_inbox WHERE id=$1 AND state='leased' AND lease_token=$2 AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
   const current = row.rows[0]; if (!current || !current.receipt || !current.encryptedWebhookToken || current.tokenExpiresAt <= new Date()) return
+  const parsedReceipt = safeReceipt(current.receipt); if (!parsedReceipt) { await fail(client, job, 'invalid_receipt'); return }
   const token = open(current.encryptedWebhookToken, configuration, job.interactionId); if (!token) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='token_unavailable',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
   const timeout = AbortSignal.timeout(Math.max(1, Math.min(webhookTimeoutMilliseconds, leaseSeconds * 1000 - 1)))
-  const response = await webhook.editOriginal({ applicationId: job.applicationId, token, content: current.receipt, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-  if (response.ok) await client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',delivered_at=clock_timestamp(),encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
+  const response = await webhook.editOriginal({ applicationId: job.applicationId, token, receipt: parsedReceipt, content: parsedReceipt.content ?? '', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  if (response.ok && response.messageId) await transaction(client, async () => {
+    const locked = await client.query("SELECT 1 FROM discord_interaction_inbox WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp() FOR UPDATE", [job.id, job.leaseToken])
+    if (locked.rowCount !== 1) return
+    if (parsedReceipt.bindingTransition?.retireSource && job.actionBindingId) await client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE source_inbox_id=(SELECT source_inbox_id FROM discord_interaction_action_bindings WHERE id=$1) AND consumed_at IS NULL', [job.actionBindingId])
+    const bindingIds = parsedReceipt.bindingTransition?.activateBindingIds ?? []
+    if (bindingIds.length) {
+      const activated = await client.query('UPDATE discord_interaction_action_bindings SET message_id=$3,activated_at=clock_timestamp() WHERE source_inbox_id=$1 AND activated_at IS NULL AND id = ANY($2::uuid[])', [job.id, bindingIds, response.messageId])
+      if (activated.rowCount !== bindingIds.length) throw new Error('Unable to activate interaction bindings.')
+    }
+    await client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',delivered_at=clock_timestamp(),encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
+  })
   else if (response.status === 401 || response.status === 404) await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='webhook_unavailable',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
   else await client.query("UPDATE discord_interaction_inbox SET delivery_state='retry',delivery_failure_code='webhook_failed',next_attempt_at=LEAST(token_expires_at,clock_timestamp()+$3::interval),state='retry',lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken, `${Math.max(1, Math.ceil((response.retryAfterMilliseconds ?? 15_000) / 1000))} seconds`])
 }

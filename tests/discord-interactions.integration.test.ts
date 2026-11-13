@@ -101,8 +101,8 @@ describe('Discord interaction ingress and worker', () => {
   it('uses a recipient and message-bound DM payload instead of component client data', async () => {
     const actor = await member('dm-owner')
     await member('dm-other')
-    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,expires_at) VALUES ($1,$2,$3,$4,now()+interval '1 hour')", [actor, 'opaque-action', '{"purpose":"bound"}', 'message-owner']) })
-    expect((await handleDiscordInteraction({ request: request(component('dm-ok', 'dm-owner', 'opaque-action', 'message-owner')), configuration })).status).toBe(200)
+    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component',now(),now()+interval '1 hour')", [actor, 'opaque-action', '{"purpose":"bound"}', 'message-owner']) })
+    expect((await handleDiscordInteraction({ request: request(component('dm-ok', 'dm-owner', 'opaque-action', 'message-owner')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
     expect((await handleDiscordInteraction({ request: request(component('dm-other', 'dm-other', 'opaque-action', 'message-owner')), configuration })).status).toBe(403)
     expect((await handleDiscordInteraction({ request: request(component('dm-message', 'dm-owner', 'opaque-action', 'wrong-message')), configuration })).status).toBe(403)
     await db(async (client) => expect((await client.query<{ readonly payload: string }>('SELECT normalized_payload AS payload FROM discord_interaction_inbox WHERE interaction_id=$1', [fixtureId('dm-ok')])).rows[0]!.payload).toBe('{"purpose":"bound"}'))
@@ -128,10 +128,10 @@ describe('Discord interaction ingress and worker', () => {
     const registry: InteractionRegistry = new Map([['fixture', async ({ client, commandId }) => {
       calls += 1
       await client.query('INSERT INTO event_commands (actor_member_id,command_id,kind,normalized_payload,result) VALUES ($1,$2,$3,$4,$5)', [actor, commandId, 'fixture', '{}', '{}'])
-      return { content: 'done' }
+      return { version: 1, content: 'done' }
     }]])
     let deliveries = 0
-    const webhook = { editOriginal: async () => { deliveries += 1; return { ok: deliveries > 1 } } }
+    const webhook = { editOriginal: async () => { deliveries += 1; return deliveries > 1 ? { ok: true, messageId: '123456789012345678' } : { ok: false } } }
     await db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook }))
     expect(calls).toBe(1); expect(deliveries).toBe(1)
     await db(async (client) => { await client.query('UPDATE discord_interaction_inbox SET next_attempt_at=now() WHERE interaction_id=$1', [fixtureId('worker')]) })
@@ -168,7 +168,7 @@ describe('Discord interaction ingress and worker', () => {
     const registry: InteractionRegistry = new Map([['fixture', async ({ client, actorMemberId, commandId }) => {
       const result = await createEvent({ commandId, gameAppId: 98765, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId, client })
       await client.query('UPDATE discord_interaction_inbox SET lease_token=gen_random_uuid() WHERE interaction_id=$1', [fixtureId('fenced')])
-      return result
+      return { version: 1, content: result.eventId }
     }]])
     await expect(db((client) => runDiscordInteractionBatch({ client, configuration, registry }))).rejects.toThrow('Lost interaction lease.')
     await db(async (client) => {
@@ -182,8 +182,8 @@ describe('Discord interaction ingress and worker', () => {
     expect((await handleDiscordInteraction({ request: request(command('reclaim')), configuration, allowedCommands })).status).toBe(200)
     await db(async (client) => { await client.query("UPDATE discord_interaction_inbox SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=now()-interval '1 second' WHERE interaction_id=$1", [fixtureId('reclaim')]) })
     let calls = 0
-    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { content: 'reclaimed' } }]])
-    await db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true }) } }))
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'reclaimed' } }]])
+    await db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
     expect(calls).toBe(1)
     expect((await handleDiscordInteraction({ request: request(command('expired')), configuration, allowedCommands })).status).toBe(200)
     await db(async (client) => { await client.query("UPDATE discord_interaction_inbox SET token_expires_at=now()-interval '1 second' WHERE interaction_id=$1", [fixtureId('expired')]) })
@@ -196,10 +196,10 @@ describe('Discord interaction ingress and worker', () => {
     await member()
     expect((await handleDiscordInteraction({ request: request(command('concurrent')), configuration, allowedCommands })).status).toBe(200)
     let calls = 0
-    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { content: 'once' } }]])
+    const registry: InteractionRegistry = new Map([['fixture', async () => { calls += 1; return { version: 1, content: 'once' } }]])
     await Promise.all([
-      db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true }) } })),
-      db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true }) } })),
+      db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } })),
+      db((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } })),
     ])
     expect(calls).toBe(1)
   })

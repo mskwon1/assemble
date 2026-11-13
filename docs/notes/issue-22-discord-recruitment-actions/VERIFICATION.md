@@ -17,3 +17,31 @@
 ## 후속 상태 기록
 
 선행 D01a는 PR #46 / main `8d9b61a`로 병합됐다. 이는 D02 계약 R2의 purpose 전달 누락을 해소하지 않으므로 D02a 보류를 유지한다. 이번 문서 저장은 세 번째 계획 검증이나 구현 승인이 아니다.
+
+## 사용자 재개 요청에 따른 v2 수정 주기
+
+이전 R1/R2 FAIL을 유지한다. authoritative dispatch key를 inbox.command_name에 저장한 DB purpose 하나로 고정하고, handler context와 worker 재검사·중복 digest·legacy 거절을 구체화했다. 새 독립 검증은 이 수정 계약의 준비성을 판정하며 이전 FAIL을 PASS로 바꾸지 않는다.
+
+## v2 계약 R1 — PASS
+
+[독립 근거](findings/v2-contract-verification-r1.md). DB purpose snapshot·worker 재검사·handler context·duplicate 변조 검사 경로가 준비됐다. Typecheck는 현재 merged D01 기준에서 통과했다. 이는 구현/제공자 PASS가 아니다. receipt 복구가 이미 소비한 binding 때문에 차단되지 않는 순서와 카드15분 만료를 구현 상세로 명시하고 해당 회귀를 요구한다.
+
+## v2 author partial verification
+
+- Core plus migration: 3 files / 40 tests passed on the approved isolated PostgreSQL database. Migration0014 is additive; journal count15.
+- Product adapter: 8 signed-ingress/worker/database tests passed, covering expected-error SAVEPOINT, create/list/join, actor rejection, stale leave, four-item pagination without limiting the web list, cache autocomplete, web/Discord last-seat race, canonical URLs and focused-option validation.
+- Registration CLI: 2 injected-fetch tests passed; preview does not mutate commands.
+- Typecheck and diff check passed. Additional source-card retirement/queued-button and final-vacancy/stale-proposal/host-transfer/unexpected-SQL tests remain in progress. Whole regression and independent implementation review are pending. These partial results do not complete D02a or the separate D02b actual-provider conditions.
+
+## v2 작성자 통합 회귀 — main b9c38e0 기준
+
+- 기능 소스 f921912와 실제 STRING 게임 option을 반영한 edge fixture 수정으로 검증했다. 첫 전체 실행321/322의 실패는 이전 숫자 option을 사용한 시험 데이터였으며, rollback assertion은 유지했다.
+- 최종 전체 서버41files322/322: `/private/tmp/d02-v2-author-backend-final.log`.
+- 전체 브라우저118/118, skipped0/flaky0/retry0: `/private/tmp/d02-v2-author-browser.json` 및 `.log`.
+- typecheck/lint/build/verify:production/design sync/diff 검사 통과. 통합 build와 production 로그는 `/private/tmp/d02-v2-author-integrated-build.log`, `/private/tmp/d02-v2-author-production.log`.
+- 수신 core40개, 등록 CLI3개, 모집 adapter14개, domain edge4개를 기존 전체 회귀와 함께 확인했다. 이 중 migration2개도 전체 suite에 포함된다.
+- 새로운 독립 구현 검토를 요청한다. 실제 Discord 등록·HTTPS·DM과 D02b는 별도 미완료다.
+
+## v2 독립 구현 R1 — PASS
+
+[독립 보고서](findings/v2-implementation-verification-r1.md)는 소스574d26c를 기준으로 검토했다. Fresh migration2/2, 서버41files322/322, 브라우저118/118(retry0/flaky0), 타입·lint·build·production·design·diff를 통과했다. 신규 binding의 권한·소비·활성화·retire, SAVEPOINT와 경합·오래된 카드, STRING 자동완성·등록 manifest를 확인했다. 실제 제공자 D02b는 미완료로 두고 Refs #22 PR을 진행한다.

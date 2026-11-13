@@ -15,6 +15,7 @@
     "worker": "node --env-file-if-exists=.env.local dist/worker/index.js",
     "worker:dev": "tsx --env-file=.env.local src/worker/index.ts",
     "identity": "tsx --env-file-if-exists=.env.local src/cli/identity.ts",
+    "discord:commands": "tsx --env-file-if-exists=.env.local src/cli/discord-commands.ts",
     "notifications": "tsx --env-file-if-exists=.env.local src/cli/notifications.ts",
     "typecheck": "tsc --noEmit && tsc --project tsconfig.worker.json --noEmit",
     "lint": "oxlint --deny-warnings src tests",
