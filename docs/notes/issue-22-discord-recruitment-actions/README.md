@@ -1,9 +1,9 @@
 # issue-22-discord-recruitment-actions — Discord 모집 조회·생성·참가·마감
 
-- **상태**: 구현중
+- **상태**: 리뷰
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `0210991`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `f921912` · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -29,17 +29,19 @@
 
 ## 진행 / 다음 할 일
 
-- [GitHub #22](https://github.com/mskwon1/game-schedule-arrange/issues/22) · 선행 D01, T07, T11. 계획 변경 #20에서 추가했다. 재개 요청에 따라 구현 계약을 보강했으나 독립 계약 R2가 FAIL이었다. 선행 D01a는 PR #46으로 검증·머지됐지만 authoritative purpose/ID 전달 계약의 재계획이 남아 있다. 현재 구현을 시작하지 않는다.
+- [GitHub #22](https://github.com/mskwon1/game-schedule-arrange/issues/22) · 선행 D01, T07, T11. D01a는 PR #46으로 병합됐고, 사용자 재개 요청 뒤 v2 계약 검토 PASS를 받아 모집 명령·버튼·등록 CLI를 구현했다. 최신 W01 main 위에서 전체 회귀와 독립 구현 검토를 진행한다.
 - a의 로컬 구현/자동 검증과 b의 실제 제공자 검증을 구분한다. b 전에는 이슈를 닫지 않는다.
 
 ## 부속 산출물 (선택)
 
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토와 이후 구현 검증 근거.
 
-- 이 변경은 보류 상태와 두 차례 검토 근거를 저장하는 문서 기록이다. 실패한 계획의 승인이나 D02a 구현 완료를 뜻하지 않는다.
+- 이전 PR #47은 보류 상태와 두 차례 실패 근거만 보존한 문서 변경이었다. 그 기록은 유지하고, 현재 구현은 아래 v2 검토 근거를 따른다.
 
 ## 사용자 재개 요청 — v2
 
 기존 두 FAIL 기록을 보존하고, DB purpose를 inbox command_name에 저장한 뒤 worker가 잠근 binding과 대조하는 경로를 명시했다. handler에도 immutable actionBindingId/bindingPurpose를 전달한다. NULL/unknown·변조·소비 후 중복·수신 후 purpose 변경 시험을 추가했다. 이 수정 계약의 독립 검토 후 D02a를 구현한다.
 
 - [v2 계약 검토 R1](findings/v2-contract-verification-r1.md) PASS에 따라 D02a 구현을 시작한다. 기존 FAIL 기록은 변경하지 않는다. 수신/receipt 기반과 모집 adapter를 분리해 구현하고 전체 통합 검증은 별도 verifier가 수행한다.
+
+작성자 전체 통합 검증은 서버322/322·브라우저118/118(retry0) 및 정적·프로덕션 검사를 통과했다. 독립 구현 검토와 PR/CI가 남아 있으며 실제 제공자 D02b는 별도다.

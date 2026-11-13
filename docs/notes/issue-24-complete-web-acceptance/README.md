@@ -1,9 +1,9 @@
 # issue-24-complete-web-acceptance — 웹 전체 흐름·반응형·접근성 완성도 검증
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-13
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-24-calendar-drag-repair` (base main `0210991`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-24-calendar-drag-repair` (base main `0210991`) · **커밋**: `bbd1c9b` · **PR**: [#48](https://github.com/mskwon1/game-schedule-arrange/pull/48)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -66,3 +66,7 @@ Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하�
 새 보완 주기의 작성자 전체 회귀는 서버293/293·브라우저118/118(retry0)을 통과했다. height528·44px 툴바·준비 영역 보정을 포함한 현재 소스에 대해 독립 검토를 진행한다.
 
 독립 v2 구현 R1도 PASS했다: 서버293/293·브라우저118/118(retry0), 마이그레이션2/2와 정적·프로덕션·디자인 검사를 다시 통과했다. [검토 기록](findings/v2-implementation-verification-r1.md). 현재 render-preview는 이 최종 수정안으로 다시 촬영한 fixture이며 실제 배포 화면은 아니다. PR/CI 병합 확인 뒤 완료 상태로 전환한다.
+
+## 병합 완료
+
+PR #48은 CI43361178631의 서버293/293·브라우저118/118(no flaky)을 통과해 main `b9c38e0c08018cc542f4c49c405be35943a381f0`에 병합됐다. W01의 로컬 자동 검증 범위를 완료했다. 실제 기기·배포·Discord 제공자 검증은 해당 후속 작업으로 유지한다.

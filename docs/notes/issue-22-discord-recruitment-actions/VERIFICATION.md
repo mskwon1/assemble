@@ -32,3 +32,12 @@
 - Product adapter: 8 signed-ingress/worker/database tests passed, covering expected-error SAVEPOINT, create/list/join, actor rejection, stale leave, four-item pagination without limiting the web list, cache autocomplete, web/Discord last-seat race, canonical URLs and focused-option validation.
 - Registration CLI: 2 injected-fetch tests passed; preview does not mutate commands.
 - Typecheck and diff check passed. Additional source-card retirement/queued-button and final-vacancy/stale-proposal/host-transfer/unexpected-SQL tests remain in progress. Whole regression and independent implementation review are pending. These partial results do not complete D02a or the separate D02b actual-provider conditions.
+
+## v2 작성자 통합 회귀 — main b9c38e0 기준
+
+- 기능 소스 f921912와 실제 STRING 게임 option을 반영한 edge fixture 수정으로 검증했다. 첫 전체 실행321/322의 실패는 이전 숫자 option을 사용한 시험 데이터였으며, rollback assertion은 유지했다.
+- 최종 전체 서버41files322/322: `/private/tmp/d02-v2-author-backend-final.log`.
+- 전체 브라우저118/118, skipped0/flaky0/retry0: `/private/tmp/d02-v2-author-browser.json` 및 `.log`.
+- typecheck/lint/build/verify:production/design sync/diff 검사 통과. 통합 build와 production 로그는 `/private/tmp/d02-v2-author-integrated-build.log`, `/private/tmp/d02-v2-author-production.log`.
+- 수신 core40개, 등록 CLI3개, 모집 adapter14개, domain edge4개를 기존 전체 회귀와 함께 확인했다. 이 중 migration2개도 전체 suite에 포함된다.
+- 새로운 독립 구현 검토를 요청한다. 실제 Discord 등록·HTTPS·DM과 D02b는 별도 미완료다.

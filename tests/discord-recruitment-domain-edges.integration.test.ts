@@ -100,7 +100,7 @@ describe('Discord recruitment domain edges', () => {
   it('rolls back a component claim, command receipt, and domain write when a product command hits unexpected SQL', async () => {
     await member('host'); const candidate = await member('candidate')
     await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (824,'Rollback join')"))
-    await receive(slash('rollback-create', 'host', { name: '만들기', options: [{ name: '게임', value: 824 }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] })); await work()
+    await receive(slash('rollback-create', 'host', { name: '만들기', options: [{ name: '게임', value: '824' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] })); await work()
     const eventId = await db(async (client) => (await client.query<{ readonly id: string }>('SELECT id FROM events')).rows[0]!.id)
     await receive(slash('rollback-list', 'candidate', { name: '목록', options: [] })); await work(); const card = await binding(candidate, 'event.join.v1')
     await db(async (client) => { await client.query("CREATE FUNCTION fail_discord_join() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced discord join failure'; END $$"); await client.query('CREATE TRIGGER fail_discord_join BEFORE INSERT ON event_participations FOR EACH ROW EXECUTE FUNCTION fail_discord_join()') })

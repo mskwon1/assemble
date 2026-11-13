@@ -71,3 +71,5 @@ main `0210991`의 새 작업 트리에 기존 수정 파일6개를 SHA-256 동�
 ## 드래그 보완 v2 독립 구현 R1 — PASS
 
 [독립 보고서](findings/v2-implementation-verification-r1.md): fresh migration2/2, backend293/293, browser118/118 retry0/flaky0, 타입·lint·build·production·design·diff PASS. 360/1280 최신 화면을 시각 확인했다. 이전 FAIL 기록은 보존하며 이 새 주기의 검증 결과로 PR을 진행한다. 실제 기기·배포·Discord 실연동은 각각 후속 범위다.
+
+PR #48 CI43361178631: 서버293/293·브라우저118/118, flaky/retry 표기 없음. main b9c38e0 병합 확인. CI 로그는 `/private/tmp/w01-pr48-ci.log`.
