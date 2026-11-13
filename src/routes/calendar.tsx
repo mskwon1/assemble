@@ -101,7 +101,7 @@ function CalendarPage() {
     updateForBreakpoint()
     window.addEventListener('resize', updateForBreakpoint)
     return () => window.removeEventListener('resize', updateForBreakpoint)
-  }, [])
+  }, [hydrated])
 
   useEffect(() => setHydrated(true), [])
 
@@ -162,7 +162,7 @@ function CalendarPage() {
             </Button>
           ))}
         </div>
-        <section aria-label="확정 일정" className="confirmed-calendar" data-testid="confirmed-calendar">
+        <section aria-busy={!hydrated} aria-label="확정 일정" className="confirmed-calendar" data-testid="confirmed-calendar">
           <div className="confirmed-calendar-toolbar">
             <h2 className="section-title">{periodTitle}</h2>
             <div aria-label="캘린더 기간 이동" className="confirmed-calendar-controls" role="group">
@@ -177,13 +177,12 @@ function CalendarPage() {
               </Button>
             </div>
           </div>
-          <FullCalendar
+          {hydrated ? <FullCalendar
             datesSet={(info) => {
               const next = { endsAt: info.end.toISOString(), startsAt: info.start.toISOString() }
               setPeriodTitle(info.view.title)
               setRange((current) => {
                 if (sameRange(current, next)) return current
-                latestRequest.current += 1
                 return next
               })
             }}
@@ -198,7 +197,7 @@ function CalendarPage() {
             plugins={[dayGridPlugin, timeGridPlugin, listPlugin, classicTheme]}
             ref={calendar}
             timeZone="Asia/Seoul"
-          />
+          /> : <p className="confirmed-calendar-loading" role="status">캘린더를 준비하고 있어요.</p>}
         </section>
         {loading ? (
           <Card aria-live="polite" className="state-panel state-panel-loading" data-testid="calendar-loading">
