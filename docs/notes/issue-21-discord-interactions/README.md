@@ -38,3 +38,5 @@
 - D01a는 독립 구현 R2 PASS다. 최종 대상 5파일 40개·전체 서버 38파일 293개와 migration·타입·린트·build·production 검사가 통과했다. R1에서 발견한 전체 ACK 시간 제한은 단일 시간 예산·PG17 transaction timeout·종료 연결 폐기로 보완했다. D01b 실제 제공자 검증은 미완료이며 이슈는 닫지 않는다.
 
 - 2026-11-13 사용자 요청으로 잠시 중단한 뒤 같은 날 재개했다. [중단·복구 이력과 작업 경로](PAUSED.md)를 확인한다.
+
+- PR #46 최신 head `dd1e8d5`의 CI [43348874352](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43348874352)가 서버293/293·브라우저96/96, flaky 없이 통과했고 main `8d9b61a`에 병합됐다. D01b는 미완료다.
