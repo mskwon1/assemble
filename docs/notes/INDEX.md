@@ -1,9 +1,9 @@
 # 작업 기록
 
+- `구현중` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-13
 - `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-11-06
 - `완료` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-06
 - `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-06
-- `계획` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-06
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
 - `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-05

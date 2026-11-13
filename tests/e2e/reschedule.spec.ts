@@ -48,11 +48,12 @@ test('host closes open recruitment, removes the old calendar entry, and returns 
     await expect(guestPage).toHaveURL(`/parties/${event.eventId}`)
     await guestPage.reload()
     await expect(guestPage.getByText('시간이 정해졌어요.')).toBeVisible()
+    const priorCalendarDate = previousKstMonth(newStartsAt)
+    await guestPage.clock.setFixedTime(priorCalendarDate)
     await guestPage.getByRole('link', { name: '캘린더' }).click()
     await expect(guestPage.getByTestId('calendar-loading')).toBeHidden()
-    if (await guestPage.getByText('시간 변경 E2E 게임').count() === 0) {
-      await guestPage.getByRole('button', { name: '다음' }).click()
-    }
+    await expect.poll(async () => calendarMonthKeyFromTitle(await guestPage.getByTestId('confirmed-calendar').getByRole('heading').textContent())).toBe(calendarMonthKey(priorCalendarDate.toISOString()))
+    await moveCalendarToKstMonth(guestPage, newStartsAt)
     await expect(guestPage.getByText('시간 변경 E2E 게임')).toBeVisible()
     await expect(guestPage.locator('.confirmed-calendar-event').filter({ hasText: calendarRange(newStartsAt, newEndsAt) })).toBeVisible()
     await expect(guestPage.getByTestId('calendar-empty')).toHaveCount(0)
@@ -136,10 +137,40 @@ test('reschedule controls stay disabled before hydration, and the 360px dialog t
 function proposalIdFrom(url: string): string { const proposalId = /\/proposals\/([^/?#]+)/.exec(url)?.[1]; if (!proposalId) throw new Error('Proposal id is required.'); return proposalId }
 function nextMondayKst(): Date { const kst = new Date(Date.now() + kstOffset); const daysAhead = (8 - kst.getUTCDay()) % 7 || 7; return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + daysAhead, -9, 0, 0)) }
 function kstInput(value: Date): string { const kst = new Date(value.getTime() + kstOffset); return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}T${String(kst.getUTCHours()).padStart(2, '0')}:${String(kst.getUTCMinutes()).padStart(2, '0')}` }
+function previousKstMonth(value: string): Date {
+  const kst = new Date(new Date(value).getTime() + kstOffset)
+  return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth() - 1, 15, 3))
+}
 const koreanSchedule = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: '2-digit', hourCycle: 'h23', minute: '2-digit', month: 'long', timeZone: 'Asia/Seoul', weekday: 'short', year: 'numeric' })
 const koreanCalendar = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'long', timeZone: 'Asia/Seoul' })
+const koreanCalendarMonth = new Intl.DateTimeFormat('en-CA', { month: '2-digit', timeZone: 'Asia/Seoul', year: 'numeric' })
 function scheduleLabel(value: string): string { return `${koreanSchedule.format(new Date(value))} (한국 시간)` }
 function calendarRange(startsAt: string, endsAt: string): string { return `${koreanCalendar.format(new Date(startsAt))}–${koreanCalendar.format(new Date(endsAt))}` }
+function calendarMonthKey(value: string): string {
+  const parts = koreanCalendarMonth.formatToParts(new Date(value))
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  if (!year || !month) throw new Error('Korean calendar month is required.')
+  return `${year}-${month}`
+}
+function calendarMonthKeyFromTitle(title: string | null): string | undefined {
+  const match = title?.match(/(\d{4})년\s*(\d{1,2})월/)
+  return match ? `${match[1]}-${match[2]!.padStart(2, '0')}` : undefined
+}
+async function moveCalendarToKstMonth(page: Page, startsAt: string): Promise<void> {
+  const calendar = page.getByTestId('confirmed-calendar')
+  const title = calendar.getByRole('heading')
+  const target = calendarMonthKey(startsAt)
+  await expect.poll(async () => calendarMonthKeyFromTitle(await title.textContent())).toBeTruthy()
+  for (let moves = 0; moves < 24; moves += 1) {
+    const current = calendarMonthKeyFromTitle(await title.textContent())
+    if (!current) throw new Error('Calendar displayed no usable period title.')
+    if (current === target) return
+    await page.getByRole('button', { name: current < target ? '다음' : '이전' }).click()
+    await expect.poll(async () => calendarMonthKeyFromTitle(await title.textContent())).not.toBe(current)
+  }
+  throw new Error(`Calendar did not reach target period ${target}.`)
+}
 async function rescheduleFromDetail(page: Page, eventId: string, startKst: string): Promise<string> { await page.goto(`/parties/${eventId}`); await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog.getByText(/응답 기한/)).toBeVisible(); await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(startKst); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${eventId}/proposals/`)); return proposalIdFrom(page.url()) }
 
 async function seedFinalEvent(hostMemberId: string, guestMemberIds: readonly string[] = [], recruitmentStatus: 'closed' | 'open' = 'closed'): Promise<{ eventId: string; oldProposalId: string }> {
