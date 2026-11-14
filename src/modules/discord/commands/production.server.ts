@@ -28,6 +28,7 @@ function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_U
 function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
 function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
 function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.' : '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.' }
+function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요해요. 설정에서 수신 동의 후 테스트 DM을 보내고, 받은 링크에서 수신 확인을 완료해 주세요.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
 async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload): Promise<{ readonly id: string; readonly actionKey: string }> {
@@ -84,7 +85,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   } catch (error) {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
     await command.client.query('RELEASE SAVEPOINT discord_business')
-    if (error instanceof EventError) return { version: 1, content: '요청을 처리할 수 없어요. 입력과 최신 모집 상태를 확인해 주세요.' }
+    if (error instanceof EventError) return { version: 1, content: error.message === 'Discord delivery readiness is required.' ? readinessGuidance('준비를 마친 뒤 /약속 만들기를 다시 실행해 주세요.') : '요청을 처리할 수 없어요. 입력과 최신 모집 상태를 확인해 주세요.' }
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
@@ -108,7 +109,7 @@ async function component(command: InteractionCommand): Promise<InteractionReceip
     await command.client.query('RELEASE SAVEPOINT discord_business')
     if (!(error instanceof EventError)) throw error
     if (command.actionBindingId) await command.client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE id=$1 AND consumed_at IS NULL', [command.actionBindingId])
-    return { version: 1, content: '요청을 처리할 수 없어요. 최신 모집 상태를 확인해 주세요.', bindingTransition: { activateBindingIds: [], retireSource: false } }
+    return { version: 1, content: error.message === 'Discord delivery readiness is required.' ? readinessGuidance('이 버튼은 다시 사용할 수 없어요. 준비를 마친 뒤 /약속 목록에서 새 버튼을 받아 다시 시도해 주세요.') : '요청을 처리할 수 없어요. 최신 모집 상태를 확인한 뒤 /약속 목록에서 새 버튼을 받아 다시 시도해 주세요.', bindingTransition: { activateBindingIds: [], retireSource: false } }
   }
   const link = canonicalEventUrl(input.eventId)
   return { version: 1, content: content(['처리했어요.', link ?? '웹 주소 설정이 필요해요.']), bindingTransition: { activateBindingIds: [], retireSource: true } }

@@ -13,6 +13,7 @@ describe('worker orchestration', () => {
       steamConfigured: true,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => 0,
+      pollDiscordInteractions: async () => 0,
       runSteamOnce: async () => steamPending,
     })
     await notificationStart
@@ -30,6 +31,7 @@ describe('worker orchestration', () => {
       steamConfigured: false,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => eventsPending,
+      pollDiscordInteractions: async () => 0,
     })
     await notificationStart
     finishEvents!()
@@ -47,6 +49,7 @@ describe('worker orchestration', () => {
       pollIntervalMilliseconds: 60_000,
       pollNotifications: async () => 0,
       pollDiscordEvents: async () => 0,
+      pollDiscordInteractions: async () => 0,
       runSteamLoop: async (_isRunning, signal) => {
         receivedSignal = signal
         loopStarted!()
@@ -84,6 +87,7 @@ describe('worker orchestration', () => {
         steamConfigured: false,
         pollNotifications: async () => { controller.abort(); throw new Error('payload: private-content') },
         pollDiscordEvents: async () => 0,
+        pollDiscordInteractions: async () => 0,
       })
       expect(write).toHaveBeenCalledWith('Notification worker polling failed.\n')
     } finally {
