@@ -2,6 +2,7 @@ import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { enqueueAvailability } from './service.js'
 import { lockedEvent } from './service.js'
+import { hasSufficientAvailabilityDuration } from './availability-duration.js'
 import { EventError, activeMember, existingCommand, saveResult, stablePayload, withEventTransaction, type EventCommandContext } from './internal/command.server.js'
 import { periodFor, type EventPeriodInput, type Period } from './period.js'
 
@@ -98,6 +99,7 @@ export async function submitAvailability(input: AvailabilityMutationInput, conte
     const normalized = normalizeRanges(input.ranges)
     const replay = await existingCommand<AvailabilityCommandResult>(client, context, input.commandId, 'availability-submit', payload({ eventId: input.eventId, participationId: input.participationId, ranges: normalized, roundId: input.roundId })); if (replay) return replay
     const value = await current(client, input.eventId, context.actorMemberId); await ensureCurrent(value, input.roundId); if (value.participationId !== input.participationId) throw new EventError('Current participation is unavailable.'); normalizeAvailabilityRanges(normalized, { startsAt: value.periodStartsAt, endsAt: value.periodEndsAt })
+    if (normalized.length > 0 && !hasSufficientAvailabilityDuration(normalized, value.durationMinutes, new Date())) throw new EventError('Availability is shorter than the play duration.')
     const saved = await response(client, input.roundId, value.participationId); await replaceRanges(client, saved.id, 'draft', normalized); await replaceRanges(client, saved.id, 'submitted', normalized)
     await client.query('UPDATE availability_responses SET submitted_at=now(),draft_updated_at=now() WHERE id=$1', [saved.id])
     const result = { eventId: input.eventId, roundId: input.roundId, submittedAt: new Date().toISOString() }; await saveResult(client, context.actorMemberId, input.commandId, result); return result

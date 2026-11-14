@@ -20,6 +20,7 @@ export default defineConfig({
       BETTER_AUTH_SECRET: testAuthSecret,
       BETTER_AUTH_URL: 'http://127.0.0.1:3100',
       DATABASE_URL: testDatabaseUrl,
+      DISCORD_BOT_TOKEN: '',
       DISCORD_CLIENT_ID: 'browser-test-discord-client',
       DISCORD_CLIENT_SECRET: 'browser-test-discord-secret',
       DISCORD_EVENTS_PUBLIC_ORIGIN: 'https://game-schedule.example',

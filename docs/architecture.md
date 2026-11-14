@@ -203,6 +203,8 @@ FullCalendar의 현재 선택 영역은 여러 구간의 영구 저장소가 아
 
 전원이 제출하면 서버에서 사용자별 구간을 정규화하고 교집합과 필요한 연속 플레이 시간을 계산한다. 공통 후보 구간은 배경 색으로 표시할 수 있다. Background Event 자체는 드래그·리사이즈할 수 없으므로, 편집할 본인 구간은 일반 이벤트로 구분한다. 최종 확정 이벤트를 드래그했다고 확정 시간을 즉시 바꾸지 않으며 기존 재제안·전원 동의 규칙을 따른다. [Background Events](https://fullcalendar.io/docs/background-events)
 
+비어 있지 않은 시간 제출은 저장 전에 개별 연속 길이도 검증한다. 웹과 서버가 Node/DB 의존성 없는 `availability-duration.ts`를 공유하며, 정규화한 구간에 대해 현재 시각을 다음 30분 경계로 올린 뒤 남은 연속 시간을 판단한다. 서버는 기존 성공 명령의 재전송을 먼저 처리하고 새 제출에만 이 검사를 적용한다. 초안 저장과 명시적인 빈 응답은 유지한다. [T08 후속 결정](notes/issue-8-availability/ADR-0003-submission-duration.md)
+
 모바일에서는 길게 누른 뒤 드래그하는 기본 터치 동작을 검증한다. 선택·수정·삭제를 위한 시작/종료 시간 입력 폼과 버튼도 제공해 키보드와 터치 사용을 보완한다. 사람별 독립 행·열을 제공하는 Resource/Timeline 뷰는 Premium 범위다. 초기 화면은 본인 시간 입력과 공통 후보 표시로 구성하므로 Standard로 충족한다. [터치 지원](https://fullcalendar.io/docs/touch), [Premium 범위](https://fullcalendar.io/docs/premium)
 
 Steam 목록은 작업자가 페이지 단위로 동기화하고 이후 주기적으로 갱신한다. 진행 위치를 저장하고 알림 작업을 우선해 긴 전체 동기화가 DM 발송을 막지 않게 한다. 검색은 로컬 DB 캐시에서 수행해 키 입력마다 Steam에 요청하지 않는다. 영어·한국어 게임명 제공 범위와 검색 품질은 실제 목록으로 확인한다. 게임 인원·플레이 시간은 공고 입력값이며 Steam에서 추정하지 않는다. [공식 게임 목록 API](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)

@@ -1,9 +1,9 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 완료
-- **갱신일**: 2026-11-05
+- **상태**: 리뷰
+- **갱신일**: 2026-11-14
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-8-availability-web` (base `main` `136b857`) · **커밋**: 서버 `136b857`, 웹 병합 `0a4c4bb` · **PR**: 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
+- **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058` · **PR**: [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53); 기존 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -15,7 +15,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [PRD.md](PRD.md) | T08 목표와 수용기준 |
+| [ADR-0003-submission-duration.md](ADR-0003-submission-duration.md) | 후속 제출 길이 검증·초안/빈 응답 보존 |\n| [PRD.md](PRD.md) | T08 목표와 수용기준 |
 | [TDD.md](TDD.md) | 구현 영역·흐름·검증 방법 |
 | [ADR-0002-response-storage-and-commands.md](ADR-0002-response-storage-and-commands.md) | 초안/제출 저장과 회차 명령의 경계 |
 | [API-RESEARCH.md](API-RESEARCH.md) | FullCalendar v7 API·시간대·초안 편집 근거 |
@@ -49,3 +49,7 @@
 - [VERIFICATION.md](VERIFICATION.md) — 문서 검토 근거와 이후 구현 검증 기록.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+## 2026-11-14 후속 보완
+
+사용자 실제 시험에서 플레이 시간보다 짧은 구간만 제출되는 문제가 확인돼 이슈 #8을 다시 열었다. 비어 있지 않은 제출에 연속 플레이 시간 이상인 미래 구간을 요구하며 초안과 명시적 없음 응답은 유지한다. [ADR-0003](ADR-0003-submission-duration.md)은 Accepted로 확정됐다. 브랜치 `feature/issue-8-duration-validation`, base main `a8fcf7f`. 계획 R1 지적을 보완한 새 verifier의 R2 PASS 후 구현했다. 작성자 검증은 서버 365개·브라우저 118개와 타입/린트/빌드/production/design 검사를 통과했다. 별도 구현 verifier도 같은 전체 검증을 재실행해 PASS를 판정했다. PR CI·병합이 남아 있다. 검토 근거는 VERIFICATION.md에 둔다.

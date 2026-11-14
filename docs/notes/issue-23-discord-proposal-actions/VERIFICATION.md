@@ -79,3 +79,10 @@ CI43370149007 역시350/351을 통과했지만, 이번에는 `waitForServer` 내
 - DB에서 guild_component 명령 completed/delivered 및 attempt_count=1, availability-request.v1 delivered, 제출된 availability response 1개를 확인했다.
 - 현재 참가자는 방장 1명이다. 방장 제안은 본인 동의로 저장되므로 제안은 즉시 final, 모집은 closed/final이 됐다. 한국 시간 2026-11-14 14:30–15:00의 30분 일정이며 응답 수 1개다. event-confirmed.v1 알림도 delivered로 확인했다.
 - 이는 단독 모집의 실제 확정 및 알림 성공 근거다. 다른 수신자의 proposal-request.v1 동의/거절 버튼, 다자 전원 동의, 재클릭 경계는 아직 검증하지 않았다. 추가 시험 계정 준비 여부를 사용자에게 요청했다.
+
+### 2026-11-14 두 참가자의 실제 DM 동의와 최종 확정
+
+- 사용자의 명시 요청으로 조율 중 시험 모집 한 건의 플레이 시간을 600분에서 60분으로 정정했다. 이벤트 행 잠금과 availability/current_proposal 없음 조건을 확인했고 두 참가자의 제출 범위를 유지했다. 서비스 조회에서 2/2 제출, 한국 시간 11월 17일 16–18시 공통 후보, canPropose=true를 확인했다.
+- 이후 사용자가 동의 완료를 보고했다. DB에서 phase=final, 제안 status=final, 동의 2개, 한국 시간 11월 17일 16–17시 60분 일정을 확인했다.
+- 실제 DM proposal.agree.v1은 completed/delivered, attempt_count=1이다. proposal-request.v1 한 건과 event-confirmed.v1 두 건 모두 delivered다. 하루 전·1시간 전 reminder 네 건은 scheduled이며 실제 발송 완료로 판정하지 않는다.
+- 실제 D03 동의 성공 근거를 확보했다. 거절·재조율 및 오래된/다른 수신자/만료 버튼의 실제 제공자 검증은 아직 남아 있으므로 D03b 전체 완료로 표시하지 않는다.

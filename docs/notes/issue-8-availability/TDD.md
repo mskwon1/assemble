@@ -96,3 +96,17 @@ T08a 서버·구간 계산과 T08b FullCalendar 웹 연결을 검증 가능한 �
 
 1. **클라이언트 상태를 진실로 사용** — 새로고침·동시 요청·재시작에서 일관성을 잃으므로 서버/DB의 현재 상태로 확인한다.
 2. **미래 기능 전체를 미리 구현** — 이 작업의 AC에 필요한 범위만 만들고 제품 조합은 첫 사용 작업에서 추가한다.
+
+## 2026-11-14 기간 길이 사전 검증 보완
+
+ADR-0003을 따른다. 서버 normalizeRanges와 웹 normalizeRanges가 병합한 ISO 범위를 받는 작은 순수 helper를 두고 Node/DB 의존 없이 연속 길이를 검사한다. 현재 시각은 공통 후보와 같은 다음 30분 경계로 올림한 뒤 시작을 잘라 미래 길이를 계산한다. 빈 배열은 호출부에서 명시적 없음 응답으로 허용한다. submitAvailability는 기존 exact replay 반환과 권한/회차/범위 검증 후, 응답/구간 쓰기 전에 길이를 검사한다. 짧으면 EventError 고정 코드 문구를 내고 server function이 안전한 한국어로 변환한다. 초안 저장은 기존대로다.
+
+웹은 필요한 연속 분 수를 표시하고 짧은 구간만 있을 때 바로 안내·제출 버튼 비활성화 및 mutate submit 가드를 제공한다. 초안 편집/저장과 빈 제출 확인 대화상자는 유지한다. 공유 helper는 server-only 모듈을 import하지 않는다. DESIGN.md와 components 계약을 갱신한다. 회귀 시험은 짧음·정확한 길이·붙은 30분 병합·불연속 합산 금지·빈 제출·이전 제출 보존·초안 저장·미래 길이 clipping·현재 receipt replay를 포함한다. 실제 브라우저에서 30분 선택 시 60분 제출 차단, 60분으로 확장 후 제출, 빈 제출 확인, client navigation을 검증한다. 테스트는 승인된 IPv6 55433 격리 DB만 사용한다.
+
+### R1 보완: 순수 모듈·시계·replay 경계
+
+구현한 공유 순수 모듈은 `src/modules/events/availability-duration.ts`다. 외부/Node/DB/runtime import 없이 구조적 타입 `{startAt:string,endAt:string}[]`, `durationMinutes:number`, 명시 주입 가능한 `now:Date`를 받는 `hasSufficientAvailabilityDuration` 함수를 export한다. 정규화·병합은 기존 호출부가 책임지며 helper는 `ceil(now/1_800_000)*1_800_000`으로 자른 이후 단일 구간이 플레이 분 수 이상인지 boolean만 반환한다. 빈 배열은 false이고 제출 호출부가 별도 없음 응답으로 허용한다. 서버 availability.ts와 웹 route가 이 순수 모듈만 직접 import하며 웹은 availability.ts를 import하지 않는다.
+
+서버 검증 위치는 submitAvailability의 existingCommand exact replay 반환 이후, active/회차/참여/기간 확인 이후, response/replaceRanges 이전이다. 이미 성공한 명령은 시각이 지나도 저장된 receipt를 반환하고 새 명령만 새 길이 검증을 받는다.
+
+웹은 hydration 완료 전 기존 locked 상태를 유지한다. 편집 렌더 시에는 현재 시각으로 판정하고, 제출 클릭 직전에도 새 Date를 주입해 다시 검사한다. 화면을 켜 둔 사이 30분 경계를 넘었으면 클릭 가드가 요청을 보내지 않고 오류와 최신 판정 상태를 표시한다. 서버 시계를 최종 기준으로 하므로 서버 거부도 안내하고 초안을 보존한다. 경계 시계는 helper 단위 시험과 브라우저 시계 제어/제출 시험으로 확인한다.

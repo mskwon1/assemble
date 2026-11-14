@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
@@ -42,10 +42,10 @@ async function member(name: string): Promise<Member> {
   })
 }
 
-async function availabilityEvent(): Promise<{ readonly host: Member; readonly guest: Member; readonly eventId: string; readonly roundId: string; readonly hostParticipationId: string; readonly guestParticipationId: string }> {
+async function availabilityEvent(durationMinutes = 60): Promise<{ readonly host: Member; readonly guest: Member; readonly eventId: string; readonly roundId: string; readonly hostParticipationId: string; readonly guestParticipationId: string }> {
   const host = await member('host')
   const guest = await member('guest')
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes }, { actorMemberId: host.id })
   const closed = await joinEvent({ commandId: `join:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: guest.id })
   const roundId = closed.phase === 'availability' ? await currentRound(event.eventId) : (() => { throw new Error('fixture did not close') })()
   return { host, guest, eventId: event.eventId, roundId, hostParticipationId: await participationId(event.eventId, host.id), guestParticipationId: await participationId(event.eventId, guest.id) }
@@ -100,6 +100,51 @@ describe('availability commands (real PostgreSQL)', () => {
     await expect(submitAvailability(input, { actorMemberId: fixture.host.id })).resolves.toEqual(first)
     await expect(submitAvailability({ ...input, ranges: [] }, { actorMemberId: fixture.host.id })).rejects.toBeInstanceOf(EventError)
     await expect(submitAvailability({ ...input, commandId: 'late-new' }, { actorMemberId: fixture.host.id })).rejects.toBeInstanceOf(EventError)
+  })
+
+  it('rejects a short or disjoint submission without replacing an existing response or saving a command', async () => {
+    const fixture = await availabilityEvent(90)
+    const accepted = [{ startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T03:00:00+00:00' }]
+    await submitAvailability({ commandId: 'accepted-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: accepted }, { actorMemberId: fixture.host.id })
+    const rejected = { commandId: 'short-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: [
+      { startAt: '2099-01-06T03:00:00+00:00', endAt: '2099-01-06T03:30:00+00:00' },
+      { startAt: '2099-01-06T04:00:00+00:00', endAt: '2099-01-06T05:00:00+00:00' },
+    ] }
+    await expect(saveAvailabilityDraft({ ...rejected, commandId: 'short-draft' }, { actorMemberId: fixture.host.id })).resolves.toMatchObject({ eventId: fixture.eventId, roundId: fixture.roundId })
+    await expect(submitAvailability(rejected, { actorMemberId: fixture.host.id })).rejects.toThrow('Availability is shorter than the play duration.')
+    await expect(withClient(async (client) => (await client.query<{ readonly kind: string; readonly startsAt: Date; readonly endsAt: Date }>(`SELECT r.kind,r.starts_at AS "startsAt",r.ends_at AS "endsAt" FROM availability_ranges r
+      JOIN availability_responses a ON a.id=r.response_id WHERE a.round_id=$1 AND a.participation_id=$2 ORDER BY r.kind,r.starts_at`, [fixture.roundId, fixture.hostParticipationId])).rows)).resolves.toEqual([
+      { kind: 'draft', startsAt: new Date('2099-01-06T03:00:00.000Z'), endsAt: new Date('2099-01-06T03:30:00.000Z') },
+      { kind: 'draft', startsAt: new Date('2099-01-06T04:00:00.000Z'), endsAt: new Date('2099-01-06T05:00:00.000Z') },
+      { kind: 'submitted', startsAt: new Date('2099-01-06T01:00:00.000Z'), endsAt: new Date('2099-01-06T03:00:00.000Z') },
+    ])
+    await expect(withClient(async (client) => Number((await client.query('SELECT count(*) FROM event_commands WHERE actor_member_id=$1 AND command_id=$2', [fixture.host.id, rejected.commandId])).rows[0]!.count))).resolves.toBe(0)
+  })
+
+  it('rejects a newly elapsed range but replays its exact successful receipt', async () => {
+    const fixture = await availabilityEvent()
+    await withClient((client) => client.query("UPDATE availability_rounds SET deadline_at='2099-01-07T00:00:00.000Z' WHERE id=$1", [fixture.roundId]).then(() => undefined))
+    const input = { commandId: 'clock-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: [{ startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T02:00:00+00:00' }] }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime('2099-01-06T00:00:00.000Z')
+      const receipt = await submitAvailability(input, { actorMemberId: fixture.host.id })
+      vi.setSystemTime('2099-01-06T01:31:00.000Z')
+      await expect(submitAvailability(input, { actorMemberId: fixture.host.id })).resolves.toEqual(receipt)
+      await expect(submitAvailability({ ...input, commandId: 'clock-new' }, { actorMemberId: fixture.host.id })).rejects.toThrow('Availability is shorter than the play duration.')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('accepts adjacent half-hour availability as one continuous interval', async () => {
+    const fixture = await availabilityEvent()
+    await submitAvailability({ commandId: 'adjacent-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: [
+      { startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T01:30:00+00:00' },
+      { startAt: '2099-01-06T01:30:00+00:00', endAt: '2099-01-06T02:00:00+00:00' },
+    ] }, { actorMemberId: fixture.host.id })
+    await expect(withClient(async (client) => (await client.query<{ readonly startsAt: Date; readonly endsAt: Date }>(`SELECT r.starts_at AS "startsAt",r.ends_at AS "endsAt" FROM availability_ranges r
+      JOIN availability_responses a ON a.id=r.response_id WHERE a.round_id=$1 AND a.participation_id=$2 AND r.kind='submitted'`, [fixture.roundId, fixture.hostParticipationId])).rows)).resolves.toEqual([{ startsAt: new Date('2099-01-06T01:00:00.000Z'), endsAt: new Date('2099-01-06T02:00:00.000Z') }])
   })
 
   it('serializes concurrent identical submissions into one response, range set, and receipt', async () => {
