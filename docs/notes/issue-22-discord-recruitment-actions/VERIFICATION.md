@@ -47,3 +47,16 @@
 [독립 보고서](findings/v2-implementation-verification-r1.md)는 소스574d26c를 기준으로 검토했다. Fresh migration2/2, 서버41files322/322, 브라우저118/118(retry0/flaky0), 타입·lint·build·production·design·diff를 통과했다. 신규 binding의 권한·소비·활성화·retire, SAVEPOINT와 경합·오래된 카드, STRING 자동완성·등록 manifest를 확인했다. 실제 제공자 D02b는 미완료로 두고 Refs #22 PR을 진행한다.
 
 PR #49의 head6094a99는 CI43363944399에서 서버322/322·브라우저118/118, flaky/retry 표기 없이 통과했다. main422dd9f 병합 확인. CI 로그: /private/tmp/d02-pr49-ci.log. 실제 제공자 D02b는 이 결과에 포함하지 않는다.
+
+## 2026-11-14 기간 입력 안내 계획 검토
+
+별도 verifier `period_guidance_plan`이 TDD/TASKS 추가 계획을 기존 PRD와 실제 period/service/Discord adapter에 대조해 PASS했다. 기존 공유 기간 검증을 재사용하는 오류 안내 보완으로 새 ADR은 불필요하다. 게임·인원·시간 입력 오류의 기존 우선순위와 예상하지 않은 오류 전파를 유지한다. 구현 및 회귀 검증은 아직 진행 중이다.
+
+## 2026-11-14 기간 입력 안내 구현 검토 및 검증
+
+- 별도 verifier `period_guidance_plan`이 소스·테스트를 직접 읽고 구현 PASS를 판정했다. 공유 validateEventPeriod 사용, 기존 기본 옵션 검사 순서, EventError만 변환하는 예외 처리와 실패 시 무쓰기 근거를 확인했다.
+- 격리 DB로 실행한 전체 서버 시험은 43개 파일/358개 테스트 통과(기존 351 + 추가 7). 기준일 누락·불가능한 날짜·토요일, 연도/월 누락·범위 밖 월에 대한 안내 및 events/event_commands 무쓰기, 유효한 주/월 생성 성공을 검증했다.
+- typecheck, lint, design sync, git diff --check 통과. 빌드/운영 smoke와 PR CI는 이어서 확인한다. 실제 입력으로 새 오류 문구를 받은 결과는 아직 미검증이다.
+- 범위 밖인 지난 기간의 생성 실패는 기존 일반 업무 오류를 유지한다. 달력/기간 의미와 날짜 자동 보정 규칙은 변경하지 않았다.
+
+- 빌드와 운영 smoke도 통과했으며 수정본의 웹·worker를 재시작했다. 기존 시험 데이터는 보존했다. worker 로그의 Steam 갱신 재시도 실패는 별도 관찰 사항이며 기존 캐시 검색 성공과 구분한다.
