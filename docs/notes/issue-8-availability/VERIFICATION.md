@@ -119,3 +119,7 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 별도 verifier `availability_duration_implementation`의 최종 판정은 PASS다. 같은 최종 소스에서 서버 365/365(44 files), 브라우저 118/118(retries=0), typecheck/lint/design/diff check를 재실행했다. 순수 helper의 브라우저 경계, 저장 전 검증 위치와 exact replay, 초안/기존 제출 보존, 빈 응답, 실제 시계 경과 클릭 가드를 소스와 시험으로 대조했다. main의 build/production smoke 근거를 함께 확인했다. 생성된 기존 D04 스크린샷은 복원했다.
 
 자동 검증은 완료됐으며 실제 사용자 새 UI 재시험과 외부 HTTPS 복구는 별도다. 브라우저 실행에 ResizeObserver 및 의도적으로 중단한 fetch 로그가 있었으나 118개 assertion은 모두 통과했다. PR CI와 기본 브랜치 병합 전까지 README 상태는 리뷰로 둔다.
+
+## PR 병합 — 2026-11-14
+
+PR [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.
