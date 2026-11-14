@@ -1,7 +1,7 @@
 # issue-22-discord-recruitment-actions — Discord 모집 조회·생성·참가·마감
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-13
+- **갱신일**: 2026-11-14
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `6094a99` · **PR**: [#49](https://github.com/mskwon1/game-schedule-arrange/pull/49)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -51,3 +51,9 @@
 ## D02a 병합 완료
 
 PR #49은 CI43363944399의 서버322/322·브라우저118/118(no flaky)을 통과해 main422dd9f0f9306d97a1803a47910173db9e34b1d2에 병합됐다. D02a 로컬 구현을 완료했고, 실제 명령 등록·HTTPS·Discord UI 비교 D02b가 남아 있어 이슈 #22는 열린 상태다.
+
+## 2026-11-14 실제 시험과 기간 안내 보완
+
+실제 목록·게임 자동완성·모집 생성·마감 버튼과 시간 입력 요청 DM을 확인했다. [D03 실제 시험 기록](../issue-23-discord-proposal-actions/VERIFICATION.md)에 근거가 있다. 기간 입력 실패가 일반 오류로 표시되는 문제는 TDD/TASKS의 2026-11-14 계획과 독립 verifier PASS에 따라 보완 중이다. 주 모집은 기준일, 월 모집은 연도·월만 필요하며 조건부 입력을 구체적으로 안내한다. 다른 참가자의 참가·취소와 다자 제안 버튼 검증은 아직 남아 있다.
+
+현재 실제 검증·보완 브랜치는 `feature/issue-23-live-verification`이며 base는 main `03ac49a`다. 전체 실제 제공자 검증은 진행 중이다.

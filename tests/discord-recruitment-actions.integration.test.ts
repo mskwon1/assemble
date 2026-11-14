@@ -28,6 +28,37 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임, 기간, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.') })
   })
 
+  it.each([
+    ['week without a baseline', { kind: 'week', options: [] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
+    ['week with an invalid baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-02-30' }] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
+    ['week with a Saturday baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-01-10' }] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
+    ['month without a year', { kind: 'month', options: [{ name: '월', value: 1 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
+    ['month without a month', { kind: 'month', options: [{ name: '연도', value: 2099 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
+    ['month with an invalid month', { kind: 'month', options: [{ name: '연도', value: 2099 }, { name: '월', value: 13 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
+  ])('explains %s without event or command writes', async (label, period, guidance) => {
+    await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (76,'Period fixture')"))
+    const interaction = `invalid-period-${label}`
+    await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: '76' }, { name: '기간', value: period.kind }, ...period.options, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    await db(async (client) => {
+      expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0)
+      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
+      const inbox = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)])
+      expect(inbox.rows[0]!.receipt).toContain(guidance)
+    })
+  })
+
+  it('creates valid week and month recruitments after period guidance validation', async () => {
+    await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (75,'Valid period fixture')"))
+    for (const [label, period] of [
+      ['valid-week', [{ name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }]],
+      ['valid-month', [{ name: '기간', value: 'month' }, { name: '연도', value: 2099 }, { name: '월', value: 1 }]],
+    ] as const) await receive(slash(label, 'host', { name: '만들기', options: [{ name: '게임', value: '75' }, ...period, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
+    await db(async (client) => {
+      expect((await client.query('SELECT period_kind FROM events ORDER BY period_kind')).rows).toEqual([{ period_kind: 'month' }, { period_kind: 'week' }])
+      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(2)
+    })
+  })
+
   it('uses only the configured URL origin in cards and omits invalid origins with a Korean message', async () => {
     await member('host'); await member('guest'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (81,'URL fixture')"))
     await receive(slash('url-create', 'host', { name: '만들기', options: [{ name: '게임', value: '81' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()

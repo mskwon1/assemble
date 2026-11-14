@@ -1,7 +1,7 @@
 # issue-23-discord-proposal-actions — Discord 잠정 일정 동의·거절 버튼
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-13
+- **갱신일**: 2026-11-14
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
 - **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `fd66347` (구현), `8070ed5` (계획) · **PR**: [#50](https://github.com/mskwon1/game-schedule-arrange/pull/50)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -46,3 +46,5 @@ D02a PR #49/main422dd9f의 binding·receipt 기반을 선행으로 사용한다.
 
 - [CI 시험 보완 검토](findings/ci-delta-verification-r2.md) — 첫 CI의 dev-server timeout을 분리한 시험 변경의 독립 PASS.
 - [HTTPS 준비 안내](../../development-https.md) — 실제 Discord 시험에 필요한 로컬·Portal 설정. 아직 실행하지 않았다.
+
+현재 실제 검증·보완 브랜치는 `feature/issue-23-live-verification`이며 base는 main `03ac49a`다. 전체 실제 제공자 검증은 진행 중이다.

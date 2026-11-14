@@ -55,3 +55,27 @@ CI43370149007 역시350/351을 통과했지만, 이번에는 `waitForServer` 내
 추가 보완은 dev-server 준비에만30초의 유한 상한을 주고, 준비 시간과 제한된 child 로그·마지막 응답 상태를 남기는 시험 변경이다. 이30초는 제품 응답 SLA가 아닌 개발 서버 시작 진단 예산이다. 개별 HTTP5초/test10초 및 실제 수신부2.5초 기한은 유지한다. CI 성공 여부는 새 실행으로 판정한다.
 
 추가 준비 단계 보완을 독립 verifier가 다시 검토했다. fresh-server HTTP 시험3회 모두PASS, typecheck/lint/diff PASS이며 기존 보고서에 추가 근거를 보존했다. 제품 코드는 계속 동일하고 새 CI 통과 전에는 해결 완료로 표시하지 않는다.
+
+## 2026-11-14 실제 Discord 연결 및 첫 명령 응답
+
+- PR #50은 main `03ac49a`에 병합됐다. CI server 351/351, browser 118/118 통과.
+- 사용자의 명시적 승인 후 실제 개발 DB(55432)를 권한 600의 로컬 파일로 백업하고 아카이브 목록 읽기를 검증했다. 데이터 초기화 없이 migration 7개에서 16개로 갱신했다. 백업·환경변수는 저장소에 포함하지 않는다.
+- Public Key와 Application ID가 봇 앱과 일치함을 실제 API로 확인했다. 수정된 채널은 지정 서버 소속 텍스트 채널(type 0), 조회 HTTP 200이다. Interactions Endpoint URL도 현재 HTTPS 주소와 일치한다.
+- 최신 웹과 worker를 실행했다. 시작 전 알림·interaction·Discord event 대기 작업은 없었다. 공개 HTTPS 로그인 화면 HTTP 200 확인.
+- 시험 서버에 이 앱의 `/약속` 명령을 등록했다. 사용자가 `/약속 목록`의 빈 목록 표시를 확인했다. DB 기록은 2026-11-14 04:43:26 UTC 접수, 04:43:27 UTC 전달, state=completed, delivery_state=delivered, attempt_count=1, delivery_failure_code=null이다.
+- Steam 캐시 200,591개 항목과 Stardew Valley 존재 확인. 실제 Discord 자동완성·모집 생성·버튼·제안 DM은 아직 미검증이다. D01b/D02b/D03b 전체 완료로 판정하지 않는다.
+- 다음 단계는 실제 게임 자동완성과 모집 생성, 이후 두 시험 회원의 제안 동의/거절이다.
+
+### 2026-11-14 D02 실제 자동완성·모집 생성
+
+- 사용자가 실제 Discord에서 게임 검색 결과가 표시됨을 확인했다.
+- 첫 생성 요청은 month를 선택했지만 연도·월 옵션이 없어 일반 업무 오류로 응답했다. 입력에 연도·월을 추가한 후 사용자가 생성 성공 메시지와 웹 링크를 확인했다. 조건부 필수 옵션 누락에 대한 구체적 오류 안내는 개선 항목으로 남긴다.
+- DB에서 Stardew Valley, 월 모집, 최소 2명/최대 4명, 30분, 방장 포함 1명, open/uncoordinated 상태를 확인했다. 생성 명령은 completed/delivered, attempt_count=1, 오류 코드 없음이다.
+- 생성된 웹 경로는 비로그인 요청을 로그인 화면으로 돌려보낸다(HTTP 307, returnTo 보존). 로그인 후 상세 화면은 아직 사용자 확인 전이다. 참가·마감 버튼 및 실제 제안 DM 검증은 남아 있다.
+
+### 2026-11-14 실제 마감·시간 입력·방장 단독 확정
+
+- 사용자가 HTTPS Discord 로그인, 모집 마감, 시간 입력 요청 DM 수신, 가능 시간 제출과 시간 제안을 완료했다고 보고했다.
+- DB에서 guild_component 명령 completed/delivered 및 attempt_count=1, availability-request.v1 delivered, 제출된 availability response 1개를 확인했다.
+- 현재 참가자는 방장 1명이다. 방장 제안은 본인 동의로 저장되므로 제안은 즉시 final, 모집은 closed/final이 됐다. 한국 시간 2026-11-14 14:30–15:00의 30분 일정이며 응답 수 1개다. event-confirmed.v1 알림도 delivered로 확인했다.
+- 이는 단독 모집의 실제 확정 및 알림 성공 근거다. 다른 수신자의 proposal-request.v1 동의/거절 버튼, 다자 전원 동의, 재클릭 경계는 아직 검증하지 않았다. 추가 시험 계정 준비 여부를 사용자에게 요청했다.

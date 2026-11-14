@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
-import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, type EventPageMode, type EventSummary } from '../../events/service.js'
+import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, validateEventPeriod, type EventPageMode, type EventSummary } from '../../events/service.js'
 import { searchCatalogGamesWith } from '../../games/service.js'
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
@@ -27,6 +27,7 @@ function koreaTime(value: string): string { return new Intl.DateTimeFormat('ko-K
 function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_URL; if (!raw) return undefined; try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined } catch { return undefined } }
 function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
 function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
+function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.' : '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.' }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
 async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload): Promise<{ readonly id: string; readonly actionKey: string }> {
@@ -74,6 +75,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간')
   if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 기간, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.' }
   const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 }
+  try { validateEventPeriod(period) } catch (error) { if (error instanceof EventError) return { version: 1, content: periodGuidance(periodKind) }; throw error }
   await command.client.query('SAVEPOINT discord_business')
   let result
   try {
