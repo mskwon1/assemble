@@ -97,3 +97,25 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 ## T08b PR 병합
 
 [PR #35](https://github.com/mskwon1/game-schedule-arrange/pull/35)의 head `72f1aa36c3f32058f5f1bbe2be3fe5c19ae8db2d`에서 [CI 41955433815](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41955433815)가 SUCCESS다. CI의 Chromium 49개도 모두 통과했다. 2026-11-05 02:34:52 UTC에 main `0a4c4bba1a67c975bc9e1691583d70960c71b1c7`로 squash 병합됐다. 서버 PR #34와 웹 PR #35가 전체 T08 수용기준을 충족해 완료 처리한다.
+
+## 2026-11-14 제출 길이 계획 R1
+
+별도 verifier `availability_duration_plan`은 순수 helper의 구체적 경로/입출력·열린 화면의 시계 경계·README/INDEX 상태를 명시하도록 FAIL 판정했다. 구현은 시작하지 않았다. TDD에 구체적 browser-safe 파일/now 주입/제출 클릭 재검증/exact replay 위치를 추가하고 README/INDEX 상태를 후속 구현중으로 맞췄다. 새 verifier로 R2를 진행한다.
+
+## 2026-11-14 계획 R2 PASS
+
+새 verifier `availability_duration_plan_r2`가 R1 보완을 실제 코드에 대조해 PASS했다. 순수 모듈 경계, 명시적 now 주입, 클릭 시 재검증, exact replay 보존, README/INDEX와 디자인 동기화를 확인했다. ADR-0003을 Accepted로 확정하고 후속 구현을 시작한다.
+## 2026-11-14 구현 검증 기록
+
+- `availability-duration.ts`의 순수 검사와 서버 제출 전 검증, 웹 비활성화·클릭 직전 시계 재검사를 구현했다. 초안 저장과 명시적 빈 응답은 유지한다.
+- 승인된 IPv6 55433 격리 DB에서 표적 23/23, 전체 서버 365/365 통과. 짧은 초안 저장, 불연속 합산 거부, 이전 초안/제출 보존, 맞닿은 구간 병합, 시간이 지난 명령의 exact replay를 확인했다.
+- 수정한 브라우저 표적 1/1 통과: 자정을 넘는 30분 입력 차단 → 초안 저장 → 60분 확장 → 브라우저 시계 경과 시 클릭 차단 → 시계 복원 후 제출 → 명시적 없음 확인/제출.
+- 첫 전체 브라우저 실행은 117/118이었다. 기존 missing-bot 시험이 개인 `.env.local`의 봇 설정을 읽어 일반 발송 실패로 응답했다. `playwright.config.ts`의 시험 서버에 `DISCORD_BOT_TOKEN: ''`를 명시해 제공자 설정을 격리했다. assertion은 그대로 유지했고, 새 전체 실행에서 118/118(retries=0) 통과했다. 로컬 로그는 `/private/tmp/duration-browser-final-isolated.log`다.
+- typecheck, lint, build, production smoke, design sync check, diff check 통과. 브라우저 번들의 `node:` 검색 결과는 React/Router의 객체 속성뿐이며 `pg-pool`/`pg-protocol`은 없었다.
+- 로컬 수정본을 재시작해 `/login` HTTP 200 확인. 기존 개발 HTTPS 주소는 두 번 모두 DNS 해석 실패로 외부 확인을 완료하지 못했다. 실제 Discord 동의 성공은 별도 D03 기록이며 새 UI의 실제 사용자 시험을 대신하지 않는다.
+
+## 독립 구현 검증 — 2026-11-14
+
+별도 verifier `availability_duration_implementation`의 최종 판정은 PASS다. 같은 최종 소스에서 서버 365/365(44 files), 브라우저 118/118(retries=0), typecheck/lint/design/diff check를 재실행했다. 순수 helper의 브라우저 경계, 저장 전 검증 위치와 exact replay, 초안/기존 제출 보존, 빈 응답, 실제 시계 경과 클릭 가드를 소스와 시험으로 대조했다. main의 build/production smoke 근거를 함께 확인했다. 생성된 기존 D04 스크린샷은 복원했다.
+
+자동 검증은 완료됐으며 실제 사용자 새 UI 재시험과 외부 HTTPS 복구는 별도다. 브라우저 실행에 ResizeObserver 및 의도적으로 중단한 fetch 로그가 있었으나 118개 assertion은 모두 통과했다. PR CI와 기본 브랜치 병합 전까지 README 상태는 리뷰로 둔다.

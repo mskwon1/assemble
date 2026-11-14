@@ -9,7 +9,7 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
-test('a participant edits, saves, submits, and removes the same Korean-time draft', async ({ page }) => {
+test('a participant saves a short draft, then submits a sufficient range or an explicit empty response', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '시간 입력 방장', role: 'member' })
   if (!host.member.id) throw new Error('Host member is required.')
   const event = await seedAvailabilityEvent(host.member.id)
@@ -24,15 +24,34 @@ test('a participant edits, saves, submits, and removes the same Korean-time draf
   await page.getByLabel('종료 (한국 시간)').fill(event.firstEndInput)
   await page.getByRole('button', { name: '직접 시간 추가' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.startLabel)
+  await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택해 주세요.')).toBeVisible()
+  await expect(page.getByRole('button', { name: '제출하기' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
+  await page.getByRole('button', { name: '초안 저장' }).click()
+  await expect(page.getByText('초안을 저장했어요.')).toBeVisible()
   await page.getByRole('button', { name: '수정' }).click()
   await page.getByLabel('종료 (한국 시간)').fill(event.updatedEndInput)
   await page.getByRole('button', { name: '시간 수정' }).click()
-  await page.getByRole('button', { name: '초안 저장' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.updatedEndLabel)
+  await expect(page.getByRole('button', { name: '제출하기' })).toBeEnabled()
+  const actualNow = Date.now()
+  await page.clock.setFixedTime(
+    new Date(`${event.updatedEndInput}:00+09:00`).getTime() + 30 * 60_000,
+  )
+  await page.getByRole('button', { name: '제출하기' }).click()
+  await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택해 주세요.')).toBeVisible()
+  await page.clock.setFixedTime(actualNow)
+  await page.getByRole('button', { name: '수정' }).click()
+  await page.getByLabel('종료 (한국 시간)').fill(event.updatedEndInput)
+  await page.getByRole('button', { name: '시간 수정' }).click()
   await page.getByRole('button', { name: '제출하기' }).click()
   await expect(page.getByText('제출함')).toBeVisible()
   await page.getByRole('button', { name: '삭제' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toBeEmpty()
+  await page.getByRole('button', { name: '제출하기' }).click()
+  await expect(page.getByRole('heading', { name: '가능한 시간 없음으로 제출할까요?' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).click()
+  await expect(page.getByText('제출함')).toBeVisible()
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ caret: 'initial', fullPage: true, path: '/private/tmp/game-resume/t08-web-final-desktop.png' })
   await page.setViewportSize({ width: 360, height: 844 })
   await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
@@ -65,5 +84,5 @@ function nextKoreanWeek(): { readonly startsAt: string; readonly endsAt: string;
   const nextDate = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
   const endWeek = new Date(inKorea); endWeek.setDate(endWeek.getDate() + 7)
   const endWeekDate = `${endWeek.getFullYear()}-${String(endWeek.getMonth() + 1).padStart(2, '0')}-${String(endWeek.getDate()).padStart(2, '0')}`
-  return { startsAt: `${date}T00:00:00.000+09:00`, endsAt: `${endWeekDate}T00:00:00.000+09:00`, startInput: `${date}T21:30`, firstEndInput: `${nextDate}T00:30`, updatedEndInput: `${nextDate}T01:00`, startLabel: `${date} 21:30`, updatedEndLabel: `${nextDate} 01:00` }
+  return { startsAt: `${date}T00:00:00.000+09:00`, endsAt: `${endWeekDate}T00:00:00.000+09:00`, startInput: `${date}T23:30`, firstEndInput: `${nextDate}T00:00`, updatedEndInput: `${nextDate}T00:30`, startLabel: `${date} 23:30`, updatedEndLabel: `${nextDate} 00:30` }
 }

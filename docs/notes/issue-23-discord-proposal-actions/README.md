@@ -48,3 +48,5 @@ D02a PR #49/main422dd9f의 binding·receipt 기반을 선행으로 사용한다.
 - [HTTPS 준비 안내](../../development-https.md) — 실제 Discord 시험에 필요한 로컬·Portal 설정. 아직 실행하지 않았다.
 
 현재 실제 검증·보완 브랜치는 `feature/issue-23-live-verification`이며 base는 main `03ac49a`다. 전체 실제 제공자 검증은 진행 중이다.
+
+2026-11-14 실제 두 참가자의 DM 동의로 60분 일정이 최종 확정됐고, 두 확정 안내의 delivered 상태를 확인했다. 하루 전·1시간 전 알림은 예약 상태다. 거절·재조율 및 이전/만료/다른 수신자 버튼의 실제 검증은 남아 있다. 세부 근거는 [VERIFICATION.md](VERIFICATION.md)에 기록했다. 이 시험에서 발견한 시간 길이 검증 보완은 [T08 후속 작업](../issue-8-availability/README.md)으로 분리했다.

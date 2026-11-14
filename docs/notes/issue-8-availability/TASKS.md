@@ -3,7 +3,7 @@
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-response-storage-and-commands.md
-- **진행**: 1/1 완료
+- **진행**: 1/2 완료
 
 ## 개요
 
@@ -35,3 +35,10 @@
 ## 검증 (Task List가 TDD를 완전히 덮는가)
 
 - [x] TDD §1–11과 PRD AC 전체가 이 작업의 구현·독립 검증에 포함된다.
+
+## 2026-11-14 후속 수정
+
+- [x] ADR-0003 및 PRD 추가 요구의 독립 계획 검토 (R2 PASS).
+- [x] 공유 연속 길이 검사와 서버 제출 원자성·오류 안내 구현. 초안/빈 응답/exact replay 유지.
+- [x] 웹 즉시 안내·제출 차단 및 기존 없음 확인 경로 유지. 디자인 계약 동기화.
+- [ ] 실제 DB 회귀·브라우저 길이/빈 제출 시험, typecheck/lint/build/design/운영 smoke, 독립 구현 검토와 PR CI 통과 후 병합.

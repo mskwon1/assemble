@@ -32,6 +32,7 @@ import {
   updateAvailabilityPeriod,
 } from '../server/availability.functions'
 import { proposeSchedule } from '../server/proposals.functions'
+import { hasSufficientAvailabilityDuration } from '../modules/events/availability-duration'
 
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -331,6 +332,7 @@ function CurrentAvailability({
   const navigate = useNavigate()
   const [draft, setDraft] = useState(initialDraft)
   const [hydrated, setHydrated] = useState(false)
+  const [availabilityCheckedAt, setAvailabilityCheckedAt] = useState<Date>()
   const [message, setMessage] = useState<string>()
   const [pending, setPending] = useState<Pending>()
   const [emptyOpen, setEmptyOpen] = useState(false)
@@ -361,12 +363,14 @@ function CurrentAvailability({
   )
   useEffect(() => {
     setHydrated(true)
+    setAvailabilityCheckedAt(new Date())
     setDeadlineMinimum(toKstDateTime(new Date().toISOString()))
   }, [])
   const updateDraft = (ranges: readonly AvailabilityRange[]) => {
     attempts.current.delete('save')
     attempts.current.delete('submit')
     setDraft(ranges)
+    setAvailabilityCheckedAt(new Date())
     keepDraft(view.roundId, ranges)
   }
   const commandId = (kind: string, payload: unknown) => {
@@ -392,10 +396,18 @@ function CurrentAvailability({
     )
   }
   async function mutate(kind: 'save' | 'submit') {
+    const ranges = normalizeRanges(draft)
+    if (kind === 'submit' && ranges.length > 0) {
+      const now = new Date()
+      setAvailabilityCheckedAt(now)
+      if (!hasSufficientAvailabilityDuration(ranges, view.durationMinutes, now)) {
+        return
+      }
+    }
     const payload = {
       eventId: view.eventId,
       participationId: view.participationId,
-      ranges: normalizeRanges(draft),
+      ranges,
       roundId: view.roundId,
     }
     keepDraft(view.roundId, draft)
@@ -567,9 +579,24 @@ function CurrentAvailability({
     } finally { setPending(undefined) }
   }
   const locked = !hydrated || Boolean(pending) || !view.actions.canSave
+  const normalizedDraft = normalizeRanges(draft)
+  const hasSelectedAvailability = normalizedDraft.length > 0
+  const hasSufficientDuration =
+    hydrated &&
+    availabilityCheckedAt !== undefined &&
+    hasSufficientAvailabilityDuration(
+      normalizedDraft,
+      view.durationMinutes,
+      availabilityCheckedAt,
+    )
+  const durationHint =
+    hydrated && hasSelectedAvailability && !hasSufficientDuration
+      ? `플레이 ${view.durationMinutes}분 이상 연속으로 가능한 시간을 선택해 주세요.`
+      : undefined
   const canSubmit =
     !locked &&
     view.actions.canSubmit &&
+    (!hasSelectedAvailability || hasSufficientDuration) &&
     (!sameRanges(draft, view.submittedRanges) || !view.submittedAt)
   const dialogLocked = Boolean(pending)
   return (
@@ -647,6 +674,11 @@ function CurrentAvailability({
               ) : null}
             </p>
           ) : null}
+          {durationHint ? (
+            <p className="field-error" role="alert">
+              {durationHint}
+            </p>
+          ) : null}
           <AvailabilityEditor
             commonWindows={view.commonWindows}
             disabled={locked}
@@ -703,7 +735,7 @@ function CurrentAvailability({
             <Button
               disabled={!canSubmit}
               onClick={() =>
-                draft.length === 0 ? setEmptyOpen(true) : mutate('submit')
+                !hasSelectedAvailability ? setEmptyOpen(true) : mutate('submit')
               }
             >
               {pending === 'submit' ? '제출 중' : '제출하기'}
