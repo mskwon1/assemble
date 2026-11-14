@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-14
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 검증 중 · **PR**: 후속 PR 준비 중; 기존 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
+- **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058` · **PR**: [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53); 기존 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
