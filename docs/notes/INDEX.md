@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-14
+- `완료` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-14
 - `구현중` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-14
 - `구현중` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-14
 - `완료` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-13

@@ -3,7 +3,7 @@
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-implementation-boundary.md · ADR-0002-response-storage-and-commands.md
-- **진행**: 1/2 완료
+- **진행**: 2/2 완료
 
 ## 개요
 
@@ -41,4 +41,6 @@
 - [x] ADR-0003 및 PRD 추가 요구의 독립 계획 검토 (R2 PASS).
 - [x] 공유 연속 길이 검사와 서버 제출 원자성·오류 안내 구현. 초안/빈 응답/exact replay 유지.
 - [x] 웹 즉시 안내·제출 차단 및 기존 없음 확인 경로 유지. 디자인 계약 동기화.
-- [ ] 실제 DB 회귀·브라우저 길이/빈 제출 시험, typecheck/lint/build/design/운영 smoke, 독립 구현 검토와 PR CI 통과 후 병합.
+- [x] 실제 DB 회귀·브라우저 길이/빈 제출 시험, typecheck/lint/build/design/운영 smoke, 독립 구현 검토와 PR CI 통과 후 병합.
+
+PR [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.

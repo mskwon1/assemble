@@ -1,9 +1,9 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-14
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058` · **PR**: [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53); 기존 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
+- **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53); 기존 서버 [#34](https://github.com/mskwon1/game-schedule-arrange/pull/34), 웹 [#35](https://github.com/mskwon1/game-schedule-arrange/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -52,4 +52,4 @@
 
 ## 2026-11-14 후속 보완
 
-사용자 실제 시험에서 플레이 시간보다 짧은 구간만 제출되는 문제가 확인돼 이슈 #8을 다시 열었다. 비어 있지 않은 제출에 연속 플레이 시간 이상인 미래 구간을 요구하며 초안과 명시적 없음 응답은 유지한다. [ADR-0003](ADR-0003-submission-duration.md)은 Accepted로 확정됐다. 브랜치 `feature/issue-8-duration-validation`, base main `a8fcf7f`. 계획 R1 지적을 보완한 새 verifier의 R2 PASS 후 구현했다. 작성자 검증은 서버 365개·브라우저 118개와 타입/린트/빌드/production/design 검사를 통과했다. 별도 구현 verifier도 같은 전체 검증을 재실행해 PASS를 판정했다. PR CI·병합이 남아 있다. 검토 근거는 VERIFICATION.md에 둔다.
+사용자 실제 시험에서 플레이 시간보다 짧은 구간만 제출되는 문제가 확인돼 이슈 #8을 다시 열었다. 비어 있지 않은 제출에 연속 플레이 시간 이상인 미래 구간을 요구하며 초안과 명시적 없음 응답은 유지한다. [ADR-0003](ADR-0003-submission-duration.md)은 Accepted로 확정됐다. 브랜치 `feature/issue-8-duration-validation`, base main `a8fcf7f`. 계획 R1 지적을 보완한 새 verifier의 R2 PASS 후 구현했다. 작성자 검증은 서버 365개·브라우저 118개와 타입/린트/빌드/production/design 검사를 통과했다. 별도 구현 verifier도 같은 전체 검증을 재실행해 PASS를 판정했다. PR #53 CI 통과와 main `f80f420` 병합을 확인해 완료했다. 검토 근거는 VERIFICATION.md에 둔다.
