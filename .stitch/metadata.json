@@ -7,7 +7,7 @@
   "source": "DESIGN.md",
   "derivedDesign": ".stitch/DESIGN.md",
   "tokens": "design/tokens.css",
-  "status": "night-club-implementation-verifying",
+  "status": "night-club-implemented",
   "designSystem": {
     "name": "assets/6133656537519461345",
     "displayName": "Game Plans Soft Club",

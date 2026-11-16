@@ -3,7 +3,7 @@
 - **작업**: issue-55-soft-design
 - **작성일**: 2026-11-16
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-soft-design-system.md · ADR-0002-discord-dark.md
-- **진행**: 2/3 완료
+- **진행**: 3/3 완료
 
 ## 개요
 전후 증거/정본 → 공통 구현 → 실제 검증 순서. CSS와 마크업 담당 소유권을 분리한다.
@@ -31,14 +31,14 @@
 - **팁**: CSS와 TSX class contract를 협의; 실제 역할/요청 링크는 보존.
 
 ### T3 — 검증과 병합
-- **상태**: [ ] 리뷰 (서버365·브라우저120·정적 검사 PASS, 독립 검토/PR CI 대기)
+- **상태**: [x] 완료
 - **설명**: 전후 육안 검토와 기능 회귀를 확인한다.
 - **산출물**: 실제 화면 캡처·검증 로그 요약·독립 리뷰·PR.
 - **의존**: T2.
-- **수용기준**: [ ] 대표 화면/4 viewport 확인, server/E2E/typecheck/lint/build/production/design/diff 통과, 독립 검증과 PR CI 후 병합.
+- **수용기준**: [x] 대표 화면/4 viewport 확인, server/E2E/typecheck/lint/build/production/design/diff 통과, 독립 검증과 PR CI 후 병합.
 - **참조**: PRD AC2–AC6 · TDD §9–11.
 - **범위 밖**: 실제 Discord 내장 브라우저 검증.
 - **팁**: 격리 DB 단독 실행, 테스트 screenshot 자동 변경은 필요한 evidence만 채택.
 
 ## 검증 (Task List가 TDD를 완전히 덮는가)
-- [ ] T1 기준·T2 구현/상호작용·T3 전체 AC 검증으로 TDD를 덮는다.
+- [x] T1 기준·T2 구현/상호작용·T3 전체 AC 검증으로 TDD를 덮는다.

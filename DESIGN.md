@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Status: Active design contract; the Soft Club refresh is in progress; the Discord-inspired dark amendment passed independent plan review and is being implemented. Version: 0.3. Date: 2026-11-16.
+Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.3. Date: 2026-11-16.
 
 사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
 
