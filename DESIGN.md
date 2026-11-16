@@ -2,9 +2,9 @@
 
 ## Source of truth
 
-Status: Active design contract; mockups are drafts until reviewed. Version: 0.1. Date: 2026-11-04.
+Status: Active design contract; the Soft Club refresh is in progress; the Discord-inspired dark amendment passed independent plan review and is being implemented. Version: 0.3. Date: 2026-11-16.
 
-사용자 선택: 밝고 간결한 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
+사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
 
 이 문서가 디자인 결정의 기준이다. [제품 요구사항](docs/requirements.md)과 [개발 아키텍처](docs/architecture.md)는 동작과 서버 규칙의 기준이다. [공통 컴포넌트 명세](docs/design/components.md)는 이 문서를 구체적인 조합·상태로 연결한다. T02의 기본 React 컴포넌트는 구현됐고, 제품 전체 화면은 이후 작업에서 완성한다.
 
@@ -12,7 +12,7 @@ Status: Active design contract; mockups are drafts until reviewed. Version: 0.1.
 
 ## Brand
 
-친구 사이에서 편하게 쓰는 일정 도구다. 명확한 시간·인원·응답 상태가 신뢰의 근거다. 게임 커버와 프로필이 개성을 만들고, 기본 UI는 읽기 쉽고 차분하게 구성한다. 과도한 네온, 장식용 차트, 긴 홍보 배너, 화면마다 달라지는 카드·버튼 스타일은 사용하지 않는다. 실제 친구 개인정보 대신 가상 프로필을 시안에 사용한다.
+친구 사이에서 편하게 쓰는 일정 도구다. 명확한 시간·인원·응답 상태가 신뢰의 근거다. 게임 커버와 프로필이 개성을 만들고, 기본 UI는 차콜 바탕과 한 단계 밝은 카드, 블루 바이올렛 주색과 민트·앰버 상태색, 둥근 표면으로 친근하게 구성한다. 작은 게임 심볼과 둥근 상태 배지로 개성을 더하되 장식이 시간/행동보다 앞서지 않게 한다. 과도한 네온, 장식용 차트, 긴 홍보 배너, 화면마다 달라지는 카드·버튼 스타일은 사용하지 않는다. 실제 친구 개인정보 대신 가상 프로필을 시안에 사용한다.
 
 ## Product goals
 
@@ -69,17 +69,61 @@ Status: Active design contract; mockups are drafts until reviewed. Version: 0.1.
 <!-- tokens:theme -->
 ```json
 {
-  "name": "Game Plans Light",
+  "name": "Game Plans Night Club",
   "typography": {
-    "page-title": {"fontFamily": "Noto Sans KR", "fontSize": "28px", "fontWeight": "700", "lineHeight": "36px"},
-    "section-title": {"fontFamily": "Noto Sans KR", "fontSize": "20px", "fontWeight": "700", "lineHeight": "28px"},
-    "body": {"fontFamily": "Noto Sans KR", "fontSize": "16px", "fontWeight": "400", "lineHeight": "24px"},
-    "support": {"fontFamily": "Noto Sans KR", "fontSize": "14px", "fontWeight": "400", "lineHeight": "20px"},
-    "label": {"fontFamily": "Noto Sans KR", "fontSize": "12px", "fontWeight": "500", "lineHeight": "18px"}
+    "page-title": {
+      "fontFamily": "Noto Sans KR",
+      "fontSize": "32px",
+      "fontWeight": "700",
+      "lineHeight": "44px"
+    },
+    "section-title": {
+      "fontFamily": "Noto Sans KR",
+      "fontSize": "20px",
+      "fontWeight": "700",
+      "lineHeight": "28px"
+    },
+    "body": {
+      "fontFamily": "Noto Sans KR",
+      "fontSize": "16px",
+      "fontWeight": "400",
+      "lineHeight": "24px"
+    },
+    "support": {
+      "fontFamily": "Noto Sans KR",
+      "fontSize": "14px",
+      "fontWeight": "400",
+      "lineHeight": "20px"
+    },
+    "label": {
+      "fontFamily": "Noto Sans KR",
+      "fontSize": "12px",
+      "fontWeight": "500",
+      "lineHeight": "18px"
+    }
   },
-  "rounded": {"control": "12px", "card": "16px", "overlay": "20px", "full": "9999px"},
-  "spacing": {"unit": "4px", "small": "8px", "medium": "12px", "card": "16px", "gutter-mobile": "20px", "section": "24px", "large": "32px", "xlarge": "48px"},
-  "sizes": {"control": "48px", "touch-min": "44px", "content-max": "1200px"}
+  "rounded": {
+    "control": "14px",
+    "card": "24px",
+    "overlay": "28px",
+    "full": "9999px"
+  },
+  "spacing": {
+    "unit": "4px",
+    "small": "8px",
+    "medium": "12px",
+    "compact": "16px",
+    "gutter-mobile": "20px",
+    "card": "24px",
+    "section": "32px",
+    "large": "48px",
+    "xlarge": "64px"
+  },
+  "sizes": {
+    "control": "48px",
+    "touch-min": "44px",
+    "content-max": "1120px"
+  }
 }
 ```
 <!-- tokens:theme:end -->
@@ -87,60 +131,68 @@ Status: Active design contract; mockups are drafts until reviewed. Version: 0.1.
 <!-- stitch:begin -->
 ### 1. Visual Theme & Atmosphere
 
-A light, calm Korean-first scheduling tool for invited friends. Clear information hierarchy, compact game imagery, restrained surfaces, confident primary actions. A small group utility, with game art providing personality. Use fictional profiles in mockups. Working title: 게임 약속.
+A cozy, softly playful Korean-first scheduling space for invited gaming friends, inspired by Discord dark surfaces. Charcoal canvas, slightly lighter cards, blue-violet primary actions, mint and amber status accents, generously rounded cards, quiet borders, and small friendly game symbols. Clear readable hierarchy and compact game art. No large marketing hero, glass effects, gradients, invented metrics or decorative controls. Use fictional profiles in mockups. Working title: 게임 약속.
 
 ### 2. Color Palette & Roles
 
 <!-- tokens:colors -->
 | CSS token | Value | Role |
 | --- | --- | --- |
-| background | #F6F7FB | Cool off-white page canvas |
-| surface | #FFFFFF | Cards, fields and calendar |
-| surface-muted | #EEF1F6 | Secondary surfaces and quiet controls |
-| foreground | #182230 | Main Korean text and headings |
-| muted-foreground | #667085 | Supporting readable text |
-| border | #E2E6EE | Decorative dividers and card edges |
-| control-border | #7C8798 | Visible input and control boundaries |
-| primary | #4F46E5 | Primary actions, selected navigation and focus |
-| primary-hover | #4338CA | Primary hover and pressed emphasis |
+| background | #1E1F22 | Charcoal page canvas |
+| surface | #2B2D31 | Cards, fields and calendar |
+| surface-muted | #35373C | Secondary surfaces and quiet controls |
+| foreground | #F2F3F5 | Main Korean text and headings |
+| muted-foreground | #B5BAC1 | Supporting readable text |
+| border | #41434A | Decorative dividers and card edges |
+| control-border | #80848E | Visible input and control boundaries |
+| primary | #5966F3 | Primary actions |
+| primary-hover | #4752C4 | Primary hover and pressed emphasis |
 | primary-foreground | #FFFFFF | Text on primary actions |
-| selection | #EEF2FF | Personal availability block fill |
-| selection-foreground | #3730A3 | Personal availability text and outline |
-| success | #166534 | Confirmed and common-window text |
-| success-soft | #ECFDF3 | Confirmed and common-window fill |
-| warning | #92400E | Pending response or deadline text |
-| warning-soft | #FFF8E6 | Pending response surface |
-| destructive | #B42318 | Cancellation or submission failure text |
-| destructive-soft | #FEF3F2 | Failure surface |
+| selection | #353965 | Personal availability block fill |
+| selection-foreground | #C9CEFF | Personal availability text, links and focus |
+| success | #8BD9AB | Confirmed and common-window text |
+| success-soft | #223D32 | Confirmed and common-window fill |
+| warning | #F4C781 | Pending response or deadline text |
+| warning-soft | #493823 | Pending response surface |
+| destructive | #F4A1AE | Cancellation or submission failure text and button fill |
+| destructive-soft | #4A2933 | Failure surface |
+| destructive-foreground | #251419 | Text on destructive actions |
 <!-- tokens:colors:end -->
 
 Status colors always accompany literal labels. Selection means an editable personal draft; common availability is a computed read-only highlight. Confirmation requires text, not green alone. Do not place muted text on a colored fill without checking contrast.
 
 ### 3. Typography Rules
 
-Use Noto Sans KR for Korean and Latin, with system sans-serif fallbacks. Page title 28px/36px weight 700; section title 20px/28px weight 700; body and controls 16px/24px weight 400 or 500; support text 14px/20px; labels 12px/18px only for secondary badges. Numeric times use tabular figures. Do not shrink primary content to fit long game names.
+Use Noto Sans KR for Korean and Latin, with system sans-serif fallbacks. Page title 32px/44px weight 700 (28px/36px on small screens); section title 20px/28px weight 700; body and controls 16px/24px weight 400 or 500; support text 14px/20px; labels 12px/18px only for secondary badges. Numeric times use tabular figures. Do not shrink primary content to fit long game names.
 
 ### 4. Component Stylings
 
-Buttons have 12px rounded corners, 48px normal height, 44px compact touch target, and one leading icon at most. Primary uses primary/primary-foreground; secondary is outlined; destructive is reserved for actual cancellation. Pending, disabled and loading must remain distinct.
+Buttons have 14px rounded corners, 48px normal height, 44px compact touch target, and one leading icon at most. Primary uses primary/primary-foreground; secondary is outlined; destructive uses destructive/destructive-foreground and is reserved for actual cancellation. Native inputs use color-scheme: dark; focus uses the light selection-foreground token. Pending, disabled and loading must remain distinct.
 
-Cards use surface, 16px corners, 16px internal space and a quiet border. Sheets/dialogs use 20px corners and a subtle shadow. Inputs have persistent labels, 48px height, control-border, and visible focus. Badges are compact pills with a readable status label. Avatar groups include names in expanded detail. Use a consistent outline icon family and text on essential actions.
+Cards use surface against a darker canvas, 24px corners, 24px internal space (20px on mobile), a quiet border and a restrained dark shadow. Sheets/dialogs use 28px corners and a soft shadow. Inputs have persistent labels, 48px height, control-border, and visible focus. Badges are compact pills with a readable status label. Avatar groups include names in expanded detail. Use a consistent outline icon family and text on essential actions.
 
 Reusable product pieces: PartyCard, PartyStatusPair, ScheduleSummary, ParticipantStack, ResponseProgress, DeadlineNotice, TaskCard, ActionBar. Keep their structure and status labels consistent on every screen.
 
 ### 5. Layout Principles
 
-Use a 4px rhythm: 4/8/12/16/24/32/48px. Mobile gutters 20px; card gaps 16px; section gaps 24px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1200px, with two-column detail when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
+Use a 4px rhythm: 4/8/12/16/20/24/32/48/64px. Related items use 8px, small groups 12px, fields 16px, card padding/gaps 24px, sections 32px and desktop page edges 48px. Mobile gutters and card padding are 20px; mobile card gaps 16px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1120px; use a narrower 720–800px reading width for single forms/settings/long detail flows instead of stretching controls across the page. Recruitment uses two balanced columns when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
 <!-- stitch:end -->
+
+
+### Soft Club layout contract — 2026-11-16
+
+공통 여백은 `unit` 4, `small` 8, `medium` 12, `compact` 16, `gutter-mobile` 20, `card` 24, `section` 32, `large` 48, `xlarge` 64px다. 본문 p/목록의 기본 margin을 명시해 grid gap과 브라우저 기본 margin이 겹치지 않게 한다. 카드 속 정보/구분선/하단 행동은 동일한 간격을 사용한다. 아이콘 stroke·border·FullCalendar 내부 좌표는 geometry 예외다.
+
+AppShell은 같은 링크/계정 조작을 유지하며 작은 게임 브랜드와 탐색의 정렬을 정리한다. 회원 이름은 줄바꿈하고 관리자 링크를 숨기지 않는다. 모바일 하단 nav와 focused action bar가 동시에 표시되지 않으며 고정 영역은 충분한 하단 여백을 예약한다. 모집 카드의 이미지/제목/상태는 상단, 기간·플레이 시간·참여 인원은 중간, 방장/열기 행동은 하단에 배치한다. 미구현 일정 패널이나 작동하지 않는 필터는 장식으로 추가하지 않는다.
 
 ## Components
 
-전체 명세는 [공통 컴포넌트](docs/design/components.md)에 둔다. 현재는 계약이며 React 구현 완료를 뜻하지 않는다.
+전체 명세는 [공통 컴포넌트](docs/design/components.md)에 둔다. 기본 UI와 기능별 조합은 실제 React에 구현돼 있다. 시안은 별도 참조이며 시각 개선 완료 여부는 #55 검증 기록을 따른다.
 
-| 계층 | 책임 | 구현 위치 계획 |
+| 계층 | 책임 | 구현 위치 |
 | --- | --- | --- |
 | 기본 UI | Button, Input, Field, Badge, Avatar, Dialog/Sheet, Tabs, Skeleton, Alert | `src/components/ui/` |
-| 제품 공통 UI | 모집 카드, 상태 쌍, 일정 요약, 참가자, 응답 진행, 기한, 행동 영역 | `src/components/party/` |
+| 제품 공통 UI | 모집 카드, 상태 쌍, 일정 요약, 참가자, 응답 진행, 기한, 행동 영역 | `src/components/parties/` |
 | 캘린더 연결 | AvailabilityEditor, TimeRangeField, AvailabilityLegend, CommonWindowList | `src/components/scheduling/` |
 | 페이지 조합 | 데이터 로딩과 현재 상태에 맞는 컴포넌트 조합 | `src/routes/` |
 
@@ -158,7 +210,7 @@ FullCalendar의 스타일은 scheduling 계층의 토큰 연결 파일 한 곳�
 
 - 360–430px: 한 열, 20px 여백, 일별 시간표 기본, 문구 줄바꿈 허용.
 - 768px 전후: 콘텐츠가 충분할 때만 카드 두 열 또는 보조 정보 영역을 사용한다.
-- 1024px 이상: 최대 1200px 콘텐츠, 상세 본문과 참가자·진행 정보 분리, 주간 시간표 기본.
+- 1024px 이상: 최대 1120px 콘텐츠, 폼·설정은 720–800px 읽기 폭, 모집은 두 열, 주간 시간표 기본.
 - 확대·큰 글자에서는 콘텐츠를 줄이지 않고 다시 배치한다. hover만으로 제공하는 기능은 두지 않는다.
 
 ## Interaction states

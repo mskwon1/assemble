@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>게임 약속 - 아늑한 게임 스케줄링 클럽</title>
+<!-- Google Fonts: Public Sans & Noto Sans KR -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Public+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            canvas: "#FAF8F5",
+            surface: "#FFFFFF",
+            "surface-container": "#F2EFEB",
+            "surface-border": "#E8E2D9",
+            primary: "#6F58B8",
+            "primary-hover": "#5F49A6",
+            "primary-light": "#F2EFFC",
+            "primary-tonal": "#E8E2F9",
+            ink: "#302A3E",
+            muted: "#716979",
+            "accent-sage": "#E9F2EC",
+            "accent-sage-text": "#3D6649",
+            "accent-peach": "#FDF0EA",
+            "accent-peach-text": "#995238",
+            "accent-sand": "#F7F4EE"
+          },
+          borderRadius: {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          fontFamily: {
+            headline: ["'Noto Sans KR'", "'Public Sans'", "sans-serif"],
+            display: ["'Public Sans'", "'Noto Sans KR'", "sans-serif"],
+            body: ["'Noto Sans KR'", "'Public Sans'", "sans-serif"],
+            label: ["'Noto Sans KR'", "'Public Sans'", "sans-serif"]
+          }
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-canvas text-ink font-body antialiased min-h-screen selection:bg-primary selection:text-white">
+<!-- ==================== HEADER (TopNavBar Component) ==================== -->
+<header class="bg-white dark:bg-surface border-b border-surface-container sticky top-0 z-40 shadow-sm transition-all">
+<div class="w-full max-w-[1120px] mx-auto px-6 flex justify-between items-center h-16">
+<!-- Left: Brand mark & Wordmark -->
+<div class="flex items-center gap-8">
+<a class="flex items-center gap-2.5 font-display font-bold text-lg text-ink tracking-tight hover:opacity-90 transition-opacity" href="#">
+<!-- Minimal geometric controller icon -->
+<div class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[19px]">sports_esports</span>
+</div>
+<span class="font-headline font-bold text-base tracking-tight text-ink">게임 약속</span>
+</a>
+<!-- Desktop Navigation Tabs -->
+<nav aria-label="메인 내비게이션" class="hidden md:flex items-center gap-6">
+<a aria-current="page" class="text-primary font-bold border-b-2 border-primary py-5 px-1 font-label text-sm flex items-center gap-1.5" href="#">
+<span>모집</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+</a>
+<a class="text-muted hover:text-ink font-medium py-5 px-1 font-label text-sm transition-colors" href="#">
+            내 약속
+          </a>
+<a class="text-muted hover:text-ink font-medium py-5 px-1 font-label text-sm transition-colors" href="#">
+            캘린더
+          </a>
+</nav>
+</div>
+<!-- Right: User Avatar & Actions -->
+<div class="flex items-center gap-3">
+<button aria-label="알림" class="w-9 h-9 flex items-center justify-center text-muted hover:text-ink hover:bg-canvas rounded-full transition-colors relative" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary ring-2 ring-white"></span>
+</button>
+<div class="h-4 w-[1px] bg-surface-border mx-1"></div>
+<button class="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-full hover:bg-canvas border border-transparent hover:border-surface-border transition-all" type="button">
+<div class="w-7 h-7 rounded-full bg-primary-tonal text-primary font-semibold text-xs flex items-center justify-center border border-primary/20">
+            도현
+          </div>
+<span class="font-label text-xs font-semibold text-ink">도현</span>
+<span class="material-symbols-outlined text-muted text-[16px]">expand_more</span>
+</button>
+</div>
+</div>
+</header>
+<!-- ==================== MAIN CONTAINER ==================== -->
+<main class="w-full max-w-[1120px] mx-auto px-6 pt-10 pb-16">
+<!-- 2. INTRO AREA -->
+<section class="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-8">
+<div>
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-light text-primary font-label text-xs font-semibold mb-2">
+<span class="material-symbols-outlined text-[14px]">group</span>
+<span>친구들과 함께</span>
+</div>
+<h1 class="font-headline font-bold text-2xl sm:text-3xl text-ink tracking-tight flex items-center gap-2">
+<span>같이 놀 시간, 잡아볼까요?</span>
+<span class="material-symbols-outlined text-primary text-[24px]">auto_awesome</span>
+</h1>
+<p class="font-body text-sm text-muted mt-1.5 leading-relaxed">
+          초대된 친구들과 편하게 게임 일정을 맞추고 플레이하세요.
+        </p>
+</div>
+<div class="flex-shrink-0">
+<button class="h-12 px-6 rounded-full bg-primary hover:bg-primary-hover active:scale-95 text-white font-label font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>모집 만들기</span>
+</button>
+</div>
+</section>
+<!-- 3. RESPONSE REQUEST SECTION (Pending response banner) -->
+<section class="mb-10">
+<div class="rounded-2xl bg-white border border-surface-border p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
+<!-- Soft decorative accent border line on top/left -->
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-primary"></div>
+<div class="flex items-start sm:items-center gap-4 pl-2">
+<div class="w-12 h-12 rounded-2xl bg-primary-light text-primary flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[26px]">schedule_send</span>
+</div>
+<div>
+<div class="flex flex-wrap items-center gap-2 mb-1">
+<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent-peach text-accent-peach-text">
+<span class="w-1.5 h-1.5 rounded-full bg-accent-peach-text animate-pulse"></span>
+                응답을 기다리고 있어요
+              </span>
+<span class="text-xs text-muted font-label">11월 21일까지</span>
+</div>
+<h2 class="font-headline font-bold text-base text-ink">
+              스타듀 밸리 (Stardew Valley)
+            </h2>
+<p class="font-body text-xs text-muted mt-0.5">
+              가능한 시간 입력 요청이 도착했어요. 편한 시간을 선택해 주세요.
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-3 pl-2 sm:pl-0 flex-shrink-0">
+<button class="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover active:scale-95 text-white font-label font-semibold text-xs transition-all shadow-sm flex items-center gap-1.5" type="button">
+<span>시간 입력하기</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</section>
+<!-- 4. MAIN TWO-COLUMN CONTENT RHYTHM -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+<!-- LEFT COLUMN (Recruitment area: approx 68-70%) -->
+<section class="lg:col-span-8 flex flex-col gap-6">
+<!-- Section Header with count and filter chips -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-surface-border">
+<div class="flex items-center gap-2">
+<h2 class="font-headline font-bold text-lg text-ink">열린 모집</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container font-label font-semibold text-xs text-muted">4</span>
+</div>
+<!-- Filter Chips -->
+<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" role="tablist">
+<button aria-selected="true" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ink text-white transition-colors" role="tab" type="button">
+              전체
+            </button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink hover:bg-surface-container transition-colors" role="tab" type="button">
+              모집 중
+            </button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink hover:bg-surface-container transition-colors" role="tab" type="button">
+              조율 중
+            </button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink hover:bg-surface-container transition-colors" role="tab" type="button">
+              확정
+            </button>
+</div>
+</div>
+<!-- 2x2 Grid of 4 Game Recruitment Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Card 1: Stardew Valley -->
+<article class="bg-white rounded-2xl border border-surface-border p-5 flex flex-col justify-between hover:shadow-md hover:border-primary/40 transition-all duration-200">
+<div>
+<div class="flex items-start gap-3.5 mb-3.5">
+<img class="w-14 h-14 rounded-xl object-cover border border-surface-border flex-shrink-0" data-alt="A charming and cozy pixel art farming countryside scene inspired by Stardew Valley with a peaceful wooden cottage surrounded by lush pastel green crops and soft lavender evening light under a clear warm sky." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDjkJmJguGaehQKOWkLVr5DULjfMkc_NKvucEl32OMgoqxQYdU4fSePpGcb5dpAykjhd8xZzc7BYklKChwbNvLgAT3XWfYEEt2lHIs7xbyNHn3oActkxwaq4YmPwjNhIghCUOJpaFB5C_MaIQGLaq4SEVpgxUm7K6Bh771b7mUcpAaSBi2p4IZi6yPN1sKJtb14PH2Bo3n9EmJdcGiD0SbTuY6YZPsf9vcuQqS4Uy2Bi3NFbjPKOF8bplN7SdxndS-2pheMrrUqV14"/>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-1.5 mb-1">
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-muted text-[11px] font-medium font-label">모집 마감</span>
+<span class="px-2 py-0.5 rounded-md bg-accent-peach text-accent-peach-text text-[11px] font-semibold font-label">시간 입력 중</span>
+</div>
+<h3 class="font-headline font-bold text-sm text-ink truncate">스타듀 밸리</h3>
+<p class="font-body text-xs text-muted truncate">Stardew Valley</p>
+</div>
+</div>
+<!-- Metadata List -->
+<div class="space-y-1.5 py-2.5 border-y border-surface-container mb-3.5 text-xs text-muted">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">calendar_today</span>
+<span class="text-ink font-medium">11월 20일 - 11월 22일</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">timer</span>
+<span>120분 플레이</span>
+</div>
+</div>
+</div>
+<!-- Card Bottom: Avatar Stack & Link -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="flex -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-primary-light text-primary text-[10px] font-bold">민</span>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-accent-sage text-accent-sage-text text-[10px] font-bold">지</span>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-accent-peach text-accent-peach-text text-[10px] font-bold">현</span>
+</div>
+<span class="text-xs font-semibold text-ink">3/4명 참여</span>
+</div>
+<a class="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:text-primary-hover group transition-colors" href="#">
+<span>모집 보기</span>
+<span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">chevron_right</span>
+</a>
+</div>
+</article>
+<!-- Card 2: Overcooked! 2 -->
+<article class="bg-white rounded-2xl border border-surface-border p-5 flex flex-col justify-between hover:shadow-md hover:border-primary/40 transition-all duration-200">
+<div>
+<div class="flex items-start gap-3.5 mb-3.5">
+<img class="w-14 h-14 rounded-xl object-cover border border-surface-border flex-shrink-0" data-alt="A lively and whimsical animated cartoon kitchen background with wooden counters, polished cooking pots, and warm cheerful ambient kitchen light in a cozy pastel color palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMmDGke1yM6fYSV6b2Y3VBfNAfgPMyUXXnNfjMfYX9DExaxeYEgv-s08l3c5xVZC8grCLfDKJcwIM0xrbBklH-7PNaRSg9seClE6fypTLOP5zWDRTO2uuhne5ogtTn6rU81a3bBz9MeueawkILWkPCu178J44ufLMlgUyl9DIQNtZl3FMG-Ev6Wyt3MlZBqR2_4hQ3VtT4LOfDhnCXNWodI0pw0afX-lbpje89usQZHJB8xDoaxcFNu_lB2_HXmAaR01raVsKVPLc"/>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-1.5 mb-1">
+<span class="px-2 py-0.5 rounded-md bg-accent-sage text-accent-sage-text text-[11px] font-semibold font-label">모집 중</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-muted text-[11px] font-medium font-label">조율 전</span>
+</div>
+<h3 class="font-headline font-bold text-sm text-ink truncate">오버쿡! 2</h3>
+<p class="font-body text-xs text-muted truncate">Overcooked! 2</p>
+</div>
+</div>
+<!-- Metadata List -->
+<div class="space-y-1.5 py-2.5 border-y border-surface-container mb-3.5 text-xs text-muted">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">calendar_today</span>
+<span class="text-ink font-medium">11월 24일 (화) 저녁</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">timer</span>
+<span>60분 플레이</span>
+</div>
+</div>
+</div>
+<!-- Card Bottom: Avatar Stack & Link -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="flex -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-primary-tonal text-primary text-[10px] font-bold">수</span>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-accent-sage text-accent-sage-text text-[10px] font-bold">유</span>
+</div>
+<span class="text-xs font-semibold text-ink">2/4명 참여</span>
+</div>
+<a class="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:text-primary-hover group transition-colors" href="#">
+<span>모집 보기</span>
+<span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">chevron_right</span>
+</a>
+</div>
+</article>
+<!-- Card 3: Terraria -->
+<article class="bg-white rounded-2xl border border-surface-border p-5 flex flex-col justify-between hover:shadow-md hover:border-primary/40 transition-all duration-200">
+<div>
+<div class="flex items-start gap-3.5 mb-3.5">
+<img class="w-14 h-14 rounded-xl object-cover border border-surface-border flex-shrink-0" data-alt="A stylized 2D pixel adventure cavern environment glowing with gentle glowing blue gemstones and warm lantern light deep in an underground exploration setting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUYnImW7rORW0gPaccvMYg4eYKkw5OrgXy0VmMW5VROJaJkTrjuo4ALbdZwOtrVJptMvBoqgeelu1F1qQ60KMKQcxW6PnIY8Q83CgktBf-OofXxO_BPFUFDVWAavKcu4UjlcWf92WQQpWZM7lTIAvHFqOC47oZ1oWp5siDlF9Ll5oi6q11ervAI4LJRt7PfEP124oBPfyLDCkFXYQN-2qK9bvrg10FCFFH8f-4_LQl82qdPPG1eUcVBwVAtdsMT5WaxCGxYcsYJN0"/>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-1.5 mb-1">
+<span class="px-2 py-0.5 rounded-md bg-accent-peach text-accent-peach-text text-[11px] font-semibold font-label">추가 모집</span>
+<span class="px-2 py-0.5 rounded-md bg-accent-sage text-accent-sage-text text-[11px] font-semibold font-label">일정 확정</span>
+</div>
+<h3 class="font-headline font-bold text-sm text-ink truncate">테라리아</h3>
+<p class="font-body text-xs text-muted truncate">Terraria</p>
+</div>
+</div>
+<!-- Metadata List -->
+<div class="space-y-1.5 py-2.5 border-y border-surface-container mb-3.5 text-xs text-muted">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">calendar_today</span>
+<span class="text-ink font-medium">11월 27일 (금) 21:00</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">timer</span>
+<span>120분 플레이</span>
+</div>
+</div>
+</div>
+<!-- Card Bottom: Avatar Stack & Link -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="flex -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-primary-light text-primary text-[10px] font-bold">도</span>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-accent-sage text-accent-sage-text text-[10px] font-bold">진</span>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-surface-container text-muted text-[10px] font-bold">하</span>
+</div>
+<span class="text-xs font-semibold text-ink">3/4명 <span class="text-accent-peach-text font-medium">(1자리 남음)</span></span>
+</div>
+<a class="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:text-primary-hover group transition-colors" href="#">
+<span>모집 보기</span>
+<span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">chevron_right</span>
+</a>
+</div>
+</article>
+<!-- Card 4: It Takes Two -->
+<article class="bg-white rounded-2xl border border-surface-border p-5 flex flex-col justify-between hover:shadow-md hover:border-primary/40 transition-all duration-200">
+<div>
+<div class="flex items-start gap-3.5 mb-3.5">
+<img class="w-14 h-14 rounded-xl object-cover border border-surface-border flex-shrink-0" data-alt="A warm artistic toy workshop scene featuring small handcrafted wooden figures and colorful playful crafting materials bathed in soft golden hour sunlight." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUGE8g2j9G4b9PEAknTADepS1LdZD1MGR1AMLgp6atYTNiGJ2PGIomn-3Ovav30Mdp01DjO07SCkLoVSkH6AwNjLtZx0uAbFXvQpJOU3v7vs1hz23p-H5FhK3uGj0n8iOZ3IECEUVFkued2CzDyC4Qc_nX6A340D-fzx754Ov4yZMnt6SKP5I03b4cmm-mjC2ok7nnTDWAKhkxzbjzmSSqKhdOoV4RAFoKBOS6q7aspyDlv6WZZTGyI46104Vza5AK7PK1g8NZajs"/>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-1.5 mb-1">
+<span class="px-2 py-0.5 rounded-md bg-accent-sage text-accent-sage-text text-[11px] font-semibold font-label">모집 중</span>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-muted text-[11px] font-medium font-label">조율 전</span>
+</div>
+<h3 class="font-headline font-bold text-sm text-ink truncate">잇 테익스 투</h3>
+<p class="font-body text-xs text-muted truncate">It Takes Two</p>
+</div>
+</div>
+<!-- Metadata List -->
+<div class="space-y-1.5 py-2.5 border-y border-surface-container mb-3.5 text-xs text-muted">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">calendar_today</span>
+<span class="text-ink font-medium">이번 주말 조율 예정</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-muted">timer</span>
+<span>120분 플레이</span>
+</div>
+</div>
+</div>
+<!-- Card Bottom: Avatar Stack & Link -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="flex -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-white bg-primary-tonal text-primary text-[10px] font-bold">민</span>
+</div>
+<span class="text-xs font-semibold text-ink">1/2명 <span class="text-muted font-normal">(듀오)</span></span>
+</div>
+<a class="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:text-primary-hover group transition-colors" href="#">
+<span>모집 보기</span>
+<span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">chevron_right</span>
+</a>
+</div>
+</article>
+</div>
+</section>
+<!-- RIGHT COLUMN (Upcoming plan panel: approx 30-32%) -->
+<aside class="lg:col-span-4 flex flex-col gap-5">
+<!-- Confirmed Next Appointment Container -->
+<div class="bg-white rounded-2xl border border-surface-border p-5 shadow-sm">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline font-bold text-base text-ink flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">event_available</span>
+<span>다음 약속</span>
+</h2>
+<span class="px-2 py-0.5 rounded-full bg-accent-sage text-accent-sage-text font-label text-xs font-semibold">
+              일정 확정
+            </span>
+</div>
+<!-- Appointment Detail Box -->
+<div class="rounded-xl bg-canvas p-4 border border-surface-container mb-4">
+<div class="text-xs font-bold text-primary mb-1">
+              11월 22일 일요일 20:00 – 21:00
+            </div>
+<h3 class="font-headline font-bold text-base text-ink mb-2">
+              스타듀 밸리
+            </h3>
+<div class="flex items-center justify-between text-xs text-muted pt-2 border-t border-surface-border/60">
+<span class="font-medium">참가자 3명</span>
+<span class="text-ink font-medium">방장 민수, 지우, 나</span>
+</div>
+</div>
+<button class="w-full py-2.5 rounded-xl border border-surface-border hover:border-primary/50 bg-white hover:bg-canvas text-ink font-label text-xs font-semibold transition-all" type="button">
+            일정 보기
+          </button>
+<p class="text-[11px] text-muted text-center mt-3 flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[13px]">info</span>
+<span>모든 일정은 한국 표준시(KST) 기준입니다.</span>
+</p>
+</div>
+<!-- Quick Club Info Card -->
+<div class="bg-primary-light rounded-2xl border border-primary/10 p-5">
+<div class="flex items-center gap-2.5 mb-2">
+<div class="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">lock</span>
+</div>
+<h3 class="font-headline font-semibold text-xs text-primary">초대된 친구 전용 스페이스</h3>
+</div>
+<p class="text-xs text-ink/80 leading-relaxed">
+            우리만의 비공개 플레이 공간입니다. 친구를 초대하려면 그룹 링크를 공유하세요.
+          </p>
+<div class="mt-3.5 pt-3 border-t border-primary/10 flex items-center justify-between">
+<span class="text-[11px] font-label text-muted">멤버 6명 활동 중</span>
+<button class="text-xs font-semibold text-primary hover:underline" type="button">
+              초대 링크 복사
+            </button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- ==================== FOOTER (Footer Component) ==================== -->
+<footer class="bg-canvas border-t border-surface-container mt-12">
+<div class="w-full max-w-[1120px] mx-auto px-6 py-8 flex flex-col md:flex-row justify-between items-center gap-4">
+<div class="font-body text-xs leading-relaxed text-muted text-center md:text-left">
+        © 2025 게임 약속 (Game Plans Soft Club). 초대된 친구들만의 아늑한 플레이 공간.
+      </div>
+<div class="flex items-center gap-6 text-xs text-muted">
+<a class="hover:text-ink transition-colors" href="#">클럽 규칙</a>
+<span class="text-surface-border">•</span>
+<a class="hover:text-ink transition-colors" href="#">초대 관리</a>
+<span class="text-surface-border">•</span>
+<a class="hover:text-ink transition-colors" href="#">문의하기</a>
+</div>
+</div>
+</footer>
+</body></html>

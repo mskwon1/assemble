@@ -1,17 +1,22 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedBrowserMember, seedBrowserSession } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
 
 const connectionString = testDatabaseUrl
+const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLzPgAAAABJRU5ErkJggg==', 'base64')
 
 test.beforeAll(prepareBrowserDatabase)
-test.beforeEach(resetBrowserDatabase)
+test.beforeEach(async () => {
+  await resetBrowserDatabase()
+  await resetGameCatalog()
+})
 
-test('active member searches the local Steam catalog, selects a game, and sees an image fallback', async ({ page }) => {
+test('active member searches the local Steam catalog, selects a game, and sees the derived Steam cover', async ({ page }) => {
   const seeded = await seedBrowserMember({ displayName: '게임 검색 친구', role: 'member' })
   await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
   await applySessionCookie({ cookie: seeded.cookie, page })
+  await page.route('https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/413150/header.jpg', (route) => route.fulfill({ body: image, contentType: 'image/png' }))
 
   await page.goto('/parties/new')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
@@ -19,7 +24,7 @@ test('active member searches the local Steam catalog, selects a game, and sees a
   await page.getByLabel('게임 이름').fill('Stardew')
   await page.getByRole('button', { name: '검색' }).click()
   await expect(page.getByRole('button', { name: /Stardew Valley/ })).toBeVisible()
-  await expect(page.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
+  await expectGameCover(page, 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/413150/header.jpg')
   await page.getByRole('button', { name: /Stardew Valley/ }).press('Enter')
   await expect(page.locator('.game-choice')).toHaveText('선택한 게임: Stardew Valley')
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
@@ -28,6 +33,38 @@ test('active member searches the local Steam catalog, selects a game, and sees a
     await page.setViewportSize({ height: 900, width: 1280 })
     await page.screenshot({ fullPage: true, path: '/private/tmp/game-resume/t05-games-1280.png' })
   }
+})
+
+test('a missing Steam cover falls back and a changed source retries the image', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '게임 커버 복구 친구', role: 'member' })
+  await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  await page.route('https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/413150/header.jpg', (route) => route.fulfill({ status: 404 }))
+  await page.route('https://images.example.test/stardew-retry.png', (route) => route.fulfill({ body: image, contentType: 'image/png' }))
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByLabel('게임 이름').fill('Stardew')
+  await page.getByRole('button', { name: '검색' }).click()
+  await expect(page.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
+
+  await seedCatalogGame({ appId: 413150, imageUrl: 'https://images.example.test/stardew-retry.png', name: 'Stardew Valley' })
+  await page.getByRole('button', { name: '검색' }).click()
+  await expectGameCover(page, 'https://images.example.test/stardew-retry.png')
+  await expect(page.getByRole('img', { name: '게임 이미지 없음' })).toHaveCount(0)
+})
+
+test('an explicit catalog image URL takes priority over the derived Steam cover', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '게임 커버 주소 친구', role: 'member' })
+  await seedCatalogGame({ appId: 730, imageUrl: 'https://images.example.test/counter-strike.png', name: 'Counter-Strike 2' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  await page.route('https://images.example.test/counter-strike.png', (route) => route.fulfill({ body: image, contentType: 'image/png' }))
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByLabel('게임 이름').fill('Counter')
+  await page.getByRole('button', { name: '검색' }).click()
+  await expectGameCover(page, 'https://images.example.test/counter-strike.png')
 })
 
 test('active member sees a clear local-catalog empty result', async ({ page }) => {
@@ -102,4 +139,20 @@ async function seedCatalogGame({ appId, imageUrl, name }: { readonly appId: numb
   } finally {
     await client.end()
   }
+}
+
+async function resetGameCatalog(): Promise<void> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query('DELETE FROM steam_games')
+  } finally {
+    await client.end()
+  }
+}
+
+async function expectGameCover(page: Page, source: string): Promise<void> {
+  const cover = page.locator('.game-result img')
+  await expect(cover).toHaveAttribute('src', source)
+  await expect.poll(() => cover.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../ui/button'
 import { Field } from '../ui/field'
+import { Icon } from '../ui/icon'
 
 export type GameChoice = {
   readonly appId: number
@@ -8,10 +9,26 @@ export type GameChoice = {
   readonly name: string | null
 }
 
+const maximumSteamAppId = 2_147_483_647
+
+function gameCoverSource({ appId, imageUrl }: GameChoice): string | undefined {
+  const provided = imageUrl?.trim()
+  if (provided) return provided
+  if (!Number.isSafeInteger(appId) || appId < 1 || appId > maximumSteamAppId) return undefined
+  return `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
+}
+
 export function GameCover({ game }: { readonly game: GameChoice }) {
-  const [failed, setFailed] = useState(false)
-  if (!game.imageUrl || failed) return <span aria-label="게임 이미지 없음" className="game-cover game-cover-fallback" role="img">이미지 없음</span>
-  return <img alt="" className="game-cover" onError={() => setFailed(true)} src={game.imageUrl} />
+  const source = gameCoverSource(game)
+  const [failedSource, setFailedSource] = useState<string>()
+  const imageRef = useRef<HTMLImageElement>(null)
+
+  useEffect(() => {
+    if (source && imageRef.current?.complete && imageRef.current.naturalWidth === 0) setFailedSource(source)
+  }, [source])
+
+  if (!source || failedSource === source) return <span aria-label="게임 이미지 없음" className="game-cover game-cover-fallback" role="img"><Icon name="gamepad" size={16} /><span>이미지 없음</span></span>
+  return <img alt="" className="game-cover" onError={() => setFailedSource(source)} ref={imageRef} src={source} />
 }
 
 export function GamePicker({ onSearch, onSelect }: { readonly onSearch: (query: string) => Promise<readonly GameChoice[]>; readonly onSelect?: (game: GameChoice) => void }) {

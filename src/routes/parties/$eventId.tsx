@@ -55,7 +55,7 @@ export const Route = createFileRoute('/parties/$eventId')({
 function PartyDetail() {
   const { error, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
-  if (error || !party) return <AppShell viewer={viewer}><main className="page stack"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
+  if (error || !party) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
   return <PartyDetailBody party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
@@ -108,7 +108,7 @@ function PartyDetailBody({ party, publication, publicationError, viewer }: { rea
 
   return (
     <AppShell viewer={viewer}>
-      <main className="page stack">
+      <main className="page stack party-detail-page">
         <Link className="back-link" to="/">모집 목록으로</Link>
         <Card className="party-detail stack">
           <div className="party-detail-header">
@@ -158,4 +158,4 @@ function ScheduleStatus({ party, schedule, scheduleText, canUseProposalPage }: {
   return null
 }
 
-function MissingParty() { return <main className="page stack"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없어요</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><Link className="button button-secondary" to="/">모집 목록으로</Link></Card></main> }
+function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없어요</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><Link className="button button-secondary" to="/">모집 목록으로</Link></Card></main> }

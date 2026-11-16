@@ -52,7 +52,7 @@ def main():
         "primary-container": "selection", "on-primary-container": "selection-foreground",
         "secondary": "success", "secondary-container": "success-soft", "on-secondary-container": "success",
         "tertiary": "warning", "tertiary-container": "warning-soft", "on-tertiary-container": "warning",
-        "error": "destructive", "error-container": "destructive-soft", "on-error-container": "destructive",
+        "error": "destructive", "on-error": "destructive-foreground", "error-container": "destructive-soft", "on-error-container": "destructive",
         "outline": "control-border", "outline-variant": "border"
     }
     frontmatter = {"name": theme["name"], "colors": {key: palette[value] for key, value in aliases.items()}, **{key: theme[key] for key in ["typography", "rounded", "spacing"]}}
@@ -66,7 +66,7 @@ def main():
                 lines.append(" " * indent + key + ": " + json.dumps(str(item), ensure_ascii=False))
         return lines
     stitch = "---\n" + "\n".join(yaml_lines(frontmatter)) + "\n---\n\n"
-    stitch += "# Design System: Game Plans Light\n\n"
+    stitch += f"# Design System: {theme['name']}\n\n"
     stitch += "<!-- Generated from DESIGN.md; do not edit. -->\n\n"
     color_block = "<!-- tokens:colors -->\n" + table + "\n<!-- tokens:colors:end -->"
     stitch += brief.replace("### ", "## ").replace(color_block, "Use the named colors in the frontmatter for their semantic roles.") + "\n"
