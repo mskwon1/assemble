@@ -6,7 +6,7 @@
 
 - [Discord 전환 계획](docs/notes/issue-20-discord-first-plan/README.md): 단일 로그인·빠른 명령·완성형 웹과 재개 순서
 - [Discord 예약 이벤트 연동](docs/notes/issue-36-discord-scheduled-events/README.md): 확정 일정 게시·변경/취소 동기화, 로컬 구현·검증 완료와 실제 시험 준비
-- [채널 응답 현황](docs/notes/issue-58-channel-status/README.md): 참가자 태그·제출 여부 공유와 자동 갱신 (구현중)
+- [채널 응답 현황](docs/notes/issue-58-channel-status/README.md): 참가자 태그·제출 여부 공유와 자동 갱신 (구현·자동 검증 완료, 실제 채널 확인 대기)
 - [웹과 Discord의 기능 계약](docs/surfaces.md): 웹 필수 기능과 품질·검증 기준
 - [작업 기록 색인](docs/notes/INDEX.md): 작업별 PRD·ADR·TDD·TASKS와 진행 상태
 - [MVP 작업 계획](docs/notes/20261104-mvp-delivery/README.md): T01–T15와 D01–D04/W01, 총 20개 작업의 의존성·완료 조건
