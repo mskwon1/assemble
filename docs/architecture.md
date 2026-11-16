@@ -224,3 +224,7 @@ Railway의 5분 간격 Cron으로 작업자를 대체하면 상시 비용을 줄
 ## 다음 구현 단위
 
 2026-11-06 T13 방장 양도까지 PR #43/main `5380985`에 병합했다. T10b의 실제 예약 DM 수신 검증은 남겨 두고 D04a의 저장형 예약 이벤트와 웹 관리를 구현하고 독립 검증을 완료했다. D04b에는 실제 시험 서버·권한·HTTPS 주소와 게시 범위 확인이 필요하다. D01–D03의 명령·버튼은 별도 후속 작업이다. W01은 D04a를 포함한 웹 전체 흐름을 검증하고 T14 출시는 D04b 등 실제 제공자 조건까지 요구한다. T15는 실제 1주 관찰이다. 과거 중단·재개 이력은 각 작업 README와 인계 문서에 보존한다.
+
+## 채널 응답 현황 (#58)
+
+구현 예정: 독립 5초 DB 스냅샷 worker가 설정과 모집별 binding을 사용한다. 외부 전송을 업무 transaction과 분리하고 fingerprint·lease·생성 결과 불명 상태를 영속화한다. [설계](notes/issue-58-channel-status/TDD.md)와 [결정](notes/issue-58-channel-status/ADR-0001-channel-snapshot.md)을 따른다.

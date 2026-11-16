@@ -217,3 +217,7 @@ Steam 연동 범위는 게임 검색과 선택까지다. 회원의 Steam 계정 
 - [카카오 알림톡 이용 조건](https://kakaobusiness.gitbook.io/main/ad/infotalk). 비즈니스 채널과 공식 딜러사 이용이 필요해, 사업자 없이 운영하는 이번 초기 범위에서는 사용하지 않는다.
 
 조사 내용은 공개 문서 기준이다. Steam API 응답, Discord 단일 로그인·명령·DM 발송의 실제 연동은 아직 검증하지 않았다. 최신 전환의 공식 근거와 확인한 버전은 [API-RESEARCH](notes/issue-20-discord-first-plan/API-RESEARCH.md)에 기록했다.
+
+## Discord 채널 시간 입력 현황 (#58)
+
+관리자가 기존 명령 허용 채널의 현황 공유를 켜면 이후 새로 조율을 시작하는 모집의 메시지를 게시한다. 기존 채널 자동 모집 게시 제외 정책의 예외로, 모집별 하나의 메시지에 현재 참가자 Discord 태그와 제출 완료/미응답만 표시한다. 개인별 가능 시간은 공개하지 않는다. 최초 요청만 호출을 허용하고 변경은 조용히 갱신한다. 웹 입력·DM은 유지하며 상세 계약은 [PRD](notes/issue-58-channel-status/PRD.md)를 따른다.

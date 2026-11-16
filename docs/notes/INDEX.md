@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `계획` [issue-58-channel-status](issue-58-channel-status/README.md) — Discord 채널의 모집별 메시지에 참가자 멘션과 시간 입력 응답 여부를 표시하고 자동 갱신한다. · 2026-11-16
+
 - `완료` [issue-55-soft-design](issue-55-soft-design/README.md) — Discord를 닮은 어두운 테마와 Steam 커버, 둥근 공통 UI와 일관된 여백으로 게임 약속 화면을 정리한다. · 2026-11-16
 
 - `완료` [issue-8-availability](issue-8-availability/README.md) — 모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다. · 2026-11-14
