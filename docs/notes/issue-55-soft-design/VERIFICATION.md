@@ -53,3 +53,6 @@ Stitch 생성 화면6cf5d4d7cf32481e8291bf2b33675448, DS assets/6133656537519461
 
 ## 독립 구현 검증
 verifier dark_impl_verify: PASS. staged diff/문서/캡처/대비와 전체 로그를 검토하고 design sync·typecheck·lint를 독립 실행했다. 격리 DB에서 games/UI/availability-calendar 등 Playwright 22개를 재실행해 모두 통과했다. 필수 보완 없음. 남은 제한은 Steam CDN 비보장 경로와 FullCalendar의 간헐적 ResizeObserver 경고이며, 실제 시간표 조작과 전체 E2E는 통과했다.
+
+## 병합 및 실행 반영
+구현 커밋49acd66, PR #56 GitHub CI verify PASS 후 main merge 828f2646. 로컬3000 웹만 새 production 빌드로 교체했고 실제 로그인 공개 화면에서 dark background/theme-color 및 client hydration/dialog 확인 PASS. 기존 DB·알림 작업자·OAuth 설정은 변경하지 않았다. 원본 작업 폴더의 이전 CSS 초안은 Git stash(메시지 Preserve pre-dark CSS draft before issue 55 sync)에 보존했다.
