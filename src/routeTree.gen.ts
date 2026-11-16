@@ -17,6 +17,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as UiRouteImport } from './routes/ui'
+import { Route as AdminDiscordChannelStatusRouteImport } from './routes/admin/discord-channel-status'
 import { Route as AdminDiscordEventsRouteImport } from './routes/admin/discord-events'
 import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
@@ -70,6 +71,12 @@ const UiRoute = UiRouteImport.update({
   path: '/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDiscordChannelStatusRoute =
+  AdminDiscordChannelStatusRouteImport.update({
+    id: '/admin/discord-channel-status',
+    path: '/admin/discord-channel-status',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminDiscordEventsRoute = AdminDiscordEventsRouteImport.update({
   id: '/admin/discord-events',
   path: '/admin/discord-events',
@@ -143,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -188,6 +197,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/ui': typeof UiRoute
+  '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
@@ -256,6 +268,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/ui'
+    | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
     | '/invite/$token'
@@ -279,6 +292,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
   UiRoute: typeof UiRoute
+  AdminDiscordChannelStatusRoute: typeof AdminDiscordChannelStatusRoute
   AdminDiscordEventsRoute: typeof AdminDiscordEventsRoute
   AdminInvitationsRoute: typeof AdminInvitationsRoute
   InviteTokenRoute: typeof InviteTokenRoute
@@ -349,6 +363,13 @@ declare module '@tanstack/react-router' {
       path: '/ui'
       fullPath: '/ui'
       preLoaderRoute: typeof UiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/discord-channel-status': {
+      id: '/admin/discord-channel-status'
+      path: '/admin/discord-channel-status'
+      fullPath: '/admin/discord-channel-status'
+      preLoaderRoute: typeof AdminDiscordChannelStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/discord-events': {
@@ -447,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
   UiRoute: UiRoute,
+  AdminDiscordChannelStatusRoute: AdminDiscordChannelStatusRoute,
   AdminDiscordEventsRoute: AdminDiscordEventsRoute,
   AdminInvitationsRoute: AdminInvitationsRoute,
   InviteTokenRoute: InviteTokenRoute,

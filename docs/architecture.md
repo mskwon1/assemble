@@ -227,4 +227,4 @@ Railway의 5분 간격 Cron으로 작업자를 대체하면 상시 비용을 줄
 
 ## 채널 응답 현황 (#58)
 
-구현 예정: 독립 5초 DB 스냅샷 worker가 설정과 모집별 binding을 사용한다. 외부 전송을 업무 transaction과 분리하고 fingerprint·lease·생성 결과 불명 상태를 영속화한다. [설계](notes/issue-58-channel-status/TDD.md)와 [결정](notes/issue-58-channel-status/ADR-0001-channel-snapshot.md)을 따른다.
+독립 5초 DB 스냅샷 worker가 설정과 모집별 binding을 사용한다. 외부 전송을 업무 transaction과 분리하고 fingerprint·lease·생성 결과 불명 상태를 영속화한다. [설계](notes/issue-58-channel-status/TDD.md)와 [결정](notes/issue-58-channel-status/ADR-0001-channel-snapshot.md)을 따른다.

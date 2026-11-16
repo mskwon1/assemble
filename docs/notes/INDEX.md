@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `계획` [issue-58-channel-status](issue-58-channel-status/README.md) — Discord 채널의 모집별 메시지에 참가자 멘션과 시간 입력 응답 여부를 표시하고 자동 갱신한다. · 2026-11-16
+- `구현중` [issue-58-channel-status](issue-58-channel-status/README.md) — Discord 채널의 모집별 메시지에 참가자 멘션과 시간 입력 응답 여부를 표시하고 자동 갱신한다. · 2026-11-16
 
 - `완료` [issue-55-soft-design](issue-55-soft-design/README.md) — Discord를 닮은 어두운 테마와 Steam 커버, 둥근 공통 UI와 일관된 여백으로 게임 약속 화면을 정리한다. · 2026-11-16
 

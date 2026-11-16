@@ -263,6 +263,50 @@ export const discordEventPublicationSettings = pgTable('discord_event_publicatio
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [check('discord_event_publication_settings_id_one', sql`${table.id} = 1`)])
 
+// Channel status is deliberately separate from scheduled-event publication: it exposes
+// participant response state, while scheduled events never do.
+export const discordChannelStatusSettings = pgTable('discord_channel_status_settings', {
+  id: integer().primaryKey(),
+  enabled: boolean().notNull().default(false),
+  revision: integer().notNull().default(0),
+  guildId: text('guild_id'),
+  channelId: text('channel_id'),
+  publicOrigin: text('public_origin'),
+  enabledAt: timestamp('enabled_at', { withTimezone: true }),
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [check('discord_channel_status_settings_id_one', sql`${table.id} = 1`)])
+
+export const discordChannelStatusBindings = pgTable('discord_channel_status_bindings', {
+  id: uuid().defaultRandom().primaryKey(),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  guildId: text('guild_id').notNull(),
+  channelId: text('channel_id').notNull(),
+  publicOrigin: text('public_origin').notNull(),
+  settingsRevision: integer('settings_revision').notNull(),
+  messageId: text('message_id'),
+  appliedFingerprint: text('applied_fingerprint'),
+  syncState: text('sync_state').notNull().default('pending'),
+  errorCode: text('error_code'),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  createNonce: text('create_nonce'),
+  createStartedAt: timestamp('create_started_at', { withTimezone: true }),
+  createUnknownAt: timestamp('create_unknown_at', { withTimezone: true }),
+  recreatedAt: timestamp('recreated_at', { withTimezone: true }),
+  recreatedByMemberId: uuid('recreated_by_member_id').references(() => members.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check('discord_channel_status_bindings_sync_state_check', sql`${table.syncState} IN ('pending', 'syncing', 'succeeded', 'retry', 'needs_attention', 'disabled')`),
+  uniqueIndex('discord_channel_status_bindings_event_unique').on(table.eventId),
+  index('discord_channel_status_bindings_due_index').on(table.syncState, table.nextAttemptAt),
+])
+
 export const discordEventBindings = pgTable('discord_event_bindings', {
   id: uuid().defaultRandom().primaryKey(),
   eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),

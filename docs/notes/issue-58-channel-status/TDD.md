@@ -7,7 +7,7 @@
 
 ## 1. 개요 / 범위 (Overview)
 
-PRD AC1–AC7을 기존 웹·DM 흐름을 유지하며 구현한다. 아래 새 파일·테이블은 구현 예정이다.
+PRD AC1–AC7을 기존 웹·DM 흐름을 유지하며 구현한다. 아래 파일·테이블을 구현했다.
 
 ## 2. 기술 목표 (Goals)
 
@@ -21,11 +21,11 @@ Node worker·PostgreSQL·TanStack Start를 유지하며 의존성을 추가하�
 
 관리자 활성화 → 설정 revision과 활성화 시각 저장 → worker가 활성화 후 회차가 생긴 event를 발견 → event별 유일 binding 생성 → 현재 event/round/participations/responses 조인 → 순수 renderer → fingerprint 비교 → lease 획득 → Bot REST create/PATCH → 결과 저장.
 
-한 번 생긴 binding은 현재 회차·단계를 따라간다. 초기 발견은 availability 단계만 보지 않아 짧은 시간 안에 proposed/final로 바뀐 공고도 놓치지 않는다. 생성 단계가 availability가 아니거나 기한이 지났으면 초기 호출도 하지 않는다. 중지된 설정은 기존 메시지에 중지 본문과 빈 components를 PATCH한다.
+한 번 생긴 binding은 현재 회차·단계를 따라간다. 초기 발견은 availability 단계만 보지 않아 짧은 시간 안에 proposed/final로 바뀐 공고도 놓치지 않는다. 생성 단계가 availability가 아니거나 기한이 지났으면 초기 호출도 하지 않는다. 중지된 설정은 알려진 기존 메시지에 중지 본문과 빈 components를 PATCH한다. 생성 결과 불명으로 ID가 없는 binding은 정리 완료로 표시하지 않고 확인 필요를 유지한다. 같은 대상으로의 재활성화는 알려진 메시지의 정리가 끝난 뒤 허용하되 이 불명확 binding은 계속 보류하며 자동 생성하지 않는다. 관리자가 채널을 확인한 후 별도 중복 위험 승인 재게시를 선택한다.
 
 ## 5. 핵심 모듈 / 컴포넌트 (Key Modules)
 
-| 예정 경로 | 책임 |
+| 경로 | 책임 |
 | --- | --- |
 | src/modules/discord-channel-status/types.ts, render.ts | 브라우저 안전 DTO·순수 렌더러·한도·호출 제어 |
 | src/modules/discord-channel-status/client.server.ts | channel 검증·Bot create/edit·오류 분류·timeout |
@@ -44,13 +44,13 @@ Node worker·PostgreSQL·TanStack Start를 유지하며 의존성을 추가하�
 
 기한이 지난 availability는 마감 문구와 상세 링크, proposed/final/cancelled/open은 각각 단계 문구와 상세 링크(취소·중지는 입력 불가). 최초 생성 외 새 회차는 알림 없이 같은 메시지 수정. 순수 payload에 현재 회차 식별도 fingerprint에 반영할 수 있으나 개인 시간을 포함하지 않는다.
 
-설정/복구는 singleton 설정 행을 먼저 잠그고 대상 binding을 잠근다. 활성 lease가 있으면 변경을 거부한다. worker도 같은 잠금 순서로 lease를 획득하며 REST 호출 직전에 enabled·revision·저장된 guild/channel/origin을 다시 확인한다. 결과 저장은 lease token으로 fence한다. 만료 lease의 unresolved create는 attention으로 전환하고 자동 재생성하지 않는다. PATCH는 완전한 최신 본문·components로 멱등 재시도한다. batch를 제한하고 next_attempt_at 순서로 공정하게 스캔한다.
+설정/복구는 singleton 설정 행을 먼저 잠그고 대상 binding을 잠근다. 활성 lease가 있으면 변경을 거부한다. worker도 같은 잠금 순서로 lease를 획득하며 REST 호출 직전에 enabled·revision·저장된 guild/channel/origin을 다시 확인한다. 결과 저장은 lease token으로 fence한다. 만료 lease의 unresolved create는 attention으로 전환하고 자동 재생성하지 않는다. PATCH는 완전한 최신 본문·components로 멱등 재시도한다. PATCH 결과 불명이면 applied fingerprint를 지워 업무 상태가 예전 값으로 돌아와도 반드시 최신 본문을 다시 전송한다. 다른 대상으로 변경할 때는 불명확 생성도 남아 있지 않아야 한다. batch를 제한하고 next_attempt_at 순서로 공정하게 스캔한다.
 
 ## 7. API / 상호작용 (API & Interaction)
 
 GET 관리자 설정/최근 binding 상태, POST expectedRevision 포함 활성화/중지, POST binding 복구(retry/recreate). 설정값은 현재 DISCORD_GUILD_ID·DISCORD_COMMAND_CHANNEL_ID·DISCORD_EVENTS_PUBLIC_ORIGIN(기존 fallback BETTER_AUTH_URL)을 사용하며 HTTPS origin만 허용한다. 활성화 시 GET channel이 같은 guild의 일반 text(type0)인지 확인한다. 봇 권한은 VIEW_CHANNEL·SEND_MESSAGES가 필요하다. 메시지는 embeds 없이 content와 link button을 사용한다.
 
-POST message는 안정 nonce+enforce_nonce와 `allowed_mentions: {parse: [], users: participantDiscordIds}`를 명시한다. 최초 요청 대상 ID만 users에 넣고 역할·@everyone·@here 호출은 금지한다. PATCH는 항상 allowed_mentions={parse:[]}이다. time-input 버튼은 기존 `/parties/:id/availability` 경로를 사용한다. 웹의 인증·참여 권한이 최종 기준이다.
+POST message는 안정 nonce+enforce_nonce와 `allowed_mentions: {parse: [], users: participantDiscordIds}`를 명시한다. 최초 요청 당시 아직 제출하지 않은 참가자 ID만 users에 넣고 역할·@everyone·@here 호출은 금지한다. PATCH는 항상 allowed_mentions={parse:[]}이다. time-input 버튼은 기존 `/parties/:id/availability` 경로를 사용한다. 웹의 인증·참여 권한이 최종 기준이다.
 
 오류: 429 retry_after(전역 pause 포함); PATCH network/5xx 제한 재시도; create timeout/network/5xx/malformed는 결과불명 attention; 401/403은 조치필요; PATCH404 삭제됨 자동 재생성 금지. 생성 결과 불명 또는 삭제는 중복 가능성을 확인한 관리자 재게시만 허용한다. provider raw body·토큰은 UI/로그에 출력하지 않는다.
 
