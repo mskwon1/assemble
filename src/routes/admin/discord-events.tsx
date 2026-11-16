@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
 import { ConfirmAction } from '../../components/parties/party-ui'
@@ -91,7 +91,7 @@ function DiscordEventAdmin() {
 
   return <AppShell viewer={initial.viewer}>
     <main className="page stack">
-      <header className="stack-small"><p className="eyebrow">관리자 전용</p><h1 className="page-title">Discord 예약 이벤트</h1><p className="support-text">확정된 게임 약속을 친구 Discord 서버의 예약 이벤트로 게시합니다.</p></header>
+      <header className="stack-small"><p className="eyebrow">관리자 전용</p><h1 className="page-title">Discord 예약 이벤트</h1><p className="support-text">확정된 게임 약속을 친구 Discord 서버의 예약 이벤트로 게시합니다.</p><Link className="button button-ghost button-compact" to="/admin/discord-channel-status">채널 응답 현황 관리</Link></header>
       <Card aria-labelledby="discord-publication-settings-title" className="stack-small">
         <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-publication-settings-title">게시 설정</h2><Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? '게시 켜짐' : '게시 꺼짐'}</Badge></div><p className="support-text">활성화하면 게시 요청을 허용합니다. 게시할 때 봇 연결과 권한을 확인합니다.</p></CardHeader>
         <dl className="proposal-summary"><div><dt>Discord 서버</dt><dd>{settings.guildId ?? settings.configuration.guildId ?? '아직 설정하지 않음'}</dd></div><div><dt>공개 주소</dt><dd>{settings.publicOrigin ?? settings.configuration.publicOrigin ?? '아직 설정하지 않음'}</dd></div><div><dt>봇 계정 확인</dt><dd>{settings.verifiedBotUserId ? '확인됨' : '확인 전'}</dd></div></dl>

@@ -32,8 +32,10 @@ export type WorkerDependencies = {
   readonly once?: boolean
   readonly signal?: AbortSignal
   readonly discordEventPollIntervalMilliseconds?: number
+  readonly discordChannelStatusPollIntervalMilliseconds?: number
   readonly pollIntervalMilliseconds?: number
   readonly pollDiscordEvents?: () => Promise<number>
+  readonly pollDiscordChannelStatus?: () => Promise<number>
   readonly pollDiscordInteractions?: () => Promise<number>
   readonly interactionPollIntervalMilliseconds?: number
   readonly pollNotifications?: () => Promise<number>
@@ -58,6 +60,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const isRunning = () => !signal?.aborted
   const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => runNotificationBatch({ client, registry: productionNotificationRegistry, signal })))
   const pollDiscordEvents = input.pollDiscordEvents ?? (() => import('../modules/discord-events/worker.server.js').then(async ({ runDiscordEventSyncBatch }) => runDiscordEventSyncBatch({ signal })))
+  const pollDiscordChannelStatus = input.pollDiscordChannelStatus ?? (() => import('../modules/discord-channel-status/worker.server.js').then(async ({ runDiscordChannelStatusBatch }) => runDiscordChannelStatusBatch({ signal })))
   const pollDiscordInteractions = input.pollDiscordInteractions ?? (() => Promise.all([import('../modules/discord/interactions.server.js'), import('../modules/discord/commands/production.server.js'), import('../modules/notifications/discord-client.js')]).then(async ([interactions, commands, discord]) => {
     const client = discord.createDiscordClient()
     return interactions.runDiscordInteractionBatch({ signal, registry: commands.productionInteractionRegistry, statusRegistry: commands.productionInteractionStatusRegistry, sourceMessageUpdater: client.clearMessageComponents ? { clearMessageComponents: client.clearMessageComponents } : undefined })
@@ -68,12 +71,13 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   if (once) {
     const notifications = pollNotifications()
     const events = pollDiscordEvents()
+    const channelStatus = pollDiscordChannelStatus()
     const interactions = pollDiscordInteractions()
     const steam = steamConfigured
       ? runSteamOnce()
       : Promise.resolve('not configured')
-    const [count, eventCount, interactionCount, result] = await Promise.all([notifications, events, interactions, steam])
-    process.stdout.write(`Notification batch: ${count}.\nDiscord event batch: ${eventCount}.\nDiscord interaction batch: ${interactionCount}.\nSteam catalog synchronization: ${result}.\n`)
+    const [count, eventCount, channelStatusCount, interactionCount, result] = await Promise.all([notifications, events, channelStatus, interactions, steam])
+    process.stdout.write(`Notification batch: ${count}.\nDiscord event batch: ${eventCount}.\nDiscord channel status batch: ${channelStatusCount}.\nDiscord interaction batch: ${interactionCount}.\nSteam catalog synchronization: ${result}.\n`)
     return
   }
 
@@ -90,6 +94,12 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
       await sleep(input.discordEventPollIntervalMilliseconds ?? 15_000, signal)
     }
   })()
+  const channelStatus = (async () => {
+    while (isRunning()) {
+      await pollDiscordChannelStatus().catch(() => process.stderr.write('Discord channel status worker polling failed.\n'))
+      await sleep(input.discordChannelStatusPollIntervalMilliseconds ?? 5_000, signal)
+    }
+  })()
   const interactions = (async () => {
     while (isRunning()) {
       await pollDiscordInteractions().catch(() => process.stderr.write('Discord interaction worker polling failed.\n'))
@@ -97,7 +107,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
     }
   })()
   if (!steamConfigured) process.stdout.write('Steam catalog synchronization is not configured.\n')
-  await Promise.all([notifications, discordEvents, interactions, steam])
+  await Promise.all([notifications, discordEvents, channelStatus, interactions, steam])
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

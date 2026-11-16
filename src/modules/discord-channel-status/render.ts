@@ -1,0 +1,86 @@
+import type { ChannelStatusMessage, StatusSnapshot } from './types.js'
+
+const maxParticipants = 40
+const maxContentLength = 2_000
+const snowflake = /^[0-9]{17,20}$/
+
+export type RenderResult = { readonly ok: true; readonly message: ChannelStatusMessage } | { readonly ok: false; readonly code: 'participant_limit_exceeded' | 'invalid_discord_identity' | 'invalid_public_origin' | 'message_too_long' }
+
+function escapeText(value: string): string {
+  return value.replace(/[@\\`*_~>|]/g, (character) => character === '@' ? '@\u200b' : `\\${character}`)
+}
+
+function gameTitle(value: string): string {
+  return escapeText(value.trim() || '이름 없는 게임').slice(0, 160)
+}
+
+function safeOrigin(value: string): string | undefined {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash ? url.origin : undefined
+  } catch { return undefined }
+}
+
+function partyUrl(origin: string, eventId: string, availability: boolean): string {
+  return `${origin}/parties/${encodeURIComponent(eventId)}${availability ? '/availability' : ''}`
+}
+
+function deadlineLabel(deadlineAt: string): string {
+  const deadline = new Date(deadlineAt)
+  if (Number.isNaN(deadline.valueOf())) return '마감 시각 확인 필요'
+  return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(deadline)
+}
+
+function terminalLabel(snapshot: StatusSnapshot): string {
+  if (snapshot.phase === 'proposed') return '방장이 약속 시간을 제안했어요.'
+  if (snapshot.phase === 'final') return '약속 시간이 확정됐어요.'
+  if (snapshot.phase === 'cancelled') return '모집이 취소됐어요.'
+  if (snapshot.recruitmentStatus === 'open') return '모집을 다시 받고 있어요.'
+  return '시간 조율 상태가 바뀌었어요.'
+}
+
+function noMentions(): ChannelStatusMessage['allowed_mentions'] { return { parse: [] } }
+
+export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonly publicOrigin: string; readonly now?: Date; readonly notify?: boolean }): RenderResult {
+  if (!snapshot.enabled) {
+    return { ok: true, message: { content: '이 모집의 Discord 응답 현황 공유가 중지됐어요.', components: [], allowed_mentions: noMentions() } }
+  }
+  const origin = safeOrigin(options.publicOrigin)
+  if (!origin) return { ok: false, code: 'invalid_public_origin' }
+  if (snapshot.participants.length > maxParticipants) return { ok: false, code: 'participant_limit_exceeded' }
+  if (snapshot.participants.some((participant) => !snowflake.test(participant.discordId))) return { ok: false, code: 'invalid_discord_identity' }
+
+  const now = options.now ?? new Date()
+  const deadline = snapshot.deadlineAt === null ? undefined : new Date(snapshot.deadlineAt)
+  const isAvailability = snapshot.phase === 'availability' && snapshot.recruitmentStatus === 'closed' && deadline !== undefined
+  const liveAvailability = isAvailability && deadline.valueOf() > now.valueOf()
+  const completedIds = snapshot.participants.filter((participant) => participant.submitted).map((participant) => participant.discordId)
+  const pendingIds = snapshot.participants.filter((participant) => !participant.submitted).map((participant) => participant.discordId)
+  const completed = completedIds.map((discordId) => `<@${discordId}>`)
+  const pending = pendingIds.map((discordId) => `<@${discordId}>`)
+  const responseDetails = [
+    '응답 완료',
+    completed.length ? `✅ ${completed.join(' ')}` : '아직 없어요.',
+    '',
+    '아직 응답하지 않음',
+    pending.length ? `⏳ ${pending.join(' ')}` : '모두 응답했어요.',
+  ]
+  if (!liveAvailability) {
+    const content = isAvailability
+      ? [`🎮 ${gameTitle(snapshot.gameName)}`, `시간 입력 기한이 지났어요. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
+      : `🎮 ${gameTitle(snapshot.gameName)}\n${terminalLabel(snapshot)}`
+    return content.length <= maxContentLength
+      ? { ok: true, message: { content, components: [{ type: 1, components: [{ type: 2, style: 5, label: '모집 보기', url: partyUrl(origin, snapshot.eventId, false) }] }], allowed_mentions: noMentions() } }
+      : { ok: false, code: 'message_too_long' }
+  }
+
+  const content = [
+    `🎮 ${gameTitle(snapshot.gameName)} · 가능한 시간 입력`,
+    `응답 완료 ${completed.length}/${snapshot.participants.length}명 · 마감 ${deadlineLabel(snapshot.deadlineAt!)}`,
+    '',
+    ...responseDetails,
+  ].join('\n')
+  if (content.length > maxContentLength) return { ok: false, code: 'message_too_long' }
+  const allowedMentions = options.notify ? { parse: [] as const, users: pendingIds } : noMentions()
+  return { ok: true, message: { content, components: [{ type: 1, components: [{ type: 2, style: 5, label: '가능한 시간 입력', url: partyUrl(origin, snapshot.eventId, true) }] }], allowed_mentions: allowedMentions } }
+}

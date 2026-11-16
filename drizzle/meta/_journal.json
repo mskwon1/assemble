@@ -113,6 +113,13 @@
       "when": 1794010000000,
       "tag": "0015_discord_outbox_proposal_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794013600000,
+      "tag": "0016_discord_channel_status",
+      "breakpoints": true
     }
   ]
 }

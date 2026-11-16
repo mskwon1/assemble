@@ -12,6 +12,7 @@ describe('Discord interaction worker orchestration', () => {
       steamConfigured: false,
       pollNotifications: async () => notificationsPending,
       pollDiscordEvents: async () => 0,
+      pollDiscordChannelStatus: async () => 0,
       pollDiscordInteractions: async () => { interactionStarted!(); return 1 },
     })
     await started
@@ -29,6 +30,7 @@ describe('Discord interaction worker orchestration', () => {
       steamConfigured: false,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => 0,
+      pollDiscordChannelStatus: async () => 0,
       pollDiscordInteractions: async () => interactionsPending,
     })
     await started
