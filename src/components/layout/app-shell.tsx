@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar } from '../ui/avatar'
 import { Button } from '../ui/button'
+import { Icon } from '../ui/icon'
 
 export type Viewer = {
   readonly displayName: string
@@ -44,26 +45,34 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
 
   return (
     <div className="app-shell" data-app-ready={hydrated ? 'true' : 'false'}>
-      {viewer ? <header className="viewer-bar">
-        <div className="viewer-profile">
-          <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
-          <div>
-            <strong>{viewer.displayName}</strong>
-            <p className="support-text">Discord 계정</p>
-          </div>
+      {viewer || showNavigation ? <header className="shell-header">
+        <div className="shell-header-inner">
+          {showNavigation ? <Link aria-label="게임 약속 모집" className="app-brand" to="/">
+            <span className="app-brand-mark"><Icon name="gamepad" size={20} /></span>
+            <span className="app-brand-name">게임 약속</span>
+          </Link> : null}
+          {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
+            <div className="bottom-nav-inner">
+              {navigation.map(({ label, to }) => <Link aria-current={pathname === to ? 'page' : undefined} className="nav-link" key={to} to={to}>{label}</Link>)}
+            </div>
+          </nav> : null}
+          {viewer ? <div className="viewer-bar">
+            <div className="viewer-profile viewer-account">
+              <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
+              <div className="viewer-account-copy">
+                <strong>{viewer.displayName}</strong>
+                <p className="support-text">Discord 계정</p>
+              </div>
+            </div>
+            <div className="viewer-actions">
+              <Link className="button button-ghost button-compact" to="/settings">내 설정</Link>
+              {viewer.role === 'admin' ? <><Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link><Link className="button button-secondary button-compact" to="/admin/discord-events">Discord 이벤트</Link></> : null}
+              <Button compact disabled={!hydrated || isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
+            </div>
+            {logoutError ? <p aria-live="polite" className="field-error viewer-error" role="alert">{logoutError}</p> : null}
+          </div> : null}
         </div>
-        <div className="viewer-actions">
-          <Link className="button button-ghost button-compact" to="/settings">내 설정</Link>
-          {viewer.role === 'admin' ? <><Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link><Link className="button button-secondary button-compact" to="/admin/discord-events">Discord 이벤트</Link></> : null}
-          <Button compact disabled={!hydrated || isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
-        </div>
-        {logoutError ? <p aria-live="polite" className="field-error viewer-error" role="alert">{logoutError}</p> : null}
       </header> : null}
-      {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
-        <div className="bottom-nav-inner">
-          {navigation.map(({ label, to }) => <Link aria-current={pathname === to ? 'page' : undefined} className="nav-link" key={to} to={to}>{label}</Link>)}
-        </div>
-      </nav> : null}
       {children}
     </div>
   )

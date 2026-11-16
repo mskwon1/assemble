@@ -1,33 +1,34 @@
 ---
-name: "Game Plans Light"
+name: "Game Plans Night Club"
 colors:
-  background: "#F6F7FB"
-  on-background: "#182230"
-  surface: "#FFFFFF"
-  on-surface: "#182230"
-  on-surface-variant: "#667085"
-  surface-container-low: "#EEF1F6"
-  primary: "#4F46E5"
+  background: "#1E1F22"
+  on-background: "#F2F3F5"
+  surface: "#2B2D31"
+  on-surface: "#F2F3F5"
+  on-surface-variant: "#B5BAC1"
+  surface-container-low: "#35373C"
+  primary: "#5966F3"
   on-primary: "#FFFFFF"
-  primary-container: "#EEF2FF"
-  on-primary-container: "#3730A3"
-  secondary: "#166534"
-  secondary-container: "#ECFDF3"
-  on-secondary-container: "#166534"
-  tertiary: "#92400E"
-  tertiary-container: "#FFF8E6"
-  on-tertiary-container: "#92400E"
-  error: "#B42318"
-  error-container: "#FEF3F2"
-  on-error-container: "#B42318"
-  outline: "#7C8798"
-  outline-variant: "#E2E6EE"
+  primary-container: "#353965"
+  on-primary-container: "#C9CEFF"
+  secondary: "#8BD9AB"
+  secondary-container: "#223D32"
+  on-secondary-container: "#8BD9AB"
+  tertiary: "#F4C781"
+  tertiary-container: "#493823"
+  on-tertiary-container: "#F4C781"
+  error: "#F4A1AE"
+  on-error: "#251419"
+  error-container: "#4A2933"
+  on-error-container: "#F4A1AE"
+  outline: "#80848E"
+  outline-variant: "#41434A"
 typography:
   page-title:
     fontFamily: "Noto Sans KR"
-    fontSize: "28px"
+    fontSize: "32px"
     fontWeight: "700"
-    lineHeight: "36px"
+    lineHeight: "44px"
   section-title:
     fontFamily: "Noto Sans KR"
     fontSize: "20px"
@@ -49,28 +50,29 @@ typography:
     fontWeight: "500"
     lineHeight: "18px"
 rounded:
-  control: "12px"
-  card: "16px"
-  overlay: "20px"
+  control: "14px"
+  card: "24px"
+  overlay: "28px"
   full: "9999px"
 spacing:
   unit: "4px"
   small: "8px"
   medium: "12px"
-  card: "16px"
+  compact: "16px"
   gutter-mobile: "20px"
-  section: "24px"
-  large: "32px"
-  xlarge: "48px"
+  card: "24px"
+  section: "32px"
+  large: "48px"
+  xlarge: "64px"
 ---
 
-# Design System: Game Plans Light
+# Design System: Game Plans Night Club
 
 <!-- Generated from DESIGN.md; do not edit. -->
 
 ## 1. Visual Theme & Atmosphere
 
-A light, calm Korean-first scheduling tool for invited friends. Clear information hierarchy, compact game imagery, restrained surfaces, confident primary actions. A small group utility, with game art providing personality. Use fictional profiles in mockups. Working title: 게임 약속.
+A cozy, softly playful Korean-first scheduling space for invited gaming friends, inspired by Discord dark surfaces. Charcoal canvas, slightly lighter cards, blue-violet primary actions, mint and amber status accents, generously rounded cards, quiet borders, and small friendly game symbols. Clear readable hierarchy and compact game art. No large marketing hero, glass effects, gradients, invented metrics or decorative controls. Use fictional profiles in mockups. Working title: 게임 약속.
 
 ## 2. Color Palette & Roles
 
@@ -80,16 +82,16 @@ Status colors always accompany literal labels. Selection means an editable perso
 
 ## 3. Typography Rules
 
-Use Noto Sans KR for Korean and Latin, with system sans-serif fallbacks. Page title 28px/36px weight 700; section title 20px/28px weight 700; body and controls 16px/24px weight 400 or 500; support text 14px/20px; labels 12px/18px only for secondary badges. Numeric times use tabular figures. Do not shrink primary content to fit long game names.
+Use Noto Sans KR for Korean and Latin, with system sans-serif fallbacks. Page title 32px/44px weight 700 (28px/36px on small screens); section title 20px/28px weight 700; body and controls 16px/24px weight 400 or 500; support text 14px/20px; labels 12px/18px only for secondary badges. Numeric times use tabular figures. Do not shrink primary content to fit long game names.
 
 ## 4. Component Stylings
 
-Buttons have 12px rounded corners, 48px normal height, 44px compact touch target, and one leading icon at most. Primary uses primary/primary-foreground; secondary is outlined; destructive is reserved for actual cancellation. Pending, disabled and loading must remain distinct.
+Buttons have 14px rounded corners, 48px normal height, 44px compact touch target, and one leading icon at most. Primary uses primary/primary-foreground; secondary is outlined; destructive uses destructive/destructive-foreground and is reserved for actual cancellation. Native inputs use color-scheme: dark; focus uses the light selection-foreground token. Pending, disabled and loading must remain distinct.
 
-Cards use surface, 16px corners, 16px internal space and a quiet border. Sheets/dialogs use 20px corners and a subtle shadow. Inputs have persistent labels, 48px height, control-border, and visible focus. Badges are compact pills with a readable status label. Avatar groups include names in expanded detail. Use a consistent outline icon family and text on essential actions.
+Cards use surface against a darker canvas, 24px corners, 24px internal space (20px on mobile), a quiet border and a restrained dark shadow. Sheets/dialogs use 28px corners and a soft shadow. Inputs have persistent labels, 48px height, control-border, and visible focus. Badges are compact pills with a readable status label. Avatar groups include names in expanded detail. Use a consistent outline icon family and text on essential actions.
 
 Reusable product pieces: PartyCard, PartyStatusPair, ScheduleSummary, ParticipantStack, ResponseProgress, DeadlineNotice, TaskCard, ActionBar. Keep their structure and status labels consistent on every screen.
 
 ## 5. Layout Principles
 
-Use a 4px rhythm: 4/8/12/16/24/32/48px. Mobile gutters 20px; card gaps 16px; section gaps 24px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1200px, with two-column detail when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
+Use a 4px rhythm: 4/8/12/16/20/24/32/48/64px. Related items use 8px, small groups 12px, fields 16px, card padding/gaps 24px, sections 32px and desktop page edges 48px. Mobile gutters and card padding are 20px; mobile card gaps 16px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1120px; use a narrower 720–800px reading width for single forms/settings/long detail flows instead of stretching controls across the page. Recruitment uses two balanced columns when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.

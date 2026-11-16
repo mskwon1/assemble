@@ -104,6 +104,9 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   const day = calendar.getByRole('columnheader', { name: '2099년 11월 2일' })
   const hour = calendar.getByText('오후 5시', { exact: true })
   await hour.scrollIntoViewIfNeeded()
+  // The fixed draft actions intentionally reserve the bottom of the viewport.
+  // Scroll the document as a user would before beginning a grid drag there.
+  await page.evaluate(() => window.scrollBy(0, 240))
   const dayBox = await day.boundingBox()
   const hourBox = await hour.boundingBox()
   if (!dayBox || !hourBox) throw new Error('Calendar day and time cells are not measurable.')

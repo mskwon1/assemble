@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-04",
+  "updatedAt": "2026-11-16",
   "projectId": "9723984342428622658",
   "projectUrl": "https://stitch.withgoogle.com/projects/9723984342428622658",
   "visibility": "PRIVATE",
   "source": "DESIGN.md",
   "derivedDesign": ".stitch/DESIGN.md",
   "tokens": "design/tokens.css",
-  "status": "design-contract-and-reviewed-static-drafts",
+  "status": "night-club-implementation-verifying",
   "designSystem": {
-    "name": "assets/10291965740799116982",
-    "displayName": "Game Plans Light",
-    "application": "Explicitly referenced for each initial screen generation",
+    "name": "assets/6133656537519461345",
+    "displayName": "Game Plans Soft Club",
+    "application": "Historical light reference only; current dark implementation follows local DESIGN.md",
     "projectDefaultUpdateVerified": false,
     "updateError": "Request contains an invalid argument"
   },
@@ -94,5 +94,34 @@
     "missingImageCases": 0,
     "runtimeFunctionalityTested": false,
     "visualReview": "Reviewed three local PNGs; pending user design feedback"
+  },
+  "previousDesignSystems": [
+    {
+      "name": "assets/10291965740799116982",
+      "displayName": "Game Plans Light",
+      "application": "Explicitly referenced for each initial screen generation",
+      "projectDefaultUpdateVerified": false,
+      "updateError": "Request contains an invalid argument"
+    }
+  ],
+  "designRefresh": {
+    "issue": 55,
+    "screenId": "6cf5d4d7cf32481e8291bf2b33675448",
+    "htmlResource": "projects/9723984342428622658/files/ce8b6eb560344d549933833d27410a34",
+    "screenshotResource": "projects/9723984342428622658/files/00e19e8e66164ef491765e50ca0bfb40",
+    "referenceHtml": ".stitch/designs/soft-club/reference-home.html",
+    "referenceScreenshot": ".stitch/designs/soft-club/reference-home.png",
+    "purpose": "Visual direction only; fictional data and unimplemented controls are excluded from application",
+    "runtimeVerified": false,
+    "htmlSha256": "a2275a2e1a41e91dac887e914cf09d20e6421441f645033c2ca5ef19a9097775",
+    "screenshotSha256": "f49eeac49ab72ccde577cedc67b5ff1fff25f3b46682048da0fd62d6625e717e"
+  },
+  "localImplementation": {
+    "name": "Game Plans Night Club",
+    "source": "DESIGN.md",
+    "sourceBlockSha256": "762eedf2a665fdf59d6d7c9c3e287fee51270cee282d8cfb47ca11da98d19fc0",
+    "changeReason": "User requested Discord-inspired dark theme after viewing light draft; no preview approval requested",
+    "screenshots": "docs/notes/issue-55-soft-design/findings/after",
+    "remoteDarkDesignGenerated": false
   }
 }

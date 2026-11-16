@@ -6,6 +6,7 @@ import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
+import { Icon } from '../ui/icon'
 
 export type Party = {
   readonly id: string
@@ -59,7 +60,28 @@ export function PartyStatusPair({ party }: { readonly party: Party }) {
 }
 
 export function PartyCard({ party }: { readonly party: Party }) {
-  return <Card className="party-card"><div className="party-card-top"><GameCover game={party.game} /><div className="party-card-heading"><h2 className="section-title"><Link to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2><PartyStatusPair party={party} /></div></div><div className="party-facts"><span>{periodLabel(party)}</span><span>{durationLabel(party.durationMinutes)}</span><span>{party.participantCount}/{party.capacity}명 참여 · 최소 {party.minimum}명</span></div><div className="party-host"><Avatar name={party.host.displayName} src={party.host.profileImageUrl ?? undefined} /><span>방장 {party.host.displayName}</span></div><Link className="button button-secondary" params={{ eventId: party.id }} to="/parties/$eventId">모집 보기</Link></Card>
+  return (
+    <Card className="party-card">
+      <div className="party-card-top">
+        <div className="party-card-media"><GameCover game={party.game} /></div>
+        <div className="party-card-main">
+          <div className="party-card-heading">
+            <h2 className="section-title"><Link to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2>
+            <PartyStatusPair party={party} />
+          </div>
+          <div className="party-card-meta">
+            <span className="party-card-meta-item"><Icon name="calendar" size={17} />{periodLabel(party)}</span>
+            <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>
+            <span className="party-card-meta-item"><Icon name="people" size={17} />{party.participantCount}/{party.capacity}명 참여 · 최소 {party.minimum}명</span>
+          </div>
+        </div>
+      </div>
+      <footer className="party-card-footer">
+        <div className="party-host party-card-host"><Avatar name={party.host.displayName} src={party.host.profileImageUrl ?? undefined} /><span>방장 {party.host.displayName}</span></div>
+        <Link className="party-card-link" params={{ eventId: party.id }} to="/parties/$eventId">모집 보기 <Icon name="arrow-right" size={17} /></Link>
+      </footer>
+    </Card>
+  )
 }
 
 export function ParticipantStack({ hostId, participants }: { readonly hostId: string; readonly participants: readonly { readonly id: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly isHost: boolean }[] }) {
