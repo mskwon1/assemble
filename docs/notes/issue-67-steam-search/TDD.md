@@ -18,7 +18,7 @@ steam_games는 일 단위 catalog upsert로 유지한다. worker는 알림/Disco
 버전 관리 주요 게임 목록 → catalog에 있는 ID만 metadata upsert → due row lease claim → 공식 앱별 API → token 조건부 저장 → 공유 SQL 검색 → 웹/Discord. 검색 중 외부 API 호출은 없다.
 
 ## 5. 핵심 모듈 / 컴포넌트 (Key Modules)
-아래 신규 경로/심볼은 구현 예정이다.
+아래 경로/심볼로 구현했다. 새 seed 행은 next_check_at=epoch로 저장해 첫 수집부터 due로 처리하며 기존 행의 수집 시각은 보존한다.
 - src/db/schema.ts, drizzle/0018_steam_search_metadata.sql, journal: steam_game_search_metadata(app_id FK PK ON DELETE CASCADE, korean_name text NOT NULL, aliases text[] NOT NULL DEFAULT '{}', current_players integer nullable >=0, popularity_checked_at timestamptz nullable, next_check_at timestamptz NOT NULL, lease_token uuid nullable, lease_expires_at timestamptz nullable). count/time와 token/expiry 쌍 check, due index. 같은 migration에 steam_popularity_control(id=1 PK CHECK, next_request_at timestamptz NOT NULL DEFAULT now()) singleton을 추가한다. 전체 공급자 요청 간격과 429 cooldown을 재시작·새 seed·여러 worker 사이에서 공유한다.
 - src/modules/games/search-metadata.ts: 약 60–80개 검증된 앱 ID의 한글명/별칭. seed는 DB에 존재하는 ID만 넣고 이름/별칭이 다를 때만 갱신하며 count/schedule/lease를 보존한다.
 - src/modules/games/popularity.server.ts: 공개 https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid= 요청, result=1 및 safe integer>=0 검증. 10초 timeout, caller abort. 외부 호출 전 row claim transaction 종료, control 행을 먼저 FOR UPDATE 잠금하여 next_request_at<=now인 경우만 due metadata를 SKIP LOCKED+UUID token+60초 lease로 claim한다. claim 시 control next_request_at=now+5초로 저장한다. 성공은 측정 시각+1시간 후 재수집. 실패는 마지막 값을 유지하고 15분 후 재시도. 429 Retry-After는 15분 이상 최대24시간으로 제한한다. 429 응답 시 control next_request_at=GREATEST(현재 값, retryUntil)로 저장하고 본인 lease를 해제한다. 다른 success/failure finalizer는 control을 변경하지 않는다. 오래된 token의 429도 공급자 cooldown은 늘릴 수 있지만 게임 결과는 덮어쓰지 않는다. 만료된 worker는 token 불일치 시 결과를 버린다.

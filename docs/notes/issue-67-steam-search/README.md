@@ -1,9 +1,9 @@
 # issue-67-steam-search — 한글 검색과 Steam 인기도
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-17
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-67-steam-search` (base `main`) · **커밋**: 계획 `a15825e` · **PR**: —
+- **브랜치**: `feature/issue-67-steam-search` (base `main`) · **커밋**: 계획 `a15825e`, 구현 `e62a3fb`, main `f73390b` · **PR**: [#68](https://github.com/mskwon1/game-schedule-arrange/pull/68)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#67](https://github.com/mskwon1/game-schedule-arrange/issues/67)
 
@@ -22,7 +22,9 @@
 - 실제 Discord 명령 등록·DM/채널 전송 검증 중단을 유지한다.
 
 ## 진행 / 다음 할 일
-서버445개·Chromium142개·production WebKit11개, 타입·린트·빌드·디자인 검사 통과. 독립 구현 검토 및 초기 수집 보완 검토 PASS. 실제 개발 DB 데이터 보존 반영 완료. 초기 수집·CI·main 확인을 진행한다.
+서버445개·Chromium142개·production WebKit11개, 타입·린트·빌드·디자인 검사 및 독립 검토 PASS. PR #68 CI 서버445/브라우저142 통과 후 main `f73390b`에 병합했다. 실제 개발 DB의 모집·참가·회원·게임200,598개 보존과 주요64개 Steam 수집 완료, 로컬 실행본 반영 및 /status HTTP200을 확인했다.
+
+후속: 한글명·인기도 범위는 현재 주요64개이며 필요할 때 seed를 확장한다. 정기 갱신은 worker 실행 시 동작한다. 실제 Discord 등록·전송 검증은 기존 중단 상태를 유지한다.
 
 ## 부속 산출물 (선택)
 - [근거](findings.md): 조사 및 검증 기록.

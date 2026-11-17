@@ -14,3 +14,6 @@ TDD §5/9에 nextEligibleAt 또는 waitMilliseconds 반환, 정상5초·진짜 i
 
 ## 초기 수집 경계 보완 검토 — PASS
 실제 첫 warm-up에서 수집 시작 시각이 seed 저장 시각보다 앞서0개 idle로 종료되는 경계를 발견했다. 신규 seed 행만 next_check_at=epoch로 즉시 due 처리하고 conflict 갱신은 기존대로 한글명·별칭만 변경한다. clock-before-seed 회귀를 추가했다. 작성자 전체 서버445/445 PASS 후 별도 verifier가4파일24개를 재실행해 PASS했다. UI와 외부 API 경로는 변경하지 않았다.
+
+## 병합·실제 실행 근거
+PR #68이 main f73390b에 병합됐다. CI 서버445/브라우저142, 실제 Steam64/64 수집 및 개발DB 기존 데이터 보존 확인으로 남은 실행 조건을 충족했다. 상세 측정·CI·로컬 반영은 findings.md를 참조한다.
