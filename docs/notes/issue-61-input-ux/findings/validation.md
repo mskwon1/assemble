@@ -45,3 +45,9 @@
 첫 CI run `44017537352`는 통과했지만 제안 시간 목록 시험 1개가 재시도에서 통과했다(135 passed + 1 flaky). 초기 값 `21:00`을 기다리는 조건을 추가한 로컬 반복에서도 5회 모두 목록이 보이지 않아, 단순 준비 대기 문제라는 가설은 기각했다. 원인 확인과 수정 전에는 병합하지 않는다. 후속 결과는 아래에 기록한다.
 
 후속 계측에서 시간 후보는 3개 정상 계산되었고, 버튼의 `pointerup/click` 시점에는 팝업이 열렸으나 뒤늦은 자동 스크롤로 닫힌 것을 확인했다. Playwright의 클릭 전 자동 스크롤과 React Aria의 정상적인 scroll-close 순서 문제였다. 버튼을 `scrollIntoViewIfNeeded()`로 먼저 배치한 뒤 실제 클릭하도록 시험만 보완했다. 시간 후보·오류·플레이 길이 assertion은 유지했고, 임의 대기·강제 클릭·재클릭은 추가하지 않았다. 보완 후 동일 시험 **5/5 PASS**, 13.5초. 앱 소스는 변경하지 않았다.
+
+## 최종 CI / main 반영
+
+- 보완 커밋 `bd06a37`의 [최종 CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/44019758112): PASS, 10분 19초. 서버 49파일 403/403, Chromium 136/136(7.1분), flaky/retry 없음.
+- [PR #62](https://github.com/mskwon1/game-schedule-arrange/pull/62): 2026-11-17 병합, main `556fe4b9102c0d5c74a80a195f4193a1473715ac`.
+- 구현은 main에 반영됐으므로 README/INDEX 상태를 완료, TASKS를 5/5로 갱신했다. 실제 Discord 검증 중단은 유지한다.
