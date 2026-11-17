@@ -8,8 +8,13 @@ function queryValue(value: unknown): string {
   return query
 }
 
+function searchInput(value: unknown): { readonly query: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { query: queryValue(undefined) }
+  return { query: queryValue(Reflect.get(value, 'query')) }
+}
+
 export const searchGames = createServerFn({ method: 'GET' })
-  .validator((data: unknown) => ({ query: queryValue((data as { readonly query?: unknown } | undefined)?.query) }))
+  .validator(searchInput)
   .handler(async ({ data }) => {
     const [{ getViewerForRequest }, { searchCatalogGames }] = await gamesModules()
     if (!(await getViewerForRequest(getRequest()))) throw new Error('An active member is required.')

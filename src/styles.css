@@ -151,7 +151,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .game-result:hover { border-color: var(--primary); background: var(--selection); }
 .game-result[aria-selected='true'] { border-color: var(--selection-foreground); background: var(--selection); color: var(--selection-foreground); }
 .game-result span { display: grid; gap: 2px; min-width: 0; }
-.game-result small { color: var(--muted-foreground); }
+.game-result small { color: var(--muted-foreground); word-break: keep-all; }
 .game-cover { width: 96px; height: auto; aspect-ratio: 460 / 215; flex: 0 0 auto; border-radius: var(--space-small); object-fit: cover; }
 .game-cover-fallback { display: grid; align-content: center; justify-items: center; gap: 4px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .game-choice { display: flex; align-items: center; gap: var(--space-small); }

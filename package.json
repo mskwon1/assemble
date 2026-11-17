@@ -17,6 +17,7 @@
     "identity": "tsx --env-file-if-exists=.env.local src/cli/identity.ts",
     "discord:commands": "tsx --env-file-if-exists=.env.local src/cli/discord-commands.ts",
     "notifications": "tsx --env-file-if-exists=.env.local src/cli/notifications.ts",
+    "games:refresh-popularity": "tsx --env-file-if-exists=.env.local src/cli/steam-popularity.ts",
     "typecheck": "tsc --noEmit && tsc --project tsconfig.worker.json --noEmit",
     "lint": "oxlint --deny-warnings src tests",
     "test": "node --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run",

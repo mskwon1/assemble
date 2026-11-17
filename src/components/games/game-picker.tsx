@@ -7,6 +7,8 @@ export type GameChoice = {
   readonly appId: number
   readonly imageUrl: string | null
   readonly name: string | null
+  readonly localizedName?: string
+  readonly currentPlayers?: number
 }
 
 const maximumSteamAppId = 2_147_483_647
@@ -31,6 +33,16 @@ export function GameCover({ game }: { readonly game: GameChoice }) {
   return <img alt="" className="game-cover" onError={() => setFailedSource(source)} ref={imageRef} src={source} />
 }
 
+function gameLabel(game: GameChoice): string {
+  const original = game.name ?? '이름 없는 게임'
+  return game.localizedName && game.localizedName !== original ? `${game.localizedName} (${original})` : original
+}
+
+function gamePopularity(game: GameChoice): string | undefined {
+  if (game.currentPlayers === undefined) return undefined
+  return `최근 집계 · Steam ${new Intl.NumberFormat('ko-KR').format(game.currentPlayers)}명`
+}
+
 export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly disabled?: boolean; readonly onSearch: (query: string) => Promise<readonly GameChoice[]>; readonly onSelect?: (game: GameChoice) => void }) {
   const [hydrated, setHydrated] = useState(false)
   const [query, setQuery] = useState('')
@@ -41,41 +53,73 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
   const listboxId = useId()
   const searchSequence = useRef(0)
   const composing = useRef(false)
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  function select(game: GameChoice) {
-    onSelect?.(game)
-    setActiveIndex(undefined)
-    setOpen(false)
+  function cancelScheduledSearch() {
+    if (searchTimer.current !== undefined) {
+      clearTimeout(searchTimer.current)
+      searchTimer.current = undefined
+    }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const searchedQuery = query.trim()
-    if (!searchedQuery) return
+  function invalidateSearch() {
+    searchSequence.current += 1
+    cancelScheduledSearch()
+  }
+
+  async function search(nextQuery: string) {
     const sequence = ++searchSequence.current
+    cancelScheduledSearch()
     setStatus('loading')
-    setResults([])
-    setOpen(false)
     setActiveIndex(undefined)
     try {
-      const next = await onSearch(searchedQuery)
+      const next = await onSearch(nextQuery.trim())
       if (sequence !== searchSequence.current) return
       setResults(next)
       setOpen(next.length > 0)
       setStatus(next.length ? 'idle' : 'empty')
     } catch {
       if (sequence !== searchSequence.current) return
+      setResults([])
+      setOpen(false)
       setStatus('error')
     }
   }
 
+  function scheduleSearch(nextQuery: string, delay = 300) {
+    invalidateSearch()
+    searchTimer.current = setTimeout(() => { void search(nextQuery) }, delay)
+  }
+
+  function select(game: GameChoice) {
+    invalidateSearch()
+    onSelect?.(game)
+    setActiveIndex(undefined)
+    setOpen(false)
+    setStatus('idle')
+  }
+
+  function dismissResults() {
+    invalidateSearch()
+    setActiveIndex(undefined)
+    setOpen(false)
+    setStatus('idle')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (composing.current || disabled || status === 'loading') return
+    await search(query)
+  }
+
   function changeQuery(next: string) {
-    searchSequence.current += 1
+    invalidateSearch()
     setQuery(next)
     setResults([])
     setActiveIndex(undefined)
     setOpen(false)
     setStatus('idle')
+    if (!composing.current) scheduleSearch(next)
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -83,8 +127,10 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
       if (event.key === 'Enter') event.preventDefault()
       return
     }
-    if (results.length === 0) return
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Escape') {
+      dismissResults()
+    } else if (results.length === 0) return
+    else if (event.key === 'ArrowDown') {
       event.preventDefault()
       setOpen(true)
       setActiveIndex((current) => current === undefined ? 0 : Math.min(current + 1, results.length - 1))
@@ -95,23 +141,26 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
     } else if (event.key === 'Enter' && open && activeIndex !== undefined) {
       event.preventDefault()
       select(results[activeIndex]!)
-    } else if (event.key === 'Escape') {
-      setActiveIndex(undefined)
-      setOpen(false)
     }
   }
 
   useEffect(() => setHydrated(true), [])
+  useEffect(() => () => invalidateSearch(), [])
+  useEffect(() => {
+    if (disabled) {
+      dismissResults()
+    }
+  }, [disabled])
   useEffect(() => {
     if (open && activeIndex !== undefined) document.getElementById(`${listboxId}-${results[activeIndex]?.appId}`)?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex, listboxId, open, results])
   return <section aria-busy={status === 'loading'} aria-label="게임 검색" className="game-picker stack-small">
     <form className="game-search-form" onSubmit={submit}>
-      <Field aria-activedescendant={activeIndex === undefined ? undefined : `${listboxId}-${results[activeIndex]!.appId}`} aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open} disabled={disabled} hint="게임 이름의 일부만 입력해도 찾을 수 있어요. 방향키와 Enter로 결과를 선택할 수 있어요." label="게임 이름" onChange={(event) => changeQuery(event.target.value)} onCompositionEnd={() => { composing.current = false }} onCompositionStart={() => { composing.current = true }} onKeyDown={keyDown} placeholder="예: Stardew Valley" role="combobox" value={query} />
-      <Button disabled={disabled || !hydrated || status === 'loading'} type="submit">{status === 'loading' ? '검색 중' : '검색'}</Button>
+      <Field aria-activedescendant={activeIndex === undefined ? undefined : `${listboxId}-${results[activeIndex]!.appId}`} aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open} disabled={disabled} hint="한글·영문 이름을 입력하면 자동으로 찾아요. 비워 두면 Steam 인기 게임을 보여줘요. 방향키와 Enter로 결과를 선택할 수 있어요." label="게임 이름" onChange={(event) => changeQuery(event.target.value)} onCompositionEnd={(event) => { composing.current = false; scheduleSearch(event.currentTarget.value) }} onCompositionStart={() => { composing.current = true; invalidateSearch() }} onFocus={() => { if (!composing.current && results.length === 0 && status !== 'loading') void search(query) }} onKeyDown={keyDown} placeholder="예: 스타듀 밸리" role="combobox" value={query} />
+      <Button aria-disabled={status === 'loading'} disabled={disabled || !hydrated} type="submit">{status === 'loading' ? '검색 중' : '검색'}</Button>
     </form>
     {status === 'error' ? <p className="field-error" role="alert">게임을 찾지 못했습니다. 잠시 후 다시 검색해 주세요.</p> : null}
-    {status === 'empty' ? <p className="support-text" role="status">저장된 게임 목록에서 찾지 못했어요. 다른 이름으로 검색해 보세요.</p> : null}
-    {open ? <ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox">{results.map((game, index) => <li key={game.appId}><button aria-selected={index === activeIndex} className="game-result" disabled={disabled} id={`${listboxId}-${game.appId}`} onClick={() => select(game)} role="option" type="button"><GameCover game={game} /><span><strong>{game.name ?? '이름 없는 게임'}</strong></span></button></li>)}</ul> : null}
+    {status === 'empty' ? <p className="support-text" role="status">{query.trim() ? '저장된 게임 목록에서 찾지 못했어요. 다른 이름으로 검색해 보세요.' : '아직 보여줄 Steam 인기 게임이 없어요. 게임 이름을 입력해 찾아보세요.'}</p> : null}
+    {open ? <><p className="support-text">주요 게임은 최근 Steam 동시접속자 순으로 보여줘요.</p><ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox">{results.map((game, index) => <li key={game.appId}><button aria-selected={index === activeIndex} className="game-result" disabled={disabled} id={`${listboxId}-${game.appId}`} onClick={() => select(game)} role="option" type="button"><GameCover game={game} /><span><strong>{gameLabel(game)}</strong>{gamePopularity(game) ? <small>{gamePopularity(game)}</small> : null}</span></button></li>)}</ul></> : null}
   </section>
 }

@@ -32,3 +32,5 @@ T14 배포는 T11–T13, D01–D04(D04b 포함), W01 및 모든 실제 제공자
 T07은 서버/DB와 웹 UI 두 PR이다. D01a도 프로토콜과 저장형 실행을 두 PR로 나눌 수 있다. a 구현과 b 실제 제공자 검증을 분리하는 이슈는 b 전까지 닫지 않는다. D01b의 실제 명령 관찰은 D02a 등록 후 D02b와 함께 수행할 수 있다.
 
 기본 실행 순서와 원 T04 미커밋 코드 보존은 [전환 HANDOFF](issue-20-discord-first-plan/HANDOFF.md)를 따른다. 이전 Kakao 구현은 history와 PR #19로 보존하며 현재 Discord 완료 근거로 세지 않는다.
+
+추가 개선 #67: [한글·별칭과 Steam 인기도 검색](issue-67-steam-search/README.md). T05의 전체 이름 검색을 유지하면서 공유 검색을 확장한다. 실제 Discord 검증 중단과 별개로 로컬 자동완성 계약만 검증한다.

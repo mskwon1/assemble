@@ -123,6 +123,28 @@ export const steamCatalogSync = pgTable('steam_catalog_sync', {
   nextSyncAt: timestamp('next_sync_at', { withTimezone: true }),
 }, (table) => [check('steam_catalog_sync_id_one', sql`${table.id} = 1`)])
 
+export const steamGameSearchMetadata = pgTable('steam_game_search_metadata', {
+  appId: integer('app_id').primaryKey().references(() => steamGames.appId, { onDelete: 'cascade' }),
+  koreanName: text('korean_name').notNull(),
+  aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),
+  currentPlayers: integer('current_players'),
+  popularityCheckedAt: timestamp('popularity_checked_at', { withTimezone: true }),
+  nextCheckAt: timestamp('next_check_at', { withTimezone: true }).notNull().defaultNow(),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+}, (table) => [
+  index('steam_game_search_metadata_due_index').on(table.nextCheckAt),
+  check('steam_game_search_metadata_current_players_check', sql`${table.currentPlayers} IS NULL OR ${table.currentPlayers} >= 0`),
+  check('steam_game_search_metadata_checked_pair_check', sql`(${table.currentPlayers} IS NULL) = (${table.popularityCheckedAt} IS NULL)`),
+  check('steam_game_search_metadata_lease_pair_check', sql`(${table.leaseToken} IS NULL) = (${table.leaseExpiresAt} IS NULL)`),
+])
+
+export const steamPopularityControl = pgTable('steam_popularity_control', {
+  id: integer().primaryKey(),
+  nextRequestAt: timestamp('next_request_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [check('steam_popularity_control_id_one', sql`${table.id} = 1`)])
+
 export const notificationProviderControls = pgTable('notification_provider_controls', {
   provider: text().primaryKey(),
   globalRateLimitedUntil: timestamp('global_rate_limited_until', { withTimezone: true }),

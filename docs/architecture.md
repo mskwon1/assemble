@@ -207,7 +207,7 @@ FullCalendar의 현재 선택 영역은 여러 구간의 영구 저장소가 아
 
 모바일에서는 길게 누른 뒤 드래그하는 기본 터치 동작을 검증한다. 선택·수정·삭제를 위한 시작/종료 시간 입력 폼과 버튼도 제공해 키보드와 터치 사용을 보완한다. 사람별 독립 행·열을 제공하는 Resource/Timeline 뷰는 Premium 범위다. 초기 화면은 본인 시간 입력과 공통 후보 표시로 구성하므로 Standard로 충족한다. [터치 지원](https://fullcalendar.io/docs/touch), [Premium 범위](https://fullcalendar.io/docs/premium)
 
-Steam 목록은 작업자가 페이지 단위로 동기화하고 이후 주기적으로 갱신한다. 진행 위치를 저장하고 알림 작업을 우선해 긴 전체 동기화가 DM 발송을 막지 않게 한다. 검색은 로컬 DB 캐시에서 수행해 키 입력마다 Steam에 요청하지 않는다. 영어·한국어 게임명 제공 범위와 검색 품질은 실제 목록으로 확인한다. 게임 인원·플레이 시간은 공고 입력값이며 Steam에서 추정하지 않는다. [공식 게임 목록 API](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)
+Steam 목록은 작업자가 페이지 단위로 동기화하고 이후 주기적으로 갱신한다. 진행 위치를 저장하고 알림 작업을 우선해 긴 전체 동기화가 DM 발송을 막지 않게 한다. 검색은 로컬 DB 캐시에서 수행해 키 입력마다 Steam에 요청하지 않는다. 주요 게임의 한글명·별칭과 공식 앱별 동시접속자 캐시는 별도 metadata 테이블에 보관한다. 독립 수집 loop가 갱신하며 검색은 유효한 캐시 순위 정렬 후 제한한다. 미측정 게임의 이름 검색은 유지한다. 수집 실패·lease·갱신 간격·초기 지원 범위는 [#67 설계](notes/issue-67-steam-search/TDD.md)를 따른다. 게임 인원·플레이 시간은 공고 입력값이며 Steam에서 추정하지 않는다. [공식 게임 목록 API](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)
 
 일일 DB 백업을 명시적으로 켜고 첫 운영 전에 복구를 시험한다. 작업자 상태, 대기 작업 지연, 실패 DM, 비용 예상액을 관찰한다. 토큰·쿠키·초대 원문은 로그에서 제외한다. 마이그레이션은 배포당 한 번 실행하고, 이전·새 웹/작업자가 잠시 함께 실행되어도 호환되는 변경을 우선한다. [Railway 백업](https://docs.railway.com/volumes/backups)
 

@@ -38,6 +38,31 @@ test('active member searches the local Steam catalog, selects a game, and sees t
   }
 })
 
+test('focus shows measured Steam popular games and a Korean query selects its bilingual result', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '한글 게임 검색 친구', role: 'member' })
+  await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
+  await seedSearchMetadata({ aliases: ['스타듀'], appId: 413150, currentPlayers: 73_028, koreanName: '스타듀 밸리' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const search = page.getByLabel('게임 이름')
+  await search.focus()
+  await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
+  await expect(page.getByText('최근 집계 · Steam 73,028명')).toBeVisible()
+  await expect(page.getByText('주요 게임은 최근 Steam 동시접속자 순으로 보여줘요.')).toBeVisible()
+  if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
+    await page.setViewportSize({ height: 844, width: 360 })
+    await page.screenshot({ fullPage: true, path: 'docs/notes/issue-67-steam-search/screenshots/t3-games-korean-popular-360.png' })
+  }
+
+  await search.fill('스타듀')
+  await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
+  await search.press('ArrowDown')
+  await search.press('Enter')
+  await expect(page.locator('.game-choice')).toHaveText(/스타듀 밸리 \(Stardew Valley\)/)
+})
+
 test('a missing Steam cover falls back and a changed source retries the image', async ({ page }) => {
   const seeded = await seedBrowserMember({ displayName: '게임 커버 복구 친구', role: 'member' })
   await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
@@ -126,6 +151,60 @@ test('keyboard selection closes the list and IME composition Enter does not sele
   await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
 })
 
+test('Korean IME waits for composition to finish before searching', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '한글 조합 검색 친구', role: 'member' })
+  await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
+  await seedSearchMetadata({ aliases: ['스타듀'], appId: 413150, currentPlayers: 73_028, koreanName: '스타듀 밸리' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  let gameSearchRequests = 0
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.headers()['x-tsr-serverfn'] === 'true') gameSearchRequests += 1
+  })
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const search = page.getByLabel('게임 이름')
+  await search.dispatchEvent('compositionstart')
+  await search.fill('스타듀')
+  await page.waitForTimeout(400)
+  expect(gameSearchRequests).toBe(0)
+  await search.dispatchEvent('compositionend')
+  await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
+  expect(gameSearchRequests).toBe(1)
+})
+
+test('Escape dismisses the first pending search and prevents its late result reopening the list', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '첫 검색 닫기 친구', role: 'member' })
+  await seedCatalogGame({ appId: 440, imageUrl: null, name: 'Team Fortress 2' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  let release!: () => void
+  const blocked = new Promise<void>((resolve) => { release = resolve })
+  let requestStarted!: () => void
+  const firstRequest = new Promise<void>((resolve) => { requestStarted = resolve })
+  let paused = false
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    if (!paused && request.method() === 'GET' && request.headers()['x-tsr-serverfn'] === 'true' && request.url().includes('Team')) {
+      paused = true
+      requestStarted()
+      await blocked
+    }
+    await route.continue()
+  })
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const search = page.getByLabel('게임 이름')
+  await search.fill('Team')
+  await firstRequest
+  await search.press('Escape')
+  await expect(page.getByRole('button', { name: '검색' })).toBeEnabled()
+  release()
+  await page.waitForTimeout(50)
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
+  await page.unroute('**/*')
+})
+
 test('editing the query discards a late search result', async ({ page }) => {
   const seeded = await seedBrowserMember({ displayName: '검색 경합 친구', role: 'member' })
   await seedCatalogGame({ appId: 440, imageUrl: null, name: 'Team Fortress 2' })
@@ -151,11 +230,11 @@ test('editing the query discards a late search result', async ({ page }) => {
   await search.fill('Team')
   await page.getByRole('button', { name: '검색' }).click()
   await firstSearch
-  await search.fill('Fortress')
+  await search.fill('not-in-catalog')
   const completed = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('/_serverFn/') && response.url().includes('Team'))
   release()
   await (await completed).finished()
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await page.waitForTimeout(400)
   await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
   await expect(page.getByRole('option', { name: /Team Fortress 2/ })).toHaveCount(0)
   await page.unroute('**/*')
@@ -201,6 +280,16 @@ async function seedCatalogGame({ appId, imageUrl, name }: { readonly appId: numb
   try {
     await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
     await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES ($1, $2, $3) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name, image_url = EXCLUDED.image_url', [appId, name, imageUrl])
+  } finally {
+    await client.end()
+  }
+}
+
+async function seedSearchMetadata({ aliases, appId, currentPlayers, koreanName }: { readonly aliases: readonly string[]; readonly appId: number; readonly currentPlayers: number; readonly koreanName: string }): Promise<void> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query("INSERT INTO steam_game_search_metadata (app_id, korean_name, aliases, current_players, popularity_checked_at) VALUES ($1, $2, $3, $4, now())", [appId, koreanName, aliases, currentPlayers])
   } finally {
     await client.end()
   }
