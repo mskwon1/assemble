@@ -17,7 +17,8 @@ export const Route = createFileRoute('/games')({
 })
 
 function selectedName(game: GameChoice): string {
-  return game.name ?? '이름 없는 게임'
+  const original = game.name ?? '이름 없는 게임'
+  return game.localizedName && game.localizedName !== original ? `${game.localizedName} (${original})` : original
 }
 
 function Games() {

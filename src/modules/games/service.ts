@@ -2,7 +2,18 @@ import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { requestSteamPage, type SteamGame } from './steam.js'
 
-export type CatalogGame = SteamGame
+export type CatalogGame = SteamGame & {
+  readonly localizedName?: string
+  readonly currentPlayers?: number
+}
+
+type CatalogSearchRow = SteamGame & {
+  readonly localizedName: string | null
+  readonly currentPlayers: number | null
+}
+
+const searchableWhitespace = /[\t\n\v\f\r \u00a0\u3000]+/gu
+const postgresSearchableWhitespace = '[\t\n\v\f\r \u00a0\u3000]+'
 
 type SyncState = { readonly lastAppId: number | null; readonly nextSyncAt: Date | null; readonly nextSyncAtKey: string | null }
 
@@ -19,12 +30,53 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
 }
 
 export async function searchCatalogGamesWith(client: PoolClient, query: string): Promise<readonly CatalogGame[]> {
-  const normalized = query.trim()
-  if (!normalized) return []
-  return (await client.query<CatalogGame>(
-    'SELECT app_id AS "appId", name, image_url AS "imageUrl" FROM steam_games WHERE name ILIKE $1 ORDER BY name NULLS LAST, app_id LIMIT 20',
-    [`%${normalized}%`],
-  )).rows
+  const normalized = normalizeCatalogSearchQuery(query)
+  const result = await client.query<CatalogSearchRow>(
+    `WITH candidates AS (
+      SELECT
+        games.app_id AS "appId",
+        games.name,
+        games.image_url AS "imageUrl",
+        metadata.korean_name AS "localizedName",
+        CASE
+          WHEN metadata.current_players IS NOT NULL
+            AND metadata.popularity_checked_at BETWEEN now() - interval '6 hours' AND now()
+          THEN metadata.current_players
+        END AS "currentPlayers"
+      FROM steam_games AS games
+      LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = games.app_id
+      WHERE $1 = '' OR (
+        strpos(regexp_replace(lower(coalesce(games.name, '')), $2, '', 'g'), $1) > 0
+        OR strpos(regexp_replace(lower(coalesce(metadata.korean_name, '')), $2, '', 'g'), $1) > 0
+        OR EXISTS (
+          SELECT 1
+          FROM unnest(metadata.aliases) AS alias(value)
+          WHERE strpos(regexp_replace(lower(alias.value), $2, '', 'g'), $1) > 0
+        )
+      )
+    )
+    SELECT *
+    FROM candidates
+    WHERE $1 <> '' OR "currentPlayers" IS NOT NULL
+    ORDER BY "currentPlayers" DESC NULLS LAST, name NULLS LAST, "appId"
+    LIMIT 20`,
+    [normalized, postgresSearchableWhitespace],
+  )
+  return result.rows.map(catalogGameFromSearchRow)
+}
+
+export function normalizeCatalogSearchQuery(query: string): string {
+  return query.trim().toLowerCase().replace(searchableWhitespace, '')
+}
+
+function catalogGameFromSearchRow(row: CatalogSearchRow): CatalogGame {
+  return {
+    appId: row.appId,
+    imageUrl: row.imageUrl,
+    name: row.name,
+    ...(row.localizedName === null ? {} : { localizedName: row.localizedName }),
+    ...(row.currentPlayers === null ? {} : { currentPlayers: row.currentPlayers }),
+  }
 }
 
 export async function searchCatalogGames(query: string): Promise<readonly CatalogGame[]> {

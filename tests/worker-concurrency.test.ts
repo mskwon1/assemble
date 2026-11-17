@@ -16,6 +16,7 @@ describe('worker orchestration', () => {
       pollDiscordChannelStatus: async () => 0,
       pollDiscordInteractions: async () => 0,
       runSteamOnce: async () => steamPending,
+      runSteamPopularityOnce: async () => 'idle',
     })
     await notificationStart
     finishSteam!()
@@ -58,11 +59,23 @@ describe('worker orchestration', () => {
         loopStarted!()
         await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true }))
       },
+      runSteamPopularityLoop: async (_isRunning, signal) => { await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true })) },
     })
     await started
     controller.abort()
     await expect(worker).resolves.toBeUndefined()
     expect(receivedSignal).toBe(controller.signal)
+  })
+
+  it('runs popularity once without delaying other once batches', async () => {
+    let notificationStarted: (() => void) | undefined
+    const started = new Promise<void>((resolve) => { notificationStarted = resolve })
+    let finishPopularity: (() => void) | undefined
+    const popularity = new Promise<string>((resolve) => { finishPopularity = () => resolve('claimed') })
+    const worker = runWorker({ once: true, steamConfigured: true, pollNotifications: async () => { notificationStarted!(); return 0 }, pollDiscordEvents: async () => 0, pollDiscordChannelStatus: async () => 0, pollDiscordInteractions: async () => 0, runSteamOnce: async () => 'idle', runSteamPopularityOnce: async () => popularity })
+    await started
+    finishPopularity!()
+    await expect(worker).resolves.toBeUndefined()
   })
 
   it('interrupts the default Steam loop sleep when its signal aborts', async () => {

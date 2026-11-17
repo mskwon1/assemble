@@ -3,7 +3,7 @@
 - **작업**: issue-67-steam-search
 - **작성일**: 2026-11-17
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-steam-popularity.md
-- **진행**: 0/4 완료
+- **진행**: 3/4 완료
 
 ## 개요
 계획 독립 검토 후 T1/T2/T3를 계약 기준으로 병렬 구현하고 T4를 직렬 검증한다.
@@ -11,7 +11,7 @@
 ## 태스크
 
 ### T1 — 메타데이터·공식 인기 수집
-- **상태**: [ ] 미착수
+- **상태**: [x] 완료
 - **설명(Overview)**: 메타데이터·공식 인기 수집.
 - **산출물(Deliverable)**: schema/migration/seed/API/lease/worker/CLI/수집 시험
 - **의존(Dependencies)**: 계획 PASS
@@ -21,7 +21,7 @@
 - **팁(Tips)**: DB 시험은 단독 사용하고 기존 데이터·서버 경계를 보존한다.
 
 ### T2 — 공통 검색과 Discord 선택
-- **상태**: [ ] 미착수
+- **상태**: [x] 완료
 - **설명(Overview)**: 공통 검색과 Discord 선택.
 - **산출물(Deliverable)**: SQL search/DTO/validator/자동완성/통합 시험
 - **의존(Dependencies)**: T1 계약
@@ -31,7 +31,7 @@
 - **팁(Tips)**: DB 시험은 단독 사용하고 기존 데이터·서버 경계를 보존한다.
 
 ### T3 — 웹 자동 검색과 한글 표시
-- **상태**: [ ] 미착수
+- **상태**: [x] 완료
 - **설명(Overview)**: 웹 자동 검색과 한글 표시.
 - **산출물(Deliverable)**: GamePicker/공통 스타일/브라우저 시험
 - **의존(Dependencies)**: T2 DTO 계약
@@ -41,7 +41,7 @@
 - **팁(Tips)**: DB 시험은 단독 사용하고 기존 데이터·서버 경계를 보존한다.
 
 ### T4 — 회귀·독립 검증·PR·로컬 반영
-- **상태**: [ ] 미착수
+- **상태**: [ ] 진행중
 - **설명(Overview)**: 회귀·독립 검증·PR·로컬 반영.
 - **산출물(Deliverable)**: 전체 검사/문서/CI/main/보존 migration/실제 Steam 조회
 - **의존(Dependencies)**: T1–T3

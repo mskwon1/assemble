@@ -141,7 +141,15 @@ export const productionInteractionStatusRegistry = proposalStatusRegistry
 
 export async function autocompleteGames(client: PoolClient, focused: unknown): Promise<readonly { readonly name: string; readonly value: string }[]> {
   if (typeof focused !== 'string') return []
-  return (await searchCatalogGamesWith(client, focused)).map((game) => ({ name: game.name ? `${game.name} (${game.appId})`.slice(0, 100) : String(game.appId), value: String(game.appId) }))
+  return (await searchCatalogGamesWith(client, focused)).map((game) => ({ name: autocompleteGameName(game), value: String(game.appId) }))
+}
+
+function autocompleteGameName(game: Awaited<ReturnType<typeof searchCatalogGamesWith>>[number]): string {
+  const originalName = game.name ?? '이름 없는 게임'
+  const name = game.localizedName && game.localizedName !== originalName
+    ? `${game.localizedName} · ${originalName}`
+    : originalName
+  return `${name} (${game.appId})`.slice(0, 100)
 }
 function focusedGameQuery(input: unknown, insideCreate = false): string | undefined { for (const option of options(input)) { const create = insideCreate || option.name === '만들기'; if (create && option.name === '게임' && (option as Record<string, unknown>).focused === true && typeof option.value === 'string') return option.value; const nested = focusedGameQuery(option.options, create); if (nested !== undefined) return nested } return undefined }
 export const productionInteractionAutocompleteRegistry: InteractionAutocompleteRegistry = new Map([[rootCommand, async (command) => autocompleteGames(command.client, focusedGameQuery(command.payload))]])
