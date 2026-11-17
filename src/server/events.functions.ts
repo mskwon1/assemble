@@ -3,6 +3,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { getViewerForRequest } from './identity.functions.js'
 
 type PeriodInput = { readonly kind: 'week'; readonly monday: string } | { readonly kind: 'month'; readonly year: number; readonly month: number }
+type RecruitmentPeriodInput = PeriodInput | { readonly kind: 'undecided' }
 type CommandInput = { readonly commandId: string; readonly eventId: string }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -15,18 +16,25 @@ function command(value: unknown): CommandInput {
   if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || typeof input.eventId !== 'string' || !uuidPattern.test(input.eventId)) throw new Error('요청 형식이 올바르지 않습니다.')
   return { commandId: input.commandId, eventId: input.eventId }
 }
-function createInput(value: unknown): { readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: PeriodInput } {
+function periodInput(value: unknown, required: boolean): PeriodInput | undefined {
+  const period = record(value)
+  if (period?.kind === 'week' && typeof period.monday === 'string') return { kind: 'week', monday: period.monday }
+  const year = number(period?.year); const month = number(period?.month)
+  if (period?.kind === 'month' && year && month) return { kind: 'month', year, month }
+  if (!required && period === undefined) return undefined
+  throw new Error('모집 기간을 다시 확인해 주세요.')
+}
+function createInput(value: unknown): { readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
   const input = record(value)
-  const period = record(input?.period)
   const gameAppId = number(input?.gameAppId)
   const minimum = number(input?.minimum)
   const capacity = number(input?.capacity)
   const durationMinutes = number(input?.durationMinutes)
   if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || !gameAppId || !minimum || !capacity || !durationMinutes) throw new Error('모집 입력을 다시 확인해 주세요.')
-  if (period?.kind === 'week' && typeof period.monday === 'string') return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'week', monday: period.monday } }
-  const year = number(period?.year)
-  const month = number(period?.month)
-  if (period?.kind === 'month' && year && month) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'month', year, month } }
+  const period = record(input?.period)
+  if (period?.kind === 'undecided' || input?.period === undefined) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'undecided' }, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
+  const concrete = periodInput(input?.period, true)
+  if (concrete) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: concrete, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
   throw new Error('모집 기간을 다시 확인해 주세요.')
 }
 
@@ -45,6 +53,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Only the host can close the event.' || error.message === 'Only the host can cancel the event.') return '방장만 할 수 있는 작업입니다.'
   if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
   if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택해 주세요.'
+  if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력해 주세요.'
   if (error.message === 'Event period is unavailable.') return '선택한 기간 또는 플레이 시간이 지금은 사용할 수 없습니다.'
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
@@ -99,6 +108,15 @@ export const leaveRecruitmentEvent = createServerFn({ method: 'POST' }).validato
 export const closeRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
   const id = await memberId(); const { closeEvent } = await eventModule()
   return execute(() => closeEvent(data, { actorMemberId: id }))
+})
+
+export const setRecruitmentPeriod = createServerFn({ method: 'POST' }).validator((value: unknown) => {
+  const input = command(value); const period = periodInput(record(value)?.period, true)
+  if (!period) throw new Error('모집 기간을 다시 확인해 주세요.')
+  return { ...input, period }
+}).handler(async ({ data }) => {
+  const id = await memberId(); const { setEventPeriod } = await eventModule()
+  return execute(() => setEventPeriod(data, { actorMemberId: id }))
 })
 
 export const cancelRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {

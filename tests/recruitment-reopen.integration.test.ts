@@ -95,7 +95,7 @@ describe('recruitment reopen and final refill (real PostgreSQL)', () => {
 
   it('rejects reopening full, cancelled, or ended events without changing their recruitment state', async () => {
     const host = await person('host'); const fixtures = [await finalFixture(host, 1), await finalFixture(host), await finalFixture(host)]
-    await withClient(async (client) => { await client.query("UPDATE events SET phase='cancelled' WHERE id=$1", [fixtures[1]!.eventId]); await client.query("UPDATE events SET period_ends_at=now()-interval '1 second' WHERE id=$1", [fixtures[2]!.eventId]) })
+    await withClient(async (client) => { await client.query("UPDATE events SET phase='cancelled' WHERE id=$1", [fixtures[1]!.eventId]); await client.query("UPDATE events SET period_starts_at=now()-interval '7 days',period_ends_at=now()-interval '1 second' WHERE id=$1", [fixtures[2]!.eventId]) })
     for (const [index, fixture] of fixtures.entries()) { await expect(reopenRecruitment({ commandId: `forbidden-${index}`, eventId: fixture.eventId }, { actorMemberId: host.id })).rejects.toThrow('Event cannot be reopened.'); const row = await withClient((client) => client.query<{ readonly recruitment: string }>('SELECT recruitment_status AS recruitment FROM events WHERE id=$1', [fixture.eventId])); expect(row.rows).toEqual([{ recruitment: 'closed' }]) }
   })
 })

@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.4. Date: 2026-11-17.
+Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.5. Date: 2026-11-17.
 
 사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 서비스명은 미정이므로 '게임 약속'을 작업명으로 사용한다.
 
@@ -43,7 +43,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 | --- | --- | --- |
 | `/` | 모집 홈 | 내 응답 요청 → 곧 시작할 내 약속 → 열린 모집 |
 | `/me/parties` | 내 약속 | 응답 필요 → 조율 중 → 확정·이전 약속 |
-| `/parties/new` | 모집 만들기 | 게임 → 주·월 기간 → 희망 최소/최대 → 연속 플레이 시간 |
+| `/parties/new` | 모집 만들기 | 게임 → 미정/주·월 기간 → 희망 최소/최대 → 연속 플레이 시간 → 선택 설명 |
 | `/parties/$partyId` | 약속 상세 | 게임·일정 → 모집/일정 상태 → 내 행동 → 참가자·관리 |
 | `/parties/$partyId/availability` | 시간 입력 | 기간·기한·필요 시간 → 내 구간 → 제출 |
 | `/parties/$partyId/proposals/$proposalId` | 잠정 일정 응답 | 정확한 시간 → 동의 진행 → 동의·거절 |
@@ -272,3 +272,7 @@ Stitch에 전달하는 디자인 설명은 `.stitch/DESIGN.md`로 생성하고 �
 미확정 항목 때문에 초안 생성이나 공통 컴포넌트 정의를 중단하지 않는다.
 
 가능 시간 입력에서 비어 있지 않은 초안에 연속 플레이 시간 이상인 미래 구간이 없으면 필요한 분 수와 수정 방법을 안내하고 제출을 막는다. 초안 저장은 계속 가능하며 모든 구간을 지운 뒤 기존 확인 대화상자를 통해 ‘가능한 시간 없음’을 제출할 수 있다. 개별 제출 가능 여부와 전원 공통 후보 존재 여부는 구분해 안내한다.
+
+## Undecided recruitment and description (#64)
+
+모집 기간의 기본 선택은 미정이며 주/월 선택 시에만 기존 PeriodPicker를 표시한다. 마감된 미정 모집에는 기간 지정 대기와 방장 전용 기간 정하기 행동을 보여준다. 기간 지정이 참가자의 가능 시간 입력 범위를 정한다는 점, 마감 상태에서는 전원 요청을 시작한다는 점을 확인 화면에서 설명한다. 모집 설명은 선택 textarea와 글자수·오류 안내를 공통 Field 토큰으로 구성한다. 목록은 두 줄 요약, 상세는 줄바꿈을 보존한 일반 텍스트로 표시하며 긴 문자열은 가로 넘침 없이 감싼다.

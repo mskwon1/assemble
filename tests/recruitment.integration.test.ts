@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { type CreateEventInput, EventError, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, listMyEvents } from '../src/modules/events/service.js'
+import { type CreateEventInput, EventError, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, listMyEvents, reopenRecruitment, setEventPeriod } from '../src/modules/events/service.js'
 import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
 
@@ -185,6 +185,79 @@ describe('recruitment commands (real PostgreSQL)', () => {
     ])
     expect(results.filter((result) => result.status === 'fulfilled').length).toBeGreaterThanOrEqual(1)
     expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(1)
+  })
+
+  it('holds an undated recruitment closed until its host sets a concrete availability period', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { capacity: 2, period: { kind: 'undecided' }, description: '  같이 해요\r\n주말 저녁  ' })
+    expect(await getEventDetail(host.id, event.eventId)).toMatchObject({ period: { kind: 'undecided' }, description: '같이 해요\n주말 저녁', recruitmentStatus: 'open', phase: 'uncoordinated', canSetPeriod: true })
+    await expect(joinEvent({ eventId: event.eventId, commandId: 'undated-join' }, { actorMemberId: guest.id })).resolves.toMatchObject({ recruitmentStatus: 'closed', phase: 'uncoordinated' })
+    expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(0)
+    expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(0)
+    await expect(setEventPeriod({ eventId: event.eventId, commandId: 'not-host-set-period', period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: guest.id })).rejects.toBeInstanceOf(EventError)
+    const result = await setEventPeriod({ eventId: event.eventId, commandId: 'host-set-period', period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: host.id })
+    await expect(setEventPeriod({ eventId: event.eventId, commandId: 'host-set-period', period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: host.id })).resolves.toEqual(result)
+    await expect(setEventPeriod({ eventId: event.eventId, commandId: 'host-set-period', period: { kind: 'month', year: 2099, month: 1 } }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2099-01-12T00:00:00.000Z'))
+      await expect(setEventPeriod({ eventId: event.eventId, commandId: 'host-set-period', period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: host.id })).resolves.toEqual(result)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(result).toMatchObject({ recruitmentStatus: 'closed', phase: 'availability' })
+    expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(1)
+    expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(2)
+    expect(await getEventDetail(host.id, event.eventId)).toMatchObject({ period: { kind: 'week', startsAt: '2099-01-04T15:00:00.000Z', endsAt: '2099-01-11T15:00:00.000Z' }, canSetPeriod: false, phase: 'availability' })
+  })
+
+  it('lets a host set an undated period while recruitment remains open, and closes undated capacity-one/manual closes without requests', async () => {
+    const host = await member('host')
+    const open = await create(host, { period: { kind: 'undecided' }, capacity: 3 })
+    await expect(setEventPeriod({ eventId: open.eventId, commandId: 'set-open-period', period: { kind: 'month', year: 2099, month: 1 } }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'open', phase: 'uncoordinated' })
+    expect(await count('availability_rounds', 'event_id=$1', [open.eventId])).toBe(0)
+
+    const singleton = await create(host, { period: { kind: 'undecided' }, capacity: 1 })
+    expect(singleton).toMatchObject({ recruitmentStatus: 'closed', phase: 'uncoordinated' })
+    const manual = await create(host, { period: { kind: 'undecided' }, capacity: 3 })
+    await expect(closeEvent({ eventId: manual.eventId, commandId: 'close-undated' }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'closed', phase: 'uncoordinated' })
+    expect(await count('availability_rounds', 'event_id IN ($1,$2)', [singleton.eventId, manual.eventId])).toBe(0)
+    expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(0)
+  })
+
+  it('keeps one availability round when concurrent period selections race and enforces undecided database bounds', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { period: { kind: 'undecided' }, capacity: 2 })
+    await joinEvent({ eventId: event.eventId, commandId: 'join-before-race' }, { actorMemberId: guest.id })
+    const results = await Promise.allSettled([
+      setEventPeriod({ eventId: event.eventId, commandId: 'set-period-one', period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: host.id }),
+      setEventPeriod({ eventId: event.eventId, commandId: 'set-period-two', period: { kind: 'month', year: 2099, month: 1 } }, { actorMemberId: host.id }),
+    ])
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(await count('availability_rounds', 'event_id=$1', [event.eventId])).toBe(1)
+    expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(2)
+
+    const unchecked = await create(host, { period: { kind: 'undecided' }, capacity: 3 })
+    await expect(withClient((client) => client.query("UPDATE events SET phase='availability' WHERE id=$1", [unchecked.eventId]))).rejects.toThrow()
+    await expect(withClient((client) => client.query("UPDATE events SET period_starts_at=now() WHERE id=$1", [unchecked.eventId]))).rejects.toThrow()
+  })
+
+  it('allows an undated recruitment to reopen after a vacancy and preserves cancellation behavior', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    const event = await create(host, { period: { kind: 'undecided' }, capacity: 2 })
+    await joinEvent({ eventId: event.eventId, commandId: 'undated-join-for-reopen' }, { actorMemberId: guest.id })
+    await leaveEvent({ eventId: event.eventId, commandId: 'undated-leave-for-reopen' }, { actorMemberId: guest.id })
+    await expect(reopenRecruitment({ eventId: event.eventId, commandId: 'undated-reopen' }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'open', phase: 'uncoordinated' })
+    await expect(cancelEvent({ eventId: event.eventId, commandId: 'cancel-undated' }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'closed', phase: 'cancelled' })
+  })
+
+  it('caps undecided durations at the longest selectable month', async () => {
+    const host = await member('host')
+    await expect(create(host, { period: { kind: 'undecided' }, durationMinutes: 31 * 24 * 60 })).resolves.toMatchObject({ eventId: expect.any(String) })
+    await expect(create(host, { period: { kind: 'undecided' }, durationMinutes: 31 * 24 * 60 + 30 })).rejects.toBeInstanceOf(EventError)
   })
 
   it('allows below-minimum manual close and rejects inactive/non-host/host-leave command calls', async () => {

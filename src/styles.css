@@ -67,6 +67,9 @@ a { color: inherit; }
 .party-card-link { display: inline-flex; align-items: center; gap: var(--space-small); flex-shrink: 0; min-height: var(--size-touch-min); }
 .party-card-host span { overflow-wrap: anywhere; }
 .party-card-footer { padding-top: var(--space-medium); border-top: 1px solid var(--border); }
+.party-card-description { display: -webkit-box; overflow: hidden; margin: 0; color: var(--muted-foreground); font-size: var(--type-support-font-size); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.party-description { padding: var(--space-medium); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.party-description p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .party-host { min-width: 0; color: var(--muted-foreground); font-size: var(--type-support-font-size); }
 .party-host .avatar, .participant-list .avatar { width: 32px; height: 32px; font-size: var(--type-label-font-size); }
 .party-detail { gap: var(--space-section); }

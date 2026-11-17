@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
 import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, validateEventPeriod, type EventPageMode, type EventSummary } from '../../events/service.js'
+import { normalizeDescription } from '../../events/description.js'
 import { searchCatalogGamesWith } from '../../games/service.js'
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
+const discordEmbedTextLimit = 6_000
+const eventPageSize = 4
+const maximumEventEmbedTitleLength = 256
+const maximumEventEmbedDescriptionLength = Math.floor(discordEmbedTextLimit / eventPageSize) - maximumEventEmbedTitleLength
 const rootCommand = '약속'
 const purposes = ['event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
 export const productionInteractionCommands: ReadonlySet<string> = new Set([rootCommand])
@@ -28,6 +33,12 @@ function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_U
 function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
 function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
 function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.' : '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.' }
+function escapedDescription(value: string): string { return value.replace(/([\\`*_~|>])/g, '\\$1') }
+function takeText(value: string, maximumLength: number): string { let result = ''; for (const character of value) { if (result.length + character.length > maximumLength) break; result += character } return result }
+function periodText(event: EventSummary): string {
+  if (event.period.kind === 'undecided') return event.recruitmentStatus === 'closed' ? '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작해요.' : '일정 미정 · 방장이 웹에서 기간을 정할 수 있어요.'
+  return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
+}
 function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요해요. 설정에서 수신 동의 후 테스트 DM을 보내고, 받은 링크에서 수신 확인을 완료해 주세요.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
@@ -61,7 +72,13 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const schedule = event.finalSchedule ? `\n확정: ${koreaTime(event.finalSchedule.startsAt)} ~ ${koreaTime(event.finalSchedule.endsAt)}` : ''
     const link = canonicalEventUrl(event.id)
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
-    embeds.push({ title: `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, 256), description: `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 동안 사용할 수 있어요. 만료되면 /약속 목록으로 새로고침해 주세요.` })
+    const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
+    const prefix = `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}`
+    const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 동안 사용할 수 있어요. 만료되면 /약속 목록으로 새로고침해 주세요.`
+    const descriptionPrefix = event.description ? '\n설명:\n' : ''
+    const descriptionBudget = Math.max(0, maximumEventEmbedDescriptionLength - prefix.length - suffix.length - descriptionPrefix.length)
+    const description = event.description ? `${descriptionPrefix}${takeText(escapedDescription(event.description), descriptionBudget)}` : ''
+    embeds.push({ title, description: takeText(`${prefix}${description}${suffix}`, maximumEventEmbedDescriptionLength) })
   }
   if (page.nextCursor) { const next = await pendingBinding(command.client, command, 'event.page.v1', { v: 1, mode, cursor: page.nextCursor }); bindingIds.push(next.id); rows.push({ type: 1, components: [{ type: 2, style: 2, label: '다음 목록', custom_id: next.actionKey }] }) }
   return { version: 1, content: content([page.events.length ? '' : '표시할 모집이 없어요.', webOrigin() ? '' : '웹 주소 설정이 필요해요.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
@@ -73,14 +90,16 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (action === '내일정') return eventPage(command, 'mine')
   if (action === '마감') return eventPage(command, 'host-closeable')
   if (action !== '만들기') return { version: 1, content: '약속 목록, 내 일정, 만들기, 마감 중 하나를 선택해 주세요.' }
-  const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간')
-  if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 기간, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.' }
-  const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 }
-  try { validateEventPeriod(period) } catch (error) { if (error instanceof EventError) return { version: 1, content: periodGuidance(periodKind) }; throw error }
+  const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간'); const rawDescription = optionValue(command.payload, '설명')
+  if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== undefined && periodKind !== 'undecided' && periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.' }
+  const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : periodKind === 'month' ? { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 } : { kind: 'undecided' as const }
+  let description: string | null
+  try { description = normalizeDescription(rawDescription) } catch { return { version: 1, content: '모집 설명은 500자 이내의 일반 텍스트로 입력해 주세요.' } }
+  if (period.kind !== 'undecided') try { validateEventPeriod(period) } catch (error) { if (error instanceof EventError) return { version: 1, content: periodGuidance(period.kind) }; throw error }
   await command.client.query('SAVEPOINT discord_business')
   let result
   try {
-    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period }, { actorMemberId: command.actorMemberId, client: command.client })
+    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period, description }, { actorMemberId: command.actorMemberId, client: command.client })
     await command.client.query('RELEASE SAVEPOINT discord_business')
   } catch (error) {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
@@ -89,7 +108,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
-  return { version: 1, content: content(['모집을 만들었어요.', link ?? '웹 주소 설정이 필요해요.']) }
+  return { version: 1, content: content(['모집을 만들었어요.', description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 미정이에요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {

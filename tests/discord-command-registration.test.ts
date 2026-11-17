@@ -19,10 +19,14 @@ describe('Discord command registration', () => {
     expect(calls[1]).toMatchObject({ url: 'https://discord.com/api/v10/applications/app-id/guilds/guild-id/commands/managed-id', method: 'PATCH', body: JSON.stringify(managedCommand) })
   })
 
-  it('declares Steam autocomplete as a required string option before optional inputs', () => {
+  it('declares required inputs before optional undecided period and description inputs', () => {
     const create = managedCommand.options.find((option) => option.name === '만들기')!
     const game = create.options.find((option) => option.name === '게임')!
     expect(game).toMatchObject({ type: 3, required: true, autocomplete: true })
-    expect(create.options.slice(0, 5).every((option) => option.required === true)).toBe(true)
+    const required = create.options.filter((option) => option.required === true)
+    const optional = create.options.filter((option) => option.required === false)
+    expect(create.options).toEqual([...required, ...optional])
+    expect(create.options.find((option) => option.name === '기간')).toMatchObject({ required: false, choices: expect.arrayContaining([{ name: '일정 미정', value: 'undecided' }]) })
+    expect(create.options.find((option) => option.name === '설명')).toMatchObject({ required: false, max_length: 500 })
   })
 })
