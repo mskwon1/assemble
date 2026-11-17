@@ -2,7 +2,7 @@
 
 - **작업**: issue-64-undated-recruitment
 - **작성일**: 2026-11-17
-- **관련**: 브랜치 `feature/issue-64-undated-recruitment` · 커밋 — · PR —
+- **관련**: 브랜치 `feature/issue-64-undated-recruitment` · 구현 커밋 `4fbff20` · PR [#65](https://github.com/mskwon1/game-schedule-arrange/pull/65)
 - **입력 문서**: PRD.md · ADR-0001-undecided-period.md
 
 ## 1. 개요 / 범위 (Overview)
