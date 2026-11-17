@@ -1,9 +1,9 @@
 # issue-64-undated-recruitment — 미정 모집과 설명
 
-- **상태**: 계획
+- **상태**: 리뷰
 - **갱신일**: 2026-11-17
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-64-undated-recruitment` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-64-undated-recruitment` (base `main`) · **커밋**: 계획 `fd50149` · **PR**: —
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#64](https://github.com/mskwon1/game-schedule-arrange/issues/64)
 
@@ -22,8 +22,10 @@
 - 설명 500자·일반 텍스트·줄바꿈·생성 시 선택 입력, 미정을 생성 기본값으로 두는 것은 구현 기본안이다.
 
 ## 진행 / 다음 할 일
-- 독립 계획 검토 1차 PASS. 저장·명령·웹·Discord 호환을 나눠 구현한다.
+- 작성자 검증 완료: 서버421개, Chromium139개, 프로덕션 WebKit3개와 타입·린트·빌드·디자인 검사 통과. 독립 구현 검토 1차 PASS(별도 서버58개·브라우저3개). PR/CI·main 반영을 진행한다.
 - 실제 Discord 검증은 중단 유지. 격리 테스트 DB만 초기화하며 실제 개발 DB는 데이터 보존 마이그레이션만 적용한다.
 
 ## 부속 산출물 (선택)
 - [VERIFICATION.md](VERIFICATION.md): 계획 독립 검토 PASS와 구현 후 검토 근거.
+
+- [검증 기록](findings/validation.md): 중간 결과·최종 게이트·작업 사본 복구 근거.

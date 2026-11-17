@@ -26,15 +26,15 @@
 - src/server/events.functions.ts: create validator는 period 생략/undecided를 미정으로 정규화, 잘못된 period object는 거부. description·setEventPeriod validator 및 사용자 오류. Node 경계는 기존 createServerOnlyFn 유지.
 - src/components/parties/party-ui.tsx: Party 타입과 periodLabel 미정 분기, 목록 설명 두 줄, phase/recruitment 안내. src/routes/parties/$eventId.tsx: 설명 전체·대기 안내·방장 기간 지정 버튼/다이얼로그, 미정 마감 문구, reschedule에 concrete period만 전달.
 - src/routes/parties/new.tsx: 미정 기본값/주/월 선택, 미정에는 날짜 필드 생략, 선택 설명 textarea·글자수·오류. state→payload와 commandId 초기화 유지. 신규 공통 textarea는 src/components/ui/textarea-field.tsx로 분리한다.
-- 신규 src/components/parties/set-period-dialog.tsx: 기존 Dialog+PeriodPicker, SSR 안정 KST 기본값, 확인/로딩/실패/동일 명령 재시도/변경 시 새명령, pending와 onSuccess로 상세 refresh. 열린/마감 모집의 결과를 명시한다.
-- src/modules/discord/commands/production.server.ts + src/cli/discord-commands.ts: 기간은 optional, omitted/undecided 지원, required 옵션을 optional보다 앞에 유지. 설명 optional max_length=500, 서버에서도 재검증. 기간 없는 목록/성공 응답은 미정·웹 상세 기간 지정 안내. 사용자 설명을 출력할 때 mentions 파싱 금지·markdown escape/길이 제한 유지. 명령 등록은 실행하지 않는다.
+- 신규 src/components/parties/set-period-dialog.tsx: 기존 Dialog+PeriodPicker, SSR 안정 KST 기본값, 확인/로딩/실패/동일 명령 재시도/변경 시 새명령, dialog 내부 pending으로 중복 동작을 막고 성공 시 기존 상세 명령과 같은 전체 새로고침으로 최신 상태를 읽는다. 열린/마감 모집의 결과를 명시한다.
+- src/modules/discord/commands/production.server.ts + src/cli/discord-commands.ts: 기간은 optional, omitted/undecided 지원, required 옵션을 optional보다 앞에 유지. 설명 optional max_length=500, 서버에서도 재검증. 기간 없는 목록/성공 응답은 미정·웹 상세 기간 지정 안내. 사용자 설명을 출력할 때 mentions 파싱 금지·markdown escape/길이 제한 유지. 설명은 기존 ephemeral 명령 응답에만 포함하며 공용 채널/예약 이벤트의 공개 정보 범위를 확장하지 않는다. 명령 등록은 실행하지 않는다.
 - src/modules/discord-channel-status/ 및 notifications 소비자: 실제 availability 전 채널/시간 입력 요청을 생성하지 않는 기존 phase 조건을 확인한다. cancelled/host-transfer 등 미정에서도 가능한 알림은 날짜를 임의로 요구하지 않는다. 확정 캘린더·예약 이벤트는 final 전용으로 유지한다.
 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 미정 DTO는 `{kind:'undecided'}`, 실제 기간 DTO는 기존 `{kind:'week'|'month',startsAt,endsAt}`. description은 string|null. create의 기존 receipt 호환을 위해 description=null일 때 stableCreatePayload에 새 속성을 생략한다(기존 concrete payload 구조/순서 유지). 설명이 있으면 정규화 문자열을 포함한다. set-period receipt는 eventId+실제 기간으로 동일 명령 재시도를 보장하며 다른 입력은 거부한다. 같은 모집의 set-period 경합은 한 번만 성공하며 같은 id 재전송은 같은 결과를 반환한다. 서버 상태가 바뀌면 UI는 초안을 보존하고 최신 상태 확인을 안내한다.
 
 ## 7. API / 상호작용 (API & Interaction)
-createRecruitmentEvent accepts optional period+description. 새 setRecruitmentPeriod({commandId,eventId,period: 실제 주/월}) → 기존 EventCommandResult. 방장 권한은 UI 플래그와 별개로 서버에서 재검사한다. 기간이 지난 경우/기간보다 플레이 길이가 긴 경우 거부한다. 정한 기간이 곧 참가자 가능 시간 입력의 유효 범위이며 기존 normalizeAvailabilityRanges가 그 안만 허용한다. description은 HTML이나 Markdown renderer에 넘기지 않는다.
+createRecruitmentEvent accepts optional period+description. 새 setRecruitmentPeriod({commandId,eventId,period: 실제 주/월}) → 기존 EventCommandResult. 방장 권한은 UI 플래그와 별개로 서버에서 재검사한다. 기간이 지난 경우/기간보다 플레이 길이가 긴 경우 거부한다. 미정 생성에서도 지원 가능한 가장 긴 월(31일, 44,640분)보다 긴 플레이 시간은 거부해 어떤 주/월에도 들어가지 못하는 모집을 만들지 않는다. 정한 기간이 곧 참가자 가능 시간 입력의 유효 범위이며 기존 normalizeAvailabilityRanges가 그 안만 허용한다. description은 HTML이나 Markdown renderer에 넘기지 않는다.
 
 ## 8. 보안 · 성능 고려 (Security / Performance)
 초대/현재 회원/방장/수신 준비·행 잠금·중복 명령을 보존한다. 미정 이벤트는 phase가 실제 조율 단계로 넘어가기 전 bounds가 필요하다는 DB check를 둔다. description max500과 렌더링 escape, Discord allowed_mentions 빈 parse를 유지한다. 과거 이벤트의 데이터/receipt를 보존하고 신규 패키지를 추가하지 않는다.

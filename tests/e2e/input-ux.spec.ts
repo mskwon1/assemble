@@ -26,6 +26,8 @@ for (const width of [360, 390, 1280]) {
     await page.getByRole('link', { name: '모집 만들기', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: '모집 만들기', exact: true })).toBeVisible()
     await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+    await expect(page.getByRole('radio', { name: '일정 미정', exact: true })).toBeChecked()
+    await page.getByRole('radio', { name: '주 단위', exact: true }).check()
     await expectViewportFit(page)
     await page.screenshot({ fullPage: true, path: testInfo.outputPath(`creation-${width}.png`) })
     // Visible calendar buttons and focus behavior are checked through the date control.

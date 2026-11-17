@@ -58,7 +58,7 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(17)
+    expect(firstState.journal).toHaveLength(18)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',
@@ -110,6 +110,31 @@ describe('runtime migration', () => {
     const secondState = await inspectMigrationState()
     expect(secondState.journal).toEqual(firstState.journal)
     expect(secondState.runtimeRows).toEqual([{ id: 1 }])
+  })
+
+  it('preserves a dated recruitment when applying the undecided-period migration', async () => {
+    const client = new Client({ connectionString: testConnectionString })
+    await client.connect()
+    try {
+      await client.query('BEGIN')
+      // Restore the pre-0017 events shape within this rolled-back transaction.
+      await client.query('ALTER TABLE events DROP CONSTRAINT events_period_bounds_check, DROP CONSTRAINT events_description_check, DROP CONSTRAINT events_period_kind_check, DROP COLUMN description, ALTER COLUMN period_starts_at SET NOT NULL, ALTER COLUMN period_ends_at SET NOT NULL')
+      await client.query("ALTER TABLE events ADD CONSTRAINT events_period_kind_check CHECK (period_kind IN ('week','month'))")
+      await client.query("INSERT INTO \"user\" (id,name,email) VALUES ('migration-host','Migration host','migration@fixture.invalid')")
+      const host = await client.query<{ readonly id: string }>("INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ('migration-host','migration-subject','Migration host','active') RETURNING id")
+      await client.query("INSERT INTO steam_games (app_id,name) VALUES (730,'Migration fixture')")
+      const event = await client.query<{ readonly id: string }>("INSERT INTO events (game_app_id,host_member_id,period_kind,period_starts_at,period_ends_at,minimum,capacity,duration_minutes) VALUES (730,$1,'week','2099-01-04T15:00:00Z','2099-01-11T15:00:00Z',2,4,60) RETURNING id", [host.rows[0]!.id])
+      const before = await client.query('SELECT to_jsonb(events) AS value FROM events WHERE id=$1', [event.rows[0]!.id])
+      const migration = await readFile(new URL('../drizzle/0017_undecided_recruitment.sql', import.meta.url), 'utf8')
+      for (const statement of migration.split('--> statement-breakpoint')) await client.query(statement)
+      const after = await client.query("SELECT to_jsonb(events)-'description' AS value,description FROM events WHERE id=$1", [event.rows[0]!.id])
+      expect(after.rows).toEqual([{ ...before.rows[0], description: null }])
+      await client.query("INSERT INTO events (game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes,description) VALUES (730,$1,'undecided',2,4,60,'함께 해요')", [host.rows[0]!.id])
+      expect((await client.query("SELECT period_starts_at,period_ends_at FROM events WHERE period_kind='undecided'")).rows).toEqual([{ period_starts_at: null, period_ends_at: null }])
+    } finally {
+      await client.query('ROLLBACK')
+      await client.end()
+    }
   })
 
   it('refuses to rename populated Kakao member data into a Discord identity', async () => {

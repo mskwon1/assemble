@@ -12,7 +12,8 @@ export type Party = {
   readonly id: string
   readonly game: GameChoice
   readonly host: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
-  readonly period: { readonly kind: 'week' | 'month'; readonly startsAt: string; readonly endsAt: string }
+  readonly period: { readonly kind: 'undecided' } | { readonly kind: 'week' | 'month'; readonly startsAt: string; readonly endsAt: string }
+  readonly description: string | null
   readonly minimum: number
   readonly capacity: number
   readonly durationMinutes: number
@@ -24,6 +25,7 @@ export type Party = {
   readonly canLeave: boolean
   readonly canClose: boolean
   readonly canCancel: boolean
+  readonly canSetPeriod?: boolean
   readonly canReopen?: boolean
   readonly canAcceptFinalTime?: boolean
   readonly finalSchedule?: { readonly proposalId: string; readonly startsAt: string; readonly endsAt: string } | null
@@ -35,6 +37,7 @@ const korea = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', 
 
 export function gameName(game: GameChoice): string { return game.name ?? '이름 없는 게임' }
 export function periodLabel(party: Party): string {
+  if (party.period.kind === 'undecided') return '일정 미정'
   const startsAt = new Date(party.period.startsAt)
   const endsAt = new Date(party.period.endsAt)
   if (party.period.kind === 'month') return `${startsAt.toLocaleString('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' })}`
@@ -56,7 +59,8 @@ export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus
 
 export function PartyStatusPair({ party }: { readonly party: Party }) {
   const tone = party.phase === 'cancelled' ? 'error' : party.phase === 'availability' || party.phase === 'proposed' ? 'warning' : 'success'
-  return <span className="party-status-pair"><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{scheduleLabel(party.phase)}</Badge></span>
+  const schedule = party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated' ? '기간 지정 대기' : scheduleLabel(party.phase)
+  return <span className="party-status-pair"><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{schedule}</Badge></span>
 }
 
 export function PartyCard({ party }: { readonly party: Party }) {
@@ -74,6 +78,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
             <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>
             <span className="party-card-meta-item"><Icon name="people" size={17} />{party.participantCount}/{party.capacity}명 참여 · 최소 {party.minimum}명</span>
           </div>
+          {party.description ? <p className="party-card-description">{party.description}</p> : null}
         </div>
       </div>
       <footer className="party-card-footer">

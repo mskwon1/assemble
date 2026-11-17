@@ -23,7 +23,16 @@ export async function resetBrowserDatabase(): Promise<void> {
   const client = new Client({ connectionString })
   await client.connect()
   try {
-    await client.query('TRUNCATE enrollment_intents, invitations, members, account, session, verification, "user" CASCADE')
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await client.query('TRUNCATE enrollment_intents, invitations, members, account, session, verification, "user" CASCADE')
+        break
+      } catch (error: unknown) {
+        // A previous page's in-flight read can conflict with this test-only cleanup.
+        const deadlock = typeof error === 'object' && error !== null && 'code' in error && error.code === '40P01'
+        if (!deadlock || attempt >= 2) throw error
+      }
+    }
   } finally {
     await client.end()
   }

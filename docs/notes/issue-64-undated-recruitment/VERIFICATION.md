@@ -29,3 +29,20 @@
 
 - migration 적용 후에는 구 서버가 `undecided`/NULL bounds를 읽을 수 없으므로 TDD의 순서대로 migration을 먼저 적용하고 새 쓰기는 호환 코드 배포 뒤에만 연다.
 - DB check는 concrete cancelled 이벤트의 기존 round/proposal 참조를 불필요하게 무효화하지 않도록, TDD에 적힌 미정 분기에만 `round/proposal NULL` 제약을 적용해야 한다. 이는 T1 migration 통합 시험으로 검증한다.
+
+## 계획 검토 후 명세 보완 — 작성자 기록
+
+- 기존 공개 범위를 유지하기 위해 설명은 웹·본인 전용 Discord 명령 응답에만 표시하고, 공용 채널/예약 이벤트로 내보내지 않는 점을 PRD/TDD에 명시했다.
+- 기존 주/월 기간이 허용하는 최대 길이에서 도출한 31일(44,640분) 상한을 미정 모집에도 적용한다. 그보다 긴 플레이 시간은 이후 어느 주/월에도 들어갈 수 없어 거절한다. TDD §7과 경계 시험에 반영한다.
+- 새 외부 발송이나 별도 사용자 정책을 추가한 것은 아니며 최종 구현 검토에서 실제 코드·검증과 함께 재확인한다.
+
+## 독립 구현 검토 — 1차 PASS (2026-11-17)
+
+구현에 참여하지 않은 `undated_final_verify` verifier가 최종 코드와 PRD/TDD/TASKS·작성자 회귀 근거를 읽고 별도로 실행했다.
+
+- 표적 서버 5파일58개 PASS: 미정 lifecycle, migration 데이터 보존/제약, 방장·동시성·receipt, Discord 설명·메시지 총 길이.
+- 표적 브라우저3개 PASS: 생성→마감 대기→기간 지정→서버 처리 후 응답 유실/동일 명령 재시도, 참가자 권한, Unicode500/501.
+- 타입·린트·디자인 동기화·diff 검사 PASS.
+- 설명 모듈의 브라우저 안전성과 createServerOnlyFn 경계, Discord ephemeral flag64·공용 채널/예약 이벤트 설명 미포함, availability 회차 이전 요청 없음 확인.
+- 판정: 수용기준 충족, PR/CI 진행 가능. 실제 개발 DB migration과 PR CI는 다음 단계이며, 실제 Discord 등록·전송 검증은 중단 범위로 남는다.
+- 기존 `CopyPartyLink` SSR hydration 경고가 관찰됐다. 컴포넌트는 main과 동일하고 이 변경에서 발생시킨 차이가 아니므로 기존 제약으로 기록한다.
