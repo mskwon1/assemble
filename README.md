@@ -16,6 +16,7 @@
 - [기록·개발 절차](CONTRIBUTING.md): 문서 역할, 별도 검토, 상태 갱신과 커밋 규칙
 - [에이전트 작업 규칙](AGENTS.md): 다음 세션의 읽기 순서와 준수할 계약
 
+- [입력 UX 개선](docs/notes/issue-61-input-ux/README.md): 공통 날짜·시간 선택기, 기간·인원·기한 빠른 선택과 키보드 검색
 - [다크 테마·Steam 커버 개선](docs/notes/issue-55-soft-design/README.md): 공통 디자인·여백·반응형 정리 및 검증 완료
 - [DESIGN.md](DESIGN.md): 시각 토큰, 화면 구성, 상태와 공통화 원칙의 기준
 - [공통 컴포넌트 명세](docs/design/components.md): 재사용할 UI의 책임과 상태

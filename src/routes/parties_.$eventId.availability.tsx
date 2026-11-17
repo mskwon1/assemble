@@ -12,6 +12,8 @@ import {
   type AvailabilityRange,
 } from '../components/scheduling/availability-editor'
 import { ProposalCandidateForm, ProposalScheduleSummary } from '../components/scheduling/proposal-ui'
+import { DeadlinePicker } from '../components/inputs/deadline-picker'
+import { PeriodPicker } from '../components/inputs/period-picker'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -21,7 +23,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from '../components/ui/dialog'
-import { Field } from '../components/ui/field'
 import { cancelRecruitmentEvent } from '../server/events.functions'
 import { getViewer } from '../server/identity.functions'
 import {
@@ -682,6 +683,7 @@ function CurrentAvailability({
           <AvailabilityEditor
             commonWindows={view.commonWindows}
             disabled={locked}
+            durationMinutes={view.durationMinutes}
             focusedRange={focusedRange}
             onChange={updateDraft}
             period={view.period}
@@ -871,13 +873,12 @@ function DeadlineDialog({
             새 기한: {deadline.replace('T', ' ')}. 이 기한으로 변경할까요?
           </p>
         ) : (
-          <Field
+          <DeadlinePicker
             disabled={disabled}
             error={error}
             label="새 기한 (한국 시간)"
             min={minimum}
-            onChange={(event) => onChange(event.target.value)}
-            type="datetime-local"
+            onChange={onChange}
             value={deadline}
           />
         )}
@@ -976,25 +977,14 @@ function PeriodDialog({
                 월
               </label>
             </div>
-            {kind === 'week' ? (
-              <Field
-                disabled={disabled}
-                error={error}
-                label="시작 월요일"
-                onChange={(event) => onMonday(event.target.value)}
-                type="date"
-                value={monday}
-              />
-            ) : (
-              <Field
-                disabled={disabled}
-                error={error}
-                label="연도와 월"
-                onChange={(event) => onMonth(event.target.value)}
-                type="month"
-                value={month}
-              />
-            )}
+            <PeriodPicker
+              disabled={disabled}
+              error={error}
+              kind={kind}
+              label={kind === 'week' ? '모집 주' : '모집 월'}
+              onChange={kind === 'week' ? onMonday : onMonth}
+              value={kind === 'week' ? monday : month}
+            />
           </>
         )}
         {requestError ? (

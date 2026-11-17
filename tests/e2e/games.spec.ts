@@ -23,9 +23,12 @@ test('active member searches the local Steam catalog, selects a game, and sees t
   await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
   await page.getByLabel('게임 이름').fill('Stardew')
   await page.getByRole('button', { name: '검색' }).click()
-  await expect(page.getByRole('button', { name: /Stardew Valley/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /Stardew Valley/ })).toBeVisible()
   await expectGameCover(page, 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/413150/header.jpg')
-  await page.getByRole('button', { name: /Stardew Valley/ }).press('Enter')
+  const search = page.getByLabel('게임 이름')
+  await search.press('ArrowDown')
+  await expect(search).toHaveAttribute('aria-activedescendant', /413150/)
+  await search.press('Enter')
   await expect(page.locator('.game-choice')).toHaveText('선택한 게임: Stardew Valley')
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
     await page.setViewportSize({ height: 844, width: 390 })
@@ -93,7 +96,69 @@ test('search error keeps the query and allows a successful retry', async ({ page
 
   await page.getByLabel('게임 이름').fill('Division')
   await page.getByRole('button', { name: '검색' }).click()
-  await expect(page.getByRole('button', { name: /Tom Clancy The Division/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /Tom Clancy The Division/ })).toBeVisible()
+})
+
+test('keyboard selection closes the list and IME composition Enter does not select a game', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '키보드 검색 친구', role: 'member' })
+  await seedCatalogGame({ appId: 440, imageUrl: null, name: 'Team Fortress 2' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const search = page.getByLabel('게임 이름')
+  await search.fill('Team')
+  await page.getByRole('button', { name: '검색' }).click()
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toBeVisible()
+
+  await search.dispatchEvent('compositionstart')
+  await search.press('Enter')
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toBeVisible()
+  await expect(page.getByText('선택됨')).toHaveCount(0)
+  await search.dispatchEvent('compositionend')
+
+  await search.press('Escape')
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
+  await search.press('ArrowDown')
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toBeVisible()
+  await search.press('Enter')
+  await expect(page.getByText('선택됨')).toBeVisible()
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
+})
+
+test('editing the query discards a late search result', async ({ page }) => {
+  const seeded = await seedBrowserMember({ displayName: '검색 경합 친구', role: 'member' })
+  await seedCatalogGame({ appId: 440, imageUrl: null, name: 'Team Fortress 2' })
+  await applySessionCookie({ cookie: seeded.cookie, page })
+  let release!: () => void
+  const blocked = new Promise<void>((resolve) => { release = resolve })
+  let firstSearchSeen!: () => void
+  const firstSearch = new Promise<void>((resolve) => { firstSearchSeen = resolve })
+  let paused = false
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    if (!paused && request.method() === 'GET' && request.headers()['x-tsr-serverfn'] === 'true' && request.url().includes('Team')) {
+      paused = true
+      firstSearchSeen()
+      await blocked
+    }
+    await route.continue()
+  })
+
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const search = page.getByLabel('게임 이름')
+  await search.fill('Team')
+  await page.getByRole('button', { name: '검색' }).click()
+  await firstSearch
+  await search.fill('Fortress')
+  const completed = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('/_serverFn/') && response.url().includes('Team'))
+  release()
+  await (await completed).finished()
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Team Fortress 2/ })).toHaveCount(0)
+  await page.unroute('**/*')
 })
 
 test('search server function rejects anonymous and inactive replayed requests', async ({ browser, page }) => {

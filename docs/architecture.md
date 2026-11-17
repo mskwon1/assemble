@@ -228,3 +228,7 @@ Railway의 5분 간격 Cron으로 작업자를 대체하면 상시 비용을 줄
 ## 채널 응답 현황 (#58)
 
 독립 5초 DB 스냅샷 worker가 설정과 모집별 binding을 사용한다. 외부 전송을 업무 transaction과 분리하고 fingerprint·lease·생성 결과 불명 상태를 영속화한다. [설계](notes/issue-58-channel-status/TDD.md)와 [결정](notes/issue-58-channel-status/ADR-0001-channel-snapshot.md)을 따른다.
+
+## 공통 입력 기반 (#61)
+
+React Aria Components의 날짜 세그먼트/달력과 프로젝트 입력 조합을 사용한다. 날짜에는 @internationalized/date CalendarDate만 사용하고 시각은 기존 KST 변환 경계를 유지한다. 서버 제공 초기 날짜와 고정 한국어 locale로 SSR 초기값을 일치시키며 시간대 정책을 브라우저 로케일에 맡기지 않는다. UI 의존성은 브라우저 계층 안에 두고 API·DB 계약은 변경하지 않는다. 상세 결정과 검증은 docs/notes/issue-61-input-ux/를 따른다.

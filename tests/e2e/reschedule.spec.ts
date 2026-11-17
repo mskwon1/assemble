@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { setKstDateTime } from './input-form-helpers'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
@@ -82,10 +83,10 @@ test('stale reschedule input keeps its dialog open and directs the host to refre
   const event = await seedFinalEvent(host.member.id)
   await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
   await page.getByRole('button', { name: '확정 시간 변경' }).click()
-  const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); const start = dialog.getByLabel('새 시작 시간 (한국 시간)')
-  await start.fill(newStartKst); await replaceCurrentFinalProposal(event.eventId)
+  const dialog = page.getByRole('dialog', { name: '확정 시간 변경' })
+  await setNewStart(page, newStartKst); await replaceCurrentFinalProposal(event.eventId)
   await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click()
-  await expect(dialog).toBeVisible(); await expect(start).toHaveValue(newStartKst)
+  await expect(dialog).toBeVisible(); await expectNewStart(dialog, newStartKst)
   await expect(dialog.getByText('현재 확정 일정이 바뀌었어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
   await expect(dialog.getByRole('link', { name: '최신 상태 새로고침' })).toBeVisible()
   await dialog.getByRole('link', { name: '최신 상태 새로고침' }).click()
@@ -99,7 +100,7 @@ test('a lost reschedule response retains the command and retry creates no duplic
   try {
     const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
     await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' })
-    await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(newStartKst)
+    await setNewStart(page, newStartKst)
     const bodies: string[] = []; page.on('request', (request) => { if (request.method() === 'POST') bodies.push(request.postData() ?? '') }); let release!: () => void; const held = new Promise<void>((resolve) => { release = resolve })
     const loseResponse = async (route: Route) => { if (route.request().method() !== 'POST') return route.continue(); await route.fetch(); await held; await route.abort('failed'); await page.unroute('**/*', loseResponse) }
     await page.route('**/*', loseResponse); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click()
@@ -121,15 +122,15 @@ test('reschedule controls stay disabled before hydration, and the 360px dialog t
     const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page }); await page.goto(`/parties/${event.eventId}`)
     const trigger = page.getByRole('button', { name: '확정 시간 변경' }); await expect(trigger).toBeEnabled(); await trigger.focus(); await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog).toBeVisible(); await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
-    await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(newStartKst)
+    await setNewStart(page, newStartKst)
     await expect(dialog.evaluate((element) => { const rect = element.getBoundingClientRect(); return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.bottom <= window.innerHeight })).resolves.toBe(true)
     if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-360.png' })
     await expect(dialog.evaluate((element) => element.scrollHeight > element.clientHeight)).resolves.toBe(true)
     await dialog.evaluate((element) => { element.scrollTop = element.scrollHeight })
     await expect(dialog.getByRole('button', { name: '변경하고 다시 동의받기' })).toBeVisible()
     if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-actions-360.png' })
-    await page.keyboard.press('Shift+Tab'); await expect(dialog.getByRole('button', { name: '변경하고 다시 동의받기' })).toBeFocused(); await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(trigger).toBeFocused()
-    const invalidStart = kstInput(new Date(periodStartsAt.getTime() - day)); await trigger.click(); await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(invalidStart); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(dialog.locator('.field-error')).toBeVisible(); await expect(dialog.getByLabel('새 시작 시간 (한국 시간)')).toHaveValue(invalidStart)
+    await dialog.getByRole('spinbutton').first().focus(); await page.keyboard.press('Shift+Tab'); await expect(dialog.getByRole('button', { name: '변경하고 다시 동의받기' })).toBeFocused(); await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(trigger).toBeFocused()
+    const invalidStart = kstInput(new Date(periodStartsAt.getTime() - day)); await trigger.click(); await setNewStart(page, invalidStart); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(dialog.locator('.field-error')).toBeVisible(); await expectNewStart(dialog, invalidStart)
     if (process.env.CAPTURE_UI_EVIDENCE === 'true') await page.screenshot({ fullPage: false, path: '/private/tmp/t12-visual/reschedule-dialog-error-360.png' })
   } finally { await blockedContext.close(); await context.close() }
 })
@@ -171,7 +172,7 @@ async function moveCalendarToKstMonth(page: Page, startsAt: string): Promise<voi
   }
   throw new Error(`Calendar did not reach target period ${target}.`)
 }
-async function rescheduleFromDetail(page: Page, eventId: string, startKst: string): Promise<string> { await page.goto(`/parties/${eventId}`); await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog.getByText(/응답 기한/)).toBeVisible(); await dialog.getByLabel('새 시작 시간 (한국 시간)').fill(startKst); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${eventId}/proposals/`)); return proposalIdFrom(page.url()) }
+async function rescheduleFromDetail(page: Page, eventId: string, startKst: string): Promise<string> { await page.goto(`/parties/${eventId}`); await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog.getByText(/응답 기한/)).toBeVisible(); await setNewStart(page, startKst); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${eventId}/proposals/`)); return proposalIdFrom(page.url()) }
 
 async function seedFinalEvent(hostMemberId: string, guestMemberIds: readonly string[] = [], recruitmentStatus: 'closed' | 'open' = 'closed'): Promise<{ eventId: string; oldProposalId: string }> {
   const eventId = randomUUID(), roundId = randomUUID(), oldProposalId = randomUUID(), client = new Client({ connectionString }); await client.connect()
@@ -189,3 +190,17 @@ async function rescheduleSnapshot(eventId: string, oldProposalId: string): Promi
 async function proposalTimes(proposalId: string): Promise<{ endsAt: string; startsAt: string }> { const client = new Client({ connectionString }); await client.connect(); try { const row = (await client.query<any>('SELECT ends_at "endsAt",starts_at "startsAt" FROM event_schedule_proposals WHERE id=$1', [proposalId])).rows[0]; if (!row) throw new Error('Proposal is missing.'); return { endsAt: new Date(row.endsAt).toISOString(), startsAt: new Date(row.startsAt).toISOString() } } finally { await client.end() } }
 async function retrySnapshot(eventId: string, hostMemberId: string): Promise<{ commands: number; proposals: number; requests: number }> { const client = new Client({ connectionString }); await client.connect(); try { const row = (await client.query<any>(`SELECT (SELECT count(*) FROM event_commands WHERE actor_member_id=$2 AND kind='event-reschedule') commands,(SELECT count(*) FROM event_schedule_proposals WHERE event_id=$1)-1 proposals,(SELECT count(*) FROM notification_outbox WHERE kind='proposal-request.v1' AND payload::jsonb->>'eventId'=$1::text) requests`, [eventId, hostMemberId])).rows[0]; return { commands: Number(row.commands), proposals: Number(row.proposals), requests: Number(row.requests) } } finally { await client.end() } }
 async function replaceCurrentFinalProposal(eventId: string): Promise<void> { const client = new Client({ connectionString }); await client.connect(); try { const current = (await client.query<any>(`SELECT host.id "hostParticipationId",p.source_round_id "sourceRoundId" FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id JOIN event_participations host ON host.event_id=e.id AND host.member_id=e.host_member_id AND host.left_at IS NULL WHERE e.id=$1`, [eventId])).rows[0]; if (!current) throw new Error('Current proposal is missing.'); const proposalId = randomUUID(), startsAt = staleStart.toISOString(); await client.query(`INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status,resolved_at) VALUES ($1,$2,$3,$4,$5,$6,$7,'final',now())`, [proposalId, eventId, current.sourceRoundId, current.hostParticipationId, startsAt, new Date(staleStart.getTime() + 120 * 60 * 1_000).toISOString(), new Date(Date.now() + day).toISOString()]); await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree')", [proposalId, current.hostParticipationId]); await client.query('UPDATE events SET current_proposal_id=$2 WHERE id=$1', [eventId, proposalId]) } finally { await client.end() } }
+
+async function setNewStart(page: Page, value: string): Promise<void> {
+  await setKstDateTime(page, { date: '새 시작 시간 (한국 시간) 날짜', time: '새 시작 시간 (한국 시간) 시각' }, value)
+}
+
+async function expectNewStart(dialog: Locator, value: string): Promise<void> {
+  const [date, time] = value.split('T')
+  const [year, month, dayOfMonth] = date!.split('-')
+  const picker = dialog.getByRole('group', { name: '새 시작 시간 (한국 시간) 날짜', exact: true })
+  await expect(picker.getByRole('spinbutton', { name: /^년,/ })).toHaveAttribute('aria-valuenow', String(Number(year)))
+  await expect(picker.getByRole('spinbutton', { name: /^월,/ })).toHaveAttribute('aria-valuenow', String(Number(month)))
+  await expect(picker.getByRole('spinbutton', { name: /^일,/ })).toHaveAttribute('aria-valuenow', String(Number(dayOfMonth)))
+  await expect(dialog.getByRole('combobox', { name: '새 시작 시간 (한국 시간) 시각', exact: true })).toHaveValue(time!)
+}

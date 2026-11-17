@@ -36,7 +36,7 @@ for (const width of viewports) {
     await page.goto('/parties/new')
     await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
     await assertPageFitsViewport(page)
-    await assertTouchTargets(page, [page.getByLabel('게임 이름'), page.getByLabel('시작 월요일'), page.getByRole('link', { name: '취소' })])
+    await assertTouchTargets(page, [page.getByLabel('게임 이름'), page.getByRole('group', { name: '모집 주', exact: true }), page.getByRole('link', { name: '취소' })])
     await capturePreview(page, `creation-${width}.png`)
 
     await page.goto('/settings')
@@ -74,7 +74,7 @@ for (const width of viewports) {
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [availabilityCalendar.getByRole('button', { name: '이전' }), availabilityCalendar.getByRole('button', { name: '다음' }), availabilityCalendar.getByRole('button', { name: '오늘' })], { enabled: 'optional' })
     await assertTouchTargets(page, [availabilityCalendar.getByRole('tab', { name: '일' }), availabilityCalendar.getByRole('tab', { name: '주' })])
-    await assertTouchTargets(page, [page.getByLabel('시작 (한국 시간)'), page.getByLabel('종료 (한국 시간)'), page.getByRole('button', { name: '직접 시간 추가' }), page.getByRole('button', { name: '기한 변경' }), page.getByRole('button', { name: '기간 변경' }), page.getByRole('button', { name: '모집 취소' }), page.getByRole('button', { name: '초안 저장' })])
+    await assertTouchTargets(page, [page.getByRole('combobox', { name: '시작 시각', exact: true }), page.getByRole('combobox', { name: '종료 시각', exact: true }), page.getByRole('button', { name: '직접 시간 추가' }), page.getByRole('button', { name: '기한 변경' }), page.getByRole('button', { name: '기간 변경' }), page.getByRole('button', { name: '모집 취소' }), page.getByRole('button', { name: '초안 저장' })])
     await capturePreview(page, `availability-${width}.png`)
 
     await page.goto(`/parties/${transfer.eventId}`)

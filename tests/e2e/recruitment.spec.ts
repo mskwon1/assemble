@@ -29,6 +29,47 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await expect(page).toHaveURL(`/parties/${eventId}`)
 })
 
+test('host creates a month recruitment with period, people, and duration presets', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '빠른 입력 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+
+  await page.goto('/parties/new')
+  await waitForApplication(page)
+  await selectGame(page)
+  await page.getByRole('radio', { name: '월 단위' }).check()
+  await page.getByRole('button', { name: '다음 달' }).click()
+  await page.getByRole('button', { name: '희망 최소 인원 늘리기' }).click()
+  await page.getByRole('button', { name: '최대 인원 늘리기' }).click()
+  await page.getByRole('button', { name: '3시간' }).click()
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
+
+  const eventId = page.url().split('/').at(-1)!
+  await expect(readEventInput(eventId)).resolves.toEqual({ capacity: 5, durationMinutes: 180, minimum: 3, periodKind: 'month' })
+})
+
+test('switching back to a week submits only the normalized week period', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '주 전환 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+
+  await page.goto('/parties/new')
+  await waitForApplication(page)
+  await selectGame(page)
+  await page.getByRole('radio', { name: '월 단위' }).check()
+  await page.getByRole('button', { name: '다음 달' }).click()
+  await page.getByRole('radio', { name: '주 단위' }).check()
+  await page.getByRole('button', { name: '다음 주' }).click()
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
+
+  const eventId = page.url().split('/').at(-1)!
+  const stored = await readEventPeriod(eventId)
+  expect(stored.periodKind).toBe('week')
+  expect(koreanWeekday(stored.periodStartsAt)).toBe('Mon')
+})
+
 test('second ready member fills the last place once and the host sees time collection start', async ({ browser, page }) => {
   const host = await seedReadyBrowserMember({ displayName: '자동 마감 방장', role: 'member' })
   await seedCatalogGame()
@@ -137,23 +178,23 @@ test('anonymous user is redirected and unready creation preserves the selected d
   await page.goto('/parties/new')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await selectGame(page)
-  await page.getByLabel('희망 최소 인원').fill('6')
-  await page.getByLabel('최대 인원').fill('5')
+  await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('6')
+  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
-  const capacity = page.getByLabel('최대 인원')
+  const capacity = page.getByRole('spinbutton', { name: '최대 인원', exact: true })
   await expect(capacity).toHaveAttribute('aria-invalid', 'true')
   const capacityErrorId = await capacity.getAttribute('aria-describedby')
   expect(capacityErrorId).toBeTruthy()
   await expect(page.locator(`[id="${capacityErrorId}"]`)).toContainText('최대 인원은 최소 인원보다 적을 수 없어요.')
   await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
 
-  await page.getByLabel('희망 최소 인원').fill('3')
-  await page.getByLabel('최대 인원').fill('5')
+  await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('3')
+  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Discord 수신 설정과 테스트 DM 확인을 먼저 완료해 주세요.')
   await expect(page.getByText('Discord 수신 설정 확인')).toBeVisible()
-  await expect(page.getByLabel('희망 최소 인원')).toHaveValue('3')
-  await expect(page.getByLabel('최대 인원')).toHaveValue('5')
+  await expect(page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true })).toHaveValue('3')
+  await expect(page.getByRole('spinbutton', { name: '최대 인원', exact: true })).toHaveValue('5')
   await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
 })
 
@@ -245,7 +286,7 @@ async function createParty(page: import('@playwright/test').Page, { capacity }: 
   await page.goto('/parties/new')
   await waitForApplication(page)
   await selectGame(page)
-  await page.getByLabel('최대 인원').fill(String(capacity))
+  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill(String(capacity))
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
   return page.url().split('/').at(-1)!
@@ -262,7 +303,7 @@ async function capture(page: import('@playwright/test').Page, name: string): Pro
 async function selectGame(page: import('@playwright/test').Page): Promise<void> {
   await page.getByLabel('게임 이름').fill('협동 테스트')
   await page.getByRole('button', { name: '검색', exact: true }).click()
-  await page.getByRole('button', { name: new RegExp(game.name) }).click()
+  await page.getByRole('option', { name: new RegExp(game.name) }).click()
   await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
 }
 
@@ -275,6 +316,32 @@ async function seedCatalogGame(): Promise<void> {
   } finally {
     await client.end()
   }
+}
+
+async function readEventInput(eventId: string): Promise<{ readonly capacity: number; readonly durationMinutes: number; readonly minimum: number; readonly periodKind: string }> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    const result = await client.query<{ readonly capacity: number; readonly durationMinutes: number; readonly minimum: number; readonly periodKind: string }>('SELECT capacity, duration_minutes AS "durationMinutes", minimum, period_kind AS "periodKind" FROM events WHERE id=$1', [eventId])
+    return result.rows[0]!
+  } finally {
+    await client.end()
+  }
+}
+
+async function readEventPeriod(eventId: string): Promise<{ readonly periodKind: string; readonly periodStartsAt: string }> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    const result = await client.query<{ readonly periodKind: string; readonly periodStartsAt: string }>('SELECT period_kind AS "periodKind", period_starts_at AS "periodStartsAt" FROM events WHERE id=$1', [eventId])
+    return result.rows[0]!
+  } finally {
+    await client.end()
+  }
+}
+
+function koreanWeekday(value: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', weekday: 'short' }).format(new Date(value))
 }
 
 async function countHostLeaveNotifications(memberId: string | null): Promise<number> {

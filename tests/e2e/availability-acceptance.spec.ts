@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
+import { setAvailabilityRange, setDate, setKstDateTime } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 const baseURL = 'http://127.0.0.1:3100'
@@ -180,8 +181,8 @@ test('UTC and Los Angeles browsers persist the same Korean manual range and host
       await expect(page.getByText('제출함')).toBeVisible()
       await page.getByRole('button', { name: '기한 변경' }).click()
       const dialog = page.getByRole('dialog', { name: '입력 기한 변경' })
-      await dialog.getByLabel('새 기한 (한국 시간)').fill(deadline)
-      await dialog.getByRole('button', { name: '다음' }).click()
+      await setKstDateTime(page, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, deadline)
+      await dialog.getByRole('button', { name: '다음', exact: true }).click()
       await dialog.getByRole('button', { name: '기한 변경 확인' }).click()
       await expect(dialog).toBeHidden()
       await expect(page.getByRole('alert')).toContainText('입력 기한을 변경했어요.')
@@ -271,8 +272,8 @@ test('no-common all-submitted period change creates a draft-only 24-hour round a
     await hostPage.getByRole('button', { name: '기간 변경' }).click()
     const dialog = hostPage.getByRole('dialog', { name: '모집 기간 변경' })
     const monday = nextMondayAfter(event.period)
-    await dialog.getByLabel('시작 월요일').fill(monday)
-    await dialog.getByRole('button', { name: '다음' }).click()
+    await setDate(hostPage, '모집 주', monday)
+    await dialog.getByRole('button', { name: '다음', exact: true }).click()
     await dialog.getByRole('button', { name: '기간 변경 확인' }).click()
     await expect.poll(() => currentRound(event.eventId)).not.toBe(event.roundId)
     const newRoundId = await currentRound(event.eventId)
@@ -306,19 +307,19 @@ test('expired input remains blocked until the host extends the current round', a
     await applySessionCookie({ cookie: host.cookie, page: hostPage })
     await applySessionCookie({ cookie: guest.cookie, page: guestPage })
     await openAvailability(guestPage, event)
-    await expect(guestPage.getByLabel('시작 (한국 시간)')).toBeDisabled()
+    await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeDisabled()
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeDisabled()
 
     await openAvailability(hostPage, event)
     await hostPage.getByRole('button', { name: '기한 변경' }).click()
     const deadlineDialog = hostPage.getByRole('dialog', { name: '입력 기한 변경' })
-    await deadlineDialog.getByLabel('새 기한 (한국 시간)').fill(kstDateTime(event.period, 5, '22:00'))
-    await deadlineDialog.getByRole('button', { name: '다음' }).click()
+    await setKstDateTime(hostPage, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, kstDateTime(event.period, 5, '22:00'))
+    await deadlineDialog.getByRole('button', { name: '다음', exact: true }).click()
     await deadlineDialog.getByRole('button', { name: '기한 변경 확인' }).click()
     await expect(deadlineDialog).toBeHidden()
     await expect(hostPage.getByRole('alert')).toContainText('입력 기한을 변경했어요.')
     await guestPage.reload()
-    await expect(guestPage.getByLabel('시작 (한국 시간)')).toBeEnabled()
+    await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeEnabled()
     await addRange(guestPage, kstDateTime(event.period, 0, '21:00'), kstDateTime(event.period, 0, '22:00'))
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeEnabled()
   } finally {
@@ -346,8 +347,8 @@ test('failed host deadline and period forms retain entered values, and a pending
     const deadlineValue = kstDateTime(event.period, 5, '22:00')
     await hostPage.getByRole('button', { name: '기한 변경' }).click()
     const deadlineDialog = hostPage.getByRole('dialog', { name: '입력 기한 변경' })
-    await deadlineDialog.getByLabel('새 기한 (한국 시간)').fill(deadlineValue)
-    await deadlineDialog.getByRole('button', { name: '다음' }).click()
+    await setKstDateTime(hostPage, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, deadlineValue)
+    await deadlineDialog.getByRole('button', { name: '다음', exact: true }).click()
     const heldDeadline = await holdNextPost(hostPage)
     await deadlineDialog.getByRole('button', { name: '기한 변경 확인' }).click()
     await heldDeadline.observed
@@ -361,8 +362,8 @@ test('failed host deadline and period forms retain entered values, and a pending
     const monday = nextMondayAfter(event.period)
     await hostPage.getByRole('button', { name: '기간 변경' }).click()
     const periodDialog = hostPage.getByRole('dialog', { name: '모집 기간 변경' })
-    await periodDialog.getByLabel('시작 월요일').fill(monday)
-    await periodDialog.getByRole('button', { name: '다음' }).click()
+    await setDate(hostPage, '모집 주', monday)
+    await periodDialog.getByRole('button', { name: '다음', exact: true }).click()
     await failNextPost(hostPage)
     await periodDialog.getByRole('button', { name: '기간 변경 확인' }).click()
     await expect(periodDialog).toBeVisible()
@@ -453,8 +454,7 @@ async function submitRange(page: Page, event: { readonly eventId: string; readon
 }
 
 async function addRange(page: Page, start: string, end: string): Promise<void> {
-  await page.getByLabel('시작 (한국 시간)').fill(start)
-  await page.getByLabel('종료 (한국 시간)').fill(end)
+  await setAvailabilityRange(page, start, end)
   await page.getByRole('button', { name: '직접 시간 추가' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).not.toBeEmpty()
 }
