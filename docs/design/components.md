@@ -241,3 +241,9 @@ AppShell은 같은 실제 탐색/계정 조작을 유지하면서 브랜드·탐
 | DeadlinePicker | 클릭 시점 기준12/24/48시간 후와 정확한 날짜·시간, 화면별 상한 검증 |
 
 AvailabilityEditor의 직접 입력은 TimeRangePicker로 조합하고 같은 초안을 편집한다. 모바일은 모집 기간 안의 날짜로 바로 이동할 수 있다. 제안은 공통 구간 안에서 필요한 플레이 길이를 확보하는 시작만 목록에 넣는다. 게임 검색은 조회 중/없음/오류와 오래된 응답 폐기, 키보드 선택을 지원한다. 입력값의 단순 변경은 서버 제출이나 알림 전송을 하지 않는다.
+
+## 미정 모집 입력 (#64)
+
+- `TextareaField` (구현 예정: `src/components/ui/textarea-field.tsx`): label·hint·error·disabled·controlled value·글자수 설명을 기존 Field 토큰으로 제공한다. 사용자 텍스트를 HTML로 렌더링하지 않는다.
+- `SetPeriodDialog` (구현 예정: `src/components/parties/set-period-dialog.tsx`): 기존 Dialog/PeriodPicker로 주·월 입력 범위를 지정한다. 열린 모집은 저장, 마감 모집은 조율 시작의 영향을 안내한다. 처리 중 중복 행동을 막고 오류 시 입력·재시도 식별자를 보존한다.
+- PartyCard 설명은 두 줄 요약, 상세 설명은 원래 줄바꿈을 보존한다. 미정 기간은 `일정 미정`, 마감 대기는 `기간 지정 대기`로 표현한다.
