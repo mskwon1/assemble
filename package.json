@@ -30,6 +30,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.16",
     "@fullcalendar/react": "7.1.4",
+    "@internationalized/date": "3.12.4",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.169.4",
     "better-auth": "1.7.16",
@@ -37,6 +38,7 @@
     "nitro": "3.0.261029-rc",
     "pg": "8.23.1",
     "react": "19.3.1",
+    "react-aria-components": "1.22.1",
     "react-dom": "19.3.1",
     "temporal-polyfill": "1.0.7"
   },

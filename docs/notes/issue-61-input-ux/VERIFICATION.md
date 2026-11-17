@@ -43,3 +43,28 @@
 
 - TDD §5–7과 TASKS T2/T3에 위 두 adapter/route 계약과 해당 행동 테스트를 명시한다.
 - README의 부속 산출물 설명을 이 검토 결과로 갱신한 뒤 새 verifier가 문서만 재검토한다. 앱 구현은 PASS 전까지 시작하지 않는다.
+
+## 구현 독립 검토 — PASS
+
+- **검토일**: 2026-11-17
+- **검토 범위**: PRD AC1–6, TDD §3–9, 새 입력 컴포넌트·소비 화면·변경된 E2E 및 배포 빌드
+
+### 확인한 근거
+
+- AC1: `src/routes/parties/new.tsx`는 주·월 상태를 분리하고 선택한 종류만 기존 서버 함수 payload로 직렬화한다. `PeriodPicker`, 인원 스테퍼, 30분 단위 플레이 시간 프리셋을 실제 폼에 연결했고, `recruitment.spec.ts`가 월 생성·주/월 전환·저장된 기간/인원/시간을 확인한다.
+- AC2: `TimeRangePicker`는 시작 날짜 한 번, 당일/다음 날/다른 종료일과 시간 목록·직접 입력을 제공한다. `input-ux.spec.ts`는 23:30→다음 날 00:30 기본값, 6시간 확대, 월말을 넘는 여러 날 초안의 저장·새로고침을 확인한다. FullCalendar 이동·드래그·저장 검증도 유지했다.
+- AC3/AC6: 제안 후보는 30분 시작과 전체 플레이 길이를 함께 검사하며, 재조율·두 응답 기한 변경 진입점·기간 변경에는 공통 날짜/시간 컨트롤을 적용한다. 원래의 미래/시작 전 기한 검사는 호출 화면에 남아 있고, 빈 응답·권한·UTC/Los Angeles KST 회귀는 전체 시험에 남아 있다.
+- AC4: 게임 검색은 ARIA combobox/listbox, 방향키/Enter/Escape, IME 조합 방지와 요청 순번 무효화를 구현했다. 실패·빈 결과·선택 상태 및 늦은 응답 차단 E2E가 추가됐다.
+- AC5: 360/390/1280px의 날짜 팝오버·44px 셀·포커스 복원·가로 넘침과 native dialog 내부 popover를 실제 Playwright로 확인했다. 저장된 화면 근거는 `findings/screenshots/`에 있다.
+- 작성자 실행 근거도 재확인했다: `pnpm test` 49파일 403/403, Chromium E2E 136/136, 타입·린트·배포 빌드·프로덕션 검사·디자인 동기화가 모두 PASS이며, `.env`·토큰·운영 DB 변경은 diff에 없다.
+- 독립 실행: 허용된 `[::1]:55433/game_schedule_test`와 빈 봇 토큰으로 새 배포 빌드의 WebKit에서 `tests/e2e/input-ux.spec.ts`를 실행해 **5/5 PASS**했다. 새로고침·모달 Escape·자정/여러 날 범위를 포함한다. 임시 config는 삭제했다.
+- 독립 실행: `pnpm exec vitest run tests/input-controls.test.ts tests/availability-duration.test.ts`는 **2파일 7/7 PASS**했다.
+
+### 판정 근거
+
+수용기준 AC1–AC6의 화면 연결과 서버 계약 보존을 코드·추가 행동 시험·기존 전체 회귀로 교차 확인했다. 시험을 숨은 네이티브 입력이나 강제 클릭으로 바꾸지 않았고, 실제 Discord 전송은 실행하지 않았다. WebKit 개발 서버 새로고침의 Vite 모듈 취소는 배포 빌드 WebKit 5/5로 별도 재검증되어 출시 산출물 결함 근거가 아니다.
+
+### 잔여 위험 / 다음 조건
+
+- 실제 Discord 채널/DM과 실기기 내장 브라우저 검증은 이번 범위 밖이며, 기존 중단 상태를 유지한다.
+- 구현과 문서 기준의 차단 결함은 발견하지 못했다. PR/CI가 통과하면 병합 가능하다.

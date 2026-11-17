@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `계획` [issue-61-input-ux](issue-61-input-ux/README.md) — 공통 날짜·시간 선택기와 프리셋으로 모집·시간 입력·일정 제안의 반복 입력을 줄인다. · 2026-11-17
+- `리뷰` [issue-61-input-ux](issue-61-input-ux/README.md) — 공통 날짜·시간 선택기와 프리셋으로 모집·시간 입력·일정 제안의 반복 입력을 줄인다. · 2026-11-17
 
 - `구현중` [issue-58-channel-status](issue-58-channel-status/README.md) — Discord 채널의 모집별 메시지에 참가자 멘션과 시간 입력 응답 여부를 표시하고 자동 갱신한다. · 2026-11-16
 

@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { Client } from 'pg'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
+import { testDatabaseUrl } from './test-database'
+import { setDate } from './input-form-helpers'
+
+test.beforeAll(prepareBrowserDatabase)
+test.beforeEach(resetBrowserDatabase)
+
+async function expectViewportFit(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+for (const width of [360, 390, 1280]) {
+  test(`shared inputs render and date popup stays operable at ${width}px`, async ({ page }, testInfo) => {
+    const host = await seedReadyBrowserMember({ displayName: '입력 화면 검증', role: 'member' })
+    await applySessionCookie({ cookie: host.cookie, page })
+    await page.setViewportSize({ width, height: 900 })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' && /hydrat|didn.t match|server rendered/i.test(message.text())) errors.push(message.text())
+    })
+    await page.goto('/')
+    await page.getByRole('link', { name: '모집 만들기', exact: true }).first().click()
+    await expect(page.getByRole('heading', { name: '모집 만들기', exact: true })).toBeVisible()
+    await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+    await expectViewportFit(page)
+    await page.screenshot({ fullPage: true, path: testInfo.outputPath(`creation-${width}.png`) })
+    // Visible calendar buttons and focus behavior are checked through the date control.
+    const calendarButton = page.getByRole('button', { name: /달력/ }).first()
+    await calendarButton.click()
+    await expect(page.getByRole('grid')).toBeVisible()
+    const calendarBox = await page.getByRole('grid').boundingBox()
+    expect(calendarBox).not.toBeNull()
+    expect(calendarBox!.x).toBeGreaterThanOrEqual(0)
+    expect(calendarBox!.x + calendarBox!.width).toBeLessThanOrEqual(width)
+    const dayBox = await page.getByRole('grid').getByRole('button').first().boundingBox()
+    expect(dayBox!.width).toBeGreaterThanOrEqual(44)
+    expect(dayBox!.height).toBeGreaterThanOrEqual(44)
+    await expectViewportFit(page)
+    await page.screenshot({ fullPage: true, path: testInfo.outputPath(`date-popup-${width}.png`) })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('grid')).toBeHidden()
+    await expect(calendarButton).toBeFocused()
+    await setDate(page, '모집 주', '2099-11-04')
+    await expect(page.getByText('선택한 기간: 2099-11-02 ~ 2099-11-08', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: '모집 만들기', exact: true })).toBeVisible()
+    await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+    expect(errors).toEqual([])
+  })
+}
+
+test('date popup remains inside modal and Escape restores focus before closing the parent', async ({ page }, testInfo) => {
+  const host = await seedReadyBrowserMember({ displayName: '모달 입력 검증', role: 'member' })
+  if (!host.member.id) throw new Error('Host member is required.')
+  const { eventId, roundId } = await seedInputEvent(host.member.id)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/parties/${eventId}/availability?roundId=${roundId}`)
+  await page.getByRole('button', { name: '기한 변경', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '입력 기한 변경', exact: true })
+  const calendarButton = dialog.getByRole('button', { name: /달력/ })
+  await calendarButton.click()
+  await expect(dialog.getByRole('grid')).toBeVisible()
+  const cell = dialog.getByRole('gridcell').filter({ has: page.locator('[role="button"]:not([aria-disabled="true"])') }).first()
+  // Browser hit testing catches popovers accidentally portaled outside native dialog's top layer.
+  const grid = dialog.getByRole('grid')
+  await expect(grid).toBeVisible()
+  await page.screenshot({ fullPage: true, path: testInfo.outputPath('deadline-popup-390.png') })
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeHidden()
+  await expect(dialog).toBeVisible()
+  await expect(calendarButton).toBeFocused()
+  await calendarButton.click()
+  await expect(grid).toBeVisible()
+  await cell.locator('[role="button"]').click()
+  await expect(grid).toBeHidden()
+  await expect(dialog).toBeVisible()
+  await expectViewportFit(page)
+  await dialog.getByRole('button', { name: '24시간 후', exact: true }).click()
+  await expect(dialog).toContainText('한국 시간')
+  const timeButton = dialog.getByRole('button', { name: '새 기한 (한국 시간) 시각 시간 목록 열기' })
+  await timeButton.click()
+  const times = dialog.getByRole('listbox', { name: '새 기한 (한국 시간) 시각 시간 목록' })
+  await expect(times).toBeVisible()
+  await times.getByRole('option', { name: '21:30', exact: true }).click()
+  await expect(dialog.getByRole('combobox', { name: '새 기한 (한국 시간) 시각', exact: true })).toHaveValue('21:30')
+  await expect(times).toBeHidden()
+  await timeButton.click()
+  await expect(times).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(times).toBeHidden()
+  await expect(dialog).toBeVisible()
+})
+
+test('overnight defaults and long multi-day availability keep the complete range through month end', async ({ page }, testInfo) => {
+  const reactErrors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Cannot update during|hydration|server rendered/i.test(message.text())) reactErrors.push(message.text())
+  })
+  const host = await seedReadyBrowserMember({ displayName: '긴 가능 시간 검증', role: 'member' })
+  if (!host.member.id) throw new Error('Host is required.')
+  const event = await seedInputEvent(host.member.id)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  await setDate(page, '가능한 날짜', '2099-01-30')
+  const start = page.getByRole('combobox', { name: '시작 시각', exact: true })
+  const end = page.getByRole('combobox', { name: '종료 시각', exact: true })
+  await start.fill('23:30')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('radio', { name: '다음 날', exact: true })).toBeChecked()
+  await expect(end).toHaveValue('00:30')
+  await expect(page.getByText('23:30 → 다음 날 00:30 · 1시간', { exact: true })).toBeVisible()
+  await end.fill('05:30')
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('23:30 → 다음 날 05:30 · 6시간', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectViewportFit(page)
+  await page.screenshot({ fullPage: true, path: testInfo.outputPath('overnight-range-390.png') })
+  await page.getByRole('button', { name: '직접 시간 추가', exact: true }).click()
+  await page.getByRole('button', { name: '초안 저장', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
+  await page.getByRole('button', { name: '수정', exact: true }).click()
+  await page.getByRole('radio', { name: '다른 날짜', exact: true }).check()
+  await setDate(page, '종료 날짜 선택', '2099-02-01')
+  await end.fill('00:00')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '시간 수정', exact: true }).click()
+  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-01-30 23:30–2099-02-01 00:00')
+  await page.getByRole('button', { name: '초안 저장', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
+  await page.reload()
+  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-01-30 23:30–2099-02-01 00:00')
+  await page.getByRole('button', { name: '수정', exact: true }).click()
+  await expect(page.getByRole('radio', { name: '다른 날짜', exact: true })).toBeChecked()
+  await expect(end).toHaveValue('00:00')
+  await expect(page.getByRole('button', { name: '제출하기', exact: true })).toBeEnabled()
+  expect(reactErrors).toEqual([])
+})
+
+async function seedInputEvent(memberId: string) {
+  const eventId = randomUUID()
+  const roundId = randomUUID()
+  const client = new Client({ connectionString: testDatabaseUrl })
+  await client.connect()
+  try {
+    await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
+    await client.query("INSERT INTO steam_games (app_id,name,image_url) VALUES (990061,'밤에 함께하는 게임',NULL) ON CONFLICT (app_id) DO UPDATE SET name=EXCLUDED.name")
+    await client.query("INSERT INTO events (id,game_app_id,host_member_id,minimum,capacity,duration_minutes,period_kind,period_starts_at,period_ends_at,recruitment_status,phase,current_round_id) VALUES ($1,990061,$2,1,1,60,'month','2099-01-01T00:00:00+09:00','2099-02-01T00:00:00+09:00','closed','availability',$3)", [eventId, memberId, roundId])
+    await client.query('INSERT INTO event_participations (id,event_id,member_id) VALUES ($1,$2,$3)', [randomUUID(), eventId, memberId])
+    await client.query("INSERT INTO availability_rounds (id,event_id,deadline_at) VALUES ($1,$2,now()+interval '1 day')", [roundId, eventId])
+    return { eventId, roundId }
+  } finally { await client.end() }
+}

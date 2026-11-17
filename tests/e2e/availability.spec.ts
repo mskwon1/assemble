@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
+import { expectDatePickerVisible, setAvailabilityRange } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 
@@ -17,11 +18,10 @@ test('a participant saves a short draft, then submits a sufficient range or an e
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   await expect(page.getByRole('heading', { name: '가능한 시간 선택' })).toBeVisible()
-  await expect(page.getByLabel('시작 (한국 시간)')).toBeVisible()
+  await expectDatePickerVisible(page, '가능한 날짜')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeDisabled()
   await expect(page.getByTestId('availability-calendar')).toBeVisible()
-  await page.getByLabel('시작 (한국 시간)').fill(event.startInput)
-  await page.getByLabel('종료 (한국 시간)').fill(event.firstEndInput)
+  await setAvailabilityRange(page, event.startInput, event.firstEndInput)
   await page.getByRole('button', { name: '직접 시간 추가' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.startLabel)
   await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택해 주세요.')).toBeVisible()
@@ -30,7 +30,7 @@ test('a participant saves a short draft, then submits a sufficient range or an e
   await page.getByRole('button', { name: '초안 저장' }).click()
   await expect(page.getByText('초안을 저장했어요.')).toBeVisible()
   await page.getByRole('button', { name: '수정' }).click()
-  await page.getByLabel('종료 (한국 시간)').fill(event.updatedEndInput)
+  await setAvailabilityRange(page, event.startInput, event.updatedEndInput)
   await page.getByRole('button', { name: '시간 수정' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.updatedEndLabel)
   await expect(page.getByRole('button', { name: '제출하기' })).toBeEnabled()
@@ -42,7 +42,7 @@ test('a participant saves a short draft, then submits a sufficient range or an e
   await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택해 주세요.')).toBeVisible()
   await page.clock.setFixedTime(actualNow)
   await page.getByRole('button', { name: '수정' }).click()
-  await page.getByLabel('종료 (한국 시간)').fill(event.updatedEndInput)
+  await setAvailabilityRange(page, event.startInput, event.updatedEndInput)
   await page.getByRole('button', { name: '시간 수정' }).click()
   await page.getByRole('button', { name: '제출하기' }).click()
   await expect(page.getByText('제출함')).toBeVisible()

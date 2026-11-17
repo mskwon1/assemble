@@ -4,8 +4,10 @@ import {
   toKstDateTime,
   type AvailabilityRange,
 } from './availability-editor'
+import { DatePicker } from '../inputs/date-picker'
+import { halfHourTimes } from '../inputs/date-utils'
+import { TimePicker } from '../inputs/time-picker'
 import { Button } from '../ui/button'
-import { Field } from '../ui/field'
 
 export type ProposalSchedule = {
   readonly deadlineAt: string
@@ -94,8 +96,13 @@ function candidateContains(
   durationMinutes: number,
 ): boolean {
   const endAt = endsAt(startAt, durationMinutes)
-  if (!endAt) return false
-  return candidate.startAt <= fromKstDateTime(startAt)! && endAt <= candidate.endAt
+  const parsed = fromKstDateTime(startAt)
+  if (!endAt || !parsed || new Date(parsed).getTime() % 1_800_000 !== 0) return false
+  return candidate.startAt <= parsed && endAt <= candidate.endAt
+}
+
+export function candidateTimesForDate(candidate: AvailabilityRange, date: string, durationMinutes: number): readonly string[] {
+  return halfHourTimes.filter((time) => candidateContains(candidate, `${date}T${time}`, durationMinutes))
 }
 
 export function ProposalCandidateForm({
@@ -110,6 +117,7 @@ export function ProposalCandidateForm({
   readonly onPropose: (startAt: string) => void
 }) {
   const [startAt, setStartAt] = useState('')
+  const [selectedWindow, setSelectedWindow] = useState(0)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
@@ -117,13 +125,21 @@ export function ProposalCandidateForm({
       setStartAt('')
       return
     }
-    setStartAt((current) => current || toKstDateTime(commonWindows[0]!.startAt))
-  }, [commonWindows])
+    setSelectedWindow((current) => Math.min(current, commonWindows.length - 1))
+    setStartAt((current) => commonWindows.some((candidate) => candidateContains(candidate, current, durationMinutes)) ? current : toKstDateTime(commonWindows[0]!.startAt))
+  }, [commonWindows, durationMinutes])
 
   const endAt = endsAt(startAt, durationMinutes)
   const valid = commonWindows.some((candidate) =>
     candidateContains(candidate, startAt, durationMinutes),
   )
+  const selected = commonWindows[selectedWindow]
+  const selectedDate = startAt.slice(0, 10)
+  const selectedTime = startAt.slice(11)
+  const latestStart = selected && new Date(new Date(selected.endAt).getTime() - durationMinutes * 60_000).toISOString()
+  const selectedMin = selected ? toKstDateTime(selected.startAt).slice(0, 10) : undefined
+  const selectedMax = latestStart ? toKstDateTime(latestStart).slice(0, 10) : undefined
+  const times = selected && selectedDate ? candidateTimesForDate(selected, selectedDate, durationMinutes) : []
 
   function submit() {
     if (!startAt || !valid) {
@@ -146,13 +162,14 @@ export function ProposalCandidateForm({
       ) : (
         <>
           <ul className="proposal-candidate-list" aria-label="제안 가능한 공통 시간">
-            {commonWindows.map((candidate) => (
+            {commonWindows.map((candidate, index) => (
               <li key={candidate.startAt}>
                 <Button
                   compact
                   disabled={disabled}
                   onClick={() => {
                     setError(undefined)
+                    setSelectedWindow(index)
                     setStartAt(toKstDateTime(candidate.startAt))
                   }}
                   variant="ghost"
@@ -162,15 +179,7 @@ export function ProposalCandidateForm({
               </li>
             ))}
           </ul>
-          <Field
-            disabled={disabled}
-            error={error}
-            label="제안 시간 (한국 시간)"
-            onChange={(event) => setStartAt(event.target.value)}
-            step="1800"
-            type="datetime-local"
-            value={startAt}
-          />
+          {selected ? <div className="field-grid"><DatePicker disabled={disabled} error={error} label="제안 날짜 (한국 시간)" max={selectedMax} min={selectedMin} onChange={(date) => { setError(undefined); setStartAt(`${date}T${candidateTimesForDate(selected, date, durationMinutes)[0] ?? ''}`) }} value={selectedDate} /><TimePicker disabled={disabled} error={error} hint="공통 시간 안의 30분 단위 시작만 선택해 주세요." label="제안 시각 (한국 시간)" onChange={(time) => { setError(undefined); setStartAt(`${selectedDate}T${time}`) }} options={times} value={selectedTime} /></div> : null}
           {endAt ? (
             <p className="support-text">
               종료: {kstDateTimeLabel(endAt)}

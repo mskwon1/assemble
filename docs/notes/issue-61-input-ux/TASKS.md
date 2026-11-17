@@ -3,7 +3,7 @@
 - **작업**: issue-61-input-ux
 - **작성일**: 2026-11-17
 - **입력 문서**: TDD.md · PRD.md · ADR-0001-input-controls.md
-- **진행**: 0/5 완료
+- **진행**: 4/5 완료
 
 ## 개요
 T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
@@ -11,7 +11,7 @@ T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
 ## 태스크
 
 ### T1 — 공통 입력 기반
-- **상태**: [ ] 예정
+- **상태**: [x] 완료
 - **설명(Overview)**: 공통 입력 기반으로 입력 부담을 줄이고 기존 계약을 지킨다.
 - **산출물(Deliverable)**: 신규 inputs/*, 스타일, 의존성, KST 경계 검증
 - **의존(Dependencies)**: 계획 독립 검토 PASS
@@ -21,7 +21,7 @@ T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
 - **팁(Tips)**: 기존 KST/오류/초안 계약과 디자인 토큰을 재사용한다.
 
 ### T2 — 모집·게임 검색 적용
-- **상태**: [ ] 예정
+- **상태**: [x] 완료
 - **설명(Overview)**: 모집·게임 검색 적용으로 입력 부담을 줄이고 기존 계약을 지킨다.
 - **산출물(Deliverable)**: parties/new의 controlled 기간→선택 종류 payload 어댑터, game-picker, 관련 E2E
 - **의존(Dependencies)**: T1
@@ -31,7 +31,7 @@ T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
 - **팁(Tips)**: 기존 KST/오류/초안 계약과 디자인 토큰을 재사용한다.
 
 ### T3 — 시간 조율 적용
-- **상태**: [ ] 예정
+- **상태**: [x] 완료
 - **설명(Overview)**: 시간 조율 적용으로 입력 부담을 줄이고 기존 계약을 지킨다.
 - **산출물(Deliverable)**: availability-editor/proposal-ui/reschedule-dialog, parties_.$eventId.availability.tsx와 parties_.$eventId.proposals.$proposalId.tsx의 각각 DeadlinePicker(미래/제안시작 상한 검증 보존), 관련 E2E
 - **의존(Dependencies)**: T1
@@ -41,7 +41,7 @@ T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
 - **팁(Tips)**: 기존 KST/오류/초안 계약과 디자인 토큰을 재사용한다.
 
 ### T4 — 디자인·통합 회귀
-- **상태**: [ ] 예정
+- **상태**: [x] 완료
 - **설명(Overview)**: 디자인·통합 회귀으로 입력 부담을 줄이고 기존 계약을 지킨다.
 - **산출물(Deliverable)**: DESIGN/component 문서, 검사 로그, 실제 스크린샷
 - **의존(Dependencies)**: T2/T3
@@ -51,7 +51,7 @@ T1 → T2/T3 → T4 → T5. 이슈 #58 실제 검증은 재개하지 않는다.
 - **팁(Tips)**: 기존 KST/오류/초안 계약과 디자인 토큰을 재사용한다.
 
 ### T5 — 독립 검증·PR 병합
-- **상태**: [ ] 예정
+- **상태**: [~] 진행중
 - **설명(Overview)**: 독립 검증·PR 병합으로 입력 부담을 줄이고 기존 계약을 지킨다.
 - **산출물(Deliverable)**: VERIFICATION, PR/CI, README/INDEX 상태
 - **의존(Dependencies)**: T4

@@ -1,3 +1,4 @@
+import { setKstDateTime } from './input-form-helpers'
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
@@ -10,6 +11,32 @@ const endsAt = '2099-11-06T15:00:00.000Z'
 
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
+
+test('proposal slots reserve the full play duration and reject an invalid typed start', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '시작 후보 검증 방장', role: 'member' })
+  if (!host.member.id) throw new Error('Host is required.')
+  const event = await seedSubmittedEvent(host.member.id, [])
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  const time = page.getByRole('combobox', { name: '제안 시각 (한국 시간)', exact: true })
+  await page.getByRole('button', { name: '제안 시각 (한국 시간) 시간 목록 열기' }).click()
+  const options = page.getByRole('listbox', { name: '제안 시각 (한국 시간) 시간 목록' })
+  await expect(options.getByRole('option')).toHaveText(['21:00', '21:30', '22:00'])
+  await page.keyboard.press('Escape')
+  for (const invalid of ['22:30', '21:17']) {
+    await time.fill(invalid)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '이 시간으로 제안', exact: true }).click()
+    await expect(page.getByText('전원 공통 시간 안의 30분 단위 시작 시간을 선택해 주세요.').first()).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '이 시간으로 제안할까요?' })).toBeHidden()
+  }
+  await time.fill('21:30')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '이 시간으로 제안', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: '이 시간으로 제안할까요?' })
+  await expect(confirmation).toBeVisible()
+  await expect(confirmation).toContainText('23:30')
+})
 
 test('UTC and Los Angeles hosts persist the same KST proposal start, end, and changed deadline', async ({ browser }) => {
   for (const timezoneId of ['UTC', 'America/Los_Angeles']) {
@@ -24,7 +51,7 @@ test('UTC and Los Angeles hosts persist the same KST proposal start, end, and ch
       const proposalId = await createProposal(page, event, '2099-11-06T21:00')
       await page.getByRole('button', { name: '응답 기한 변경' }).click()
       const dialog = page.getByRole('dialog', { name: '응답 기한 변경' })
-      await dialog.getByLabel('새 기한 (한국 시간)').fill('2099-11-06T20:30')
+      await setKstDateTime(page, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, '2099-11-06T20:30')
       await dialog.getByRole('button', { name: '기한 변경' }).click()
       await expect(dialog).toBeHidden()
       await expect(proposalTimes(proposalId)).resolves.toEqual({
@@ -105,13 +132,13 @@ test('blocked hydration keeps proposal mutations disabled while hydrated UI enab
     })
     await applySessionCookie({ cookie: host.cookie, page: blockedPage })
     await blockedPage.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`, { waitUntil: 'domcontentloaded' })
-    await expect(blockedPage.getByLabel('제안 시간 (한국 시간)')).toBeDisabled()
+    await expect(blockedPage.getByRole('combobox', { name: '제안 시각 (한국 시간)', exact: true })).toBeDisabled()
     await expect(blockedPage.getByRole('button', { name: '이 시간으로 제안' })).toBeDisabled()
 
     const page = await context.newPage()
     await applySessionCookie({ cookie: host.cookie, page })
     await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
-    await expect(page.getByLabel('제안 시간 (한국 시간)')).toBeEnabled()
+    await expect(page.getByRole('combobox', { name: '제안 시각 (한국 시간)', exact: true })).toBeEnabled()
     await createProposal(page, event)
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
     await expect(page.getByText('2099년 11월 6일 금 21:00 (한국 시간)', { exact: true })).toBeVisible()
@@ -191,7 +218,7 @@ test('host deadline extension finalizes after an unresponsive participant leaves
     await hostPage.reload()
     await hostPage.getByRole('button', { name: '응답 기한 변경' }).click()
     const dialog = hostPage.getByRole('dialog', { name: '응답 기한 변경' })
-    await dialog.getByLabel('새 기한 (한국 시간)').fill('2099-11-06T20:30')
+    await setKstDateTime(hostPage, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, '2099-11-06T20:30')
     await dialog.getByRole('button', { name: '기한 변경' }).click()
     await expect(hostPage.getByRole('heading', { name: '시간이 정해졌어요' })).toBeVisible()
     await expect(proposalStatus(proposalId)).resolves.toBe('final')
@@ -287,7 +314,7 @@ test('proposal route supports direct SSR access, reload, and client navigation',
 
 async function createProposal(page: import('@playwright/test').Page, event: { readonly eventId: string; readonly roundId: string }, startAt?: string): Promise<string> {
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
-  if (startAt) await page.getByLabel('제안 시간 (한국 시간)').fill(startAt)
+  if (startAt) await setKstDateTime(page, { date: '제안 날짜 (한국 시간)', time: '제안 시각 (한국 시간)' }, startAt)
   await page.getByRole('button', { name: '이 시간으로 제안' }).click()
   await page.getByRole('dialog', { name: '이 시간으로 제안할까요?' }).getByRole('button', { name: '일정 제안' }).click()
   await expect(page).toHaveURL(new RegExp(`/parties/${event.eventId}/proposals/`))

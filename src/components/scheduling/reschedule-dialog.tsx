@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { fromKstDateTime, toKstDateTime } from './availability-editor'
 import { scheduleDateTimeLabel, ScheduleTimeFacts } from './proposal-ui'
+import { DateTimePicker } from '../inputs/date-time-picker'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
-import { Field } from '../ui/field'
 import { rescheduleEvent } from '../../server/proposals.functions'
 
 type FinalSchedule = {
@@ -144,13 +144,11 @@ export function RescheduleDialog({
             startsAt={finalSchedule.startsAt}
           />
         </dl>
-        <Field
+        <DateTimePicker
           disabled={pending}
           error={error}
           label="새 시작 시간 (한국 시간)"
-          onChange={(event) => changeStart(event.target.value)}
-          step="1800"
-          type="datetime-local"
+          onChange={changeStart}
           value={startAt}
         />
         {error && refreshRecommended ? <p className="support-text">현재 일정이 바뀌었을 수 있어요. <a href={`/parties/${eventId}`}>최신 상태 새로고침</a></p> : null}

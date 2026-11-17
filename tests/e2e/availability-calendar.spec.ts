@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
+import { setAvailabilityRange, setDate } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 
@@ -51,6 +52,20 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1280, '�
   })
 }
 
+test('a mobile participant can jump to a date in the recruitment period without changing a draft', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '날짜 이동 방장', role: 'member' })
+  if (!host.member.id) throw new Error('Host member is required.')
+  const event = await seedAvailabilityEvent(host.member.id)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 360, height: 844 })
+  await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  await setAvailabilityRange(page, '2099-11-06T21:00', '2099-11-06T23:00')
+  await page.getByRole('button', { name: '직접 시간 추가' }).click()
+  await setDate(page, '달력 날짜로 이동', '2099-11-07')
+  await expect(page.getByTestId('availability-calendar').getByRole('columnheader', { name: '2099년 11월 7일' })).toBeVisible()
+  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-11-06 21:00')
+})
+
 test('keyboard-only direct input edits, deletes, and submits through the real availability command', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '키보드 입력 방장', role: 'member' })
   if (!host.member.id) throw new Error('Host member is required.')
@@ -58,22 +73,18 @@ test('keyboard-only direct input edits, deletes, and submits through the real av
   await applySessionCookie({ cookie: host.cookie, page })
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
-  const start = page.getByLabel('시작 (한국 시간)')
-  const end = page.getByLabel('종료 (한국 시간)')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
-  await start.focus()
-  await start.fill('2099-11-06T21:30')
-  await page.keyboard.press('Tab')
+  await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-07T00:30')
+  const end = page.getByRole('combobox', { name: '종료 시각' })
   await end.focus()
   await expect(end).toBeFocused()
-  await end.fill('2099-11-07T00:30')
   await page.getByRole('button', { name: '직접 시간 추가' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-11-06 21:30')
   await page.getByRole('button', { name: '수정' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
-  await end.fill('2099-11-07T01:00')
+  await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-07T01:00')
   await page.getByRole('button', { name: '시간 수정' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: '삭제' }).focus()
@@ -126,7 +137,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await expect.poll(() => savedDraftsAreHalfHours(event.roundId)).toBe(true)
 
   const beforeMove = await draftRange(event.roundId)
-  await page.evaluate(() => window.scrollBy(0, 240))
+  await mine.scrollIntoViewIfNeeded()
   const eventBox = await mine.boundingBox()
   if (!eventBox) throw new Error('Personal availability event is not measurable.')
   const moveX = eventBox.x + 10
@@ -139,6 +150,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await page.getByRole('button', { name: '초안 저장' }).click()
   await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
   await expect.poll(() => draftRange(event.roundId)).not.toEqual(beforeMove)
+  await expect.poll(() => draftRange(event.roundId)).not.toBeNull()
   const afterMove = await draftRange(event.roundId)
   if (!afterMove) throw new Error('Moved draft was not saved.')
 
@@ -162,9 +174,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await editButton.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
-  await page.getByLabel('종료 (한국 시간)').focus()
-  await page.keyboard.press('Control+A')
-  await page.getByLabel('종료 (한국 시간)').fill('2099-11-08T00:30')
+  await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-08T00:30')
   await page.getByRole('button', { name: '시간 수정' }).focus()
   await page.keyboard.press('Enter')
   const deleteButton = page.getByRole('button', { name: '삭제' })

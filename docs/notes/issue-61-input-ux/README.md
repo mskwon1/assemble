@@ -1,9 +1,9 @@
 # issue-61-input-ux — 입력 UX 개선
 
-- **상태**: 계획
+- **상태**: 리뷰
 - **갱신일**: 2026-11-17
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-61-input-ux` (base `main`) · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-61-input-ux` (base `main`) · **커밋**: 계획 `756edce` · **PR**: —
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#61](https://github.com/mskwon1/game-schedule-arrange/issues/61)
 
@@ -21,8 +21,9 @@
 - 가능 시간은 시작/종료로 자유롭게 입력한다. 플레이 시간은 최소 연속 길이일 뿐 가능 시간의 상한이 아니다.
 
 ## 진행 / 다음 할 일
-- 계획 독립 검증 2차 PASS. 공통 컨트롤 → 화면 적용 → 회귀·독립 검증 → PR 병합.
+- 구현 완료. 서버 403개·브라우저 136개 전체 회귀와 타입·린트·빌드·디자인 동기화 PASS. 독립 구현 검증 PASS(배포 WebKit 5/5 재검증). PR·CI·병합 진행 중.
 - Discord 실제 채널 검증은 사용자 요청으로 중단 상태를 유지한다.
 
 ## 부속 산출물 (선택)
-- VERIFICATION.md: 독립 계획/구현 검토 결과 (작성 예정).
+- [VERIFICATION.md](VERIFICATION.md): 독립 계획·구현 검토 결과.
+- [검증 기록](findings/validation.md): 최종 회귀·WebKit 차이·실제 화면 근거.
