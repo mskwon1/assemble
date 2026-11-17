@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `계획` [issue-67-steam-search](issue-67-steam-search/README.md) — 한글명·별칭으로 게임을 찾고 Steam 동시접속자 수로 웹과 Discord 검색 결과를 정렬한다. · 2026-11-17
+
 - `완료` [issue-64-undated-recruitment](issue-64-undated-recruitment/README.md) — 날짜 미정으로 먼저 모집하고 짧은 설명을 적으며, 방장이 기간을 정한 뒤 시간 조율을 시작한다. · 2026-11-17
 
 - `완료` [issue-61-input-ux](issue-61-input-ux/README.md) — 공통 날짜·시간 선택기와 프리셋으로 모집·시간 입력·일정 제안의 반복 입력을 줄인다. · 2026-11-17
