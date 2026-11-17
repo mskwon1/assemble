@@ -31,4 +31,12 @@
 - 최종 전체 Chromium: **139/139 PASS**, retries=0 (`/private/tmp/issue64-e2e-final2.log`, 2.5분).
 - 프로덕션 WebKit: **3/3 PASS** (`/private/tmp/issue64-webkit-final.log`, 7.7초). 미정→마감→기간 저장 후 응답 유실/같은 명령 재시도, 참가자 대기/권한, Unicode500/501 설명을 검증했다. 임시 구성은 실행 후 삭제했다.
 - 모바일 Chromium 360/390px 화면을 직접 확인하고 `screenshots/undecided-{create-360,detail-390,set-period-390}.png`를 보존했다. 설명은 HTML 실행 없이 텍스트로 표시되고 가로 넘침 없이 입력·기간 지정 동작을 사용할 수 있다.
-- 독립 구현 검토 1차 PASS: 별도 서버58개·브라우저3개와 타입/린트/디자인/diff를 실행했다. 상세 판정은 VERIFICATION.md. 기존 CopyPartyLink hydration 경고는 해당 소스가 main과 동일한 기존 제약으로 남는다. PR/CI·실제 DB 데이터 보존 적용은 아직 남아 있다.
+- 독립 구현 검토 1차 PASS: 별도 서버58개·브라우저3개와 타입/린트/디자인/diff를 실행했다. 상세 판정은 VERIFICATION.md. 기존 CopyPartyLink hydration 경고는 해당 소스가 main과 동일한 기존 제약으로 남는다. 후속 CI·main·실제 DB 적용은 아래 근거로 완료했다.
+
+## CI·main·실행본 반영
+
+- PR [#65](https://github.com/mskwon1/game-schedule-arrange/pull/65), head `b4dfb7a358755f66c2131d561a363a14a829f372`: [CI 44031496563](https://github.com/mskwon1/game-schedule-arrange/actions/runs/44031496563) success. 서버421개 통과, Chromium138개 첫 실행 통과 + 기존 채널 관리자 설정 복구 시험1개 재시도 통과. 로컬 전체139개는 retries=0으로 통과했다. CI에서 관찰한 flaky 결과를 숨기거나 첫 실행 통과로 표시하지 않는다.
+- main squash merge `81a73a04bfd9e28e4c10c5c5e7defa9f9597d796` 확인(2026-11-17 06:38:47 UTC). #64 이슈는 이 PR로 종료했다.
+- 실제 개발 DB는 localhost:55432/game_schedule로 대상 확인 후, 초기화 없이 migration0017을 적용했다. 적용 전후 events의 description을 제외한 전체 JSON을 비교해 기존2개 레코드의 모든 필드가 동일함을 확인했다. 새 description은 기존 행에서 NULL이다.
+- canonical main을 위 커밋으로 fast-forward하고 design sync check 통과, working tree clean 확인. localhost3000/status HTTP200, 비로그인 /parties/new HTTP307을 확인했다. 환경 파일·실제 Discord 설정·명령 등록·외부 메시지 발송은 변경하지 않았다.
+- 남은 별도 검증: 실제 Discord 새 옵션 등록·메시지 발송. 기존 CopyPartyLink SSR 경고 및 CI 채널 관리 시험의 간헐적 재시도는 이번 기능의 로컬 수용기준 통과와 구분해 기록한다.

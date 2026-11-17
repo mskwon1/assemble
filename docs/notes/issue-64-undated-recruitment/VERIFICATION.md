@@ -46,3 +46,7 @@
 - 설명 모듈의 브라우저 안전성과 createServerOnlyFn 경계, Discord ephemeral flag64·공용 채널/예약 이벤트 설명 미포함, availability 회차 이전 요청 없음 확인.
 - 판정: 수용기준 충족, PR/CI 진행 가능. 실제 개발 DB migration과 PR CI는 다음 단계이며, 실제 Discord 등록·전송 검증은 중단 범위로 남는다.
 - 기존 `CopyPartyLink` SSR hydration 경고가 관찰됐다. 컴포넌트는 main과 동일하고 이 변경에서 발생시킨 차이가 아니므로 기존 제약으로 기록한다.
+
+## 작성자 후속 완료 근거
+
+독립 PASS 이후 PR #65의 CI가 success로 종료됐고 main `81a73a0`에 병합했다. CI는 서버421개 통과, 브라우저138개 첫 실행 + 기존 채널 관리1개 재시도 통과이며 로컬139개는 재시도 없이 통과했다. 실제 개발 DB의 기존 모집2개를 삭제하지 않고 migration0017 적용 전후 모든 기존 필드를 비교해 보존을 확인했다. 로컬 main 반영·정상 응답도 확인했다. 상세 링크와 남은 기존 제약은 findings/validation.md에 둔다.
