@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-73-guide](issue-73-guide/README.md) — 회원이 모집 홈과 내 설정에서 이용 가이드를 열어 모집부터 일정 확정까지 다음 행동을 찾는다. · 2026-11-19
+
 - `완료` [issue-70-korean-copy](issue-70-korean-copy/README.md) — 웹과 Discord에서 겹치는 안내를 덜고 다음 행동을 쉽게 알아볼 수 있도록 문구를 다듬는다. · 2026-11-19
 
 - `완료` [issue-67-steam-search](issue-67-steam-search/README.md) — 한글명·별칭으로 게임을 찾고 Steam 동시접속자 수로 웹과 Discord 검색 결과를 정렬한다. · 2026-11-17

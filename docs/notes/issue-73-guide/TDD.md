@@ -1,0 +1,47 @@
+# TDD — 서비스 이용 가이드
+
+## 1. 개요 / 범위 (Overview)
+
+회원용 TanStack Start 파일 라우트와 홈·설정 진입점.
+
+## 2. 기술 목표 (Goals)
+
+R1–R3을 기존 AppShell, Card, Link로 제공한다.
+
+## 3. 배경 / 제약 (Context)
+
+기존 가드와 공개 범위를 따르고 개인별 실시간 상태를 섞지 않는다.
+
+## 4. 상위 설계 / 데이터 흐름 (High-Level Design)
+
+/guide loader에서 getViewer를 확인하고 본문은 고정 콘텐츠를 렌더링한다.
+
+## 5. 핵심 모듈 / 컴포넌트 (Key Modules)
+
+예정: src/routes/guide.tsx, src/routes/index.tsx, src/routes/settings.tsx, src/styles.css, tests/e2e/guide.spec.ts.
+
+## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
+
+DB 변경 없음. FAQ는 기본 HTML details/summary로 펼친다.
+
+## 7. API / 상호작용 (API & Interaction)
+
+일반 링크로 실제 /settings, /, /parties/new, /calendar로 이동한다. 로그인 리다이렉트 returnTo=/guide.
+
+## 8. 보안 · 성능 고려 (Security / Performance)
+
+로그인이나 개인 DM 토큰을 사용한 실서비스 호출 없이 테스트 회원으로 검증한다.
+
+## 9. 테스트 전략 (Testing)
+
+A1 직접/새로고침, A2 홈·설정에서 이동과 링크 검증, 키보드로 FAQ 열기, A3 모바일 가로 넘침·데스크톱 및 정책 비교. pnpm typecheck, lint, build, 디자인 동기화, 전체 서버·브라우저 시험.
+
+A1은 비회원의 returnTo 값과 로그인 세션을 얻은 뒤 그 주소로 복귀하고 새로고침하는 경로를 시험한다. 방장과 일반 참가자는 같은 회원 권한으로 읽는다. A2는 PRD의 네 링크 라벨·목적지, 홈/설정 진입, 접힌 FAQ의 질문 이름과 Enter 열기·닫기를 검사한다. A3는 360px 및 데스크톱 화면 너비와 제품 정책을 대조한다.
+
+## 10. 범위 밖 (Out of Scope)
+
+운영 알림 송신, 별도 튜토리얼 진행률.
+
+## 11. 기각한 접근 (Alternatives Considered)
+
+주요 탐색 탭 추가는 매번 쓰는 참가·캘린더 탐색 공간을 차지한다.
