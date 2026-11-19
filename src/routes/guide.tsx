@@ -46,7 +46,7 @@ function Guide() {
           <p className="support-text">하고 싶은 게임에 모여 가능한 시간을 맞추고, 모두 동의하면 약속이 확정돼요.</p>
         </header>
         <div className="guide-layout">
-          <ol className="guide-steps" aria-label="약속을 잡는 순서">
+          <ol className="guide-steps" role="list" aria-label="약속을 잡는 순서">
             <li><Card className="stack-small">
               <h2 className="section-title">Discord DM 받을 준비하기</h2>
               <p>처음에는 관리자가 보낸 초대 링크로 Discord에 로그인해요. 모집을 만들거나 참가하려면 내 설정에서 DM 수신에 동의하고 테스트 DM을 보내세요. 받은 링크를 열어 ‘수신 확인 완료’를 누르면 준비가 끝나요.</p>
