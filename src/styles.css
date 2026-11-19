@@ -42,6 +42,22 @@ a { color: inherit; }
 .section-title { font-size: var(--type-section-title-font-size); font-weight: var(--type-section-title-font-weight); line-height: var(--type-section-title-line-height); letter-spacing: -.015em; }
 .stack { display: grid; gap: var(--space-section); }
 .stack-small { display: grid; gap: var(--space-medium); }
+.guide-layout, .guide-steps { display: grid; align-items: start; gap: var(--space-card); }
+.guide-steps { margin: 0; padding: 0; list-style: decimal inside; }
+.guide-steps > li { position: relative; }
+.guide-steps > li::marker { font-size: 0; }
+.guide-steps > li::before { content: counter(list-item, decimal-leading-zero); position: absolute; inset: var(--space-gutter-mobile) auto auto var(--space-gutter-mobile); color: var(--selection-foreground); font-weight: 700; line-height: var(--type-section-title-line-height); font-variant-numeric: tabular-nums; }
+.guide-steps h2 { padding-inline-start: 2.2rem; }
+.guide-steps p, .guide-faq p { margin: 0; color: var(--muted-foreground); line-height: 1.65; overflow-wrap: anywhere; }
+.guide-links { display: flex; flex-wrap: wrap; gap: var(--space-compact); }
+.guide-link { display: inline-flex; width: fit-content; align-items: center; min-height: var(--size-touch-min); color: var(--selection-foreground); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.guide-faq h2 { margin-bottom: var(--space-medium); }
+.guide-faq details { border-top: 1px solid var(--border); }
+.guide-faq summary { padding-block: var(--space-medium); min-height: var(--size-touch-min); cursor: pointer; font-weight: 600; }
+.guide-faq p { padding-bottom: var(--space-compact); }
+@media (min-width: 900px) {
+  .guide-layout { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+}
 .login-page, .settings-page, .party-detail-page, .party-create-page { max-width: 48rem; }
 
 .home-hero { display: grid; gap: var(--space-card); }
