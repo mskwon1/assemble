@@ -49,3 +49,25 @@
 스킬 원본을 고정한 리비전은 ADR-0001에 기록했다. 정적 한국어 표본 111개를 light 경로로 검토했다. 첫 게이트는 연결어미 뒤 쉼표를 경고했고 최종 교정 후 변경률 0.45%, 의미·수치·서법 보존 검사 통과, 종료 코드 0이었다. 이 수치는 **스킬 입력 표본** 기준이다. 화면에서 문장을 통째로 덜어내거나 버튼과 맞춰 다시 쓴 변경은 별도로 소스 diff에서 검토했다.
 
 기존 명령 이름, 버튼 ID, 링크 대상, 상태 판별식, 주입하는 시간·인원 값과 멘션 범위를 diff에서 대조했다. 사용자 작성 모집 설명과 게임 이름은 윤문 대상에서 제외했다. 실제 Discord 서버로 알림을 보내는 시험은 중단 상태를 유지했다.
+
+## 구현 독립 검토 — PASS (commit `29f845d`)
+
+검토 대상은 `ed37588..29f845d`의 문구 변경이 A1–A3을 만족하면서 일정·권한·Discord 상호작용 계약을 보존하는지다.
+
+### 확인한 근거
+
+- `git diff --check ed37588 29f845d`가 통과했다. 변경된 제품 소스는 화면·오류 안내·Discord 텍스트와 그 기대값에 한정된다.
+- 대표 흐름을 직접 대조했다. 게임 찾기·홈·초대의 행동을 되풀이하던 문장은 제거했고, 모집 생성의 방장 포함·미정 기간, 수신 확인 링크의 한 번만 사용 가능 조건, 재조율의 전원 동의 조건은 남아 있다. 수신 준비 실패는 설정 → 동의 → 테스트 DM → 링크 확인 순서를 구체적으로 안내한다.
+- Discord 제안 DM은 게임명, 시작·종료 시각, 플레이 시간, 응답 기한, 웹 링크와 행동 버튼을 그대로 포함한다. 모집 취소 메시지는 취소 사실과 원래의 모집 링크를 유지한다.
+- `production.server.ts`, `proposal-actions.server.ts`, `notifications.ts`의 diff에서 command 이름, custom ID 생성, binding purpose, event/proposal/participation ID, 수신 대상, `allowed_mentions`, 시간·인원·기한 보간식과 링크 생성식을 대조했다. 사용자 문구 외의 계약 변경은 발견하지 못했다.
+- `pnpm typecheck`, `pnpm lint`, `python3 scripts/sync_design.py --check`, `pnpm exec vitest run tests/discord-channel-status-render.test.ts`를 독립 실행했다. 각각 성공했고 대상 테스트는 8개 통과했다.
+- 제공된 회귀 기록도 확인했다. `/private/tmp/issue70-unit.log`는 55개 파일·445개 테스트 통과, `issue70-browser.log`는 142개 Playwright 테스트 통과, `issue70-build.log`는 build 성공, `issue70-production.log`는 production 검증 성공이다.
+
+### 남은 확인
+
+- 실제 Discord 서버 전송은 작업 범위 밖으로 중단된 상태다. PR CI는 검토 시점에 pending이어서 원격 확인은 아직 없다.
+- E2E가 기존 스크린샷 파일 6개를 수정한 작업 트리 상태가 남아 있다. 이 커밋의 제품 변경은 아니며, 병합 전 이 생성 산출물의 포함 여부를 별도로 정리해야 한다.
+
+## 병합 확인
+
+PR [#71](https://github.com/mskwon1/game-schedule-arrange/pull/71)의 GitHub CI가 통과했고 main `af1afdb`에 반영됐다. E2E가 생성한 기존 이슈의 캡처 6개는 격리 작업 폴더에서 원복했다.
