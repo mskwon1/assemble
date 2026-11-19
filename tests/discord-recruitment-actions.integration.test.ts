@@ -30,12 +30,12 @@ describe('Discord recruitment actions', () => {
   })
 
   it.each([
-    ['week without a baseline', { kind: 'week', options: [] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
-    ['week with an invalid baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-02-30' }] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
-    ['week with a Saturday baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-01-10' }] }, '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.'],
-    ['month without a year', { kind: 'month', options: [{ name: '월', value: 1 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
-    ['month without a month', { kind: 'month', options: [{ name: '연도', value: 2099 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
-    ['month with an invalid month', { kind: 'month', options: [{ name: '연도', value: 2099 }, { name: '월', value: 13 }] }, '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.'],
+    ['week without a baseline', { kind: 'week', options: [] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
+    ['week with an invalid baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-02-30' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
+    ['week with a Saturday baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-01-10' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
+    ['month without a year', { kind: 'month', options: [{ name: '월', value: 1 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
+    ['month without a month', { kind: 'month', options: [{ name: '연도', value: 2099 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
+    ['month with an invalid month', { kind: 'month', options: [{ name: '연도', value: 2099 }, { name: '월', value: 13 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
   ])('explains %s without event or command writes', async (label, period, guidance) => {
     await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (76,'Period fixture')"))
     const interaction = `invalid-period-${label}`
@@ -72,7 +72,7 @@ describe('Discord recruitment actions', () => {
         expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 해요\n`편하게`' }])
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('undecided-create')])
         const content = JSON.parse(receipt.rows[0]!.receipt).content as string
-        expect(content).toContain('일정은 미정이에요.')
+        expect(content).toContain('일정은 아직 정하지 않았어요.')
         expect(content).toContain('설명: 같이 해요\n\\`편하게\\`')
       })
       await receive(slash('undecided-list', 'host', { name: '목록', options: [] }))
@@ -94,7 +94,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null }])
       const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('explicit-undecided-create')])
-      expect(receipt.rows[0]!.receipt).toContain('일정은 미정이에요.')
+      expect(receipt.rows[0]!.receipt).toContain('일정은 아직 정하지 않았어요.')
     })
   })
 

@@ -167,7 +167,7 @@ export function RescheduleDialog({
           </dl>
         ) : null}
         <p className="support-text">
-          방장 자신의 동의가 포함되고, 현재 참가한 다른 사람도 모두 새 시간에 동의해야 해요.
+          방장은 제안할 때 동의한 것으로 봐요. 다른 참가자도 모두 동의해야 새 시간이 확정돼요.
         </p>
         <div className="dialog-actions">
           <Button disabled={pending} onClick={() => setOpen(false)} variant="secondary">돌아가기</Button>

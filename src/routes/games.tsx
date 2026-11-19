@@ -24,5 +24,5 @@ function selectedName(game: GameChoice): string {
 function Games() {
   const viewer = Route.useLoaderData()
   const [selected, setSelected] = useState<GameChoice>()
-  return <AppShell viewer={viewer}><main className="page stack"><header><p className="eyebrow">모집에 사용할 게임</p><h1 className="page-title">게임 찾기</h1><p className="support-text">함께 플레이할 게임을 찾아 선택하세요.</p></header><Card className="stack-small"><GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={setSelected} />{selected ? <p aria-live="polite" className="game-choice"><Badge tone="success">선택됨</Badge> {selectedName(selected)}</p> : null}</Card></main></AppShell>
+  return <AppShell viewer={viewer}><main className="page stack"><header><p className="eyebrow">모집에 사용할 게임</p><h1 className="page-title">게임 찾기</h1></header><Card className="stack-small"><GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={setSelected} />{selected ? <p aria-live="polite" className="game-choice"><Badge tone="success">선택됨</Badge> {selectedName(selected)}</p> : null}</Card></main></AppShell>
 }

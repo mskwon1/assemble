@@ -311,7 +311,7 @@ test('anonymous user is redirected and unready creation preserves the selected d
   await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('3')
   await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Discord 수신 설정과 테스트 DM 확인을 먼저 완료해 주세요.')
+  await expect(page.getByRole('alert')).toContainText('설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인해 주세요.')
   await expect(page.getByText('Discord 수신 설정 확인')).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true })).toHaveValue('3')
   await expect(page.getByRole('spinbutton', { name: '최대 인원', exact: true })).toHaveValue('5')

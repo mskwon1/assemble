@@ -115,7 +115,7 @@ function Settings() {
   return (
     <AppShell viewer={initial.viewer}>
       <main className="page stack settings-page">
-        <header className="stack-small"><p className="eyebrow">내 계정</p><h1 className="page-title">내 설정</h1><p className="support-text">Discord 로그인 프로필을 친구들이 알아볼 수 있도록 사용합니다.</p></header>
+        <header className="stack-small"><p className="eyebrow">내 계정</p><h1 className="page-title">내 설정</h1><p className="support-text">친구들에게는 내 Discord 이름과 프로필 사진이 보여요.</p></header>
         <Card className="stack-small">
           <CardHeader><h2 className="section-title">Discord 프로필</h2><p className="support-text">{initial.viewer.displayName}</p></CardHeader>
           <Badge tone="success">Discord 로그인 연결됨</Badge>

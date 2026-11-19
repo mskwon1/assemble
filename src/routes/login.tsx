@@ -70,7 +70,7 @@ function Login() {
           <CardHeader>
             <p className="eyebrow">초대받은 친구 전용</p>
             <h1 className="page-title">Discord로 로그인</h1>
-            <p className="support-text">기존 활성 회원은 새 초대 없이 로그인할 수 있습니다. 처음 가입하는 경우에는 먼저 받은 초대 링크를 열어 주세요.</p>
+            <p className="support-text">처음이라면 받은 초대 링크를 먼저 열어 주세요. 이미 가입했다면 바로 로그인할 수 있어요.</p>
           </CardHeader>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 관리자에게 새 초대를 요청해 주세요.</p> : null}
           {oauthFailed ? <p className="field-error" role="alert">Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.</p> : null}

@@ -36,14 +36,14 @@ function terminalLabel(snapshot: StatusSnapshot): string {
   if (snapshot.phase === 'final') return '약속 시간이 확정됐어요.'
   if (snapshot.phase === 'cancelled') return '모집이 취소됐어요.'
   if (snapshot.recruitmentStatus === 'open') return '모집을 다시 받고 있어요.'
-  return '시간 조율 상태가 바뀌었어요.'
+  return '시간 조율 단계가 바뀌었어요.'
 }
 
 function noMentions(): ChannelStatusMessage['allowed_mentions'] { return { parse: [] } }
 
 export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonly publicOrigin: string; readonly now?: Date; readonly notify?: boolean }): RenderResult {
   if (!snapshot.enabled) {
-    return { ok: true, message: { content: '이 모집의 Discord 응답 현황 공유가 중지됐어요.', components: [], allowed_mentions: noMentions() } }
+    return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했어요.', components: [], allowed_mentions: noMentions() } }
   }
   const origin = safeOrigin(options.publicOrigin)
   if (!origin) return { ok: false, code: 'invalid_public_origin' }

@@ -32,14 +32,14 @@ function koreaTime(value: string): string { return new Intl.DateTimeFormat('ko-K
 function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_URL; if (!raw) return undefined; try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined } catch { return undefined } }
 function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
 function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
-function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 모집은 기준일에 월요일 YYYY-MM-DD를 입력해 주세요. 연도와 월은 필요 없어요.' : '월 모집은 연도와 1~12월을 입력해 주세요. 기준일은 필요 없어요.' }
+function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.' : '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.' }
 function escapedDescription(value: string): string { return value.replace(/([\\`*_~|>])/g, '\\$1') }
 function takeText(value: string, maximumLength: number): string { let result = ''; for (const character of value) { if (result.length + character.length > maximumLength) break; result += character } return result }
 function periodText(event: EventSummary): string {
   if (event.period.kind === 'undecided') return event.recruitmentStatus === 'closed' ? '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작해요.' : '일정 미정 · 방장이 웹에서 기간을 정할 수 있어요.'
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
-function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요해요. 설정에서 수신 동의 후 테스트 DM을 보내고, 받은 링크에서 수신 확인을 완료해 주세요.', origin ? new URL('/settings', origin).toString() : '', retry]) }
+function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요해요. 설정에서 DM 수신에 동의한 뒤 테스트 DM을 보내세요. 받은 링크에서 수신을 확인하면 돼요.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
 async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload): Promise<{ readonly id: string; readonly actionKey: string }> {
@@ -74,7 +74,7 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
     const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
     const prefix = `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}`
-    const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 동안 사용할 수 있어요. 만료되면 /약속 목록으로 새로고침해 주세요.`
+    const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 뒤 만료돼요. 만료되면 /약속 목록을 다시 실행해 주세요.`
     const descriptionPrefix = event.description ? '\n설명:\n' : ''
     const descriptionBudget = Math.max(0, maximumEventEmbedDescriptionLength - prefix.length - suffix.length - descriptionPrefix.length)
     const description = event.description ? `${descriptionPrefix}${takeText(escapedDescription(event.description), descriptionBudget)}` : ''
@@ -108,7 +108,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
-  return { version: 1, content: content(['모집을 만들었어요.', description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 미정이에요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
+  return { version: 1, content: content(['모집을 만들었어요.', description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았어요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {

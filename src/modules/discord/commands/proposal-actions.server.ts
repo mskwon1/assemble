@@ -30,7 +30,7 @@ function webLink(value: ProposalPayload): string | undefined {
 }
 
 function ended(value: ProposalPayload): InteractionReceipt {
-  return { version: 1, content: ['이전 제안은 더 이상 이 버튼으로 처리할 수 없어요.', webLink(value) ?? '웹에서 최신 상태를 확인해 주세요.'].join('\n') }
+  return { version: 1, content: ['이전 제안에는 이 버튼으로 응답할 수 없어요.', webLink(value) ?? '웹에서 최신 상태를 확인해 주세요.'].join('\n') }
 }
 
 async function fresh(command: InteractionCommand): Promise<InteractionReceipt> {
@@ -58,8 +58,8 @@ async function status(command: InteractionCommand): Promise<InteractionReceipt> 
   if (!current || current.status !== 'current' || current.participationId !== value.participationId) return ended(value)
   const mine = current.participants.find((participant) => participant.participationId === value.participationId)
   if (current.phase === 'final') return { version: 1, content: ['약속 시간이 확정되었어요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
-  if (mine?.answer === 'agree') return { version: 1, content: ['이미 동의했어요. 변경하거나 다시 조율하려면 웹을 사용해 주세요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
-  if (mine?.answer === 'reject') return { version: 1, content: ['어려워요로 응답했어요. 웹에서 최신 조율 상태를 확인해 주세요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
+  if (mine?.answer === 'agree') return { version: 1, content: ['이미 동의했어요. 시간을 바꾸거나 다시 조율하려면 웹에서 진행해 주세요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
+  if (mine?.answer === 'reject') return { version: 1, content: ['참여하기 어렵다고 응답했어요. 웹에서 최신 조율 상태를 확인해 주세요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
   return { version: 1, content: ['이 버튼의 응답 기한이 지났어요. 웹에서 최신 제안을 확인해 주세요.', webLink(value) ?? ''].filter(Boolean).join('\n') }
 }
 
