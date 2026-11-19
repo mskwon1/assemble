@@ -46,7 +46,7 @@ async function memberId(): Promise<string> {
 
 function publicError(error: unknown): string {
   if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
-  if (error.message === 'Discord delivery readiness is required.') return 'Discord 수신 설정과 테스트 DM 확인을 먼저 완료해 주세요.'
+  if (error.message === 'Discord delivery readiness is required.') return '설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인해 주세요.'
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인해 주세요.'
   if (error.message === 'Event is full.') return '방금 정원이 찼어요. 최신 모집 상태를 확인해 주세요.'
   if (error.message === 'Event is closed.') return '이미 마감되었거나 시간 조율을 시작한 모집입니다.'
@@ -54,7 +54,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
   if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택해 주세요.'
   if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력해 주세요.'
-  if (error.message === 'Event period is unavailable.') return '선택한 기간 또는 플레이 시간이 지금은 사용할 수 없습니다.'
+  if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인해 주세요.'
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
 }

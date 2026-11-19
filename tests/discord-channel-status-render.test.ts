@@ -35,7 +35,7 @@ describe('channel status renderer', () => {
 
   it('removes identities and controls after publication is disabled', () => {
     const result = renderChannelStatus({ ...snapshot, enabled: false, participants: [{ discordId: 'invalid', submitted: false }] }, { publicOrigin: 'not a URL' })
-    expect(result).toEqual({ ok: true, message: { content: '이 모집의 Discord 응답 현황 공유가 중지됐어요.', components: [], allowed_mentions: { parse: [] } } })
+    expect(result).toEqual({ ok: true, message: { content: 'Discord 응답 현황 공유를 중지했어요.', components: [], allowed_mentions: { parse: [] } } })
   })
 
   it('rejects unsafe participant identities and more than forty participants', () => {

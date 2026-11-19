@@ -131,9 +131,7 @@ function Home() {
       <main className="page stack">
         <header className="app-header home-hero">
           <div className="home-hero-copy">
-            <p className="eyebrow">친구들과 함께</p>
             <h1 className="page-title">게임 약속</h1>
-            <p className="support-text home-intro">이번 주에 함께 놀 시간을 편하게 맞춰 보세요.</p>
           </div>
           <Link className="button button-primary home-create-action" to="/parties/new">
             <Icon name="plus" size={19} /> 모집 만들기
@@ -195,7 +193,7 @@ function Home() {
           <Card className="state-panel">
             <h2 className="section-title">열린 모집이 없어요</h2>
             <p className="support-text">
-              첫 게임 약속을 만들어 친구들에게 링크를 보내 보세요.
+              첫 약속을 만들고 친구에게 링크를 보내 보세요.
             </p>
             <Link className="button button-secondary" to="/parties/new">
               모집 만들기
@@ -205,7 +203,7 @@ function Home() {
         {parties.length ? (
           <section aria-label="열린 모집" className="stack-small">
             <div className="home-section-header">
-              <div className="home-section-copy"><p className="eyebrow">함께할 게임을 골라요</p><h2 className="section-title">열린 모집</h2><p className="support-text">참가할 모집을 열어 보고, 지금 가능한 친구들과 시간을 맞춰요.</p></div>
+              <div className="home-section-copy"><h2 className="section-title">열린 모집</h2></div>
             </div>
             <div className="party-list">{parties.map((party) => <PartyCard key={party.id} party={party} />)}</div>
           </section>

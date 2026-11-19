@@ -81,7 +81,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const expiresAt = new Date(Math.min(value.deadlineAt.getTime(), value.startsAt.getTime()))
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 제안 시간에 응답해 주세요.\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속을 이 시간에 잡을까요?\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
     },
   },
   {
@@ -120,7 +120,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!value || recipientKey !== `current-host:${payload.eventId}`) return { status: 'cancel', reason: 'stale_participant_leave' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.hostMemberId, content: `${value.participantName}님이 ${gameName(value.gameName)} 모집에서 참가를 취소했어요. 모집 상태를 확인해 주세요.\n${partyUrl(origin, payload.eventId)}` }
+      return { status: 'send', recipientMemberId: value.hostMemberId, content: `${value.participantName}님이 ${gameName(value.gameName)} 모집 참가를 취소했어요. 모집 현황을 확인해 주세요.\n${partyUrl(origin, payload.eventId)}` }
     },
   },
   {
@@ -134,7 +134,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'missing_cancellation_recipient' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 전체 취소되었어요. 상세 내용을 확인해 주세요.\n${partyUrl(origin, value.eventId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 취소됐어요.\n${partyUrl(origin, value.eventId)}` }
     },
   },
 ]

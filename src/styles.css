@@ -46,8 +46,7 @@ a { color: inherit; }
 
 .home-hero { display: grid; gap: var(--space-card); }
 .home-create-action { justify-self: start; }
-.home-hero-copy, .home-intro, .home-section-copy { display: grid; gap: var(--space-small); max-width: 42rem; }
-.home-intro { color: var(--muted-foreground); }
+.home-hero-copy, .home-section-copy { display: grid; gap: var(--space-small); max-width: 42rem; }
 .request-list, .party-list { display: grid; gap: var(--space-compact); }
 .request-card, .party-card { display: grid; gap: var(--space-medium); min-width: 0; }
 .request-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
