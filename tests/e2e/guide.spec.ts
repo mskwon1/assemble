@@ -64,7 +64,7 @@ for (const width of [360, 1280] as const) {
     await page.goto('/guide')
 
     await expect(page.getByRole('heading', { name: '게임 약속 이용 가이드', exact: true })).toBeVisible()
-    const details = page.locator('details').filter({ has: page.getByText('모두 가능한 시간이 없으면 어떻게 하나요?', { exact: true }) })
+    const details = page.locator('details').filter({ has: page.getByText('모두 함께할 수 있는 시간이 없으면 어떻게 하나요?', { exact: true }) })
     const question = details.locator('summary')
     await expect(details).not.toHaveAttribute('open', '')
     await question.focus()
