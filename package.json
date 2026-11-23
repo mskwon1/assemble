@@ -22,6 +22,7 @@
     "lint": "oxlint --deny-warnings src tests",
     "test": "node --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run",
     "test:e2e": "playwright test",
+    "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "test:e2e:server": "vite dev --host 127.0.0.1 --port 3100 --strictPort",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.ts",

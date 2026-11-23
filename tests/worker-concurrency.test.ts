@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DatabaseError } from 'pg'
 import { runWorker } from '../src/worker/index.js'
 import { runSteamCatalogLoop } from '../src/worker/steam-loop.js'
 
@@ -94,19 +95,24 @@ describe('worker orchestration', () => {
     await expect(Promise.race([loop, new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('Steam loop did not stop')), 250))])).resolves.toBeUndefined()
   })
 
-  it('logs a fixed polling diagnostic instead of the thrown error text', async () => {
+  it('reports the polling loop and failure category without printing provider details', async () => {
     const controller = new AbortController()
     const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     try {
       await runWorker({
         signal: controller.signal,
         steamConfigured: false,
-        pollNotifications: async () => { controller.abort(); throw new Error('payload: private-content') },
-        pollDiscordEvents: async () => 0,
-        pollDiscordChannelStatus: async () => 0,
-        pollDiscordInteractions: async () => 0,
+        pollNotifications: async () => { throw new DatabaseError('sensitive SQL', 0, 'error') },
+        pollDiscordEvents: async () => { throw new DOMException('private URL', 'TimeoutError') },
+        pollDiscordChannelStatus: async () => { throw new TypeError('private request', { cause: Object.assign(new Error('secret host'), { code: 'ECONNRESET' }) }) },
+        pollDiscordInteractions: async () => { controller.abort(); throw Object.assign(new Error('private payload'), { name: 'secret name', code: 'secret code' }) },
       })
-      expect(write).toHaveBeenCalledWith('Notification worker polling failed.\n')
+      expect(write.mock.calls.map(([message]) => message).sort()).toEqual([
+        'Discord channel status worker polling failed (connection).\n',
+        'Discord event worker polling failed (timeout).\n',
+        'Discord interaction worker polling failed (unexpected).\n',
+        'Notification worker polling failed (database).\n',
+      ])
     } finally {
       write.mockRestore()
     }

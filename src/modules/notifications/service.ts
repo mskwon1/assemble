@@ -44,15 +44,15 @@ async function transaction<T>(client: PoolClient, operation: () => Promise<T>): 
   try { const result = await operation(); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error }
 }
 
-async function claim(client: PoolClient, limit: number): Promise<Job[]> {
+async function claim(client: PoolClient, attemptedIds: readonly string[]): Promise<Job | undefined> {
   return transaction(client, async () => {
     const result = await client.query<Job>(`WITH candidates AS (
       SELECT id FROM notification_outbox WHERE expires_at > now() AND (
         (state IN ('scheduled','retry_wait') AND next_attempt_at <= now()) OR (state = 'leased' AND lease_expires_at <= now())
-      ) ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT $1
+      ) AND NOT (id = ANY($1::uuid[])) ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT 1
     ) UPDATE notification_outbox n SET state = 'leased', lease_token = gen_random_uuid(), lease_expires_at = now() + interval '60 seconds', updated_at = now()
-    FROM candidates WHERE n.id = candidates.id RETURNING n.id, n.kind, n.payload_version AS "payloadVersion", n.payload, n.recipient_key AS "recipientKey", n.resolved_recipient_member_id AS "resolvedRecipientMemberId", n.resolved_delivery_generation AS "resolvedDeliveryGeneration", n.state, n.scheduled_at AS "scheduledAt", n.next_attempt_at AS "nextAttemptAt", n.expires_at AS "expiresAt", n.lease_token AS "leaseToken", n.delivery_cycle_count AS "deliveryCycleCount"`, [limit])
-    return result.rows
+    FROM candidates WHERE n.id = candidates.id RETURNING n.id, n.kind, n.payload_version AS "payloadVersion", n.payload, n.recipient_key AS "recipientKey", n.resolved_recipient_member_id AS "resolvedRecipientMemberId", n.resolved_delivery_generation AS "resolvedDeliveryGeneration", n.state, n.scheduled_at AS "scheduledAt", n.next_attempt_at AS "nextAttemptAt", n.expires_at AS "expiresAt", n.lease_token AS "leaseToken", n.delivery_cycle_count AS "deliveryCycleCount"`, [attemptedIds])
+    return result.rows[0]
   })
 }
 
@@ -151,10 +151,12 @@ async function recordFailure(client: PoolClient, job: Job, failure: DiscordDeliv
 export async function runNotificationBatch(input: { readonly client: PoolClient; readonly registry?: NotificationRegistry; readonly discord?: DiscordClient; readonly limit?: number; readonly signal?: AbortSignal }): Promise<number> {
   const registry = input.registry ?? productionNotificationRegistry
   await reevaluateReadiness(input.client, registry)
-  const jobs = await claim(input.client, input.limit ?? 10)
   const discord = input.discord ?? createDiscordClient()
-  for (const job of jobs) {
-    if (input.signal?.aborted) break
+  const attemptedIds: string[] = []
+  while (!input.signal?.aborted && attemptedIds.length < (input.limit ?? 10)) {
+    const job = await claim(input.client, attemptedIds)
+    if (!job) break
+    attemptedIds.push(job.id)
     const delivery = await prepare(input.client, job, registry, input.signal)
     if (!delivery) continue
     const components = delivery.actions.length ? [{ type: 1 as const, components: delivery.actions.map((action) => ({ type: 2 as const, style: action.style, label: action.label, custom_id: action.actionKey })) }] : undefined
@@ -166,7 +168,7 @@ export async function runNotificationBatch(input: { readonly client: PoolClient;
     }
     else await recordFailure(input.client, job, result.failure)
   }
-  return jobs.length
+  return attemptedIds.length
 }
 
 export async function reevaluateReadiness(client: PoolClient, registry: NotificationRegistry = productionNotificationRegistry): Promise<void> {

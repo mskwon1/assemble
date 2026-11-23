@@ -108,6 +108,34 @@ describe('Discord event worker', () => {
     expect(result.rows).toEqual([{ provider: item.remoteId, state: 'succeeded', attempts: '1' }])
   })
 
+  it('does not lease a later job when an earlier job aborts the batch', async () => {
+    const first = await fixture()
+    const second = await fixture()
+    await withClient(async (db) => {
+      await db.query("UPDATE discord_event_sync_jobs SET next_attempt_at=now()-interval '2 seconds' WHERE id=$1", [first.jobId])
+      await db.query("UPDATE discord_event_sync_jobs SET next_attempt_at=now()-interval '1 second' WHERE id=$1", [second.jobId])
+    })
+
+    await expect(withClient((db) => runDiscordEventSyncBatch({
+      client: db,
+      discord: client({ getCurrentBot: async () => { throw new Error('fixture identity failure') } }),
+      limit: 2,
+    }))).rejects.toThrow('fixture identity failure')
+
+    const jobs = await withClient((db) => db.query<{ readonly id: string; readonly state: string; readonly attempts: number }>(
+      'SELECT id,state,attempt_count AS attempts FROM discord_event_sync_jobs WHERE id = ANY($1::uuid[]) ORDER BY id',
+      [[first.jobId, second.jobId]],
+    ))
+    expect(jobs.rows).toContainEqual({ id: second.jobId, state: 'pending', attempts: 0 })
+    expect(jobs.rows).toContainEqual({ id: first.jobId, state: 'leased', attempts: 0 })
+
+    await withClient((db) => runDiscordEventSyncBatch({ client: db, discord: client({}) }))
+    await expect(withClient((db) => db.query<{ readonly state: string; readonly attempts: number }>(
+      'SELECT state,attempt_count AS attempts FROM discord_event_sync_jobs WHERE id=$1',
+      [second.jobId],
+    )).then((result) => result.rows[0])).resolves.toEqual({ state: 'succeeded', attempts: 1 })
+  })
+
   it('never re-POSTs a response-loss create and requires reconciliation instead', async () => {
     const item = await fixture()
     let creates = 0

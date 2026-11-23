@@ -1,4 +1,4 @@
-import { Client } from 'pg'
+import { Client, DatabaseError } from 'pg'
 import { fileURLToPath } from 'node:url'
 import { databaseUrlFromEnvironment } from '../db/database-url.js'
 import { runSteamCatalogLoop } from './steam-loop.js'
@@ -66,6 +66,35 @@ function sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+function pollingFailureCategory(error: unknown): string {
+  if (error instanceof DatabaseError) return 'database'
+  if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
+
+  // Node fetch wraps socket errors in a TypeError with the original error as its cause.
+  const cause = error instanceof Error && error.cause ? error.cause : error
+  const code = typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : undefined
+  switch (code) {
+    case 'ETIMEDOUT':
+    case 'UND_ERR_CONNECT_TIMEOUT':
+    case 'UND_ERR_HEADERS_TIMEOUT':
+    case 'UND_ERR_BODY_TIMEOUT':
+      return 'timeout'
+    case 'ECONNREFUSED':
+    case 'ECONNRESET':
+    case 'EHOSTUNREACH':
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+    case 'UND_ERR_SOCKET':
+      return 'connection'
+    default:
+      return 'unexpected'
+  }
+}
+
+function reportPollingFailure(loop: string, error: unknown): void {
+  process.stderr.write(`${loop} worker polling failed (${pollingFailureCategory(error)}).\n`)
+}
+
 export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const once = input.once ?? false
   const signal = input.signal
@@ -98,7 +127,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
 
   const notifications = (async () => {
     while (isRunning()) {
-      await pollNotifications().catch(() => process.stderr.write('Notification worker polling failed.\n'))
+      await pollNotifications().catch((error: unknown) => reportPollingFailure('Notification', error))
       await sleep(input.pollIntervalMilliseconds ?? 15_000, signal)
     }
   })()
@@ -106,19 +135,19 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const popularity = steamConfigured ? runPopularityLoop(isRunning, signal) : Promise.resolve()
   const discordEvents = (async () => {
     while (isRunning()) {
-      await pollDiscordEvents().catch(() => process.stderr.write('Discord event worker polling failed.\n'))
+      await pollDiscordEvents().catch((error: unknown) => reportPollingFailure('Discord event', error))
       await sleep(input.discordEventPollIntervalMilliseconds ?? 15_000, signal)
     }
   })()
   const channelStatus = (async () => {
     while (isRunning()) {
-      await pollDiscordChannelStatus().catch(() => process.stderr.write('Discord channel status worker polling failed.\n'))
+      await pollDiscordChannelStatus().catch((error: unknown) => reportPollingFailure('Discord channel status', error))
       await sleep(input.discordChannelStatusPollIntervalMilliseconds ?? 5_000, signal)
     }
   })()
   const interactions = (async () => {
     while (isRunning()) {
-      await pollDiscordInteractions().catch(() => process.stderr.write('Discord interaction worker polling failed.\n'))
+      await pollDiscordInteractions().catch((error: unknown) => reportPollingFailure('Discord interaction', error))
       await sleep(input.interactionPollIntervalMilliseconds ?? 1_000, signal)
     }
   })()

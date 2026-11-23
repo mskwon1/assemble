@@ -100,6 +100,59 @@ describe('notification worker', () => {
     expect((await withClient((client) => client.query<{ readonly state: string; readonly message: string }>('SELECT state,final_message_id AS message FROM notification_outbox'))).rows[0]).toEqual({ state: 'delivered', message: 'two' })
   })
 
+  it('does not lease a later notification when an earlier provider call throws', async () => {
+    const first = await member('batch-throw-first')
+    const second = await member('batch-throw-second')
+    await ready(first)
+    await ready(second)
+    const scheduledAt = new Date(Date.now() - 1_000)
+    await withClient(async (client) => {
+      await enqueueNotification(client, { kind: 'test', payload: {}, payloadVersion: 1, semanticKey: 'batch-throw-first', recipientKey: `member:${first}`, recipientMemberId: first, deliveryGeneration: 1, scheduledAt, expiresAt: new Date(Date.now() + 60_000) })
+      await enqueueNotification(client, { kind: 'test', payload: {}, payloadVersion: 1, semanticKey: 'batch-throw-second', recipientKey: `member:${second}`, recipientMemberId: second, deliveryGeneration: 1, scheduledAt, expiresAt: new Date(Date.now() + 60_000) })
+      await client.query("UPDATE notification_outbox SET next_attempt_at=clock_timestamp()-interval '10 seconds' WHERE semantic_key='batch-throw-first'")
+    })
+    const throwingDiscord = { sendTestMessage: async () => ({ ok: true as const }), sendMessage: async () => { throw new Error('provider disconnected') } }
+    await expect(withClient((client) => runNotificationBatch({ client, registry, discord: throwingDiscord, limit: 2 }))).rejects.toThrow('provider disconnected')
+    await withClient(async (client) => {
+      const rows = await client.query<{ readonly key: string; readonly state: string; readonly cycles: number }>('SELECT semantic_key AS key,state,delivery_cycle_count AS cycles FROM notification_outbox ORDER BY semantic_key')
+      expect(rows.rows).toEqual([
+        { key: 'batch-throw-first', state: 'leased', cycles: 1 },
+        { key: 'batch-throw-second', state: 'scheduled', cycles: 0 },
+      ])
+    })
+    await withClient((client) => runNotificationBatch({ client, registry, limit: 1, discord: { sendTestMessage: async () => ({ ok: true as const }), sendMessage: async () => ({ ok: true as const, channelId: 'second-channel', messageId: 'second-message' }) } }))
+    await withClient(async (client) => {
+      const row = await client.query<{ readonly state: string }>("SELECT state FROM notification_outbox WHERE semantic_key='batch-throw-second'")
+      expect(row.rows[0]).toEqual({ state: 'delivered' })
+    })
+  })
+
+  it('does not immediately reclaim a completion-fenced notification in the same batch', async () => {
+    const memberId = await member('completion-fenced-batch')
+    await ready(memberId)
+    await withClient((client) => enqueueNotification(client, { kind: 'test', payload: {}, payloadVersion: 1, semanticKey: 'completion-fenced-batch', recipientKey: `member:${memberId}`, recipientMemberId: memberId, deliveryGeneration: 1, scheduledAt: new Date(Date.now() - 1_000), expiresAt: new Date(Date.now() + 60_000) }))
+    let sends = 0
+    const result = await withClient((client) => runNotificationBatch({
+      client,
+      registry,
+      limit: 2,
+      discord: {
+        sendTestMessage: async () => ({ ok: true as const }),
+        sendMessage: async () => {
+          sends += 1
+          await withClient((other) => other.query('DELETE FROM discord_delivery_preferences WHERE member_id=$1', [memberId]))
+          return { ok: true as const, channelId: 'channel', messageId: 'message' }
+        },
+      },
+    }))
+    expect(result).toBe(1)
+    expect(sends).toBe(1)
+    await withClient(async (client) => {
+      const row = await client.query<{ readonly state: string; readonly failure: string }>('SELECT state,failure_code AS failure FROM notification_outbox')
+      expect(row.rows[0]).toEqual({ state: 'retry_wait', failure: 'completion_fenced' })
+    })
+  })
+
   it('does not hold a notification transaction while provider work is pending', async () => {
     const memberId = await member('outside-transaction')
     await ready(memberId)

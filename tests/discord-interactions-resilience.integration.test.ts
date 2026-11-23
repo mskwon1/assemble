@@ -75,6 +75,33 @@ describe('Discord interaction resilience', () => {
     await withClient(async (client) => expect((await client.query('SELECT 1 FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rowCount).toBe(1))
   })
 
+  it('does not lease a later interaction when an earlier handler throws', async () => {
+    await seedMember()
+    const first = interactionId()
+    const second = interactionId()
+    expect((await receiveCommand(first, undefined)).status).toBe(200)
+    expect((await handleDiscordInteraction({ request: signedRequest(command(second, undefined, { value: 'two' })), configuration, allowedCommands })).status).toBe(200)
+    await withClient((client) => client.query("UPDATE discord_interaction_inbox SET created_at=created_at-interval '10 seconds' WHERE interaction_id=$1", [first]))
+    const registry: InteractionRegistry = new Map([['fixture', async (input) => {
+      const payload = input.payload as { readonly value?: unknown }
+      if (payload.value === 'one') throw new Error('handler disconnected')
+      return { version: 1, content: 'second completed' }
+    }]])
+    await expect(withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, limit: 2 }))).rejects.toThrow('handler disconnected')
+    await withClient(async (client) => {
+      const rows = await client.query<{ readonly interactionId: string; readonly state: string; readonly attempts: number }>('SELECT interaction_id AS "interactionId",state,attempt_count AS attempts FROM discord_interaction_inbox ORDER BY created_at')
+      expect(rows.rows).toEqual([
+        { interactionId: first, state: 'leased', attempts: 1 },
+        { interactionId: second, state: 'pending', attempts: 0 },
+      ])
+    })
+    await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, limit: 1, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } }))
+    await withClient(async (client) => {
+      const row = await client.query<{ readonly state: string }>('SELECT state FROM discord_interaction_inbox WHERE interaction_id=$1', [second])
+      expect(row.rows[0]).toEqual({ state: 'completed' })
+    })
+  })
+
   it('returns read-only autocomplete choices only for an active configured actor', async () => {
     expect((await handleDiscordInteraction({ request: signedRequest(autocomplete(interactionId(), 'unknown-autocomplete')), configuration, allowedCommands })).status).toBe(403)
     const memberId = await seedMember('autocomplete-owner')

@@ -1,10 +1,10 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { migrateDatabase } from '../../src/db/migrate'
+import { browserTestAuthSecret } from '../../playwright.shared'
 import { testDatabaseUrl } from './test-database'
 
 const connectionString = testDatabaseUrl
-const authSecret = 't03-browser-fixture-secret-for-local-test-only'
 
 export type BrowserMember = {
   readonly displayName: string
@@ -88,7 +88,7 @@ async function createBrowserSession({ displayName, imageUrl, revokedSession = fa
   } finally {
     await client.end()
   }
-  const signature = createHmac('sha256', authSecret).update(sessionToken).digest('base64')
+  const signature = createHmac('sha256', browserTestAuthSecret).update(sessionToken).digest('base64')
   return { cookie: `${sessionToken}.${signature}`, member: { displayName, id: memberId ?? null, role } }
 }
 
@@ -106,6 +106,6 @@ async function markDiscordReady(memberId: string): Promise<void> {
   }
 }
 
-export async function applySessionCookie({ page, cookie }: { readonly page: { context(): { addCookies(cookies: readonly { readonly name: string; readonly value: string; readonly url: string }[]): Promise<void> } }; readonly cookie: string }): Promise<void> {
-  await page.context().addCookies([{ name: 'better-auth.session_token', url: 'http://127.0.0.1:3100', value: cookie }])
+export async function applySessionCookie({ page, cookie, origin = 'http://127.0.0.1:3100' }: { readonly page: { context(): { addCookies(cookies: readonly { readonly name: string; readonly value: string; readonly url: string }[]): Promise<void> } }; readonly cookie: string; readonly origin?: string }): Promise<void> {
+  await page.context().addCookies([{ name: 'better-auth.session_token', url: origin, value: cookie }])
 }
