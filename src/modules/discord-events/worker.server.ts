@@ -95,18 +95,27 @@ function matchesDesiredEvent(event: { readonly name: string; readonly descriptio
     && event.location === canonical.location
 }
 
-async function claim(client: PoolClient, limit: number): Promise<ClaimedJob[]> {
+async function candidates(client: PoolClient, limit: number): Promise<readonly string[]> {
+  // Follow-up jobs created by a handler belong to the next poll.
+  const result = await client.query<{ readonly id: string }>(`SELECT id FROM discord_event_sync_jobs
+    WHERE (state IN ('pending','retry') AND next_attempt_at <= now())
+      OR (state='leased' AND lease_expires_at <= now())
+    ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT $1`, [limit])
+  return result.rows.map((row) => row.id)
+}
+
+async function claim(client: PoolClient, id: string): Promise<ClaimedJob | undefined> {
   return transaction(client, async () => {
     const rows = await client.query<ClaimedJob>(`WITH candidates AS (
       SELECT j.id FROM discord_event_sync_jobs j
-      WHERE (j.state IN ('pending','retry') AND j.next_attempt_at <= now())
-        OR (j.state='leased' AND j.lease_expires_at <= now())
-      ORDER BY j.next_attempt_at FOR UPDATE SKIP LOCKED LIMIT $1
+      WHERE j.id=$1 AND ((j.state IN ('pending','retry') AND j.next_attempt_at <= now())
+        OR (j.state='leased' AND j.lease_expires_at <= now()))
+      FOR UPDATE SKIP LOCKED
     ) UPDATE discord_event_sync_jobs j SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=now()+make_interval(secs => $2),updated_at=now()
       FROM candidates c, discord_event_bindings b
       WHERE j.id=c.id AND b.id=j.binding_id
-      RETURNING j.id,j.binding_id AS "bindingId",j.revision,j.operation,j.lease_token AS "leaseToken",j.remote_target_id AS "remoteTargetId",j.attempt_count AS "attemptCount",j.requested_by_member_id AS "requestedByMemberId",j.remote_ownership_acknowledged_at AS "remoteOwnershipAcknowledgedAt",j.duplicate_risk_acknowledged_at AS "duplicateRiskAcknowledgedAt",b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.marker,b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.desired_revision AS "desiredRevision",b.desired_payload AS "desiredPayload"`, [limit, leaseSeconds])
-    return rows.rows
+      RETURNING j.id,j.binding_id AS "bindingId",j.revision,j.operation,j.lease_token AS "leaseToken",j.remote_target_id AS "remoteTargetId",j.attempt_count AS "attemptCount",j.requested_by_member_id AS "requestedByMemberId",j.remote_ownership_acknowledged_at AS "remoteOwnershipAcknowledgedAt",j.duplicate_risk_acknowledged_at AS "duplicateRiskAcknowledgedAt",b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.marker,b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.desired_revision AS "desiredRevision",b.desired_payload AS "desiredPayload"`, [id, leaseSeconds])
+    return rows.rows[0]
   })
 }
 
@@ -426,13 +435,17 @@ async function runJob(client: PoolClient, job: ClaimedJob, discord: DiscordSched
 
 export async function runDiscordEventSyncBatch(input: { readonly client?: PoolClient; readonly discord?: DiscordScheduledEventClient; readonly limit?: number; readonly signal?: AbortSignal } = {}): Promise<number> {
   if (input.client) {
-    const jobs = await claim(input.client, input.limit ?? 5)
+    const ids = await candidates(input.client, input.limit ?? 5)
     const discord = input.discord ?? createDiscordScheduledEventClient()
-    for (const job of jobs) {
+    let claimed = 0
+    for (const id of ids) {
       if (input.signal?.aborted) break
+      const job = await claim(input.client, id)
+      if (!job) continue
+      claimed += 1
       await runJob(input.client, job, discord, input.signal)
     }
-    return jobs.length
+    return claimed
   }
   const pool = new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) })
   const client = await pool.connect()

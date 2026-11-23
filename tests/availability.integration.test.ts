@@ -356,7 +356,11 @@ describe('availability commands (real PostgreSQL)', () => {
     try {
       await started.promise
       expect(sends).toBe(1)
-      await expect(withClient(async (client) => Number((await client.query("SELECT count(*) FROM notification_outbox WHERE kind='availability-request.v1' AND payload LIKE $1 AND state='leased'", [`%${fixture.roundId}%`])).rows[0]!.count))).resolves.toBe(2)
+      const queued = await withClient((client) => client.query<{ state: string }>(
+        "SELECT state FROM notification_outbox WHERE kind='availability-request.v1' AND payload LIKE $1 ORDER BY state",
+        [`%${fixture.roundId}%`],
+      ))
+      expect(queued.rows).toEqual([{ state: 'leased' }, { state: 'scheduled' }])
       await expect(withClient(async (client) => Boolean((await client.query('SELECT now() < $1 AS before', [oldExpiry])).rows[0]!.before))).resolves.toBe(true)
       const deadline = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
       await setAvailabilityDeadline({ commandId: 'extend-during-lease', eventId: fixture.eventId, roundId: fixture.roundId, deadlineAt: deadline }, { actorMemberId: fixture.host.id })

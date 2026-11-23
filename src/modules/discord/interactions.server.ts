@@ -336,12 +336,12 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
   } catch { return new Response(null, { status: 503 }) }
 }
 
-async function claim(client: PoolClient, limit: number): Promise<readonly InboxJob[]> {
+async function claim(client: PoolClient, attemptedIds: readonly string[]): Promise<InboxJob | undefined> {
   return transaction(client, async () => {
-    const result = await client.query<InboxJob>(`WITH due AS (SELECT id FROM discord_interaction_inbox WHERE ((state IN ('pending','retry') AND next_attempt_at <= now()) OR (state='leased' AND lease_expires_at <= now())) AND token_expires_at > now() AND attempt_count < $1 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT $2)
+    const result = await client.query<InboxJob>(`WITH due AS (SELECT id FROM discord_interaction_inbox WHERE ((state IN ('pending','retry') AND next_attempt_at <= now()) OR (state='leased' AND lease_expires_at <= now())) AND token_expires_at > now() AND attempt_count < $1 AND NOT (id = ANY($2::uuid[])) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
     UPDATE discord_interaction_inbox i SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=now()+interval '${leaseSeconds} seconds',attempt_count=attempt_count+1,updated_at=now() FROM due WHERE i.id=due.id
-    RETURNING i.id,i.application_id AS "applicationId",i.interaction_id AS "interactionId",i.actor_member_id AS "actorMemberId",i.actor_subject AS "actorSubject",i.source_kind AS "sourceKind",i.action_binding_id AS "actionBindingId",i.source_message_id AS "sourceMessageId",i.guild_id AS "guildId",i.channel_id AS "channelId",i.command_name AS "commandName",i.normalized_payload AS "normalizedPayload",i.encrypted_webhook_token AS "encryptedWebhookToken",i.token_expires_at AS "tokenExpiresAt",i.lease_token AS "leaseToken",i.attempt_count AS "attemptCount",i.receipt,i.component_mode AS "componentMode"`, [maxAttempts, limit])
-    return result.rows
+    RETURNING i.id,i.application_id AS "applicationId",i.interaction_id AS "interactionId",i.actor_member_id AS "actorMemberId",i.actor_subject AS "actorSubject",i.source_kind AS "sourceKind",i.action_binding_id AS "actionBindingId",i.source_message_id AS "sourceMessageId",i.guild_id AS "guildId",i.channel_id AS "channelId",i.command_name AS "commandName",i.normalized_payload AS "normalizedPayload",i.encrypted_webhook_token AS "encryptedWebhookToken",i.token_expires_at AS "tokenExpiresAt",i.lease_token AS "leaseToken",i.attempt_count AS "attemptCount",i.receipt,i.component_mode AS "componentMode"`, [maxAttempts, attemptedIds])
+    return result.rows[0]
   })
 }
 
@@ -479,5 +479,16 @@ async function deliver(client: PoolClient, job: InboxJob, configuration: Interac
 export async function runDiscordInteractionBatch(input: { readonly client?: PoolClient; readonly registry?: InteractionRegistry; readonly statusRegistry?: InteractionStatusRegistry; readonly configuration?: InteractionConfiguration; readonly webhook?: InteractionWebhook; readonly sourceMessageUpdater?: SourceMessageUpdater; readonly webhookTimeoutMilliseconds?: number; readonly limit?: number; readonly signal?: AbortSignal } = {}): Promise<number> {
   const configuration = input.configuration ?? interactionConfiguration(); if (!configuration) return 0
   const pool = input.client ? undefined : new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) }); const client = input.client ?? await pool!.connect()
-  try { await expire(client); const jobs = await claim(client, input.limit ?? 5); for (const job of jobs) { if (input.signal?.aborted) break; await execute(client, job, input.registry ?? productionInteractionRegistry, input.statusRegistry ?? productionInteractionStatusRegistry, configuration); await deliver(client, job, configuration, input.webhook ?? createInteractionWebhook(), input.sourceMessageUpdater, input.signal, input.webhookTimeoutMilliseconds) }; return jobs.length } finally { if (!input.client) { client.release(); await pool!.end() } }
+  try {
+    await expire(client)
+    const attemptedIds: string[] = []
+    while (!input.signal?.aborted && attemptedIds.length < (input.limit ?? 5)) {
+      const job = await claim(client, attemptedIds)
+      if (!job) break
+      attemptedIds.push(job.id)
+      await execute(client, job, input.registry ?? productionInteractionRegistry, input.statusRegistry ?? productionInteractionStatusRegistry, configuration)
+      await deliver(client, job, configuration, input.webhook ?? createInteractionWebhook(), input.sourceMessageUpdater, input.signal, input.webhookTimeoutMilliseconds)
+    }
+    return attemptedIds.length
+  } finally { if (!input.client) { client.release(); await pool!.end() } }
 }

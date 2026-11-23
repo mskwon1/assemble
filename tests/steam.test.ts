@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseSteamAppList, requestSteamPage, steamAppListRequest, SteamCatalogError } from '../src/modules/games/steam'
 
 describe('Steam app-list adapter', () => {
@@ -32,6 +32,32 @@ describe('Steam app-list adapter', () => {
 
   it('does not turn a provider failure into an empty result', async () => {
     await expect(requestSteamPage({ apiKey: 'test-key', fetcher: async () => new Response('', { status: 503 }) })).rejects.toThrow('503')
+  })
+
+  it.each(['deadline', 'shutdown'])('aborts a stalled catalog request on %s', async (reason) => {
+    const deadline = new AbortController()
+    const shutdown = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    try {
+      const request = requestSteamPage({
+        apiKey: 'test-key',
+        signal: shutdown.signal,
+        fetcher: async (_url, init) => {
+          const signal = init?.signal
+          if (!signal) throw new Error('Missing request signal')
+          return new Promise<Response>((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          })
+        },
+      })
+      const cause = new Error(reason)
+      const controller = reason === 'deadline' ? deadline : shutdown
+      expect(timeout).toHaveBeenCalledWith(10_000)
+      controller.abort(cause)
+      await expect(request).rejects.toBe(cause)
+    } finally {
+      timeout.mockRestore()
+    }
   })
 
   it('rejects a page that does not advance the requested cursor before persistence', async () => {

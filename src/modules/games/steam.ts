@@ -57,7 +57,11 @@ export function parseSteamAppList(value: unknown): readonly SteamGame[] {
 }
 
 export async function requestSteamPage({ apiKey, fetcher = fetch, lastAppId, signal }: { readonly apiKey: string; readonly fetcher?: typeof fetch; readonly lastAppId?: number; readonly signal?: AbortSignal }): Promise<readonly SteamGame[]> {
-  const response = await fetcher(steamAppListRequest(apiKey, lastAppId), { headers: { accept: 'application/json' }, signal })
+  const timeout = AbortSignal.timeout(10_000)
+  const response = await fetcher(steamAppListRequest(apiKey, lastAppId), {
+    headers: { accept: 'application/json' },
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
   if (!response.ok) throw new SteamCatalogError(`Steam game list request failed (${response.status}).`)
   const games = parseSteamAppList(await response.json())
   if (lastAppId !== undefined && games.some((game) => game.appId <= lastAppId)) {
