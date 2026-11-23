@@ -84,6 +84,8 @@ T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 �
 
 ### PartyCard
 
+웹 모집 카드와 상세는 같은 가격 표시를 사용한다. 일반 판매는 현재가만, 할인 판매는 현재가·할인율·정가를 읽을 수 있게 한다. 무료 게임과 가격을 확인할 수 없는 게임에도 한국 Steam 상점 링크를 제공한다.
+
 - 게임 모집 또는 내 약속의 한 항목을 고정된 정보 순서로 보여 준다.
 - 표시 모델 예시: `game`, `periodOrConfirmedTime`, `participantCount`, `desiredMinimum`, `playDuration`, `host`, `recruitmentStatus`, `scheduleStatus`, `nextAction`.
 - 의미 있는 형태는 목록용 `summary`, 상세 상단용 `hero`, 확정 후 충원용 `replacement`다.

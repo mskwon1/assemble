@@ -220,6 +220,43 @@ describe('Discord recruitment actions', () => {
     await expect(listEvents(host)).resolves.toHaveLength(5)
   })
 
+  it('shows Korean Steam prices and the store link in recruitment cards and creation receipts', async () => {
+    await member('host')
+    await db(async (client) => {
+      await client.query('INSERT INTO steam_games (app_id,name,kr_price,kr_price_checked_at) VALUES ($1,$2,$3,now())', [91, '가격 모집', JSON.stringify({ kind: 'paid', currentWon: 8000, originalWon: 16000, discountPercent: 50 })])
+    })
+    await receive(slash('price-create', 'host', { name: '만들기', options: [{ name: '게임', value: '91' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] }))
+    await work()
+    await receive(slash('price-list', 'host', { name: '목록', options: [] }))
+    await work()
+    await db(async (client) => {
+      const created = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-create')])
+      expect(created.rows[0]!.receipt).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
+      expect(created.rows[0]!.receipt).toContain('https://store.steampowered.com/app/91/?cc=kr')
+      const listed = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-list')])
+      expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
+      expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('https://store.steampowered.com/app/91/?cc=kr')
+    })
+  })
+
+  it('shows a regular price and identifies unavailable prices without inventing a discount', async () => {
+    const host = await member('host')
+    await db(async (client) => {
+      await client.query('INSERT INTO steam_games (app_id,name,kr_price,kr_price_checked_at) VALUES ($1,$2,$3,now()),($4,$5,NULL,NULL)', [92, '정가 모집', JSON.stringify({ kind: 'paid', currentWon: 16000, originalWon: 16000, discountPercent: 0 }), 93, '미확인 모집'])
+    })
+    await createEvent({ commandId: 'regular-price', gameAppId: 92, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
+    await createEvent({ commandId: 'unknown-price', gameAppId: 93, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
+    await receive(slash('price-states', 'host', { name: '목록', options: [] }))
+    await work()
+    await db(async (client) => {
+      const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-states')])
+      const descriptions = JSON.parse(receipt.rows[0]!.receipt).embeds.map((embed: { readonly description: string }) => embed.description).join('\n')
+      expect(descriptions).toContain('Steam 한국 상점: 16,000원')
+      expect(descriptions).toContain('Steam 한국 상점: 가격 확인 불가')
+      expect(descriptions).not.toContain('16,000원 · 0% 할인')
+    })
+  })
+
   it('keeps four long described cards within Discord’s aggregate embed limit', async () => {
     const host = await member('host')
     const description = '*🎮'.repeat(250)

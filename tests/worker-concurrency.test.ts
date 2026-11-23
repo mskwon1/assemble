@@ -12,6 +12,7 @@ describe('worker orchestration', () => {
     const worker = runWorker({
       once: true,
       steamConfigured: true,
+      steamPriceConfigured: false,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => 0,
       pollDiscordChannelStatus: async () => 0,
@@ -32,6 +33,7 @@ describe('worker orchestration', () => {
     const worker = runWorker({
       once: true,
       steamConfigured: false,
+      steamPriceConfigured: false,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => eventsPending,
       pollDiscordChannelStatus: async () => 0,
@@ -50,6 +52,7 @@ describe('worker orchestration', () => {
     const worker = runWorker({
       signal: controller.signal,
       steamConfigured: true,
+      steamPriceConfigured: false,
       pollIntervalMilliseconds: 60_000,
       pollNotifications: async () => 0,
       pollDiscordEvents: async () => 0,
@@ -73,9 +76,29 @@ describe('worker orchestration', () => {
     const started = new Promise<void>((resolve) => { notificationStarted = resolve })
     let finishPopularity: (() => void) | undefined
     const popularity = new Promise<string>((resolve) => { finishPopularity = () => resolve('claimed') })
-    const worker = runWorker({ once: true, steamConfigured: true, pollNotifications: async () => { notificationStarted!(); return 0 }, pollDiscordEvents: async () => 0, pollDiscordChannelStatus: async () => 0, pollDiscordInteractions: async () => 0, runSteamOnce: async () => 'idle', runSteamPopularityOnce: async () => popularity })
+    const worker = runWorker({ once: true, steamConfigured: true, steamPriceConfigured: false, pollNotifications: async () => { notificationStarted!(); return 0 }, pollDiscordEvents: async () => 0, pollDiscordChannelStatus: async () => 0, pollDiscordInteractions: async () => 0, runSteamOnce: async () => 'idle', runSteamPopularityOnce: async () => popularity })
     await started
     finishPopularity!()
+    await expect(worker).resolves.toBeUndefined()
+  })
+
+  it('runs the Steam price refresh without requiring the catalog API key', async () => {
+    let priceStarted: (() => void) | undefined
+    const started = new Promise<void>((resolve) => { priceStarted = resolve })
+    let finishPrice: (() => void) | undefined
+    const price = new Promise<string>((resolve) => { finishPrice = () => resolve('claimed') })
+    const worker = runWorker({
+      once: true,
+      steamConfigured: false,
+      steamPriceConfigured: true,
+      pollNotifications: async () => 0,
+      pollDiscordEvents: async () => 0,
+      pollDiscordChannelStatus: async () => 0,
+      pollDiscordInteractions: async () => 0,
+      runSteamPriceOnce: async () => { priceStarted!(); return price },
+    })
+    await started
+    finishPrice!()
     await expect(worker).resolves.toBeUndefined()
   })
 
@@ -102,6 +125,7 @@ describe('worker orchestration', () => {
       await runWorker({
         signal: controller.signal,
         steamConfigured: false,
+        steamPriceConfigured: false,
         pollNotifications: async () => { throw new DatabaseError('sensitive SQL', 0, 'error') },
         pollDiscordEvents: async () => { throw new DOMException('private URL', 'TimeoutError') },
         pollDiscordChannelStatus: async () => { throw new TypeError('private request', { cause: Object.assign(new Error('secret host'), { code: 'ECONNRESET' }) }) },

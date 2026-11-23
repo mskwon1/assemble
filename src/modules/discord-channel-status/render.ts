@@ -1,4 +1,5 @@
-import type { ChannelStatusMessage, StatusSnapshot } from './types.js'
+import type { ChannelStatusMessage, DiscordLinkButton, StatusSnapshot } from './types.js'
+import { formatSteamPrice, steamStoreUrl } from '../games/store-price.js'
 
 const maxParticipants = 40
 const maxContentLength = 2_000
@@ -23,6 +24,12 @@ function safeOrigin(value: string): string | undefined {
 
 function partyUrl(origin: string, eventId: string, availability: boolean): string {
   return `${origin}/parties/${encodeURIComponent(eventId)}${availability ? '/availability' : ''}`
+}
+function storeLink(snapshot: StatusSnapshot): DiscordLinkButton {
+  return { type: 2, style: 5, label: 'Steam 상점', url: steamStoreUrl(snapshot.gameAppId) }
+}
+function partyLink(origin: string, snapshot: StatusSnapshot, availability: boolean): DiscordLinkButton {
+  return { type: 2, style: 5, label: availability ? '가능한 시간 입력' : '모집 보기', url: partyUrl(origin, snapshot.eventId, availability) }
 }
 
 function deadlineLabel(deadlineAt: string): string {
@@ -67,20 +74,20 @@ export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonl
   ]
   if (!liveAvailability) {
     const content = isAvailability
-      ? [`🎮 ${gameTitle(snapshot.gameName)}`, `시간 입력 기한이 지났어요. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
-      : `🎮 ${gameTitle(snapshot.gameName)}\n${terminalLabel(snapshot)}`
+      ? [`🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)}`, `시간 입력 기한이 지났어요. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
+      : `🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)}\n${terminalLabel(snapshot)}`
     return content.length <= maxContentLength
-      ? { ok: true, message: { content, components: [{ type: 1, components: [{ type: 2, style: 5, label: '모집 보기', url: partyUrl(origin, snapshot.eventId, false) }] }], allowed_mentions: noMentions() } }
+      ? { ok: true, message: { content, components: [{ type: 1, components: [partyLink(origin, snapshot, false), storeLink(snapshot)] }], allowed_mentions: noMentions() } }
       : { ok: false, code: 'message_too_long' }
   }
 
   const content = [
-    `🎮 ${gameTitle(snapshot.gameName)} · 가능한 시간 입력`,
+    `🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)} · 가능한 시간 입력`,
     `응답 완료 ${completed.length}/${snapshot.participants.length}명 · 마감 ${deadlineLabel(snapshot.deadlineAt!)}`,
     '',
     ...responseDetails,
   ].join('\n')
   if (content.length > maxContentLength) return { ok: false, code: 'message_too_long' }
   const allowedMentions = options.notify ? { parse: [] as const, users: pendingIds } : noMentions()
-  return { ok: true, message: { content, components: [{ type: 1, components: [{ type: 2, style: 5, label: '가능한 시간 입력', url: partyUrl(origin, snapshot.eventId, true) }] }], allowed_mentions: allowedMentions } }
+  return { ok: true, message: { content, components: [{ type: 1, components: [partyLink(origin, snapshot, true), storeLink(snapshot)] }], allowed_mentions: allowedMentions } }
 }

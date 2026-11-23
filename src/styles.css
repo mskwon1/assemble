@@ -75,6 +75,10 @@ a { color: inherit; }
 .party-card-heading { gap: var(--space-small); min-width: 0; flex: 1; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .party-card-heading a, .party-card-link { color: inherit; font-weight: 750; text-decoration: none; }
 .party-card-heading a:hover, .party-card-link:hover { color: var(--selection-foreground); text-decoration: underline; text-underline-offset: 3px; }
+.steam-price { display: inline-flex; width: fit-content; align-items: center; gap: 6px; min-height: var(--size-touch-min); color: var(--muted-foreground); font-size: var(--type-support-font-size); font-weight: 650; text-decoration: none; }
+.steam-price span:first-child { border-radius: 999px; background: var(--surface-muted); padding: 2px 7px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
+.steam-price:hover { color: var(--selection-foreground); text-decoration: underline; text-underline-offset: 3px; }
+.steam-price-sale { color: var(--warning); }
 .party-card-meta, .party-facts { display: flex; flex-wrap: wrap; gap: var(--space-small) var(--space-medium); color: var(--muted-foreground); font-size: var(--type-support-font-size); }
 .party-card-meta-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .party-card-link { display: inline-flex; align-items: center; gap: var(--space-small); flex-shrink: 0; min-height: var(--size-touch-min); }

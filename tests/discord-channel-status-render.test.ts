@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { renderChannelStatus } from '../src/modules/discord-channel-status/render.js'
 
-const snapshot = { eventId: 'event/1', gameName: '@bad *name*', phase: 'availability' as const, recruitmentStatus: 'closed' as const, deadlineAt: '2099-01-01T12:00:00.000Z', enabled: true, participants: [{ discordId: '12345678901234567', submitted: true }, { discordId: '23456789012345678', submitted: false }] }
+const snapshot = { eventId: 'event/1', gameAppId: 413150, gameName: '@bad *name*', price: { kind: 'paid' as const, currentWon: 8000, originalWon: 16000, discountPercent: 50 }, phase: 'availability' as const, recruitmentStatus: 'closed' as const, deadlineAt: '2099-01-01T12:00:00.000Z', enabled: true, participants: [{ discordId: '12345678901234567', submitted: true }, { discordId: '23456789012345678', submitted: false }] }
 
 describe('channel status renderer', () => {
   it('renders submitted state only and notifies only pending participants on the initial live message', () => {
     const result = renderChannelStatus(snapshot, { publicOrigin: 'https://game-schedule.example', notify: true, now: new Date('2099-01-01T00:00:00.000Z') })
-    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [], users: ['23456789012345678'] }, components: [{ components: [{ style: 5, url: 'https://game-schedule.example/parties/event%2F1/availability' }] }] } })
+    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [], users: ['23456789012345678'] }, components: [{ components: [{ style: 5, url: 'https://game-schedule.example/parties/event%2F1/availability' }, { style: 5, label: 'Steam 상점', url: 'https://store.steampowered.com/app/413150/?cc=kr' }] }] } })
     if (!result.ok) throw new Error('renderer unexpectedly failed')
     expect(result.message.content).toContain('응답 완료 1/2명')
+    expect(result.message.content).toContain('8,000원 · 50% 할인 (정가 16,000원)')
+    expect(result.message.components[0]!.components).toContainEqual({ type: 2, style: 5, label: 'Steam 상점', url: 'https://store.steampowered.com/app/413150/?cc=kr' })
     expect(result.message.content).not.toContain('시간 없음')
     expect(result.message.content).toContain('@\u200bbad')
   })
@@ -20,14 +22,14 @@ describe('channel status renderer', () => {
 
   it('shows a detail link without participant identities after the request is no longer live', () => {
     const result = renderChannelStatus({ ...snapshot, phase: 'final' }, { publicOrigin: 'https://game-schedule.example' })
-    expect(result).toMatchObject({ ok: true, message: { components: [{ components: [{ label: '모집 보기', url: 'https://game-schedule.example/parties/event%2F1' }] }], allowed_mentions: { parse: [] } } })
+    expect(result).toMatchObject({ ok: true, message: { components: [{ components: [{ label: '모집 보기', url: 'https://game-schedule.example/parties/event%2F1' }, { label: 'Steam 상점', url: 'https://store.steampowered.com/app/413150/?cc=kr' }] }], allowed_mentions: { parse: [] } } })
     if (!result.ok) throw new Error('renderer unexpectedly failed')
     expect(result.message.content).not.toContain('<@')
   })
 
   it('keeps response status after an availability deadline but removes the input action and notification', () => {
     const result = renderChannelStatus(snapshot, { publicOrigin: 'https://game-schedule.example', notify: true, now: new Date('2100-01-01T00:00:00.000Z') })
-    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [] }, components: [{ components: [{ label: '모집 보기' }] }] } })
+    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [] }, components: [{ components: [{ label: '모집 보기' }, { label: 'Steam 상점' }] }] } })
     if (!result.ok) throw new Error('renderer unexpectedly failed')
     expect(result.message.content).toContain('응답 완료')
     expect(result.message.content).toContain('<@12345678901234567>')
@@ -54,8 +56,19 @@ describe('channel status renderer', () => {
 
   it('does not leave an input action after recruitment reopens even when the old phase is availability', () => {
     const result = renderChannelStatus({ ...snapshot, recruitmentStatus: 'open' }, { publicOrigin: 'https://game-schedule.example', now: new Date('2099-01-01T00:00:00.000Z') })
-    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [] }, components: [{ components: [{ label: '모집 보기' }] }] } })
+    expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [] }, components: [{ components: [{ label: '모집 보기' }, { label: 'Steam 상점' }] }] } })
     if (!result.ok) throw new Error('renderer unexpectedly failed')
     expect(result.message.content).not.toContain('<@')
+  })
+
+  it('keeps a regular price or missing price distinct from a discount', () => {
+    const regular = renderChannelStatus({ ...snapshot, price: { kind: 'paid', currentWon: 16000, originalWon: 16000, discountPercent: 0 } }, { publicOrigin: 'https://game-schedule.example', now: new Date('2099-01-01T00:00:00.000Z') })
+    const missing = renderChannelStatus({ ...snapshot, price: null }, { publicOrigin: 'https://game-schedule.example', now: new Date('2099-01-01T00:00:00.000Z') })
+    expect(regular).toMatchObject({ ok: true })
+    expect(missing).toMatchObject({ ok: true })
+    if (!regular.ok || !missing.ok) throw new Error('renderer unexpectedly failed')
+    expect(regular.message.content).toContain('16,000원')
+    expect(regular.message.content).not.toContain('할인')
+    expect(missing.message.content).toContain('가격 확인 불가')
   })
 })

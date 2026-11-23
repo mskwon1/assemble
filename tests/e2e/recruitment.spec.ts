@@ -29,6 +29,38 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await expect(page).toHaveURL(`/parties/${eventId}`)
 })
 
+test('recruitment consistently shows the Korean Steam price and sale state', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const host = await seedReadyBrowserMember({ displayName: '가격 확인 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+
+  await setCatalogPrice({ kind: 'paid', currentWon: 8_000, originalWon: 16_000, discountPercent: 50 })
+  const eventId = await createParty(page, { capacity: 2 })
+  const saleLink = page.getByRole('link', { name: 'Steam 한국 상점 8,000원 · 50% 할인 (정가 16,000원)' })
+  await expect(saleLink).toHaveAttribute('href', `https://store.steampowered.com/app/${game.appId}/?cc=kr`)
+  await expect(saleLink).toHaveAttribute('target', '_blank')
+
+  await page.getByRole('link', { name: '모집 목록으로' }).click()
+  await expect(page.getByRole('link', { name: 'Steam 한국 상점 8,000원 · 50% 할인 (정가 16,000원)' })).toBeVisible()
+
+  await setCatalogPrice({ kind: 'paid', currentWon: 16_000, originalWon: 16_000, discountPercent: 0 })
+  await page.goto(`/parties/${eventId}`)
+  await expect(page.getByRole('link', { name: 'Steam 한국 상점 16,000원' })).toBeVisible()
+
+  await setCatalogPrice({ kind: 'free' })
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Steam 한국 상점 무료' })).toBeVisible()
+
+  await setCatalogPrice(null)
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Steam 한국 상점 가격 확인 불가' })).toBeVisible()
+
+  await setCatalogPrice({ kind: 'paid', currentWon: 8_000, originalWon: 16_000, discountPercent: 50 }, new Date(Date.now() - 60 * 60 * 1_000))
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Steam 한국 상점 가격 확인 불가' })).toBeVisible()
+})
+
 test('host creates a month recruitment with period, people, and duration presets', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '빠른 입력 방장', role: 'member' })
   await seedCatalogGame()
@@ -434,6 +466,19 @@ async function seedCatalogGame(): Promise<void> {
   try {
     await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
     await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES ($1, $2, NULL) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name', [game.appId, game.name])
+  } finally {
+    await client.end()
+  }
+}
+
+async function setCatalogPrice(price: object | null, checkedAt = new Date()): Promise<void> {
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query(
+      'UPDATE steam_games SET kr_price=$2::jsonb,kr_price_checked_at=$3 WHERE app_id=$1',
+      [game.appId, price === null ? null : JSON.stringify(price), checkedAt],
+    )
   } finally {
     await client.end()
   }

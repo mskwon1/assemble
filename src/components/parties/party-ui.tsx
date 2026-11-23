@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { GameCover, type GameChoice } from '../games/game-picker'
+import { SteamPriceLink } from '../games/steam-price'
+import type { SteamPrice } from '../../modules/games/store-price'
 import { Avatar } from '../ui/avatar'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -10,7 +12,7 @@ import { Icon } from '../ui/icon'
 
 export type Party = {
   readonly id: string
-  readonly game: GameChoice
+  readonly game: GameChoice & { readonly price?: SteamPrice | null }
   readonly host: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
   readonly period: { readonly kind: 'undecided' } | { readonly kind: 'week' | 'month'; readonly startsAt: string; readonly endsAt: string }
   readonly description: string | null
@@ -73,6 +75,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
             <h2 className="section-title"><Link to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2>
             <PartyStatusPair party={party} />
           </div>
+          <SteamPriceLink appId={party.game.appId} price={party.game.price} />
           <div className="party-card-meta">
             <span className="party-card-meta-item"><Icon name="calendar" size={17} />{periodLabel(party)}</span>
             <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>

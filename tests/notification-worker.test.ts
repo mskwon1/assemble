@@ -186,6 +186,7 @@ describe('notification worker', () => {
     const worker = runWorker({
       once: true,
       steamConfigured: true,
+      steamPriceConfigured: false,
       pollNotifications: () => withClient((client) => runNotificationBatch({ client, registry, discord: discordThroughHttp(() => delivered!()) })),
       runSteamOnce: () => synchronizeSteamCatalogPage({ fetcher: async () => steamFetch }),
     })

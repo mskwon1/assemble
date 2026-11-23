@@ -10,6 +10,7 @@ describe('Discord interaction worker orchestration', () => {
     const worker = runWorker({
       once: true,
       steamConfigured: false,
+      steamPriceConfigured: false,
       pollNotifications: async () => notificationsPending,
       pollDiscordEvents: async () => 0,
       pollDiscordChannelStatus: async () => 0,
@@ -28,6 +29,7 @@ describe('Discord interaction worker orchestration', () => {
     const worker = runWorker({
       once: true,
       steamConfigured: false,
+      steamPriceConfigured: false,
       pollNotifications: async () => { notificationStarted!(); return 1 },
       pollDiscordEvents: async () => 0,
       pollDiscordChannelStatus: async () => 0,
