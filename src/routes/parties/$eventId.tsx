@@ -1,6 +1,7 @@
 import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
+import { SteamPriceLink } from '../../components/games/steam-price'
 import { HostTransferControls, type PendingHostTransfer } from '../../components/parties/host-transfer'
 import { SetPeriodDialog } from '../../components/parties/set-period-dialog'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
@@ -119,6 +120,7 @@ function PartyDetailBody({ defaults, party, publication, publicationError, viewe
             <div className="stack-small">
               <p className="eyebrow">게임 모집</p>
               <h1 className="page-title">{gameName(party.game)}</h1>
+              <SteamPriceLink appId={party.game.appId} price={party.game.price} />
               <PartyStatusPair party={party} />
             </div>
             <CopyPartyLink disabled={!hydrated} eventId={party.id} />

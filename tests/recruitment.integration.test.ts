@@ -63,6 +63,24 @@ describe('recruitment commands (real PostgreSQL)', () => {
   beforeEach(async () => { process.env.DISCORD_BOT_TOKEN = 'test-token'; process.env.BETTER_AUTH_URL = 'https://schedule.example.test/ignored-path'; await reset(); await seedGame() })
   afterAll(reset)
 
+  it('shares one Korean price across existing recruitments and keeps a stale-price recruitment joinable', async () => {
+    const host = await member('price-host')
+    const guest = await member('price-guest')
+    const first = await create(host)
+    await create(host)
+    expect((await getEventDetail(host.id, first.eventId))?.game.price).toBeNull()
+
+    const price = { kind: 'paid', currentWon: 8_800, originalWon: 44_000, discountPercent: 80 }
+    await withClient((client) => client.query('UPDATE steam_games SET kr_price=$1,kr_price_checked_at=now() WHERE app_id=730', [price]))
+    expect((await listEvents(guest.id)).map((party) => party.game.price)).toEqual([price, price])
+    expect((await listMyEvents(host.id)).map((party) => party.game.price)).toEqual([price, price])
+
+    await withClient((client) => client.query("UPDATE steam_games SET kr_price_checked_at=now()-interval '61 minutes' WHERE app_id=730"))
+    expect((await getEventDetail(guest.id, first.eventId))?.game.price).toBeNull()
+    await joinEvent({ eventId: first.eventId, commandId: 'join-without-price' }, { actorMemberId: guest.id })
+    expect((await getEventDetail(guest.id, first.eventId))?.joined).toBe(true)
+  })
+
   it('creates for an active Discord-ready host and strictly validates KST periods, limits, catalog, and command IDs', async () => {
     const host = await member('host')
     const created = await create(host)

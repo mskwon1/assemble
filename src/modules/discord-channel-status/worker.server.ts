@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { freshSteamPrice, type SteamPrice } from '../games/store-price.js'
 import { discordProviderBlocked, recordDiscordProviderFailure } from '../notifications/service.js'
 import { createDiscordChannelStatusClient } from './client.server.js'
 import { renderChannelStatus } from './render.js'
@@ -48,13 +49,13 @@ async function claim(client: PoolClient, limit: number): Promise<Binding[]> {
   })
 }
 async function snapshot(client: PoolClient, eventId: string, enabled: boolean): Promise<StatusSnapshot | undefined> {
-  const event = await client.query<{ readonly eventId: string; readonly gameName: string; readonly phase: StatusSnapshot['phase']; readonly recruitmentStatus: 'open' | 'closed'; readonly deadlineAt: Date | null; readonly roundId: string | null }>(`SELECT e.id AS "eventId",g.name AS "gameName",e.phase,e.recruitment_status AS "recruitmentStatus",r.deadline_at AS "deadlineAt",e.current_round_id AS "roundId"
+  const event = await client.query<{ readonly eventId: string; readonly gameAppId: number; readonly gameName: string; readonly price: SteamPrice | null; readonly priceCheckedAt: Date | null; readonly phase: StatusSnapshot['phase']; readonly recruitmentStatus: 'open' | 'closed'; readonly deadlineAt: Date | null; readonly roundId: string | null }>(`SELECT e.id AS "eventId",g.app_id AS "gameAppId",g.name AS "gameName",g.kr_price AS price,g.kr_price_checked_at AS "priceCheckedAt",e.phase,e.recruitment_status AS "recruitmentStatus",r.deadline_at AS "deadlineAt",e.current_round_id AS "roundId"
     FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN availability_rounds r ON r.id=e.current_round_id WHERE e.id=$1`, [eventId])
   const row = event.rows[0]; if (!row) return undefined
   const participants = await client.query<{ readonly discordId: string; readonly submitted: boolean }>(`SELECT m.discord_subject AS "discordId",(ar.submitted_at IS NOT NULL) AS submitted
     FROM event_participations p JOIN members m ON m.id=p.member_id LEFT JOIN availability_responses ar ON ar.participation_id=p.id AND ar.round_id=$2
     WHERE p.event_id=$1 AND p.left_at IS NULL ORDER BY p.joined_at,p.id`, [eventId, row.roundId])
-  return { eventId: row.eventId, gameName: row.gameName, phase: row.phase, recruitmentStatus: row.recruitmentStatus, deadlineAt: row.deadlineAt?.toISOString() ?? null, participants: participants.rows, enabled }
+  return { eventId: row.eventId, gameAppId: row.gameAppId, gameName: row.gameName, price: freshSteamPrice(row.price, row.priceCheckedAt), phase: row.phase, recruitmentStatus: row.recruitmentStatus, deadlineAt: row.deadlineAt?.toISOString() ?? null, participants: participants.rows, enabled }
 }
 async function finish(client: PoolClient, binding: Binding, input: { readonly state: 'pending' | 'retry' | 'succeeded' | 'needs_attention' | 'disabled'; readonly errorCode?: string; readonly nextAttemptAt?: Date; readonly appliedFingerprint?: string; readonly messageId?: string | null; readonly clearMessageId?: boolean; readonly incrementAttempt?: boolean; readonly resetAttempts?: boolean }): Promise<void> {
   await client.query(`UPDATE discord_channel_status_bindings SET sync_state=$3,error_code=$4,next_attempt_at=COALESCE($5,next_attempt_at),applied_fingerprint=COALESCE($6,applied_fingerprint),message_id=CASE WHEN $7 THEN NULL ELSE COALESCE($8,message_id) END,attempt_count=CASE WHEN $9 THEN 0 WHEN $10 THEN attempt_count+1 ELSE attempt_count END,lease_token=NULL,lease_expires_at=NULL,updated_at=now()

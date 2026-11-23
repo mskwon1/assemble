@@ -134,6 +134,13 @@
       "when": 1794020800000,
       "tag": "0018_steam_search_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794024400000,
+      "tag": "0019_steam_kr_price",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const runtimeSchemaVersion = pgTable('runtime_schema_version', {
   id: integer().primaryKey(),
@@ -113,8 +113,22 @@ export const steamGames = pgTable('steam_games', {
   appId: integer('app_id').primaryKey(),
   name: text(),
   imageUrl: text('image_url'),
+  krPrice: jsonb('kr_price'),
+  krPriceCheckedAt: timestamp('kr_price_checked_at', { withTimezone: true }),
+  krPriceRetryAt: timestamp('kr_price_retry_at', { withTimezone: true }),
+  krPriceLeaseToken: uuid('kr_price_lease_token'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [index('steam_games_name_index').on(table.name)])
+}, (table) => [
+  index('steam_games_name_index').on(table.name),
+  index('steam_games_kr_price_checked_at_index').on(table.krPriceCheckedAt),
+  index('steam_games_kr_price_retry_at_index').on(table.krPriceRetryAt),
+])
+
+export const steamPriceControl = pgTable('steam_price_control', {
+  id: integer().primaryKey(),
+  nextRequestAt: timestamp('next_request_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [check('steam_price_control_id_one', sql`${table.id} = 1`)])
 
 export const steamCatalogSync = pgTable('steam_catalog_sync', {
   id: integer().primaryKey(),

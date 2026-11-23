@@ -197,6 +197,8 @@ DM·Steam·이벤트는 별도 루프로 실행한다. 봇 토큰 오류와 전�
 
 ## 화면·검색·운영
 
+모집 게임의 가격은 한국 Steam 상점에서 조회한다. 워커가 모집에 쓰인 게임의 원화 가격을 PostgreSQL에 저장하고 웹·Discord는 최근 한 시간 안에 확인한 값만 사용한다. 가격 조회를 기다리는 동안에도 모집을 생성하고 참가할 수 있다. [가격 동기화 결정](notes/issue-80-steam-price/ADR-0001-kr-price.md)
+
 알림·Discord 명령·예약 이벤트 워커는 실행할 때 한 건씩 선점한다. 예약 이벤트 워커는 배치 시작 시점의 후보만 처리해 실행 중 생긴 후속 작업을 다음 폴링으로 넘긴다. Steam 목록 조회는 페이지마다 10초 후 중단하고 기존 재시도 주기를 따른다. 배포 전에는 빌드된 Nitro에서 회원의 화면 이동과 DB 쓰기를 Chromium으로 검사한다. [작업 기록](notes/issue-77-main-review/README.md)
 
 가능 시간 입력은 초기 버전에서 FullCalendar Standard의 `timeGridDay`·`timeGridWeek`를 사용한다. `slotDuration`과 `snapDuration`을 30분으로 설정하고 interaction 플러그인의 선택 기능을 연결한다. 월 보기는 날짜 탐색에 쓰고 시간 선택은 일·주 보기로 이동한다. 확정 캘린더와 입력 화면은 목적별로 구성하되 같은 라이브러리를 사용한다. 별도 시간 그리드를 처음부터 구현할 필요는 없다. [TimeGrid](https://fullcalendar.io/docs/timegrid-view), [선택](https://fullcalendar.io/docs/selectable), [선택 간격](https://fullcalendar.io/docs/snapDuration)

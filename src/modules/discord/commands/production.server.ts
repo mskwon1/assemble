@@ -4,6 +4,7 @@ import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionRe
 import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, validateEventPeriod, type EventPageMode, type EventSummary } from '../../events/service.js'
 import { normalizeDescription } from '../../events/description.js'
 import { searchCatalogGamesWith } from '../../games/service.js'
+import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } from '../../games/store-price.js'
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
@@ -39,6 +40,14 @@ function periodText(event: EventSummary): string {
   if (event.period.kind === 'undecided') return event.recruitmentStatus === 'closed' ? '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작해요.' : '일정 미정 · 방장이 웹에서 기간을 정할 수 있어요.'
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
+function priceText(event: EventSummary): string {
+  return `Steam 한국 상점: ${formatSteamPrice(event.game.price)}\n${steamStoreUrl(event.game.appId)}`
+}
+async function priceForGame(client: PoolClient, appId: number): Promise<SteamPrice | null> {
+  const result = await client.query<{ readonly price: SteamPrice | null; readonly checkedAt: Date | null }>('SELECT kr_price AS price,kr_price_checked_at AS "checkedAt" FROM steam_games WHERE app_id=$1', [appId])
+  const game = result.rows[0]
+  return game ? freshSteamPrice(game.price, game.checkedAt) : null
+}
 function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요해요. 설정에서 DM 수신에 동의한 뒤 테스트 DM을 보내세요. 받은 링크에서 수신을 확인하면 돼요.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
@@ -73,7 +82,7 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const link = canonicalEventUrl(event.id)
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
     const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
-    const prefix = `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}`
+    const prefix = `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}\n${priceText(event)}`
     const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 뒤 만료돼요. 만료되면 /약속 목록을 다시 실행해 주세요.`
     const descriptionPrefix = event.description ? '\n설명:\n' : ''
     const descriptionBudget = Math.max(0, maximumEventEmbedDescriptionLength - prefix.length - suffix.length - descriptionPrefix.length)
@@ -108,7 +117,8 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
-  return { version: 1, content: content(['모집을 만들었어요.', description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았어요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
+  const price = await priceForGame(command.client, gameAppId)
+  return { version: 1, content: content(['모집을 만들었어요.', `Steam 한국 상점: ${formatSteamPrice(price)}`, steamStoreUrl(gameAppId), description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았어요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {

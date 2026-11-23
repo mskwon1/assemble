@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-80-steam-price](issue-80-steam-price/README.md) — 웹과 Discord 모집 정보에 Steam 한국 현재가를 표시하고 할인 중에는 정가와 할인율을 함께 보여준다. · 2026-11-23
+
 - `완료` [issue-77-main-review](issue-77-main-review/README.md) — Discord 워커가 처리할 작업만 선점하고 배포 빌드에서 회원의 화면 이동과 변경 요청을 검증한다. · 2026-11-23
 
 - `완료` [issue-73-guide](issue-73-guide/README.md) — 회원이 모집 홈과 내 설정에서 이용 가이드를 열어 모집부터 일정 확정까지 다음 행동을 찾는다. · 2026-11-19
