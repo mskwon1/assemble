@@ -1,9 +1,9 @@
 # issue-80-steam-price — Steam 모집 가격
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-23
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-80-steam-price` · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-80-steam-price` · **커밋**: `947bdad` · **PR**: [#81](https://github.com/mskwon1/game-schedule-arrange/pull/81)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#80](https://github.com/mskwon1/game-schedule-arrange/issues/80)
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-한국 상점 가격 수집과 웹·Discord 표시를 연결했다. 전체 회귀와 독립 검토 결과는 검증 기록에서 확인할 수 있다.
+기능과 검증이 main에 반영됐다. 운영 반영 시 마이그레이션 0019를 적용하고 웹과 워커를 함께 갱신한다.
