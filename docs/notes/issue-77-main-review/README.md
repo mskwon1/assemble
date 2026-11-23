@@ -1,9 +1,9 @@
 # issue-77-main-review — main 코드 리뷰
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-23
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `fix/issue-77-main-review` · **커밋**: — · **PR**: —
+- **브랜치**: `fix/issue-77-main-review` · **커밋**: 구현 `23546a5`, main `7328378` · **PR**: [#78](https://github.com/mskwon1/game-schedule-arrange/pull/78)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#77](https://github.com/mskwon1/game-schedule-arrange/issues/77)
 
@@ -21,4 +21,4 @@ Discord 워커가 처리할 작업만 선점하고 배포 빌드에서 회원의
 
 ## 진행 / 다음 할 일
 
-서버 테스트 451개와 빌드된 Nitro의 회원 이동·쓰기 검사를 통과했다. 전체 브라우저 회귀와 병합 결과는 검증 기록에 남긴다.
+서버 451개, 개발 서버 브라우저 147개, 배포 빌드 회원 시나리오 1개가 통과했다. 독립 검증과 GitHub CI를 마치고 main에 병합했다.
