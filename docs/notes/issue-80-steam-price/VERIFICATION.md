@@ -15,3 +15,7 @@
 - 서버·DB 회귀 465개와 Chromium 브라우저 회귀 148개가 통과했다. 모집의 가격과 상점 링크, 360px 화면, 만료 후 참가, 워커 동시 요청과 429 재시도를 포함한다.
 - 타입 검사, 린트, 디자인 동기화 검사, 프로덕션 빌드와 기동 검사가 통과했다. 빌드한 앱에서 인증 후 화면 이동과 DB 반영까지 확인하는 브라우저 시험 1개도 통과했다.
 - Discord 모집 명령과 채널 응답 현황은 실제 핸들러가 만드는 메시지와 버튼으로 검증했다. 개인 서버에 시험 메시지를 발송하지 않았다. 명령에 대한 개별 답장은 실행 시점 기준이며, 활성 응답 현황 메시지는 워커가 갱신한다.
+
+## 독립 구현 검토와 병합 — PASS
+
+독립 verifier가 공통 표시와 Discord 렌더 시험 12개, 격리 PostgreSQL에서 마이그레이션·가격·모집·Discord 통합 시험 62개를 다시 실행했다. A1–A4, 타입 검사, 린트, 디자인 동기화, diff 검사를 통과했다. GitHub CI도 통과했고 기능은 main의 `947bdad`에 반영됐다. [기능 PR #81](https://github.com/mskwon1/game-schedule-arrange/pull/81) · [CI 결과](https://github.com/mskwon1/game-schedule-arrange/actions/runs/45156335531)
