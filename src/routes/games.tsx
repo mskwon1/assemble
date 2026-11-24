@@ -2,6 +2,7 @@ import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { GameCover, GamePicker, type GameChoice } from '../components/games/game-picker'
+import { Avatar } from '../components/ui/avatar'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -35,6 +36,12 @@ function InterestCard({ ready, changing, error, game, onToggle }: { readonly rea
     <div className="interest-game__body">
       <strong className="interest-game__title">{selectedName(game)}</strong>
       <div className="interest-game__meta"><span>관심 {game.interestCount}명</span></div>
+      {game.interestedMembers.length > 0 && <ul aria-label="관심을 표시한 친구" className="participant-list interest-members">
+        {game.interestedMembers.map((member, index) => <li key={index}>
+          <Avatar name={member.displayName} src={member.profileImageUrl ?? undefined} />
+          <span>{member.displayName}</span>
+        </li>)}
+      </ul>}
       <TagList tags={game.tags} />
       <div className="interest-game__actions">
         <Button aria-pressed={game.interested} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있어요'}</Button>
@@ -122,7 +129,7 @@ function Games() {
   return <AppShell viewer={viewer}><main className="page stack">
     <header className="stack-small">
       <h1 className="page-title">게임 찾기</h1>
-      <p className="support-text">함께 해보고 싶은 게임에 관심을 표시해 보세요. 친구들에게는 인원수만 보여요.</p>
+      <p className="support-text">함께 해보고 싶은 게임에 관심을 표시하면 초대된 친구들이 내 이름과 프로필 사진을 볼 수 있어요.</p>
     </header>
     <Card className="stack-small">
       <GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={(game) => { void select(game) }} />

@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-86-interest-members](issue-86-interest-members/README.md) — 초대 회원이 게임별로 관심을 표시한 친구들의 이름과 프로필을 확인한다. · 2026-11-24
+
 - `완료` [issue-83-game-interests](issue-83-game-interests/README.md) — 웹 게임 찾기에서 관심을 표시하고 친구들의 관심 인원과 Steam 한국어 태그를 확인한다. · 2026-11-24
 
 - `완료` [issue-80-steam-price](issue-80-steam-price/README.md) — 웹과 Discord 모집 정보에 Steam 한국 현재가를 표시하고 할인 중에는 정가와 할인율을 함께 보여준다. · 2026-11-23

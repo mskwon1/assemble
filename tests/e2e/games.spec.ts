@@ -311,7 +311,7 @@ async function expectGameCover(page: Page, source: string): Promise<void> {
   await expect.poll(() => cover.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 }
 
-test('members discover a tagged game, share only interest counts, and start a prefilled recruitment', async ({ page, browser }) => {
+test('members discover a tagged game, see which friends are interested, and start a prefilled recruitment', async ({ page, browser }) => {
   const first = await seedBrowserMember({ displayName: '관심표시한회원', role: 'member' })
   const second = await seedAdditionalBrowserMember({ displayName: '게임을찾는회원', role: 'member' })
   await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
@@ -333,6 +333,7 @@ test('members discover a tagged game, share only interest counts, and start a pr
   const firstToggle = page.locator('button[aria-pressed]').first()
   await expect(firstToggle).toHaveAttribute('aria-pressed', 'false')
   await firstToggle.click()
+  await expect(page.getByRole('list', { name: '관심을 표시한 친구' }).first()).toContainText(first.member.displayName)
   const board = page.getByRole('region', { name: '친구들의 관심 게임' })
   await expect(board.getByText('협동', { exact: true })).toBeVisible()
   await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
@@ -354,17 +355,19 @@ test('members discover a tagged game, share only interest counts, and start a pr
     await friend.goto('/games')
     const friendBoard = friend.getByRole('region', { name: '친구들의 관심 게임' })
     await expect(friendBoard).toContainText('1명')
-    await expect(friendBoard).not.toContainText(first.member.displayName)
+    await expect(friendBoard.getByRole('list', { name: '관심을 표시한 친구' })).toContainText(first.member.displayName)
     const secondToggle = friendBoard.locator('button[aria-pressed]')
     await expect(secondToggle).toHaveAttribute('aria-pressed', 'false')
     await secondToggle.click()
     await expect(friendBoard).toContainText('2명')
+    await expect(friendBoard.getByRole('list', { name: '관심을 표시한 친구' })).toContainText(second.member.displayName)
     await friendBoard.getByRole('link', { name: /모집/ }).click()
     await expect(friend).toHaveURL(/\/parties\/new\?gameAppId=413150/)
     await expect(friend.locator('.game-choice')).toContainText('Stardew Valley')
     await friend.goto('/games')
     await secondToggle.click()
     await expect(friendBoard).toContainText('1명')
+    await expect(friendBoard).not.toContainText(second.member.displayName)
   } finally { await other.close() }
 
   await page.reload()
