@@ -240,3 +240,5 @@ React Aria Components의 날짜 세그먼트/달력과 프로젝트 입력 조�
 ## 날짜 미정 모집과 설명 (#64)
 
 미정은 period kind와 NULL bounds로 명시하고 DTO의 판별 union으로 전달한다. 미정 마감은 closed+uncoordinated로 대기하며 round/proposal을 만들지 않는다. 현재 방장의 최초 기간 지정은 이벤트 행을 잠그고, 닫힌 모집이면 기간 저장·회차·기한·요청 outbox를 원자적으로 처리한다. 열린 모집은 기간만 저장한다. 설명은 선택 일반 텍스트로 정규화하고 기존 설명 없는 create receipt의 payload를 보존한다. 설계·검증 상태는 [#64](notes/issue-64-undated-recruitment/README.md)를 따른다.
+
+게임 관심은 회원과 Steam app ID의 관계다. 웹 서버는 회원 이름을 제외한 합계와 본인의 관심 상태를 반환한다. 선택한 게임의 커뮤니티 태그는 별도 요청으로 Steam 상점의 게임별 상위 태그 ID와 한국어 사전을 결합해 캐시한다. 외부 서비스가 느리거나 응답 형식이 바뀌어도 관심과 모집은 사용할 수 있다.
