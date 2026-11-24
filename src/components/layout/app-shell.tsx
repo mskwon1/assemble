@@ -13,6 +13,7 @@ export type Viewer = {
 
 const navigation = [
   { to: '/', label: '모집' },
+  { to: '/games', label: '게임' },
   { to: '/me/parties', label: '내 약속' },
   { to: '/calendar', label: '캘린더' },
 ] as const

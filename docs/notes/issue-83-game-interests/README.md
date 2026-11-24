@@ -1,9 +1,9 @@
 # issue-83-game-interests — 게임 관심과 Steam 태그
 
-- **상태**: 보류(설계 재검토 승인 대기)
+- **상태**: 리뷰
 - **갱신일**: 2026-11-24
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-83-game-interests` · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-83-game-interests` · **커밋**: — · **PR**: [#84](https://github.com/mskwon1/game-schedule-arrange/pull/84)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#83](https://github.com/mskwon1/game-schedule-arrange/issues/83)
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-두 차례 설계 검토의 요청 사항을 TDD에 반영했다. 재검토 예외 승인 후 다음 검토를 진행한다.
+웹 게임 찾기와 모집 초안, 관심·태그 저장을 구현했다. 독립 검토와 GitHub PR 검증을 진행한다.

@@ -13,14 +13,26 @@ import { TextareaField } from '../../components/ui/textarea-field'
 import { createRecruitmentEvent } from '../../server/events.functions'
 import { searchGames } from '../../server/games.functions'
 import { getViewer } from '../../server/identity.functions'
+import { getInterestGame } from '../../server/game-interests.functions'
 
 type FormErrors = Partial<Record<'capacity' | 'description' | 'durationMinutes' | 'game' | 'minimum' | 'month' | 'monday', string>>
+type NewPartySearch = { readonly gameAppId?: number }
+
+function appIdSearch(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) return undefined
+  return value
+}
 
 export const Route = createFileRoute('/parties/new')({
-  loader: async (): Promise<{ readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly viewer: Viewer }> => {
+  validateSearch: (search: Record<string, unknown>): NewPartySearch => ({ gameAppId: appIdSearch(search.gameAppId) }),
+  loaderDeps: ({ search }) => ({ gameAppId: search.gameAppId }),
+  loader: async ({ deps }): Promise<{ readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly initialGame?: GameChoice; readonly viewer: Viewer }> => {
+    const { gameAppId } = deps
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/parties/new' } })
-    return { defaults: kstPeriodDefaults(new Date()), viewer }
+    if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/new${gameAppId === undefined ? '' : `?gameAppId=${gameAppId}`}` } })
+    const interestGame = gameAppId === undefined ? null : await getInterestGame({ data: { appId: gameAppId } })
+    const initialGame = interestGame ? { appId: interestGame.appId, imageUrl: interestGame.imageUrl, ...(interestGame.localizedName ? { localizedName: interestGame.localizedName } : {}), name: interestGame.name } : undefined
+    return { defaults: kstPeriodDefaults(new Date()), ...(initialGame ? { initialGame } : {}), viewer }
   },
   component: NewParty,
 })
@@ -37,11 +49,11 @@ function mondayIsValid(value: string, minimum: string): boolean {
 }
 
 function NewParty() {
-  const { defaults, viewer } = Route.useLoaderData()
+  const { defaults, initialGame, viewer } = Route.useLoaderData()
   const navigate = useNavigate()
   const identifier = useRef<string | undefined>(undefined)
   const [hydrated, setHydrated] = useState(false)
-  const [selected, setSelected] = useState<GameChoice>()
+  const [selected, setSelected] = useState<GameChoice | undefined>(initialGame)
   const [periodKind, setPeriodKind] = useState<'undecided' | 'week' | 'month'>('undecided')
   const [weekValue, setWeekValue] = useState(defaults.monday)
   const [monthValue, setMonthValue] = useState(`${defaults.year}-${String(defaults.month).padStart(2, '0')}`)
@@ -54,6 +66,7 @@ function NewParty() {
   const [errors, setErrors] = useState<FormErrors>({})
   const descriptionLength = Array.from(description).length
   useEffect(() => setHydrated(true), [])
+  useEffect(() => setSelected(initialGame), [initialGame])
 
   function changed(): void { identifier.current = undefined; setMessage(undefined) }
   async function submit(event: FormEvent<HTMLFormElement>) {

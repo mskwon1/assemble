@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { Client } from 'pg'
-import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedBrowserMember, seedBrowserSession } from './identity-fixtures'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalBrowserMember, seedBrowserMember, seedBrowserSession } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
 
 const connectionString = testDatabaseUrl
@@ -279,7 +279,7 @@ async function seedCatalogGame({ appId, imageUrl, name }: { readonly appId: numb
   await client.connect()
   try {
     await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
-    await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES ($1, $2, $3) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name, image_url = EXCLUDED.image_url', [appId, name, imageUrl])
+    await client.query('INSERT INTO steam_games (app_id, name, image_url, community_tags_checked_at) VALUES ($1, $2, $3, now()) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name, image_url = EXCLUDED.image_url, community_tags_checked_at = now()', [appId, name, imageUrl])
   } finally {
     await client.end()
   }
@@ -310,3 +310,105 @@ async function expectGameCover(page: Page, source: string): Promise<void> {
   await expect(cover).toHaveAttribute('src', source)
   await expect.poll(() => cover.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 }
+
+test('members discover a tagged game, share only interest counts, and start a prefilled recruitment', async ({ page, browser }) => {
+  const first = await seedBrowserMember({ displayName: '관심표시한회원', role: 'member' })
+  const second = await seedAdditionalBrowserMember({ displayName: '게임을찾는회원', role: 'member' })
+  await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query('UPDATE steam_games SET community_tags = $1 WHERE app_id = 413150', [JSON.stringify([{ id: 1685, name: '협동' }])])
+  } finally { await db.end() }
+
+  await page.setViewportSize({ width: 360, height: 780 })
+  await applySessionCookie({ cookie: first.cookie, page })
+  await page.goto('/')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByRole('navigation', { name: '주요 탐색' }).getByRole('link', { name: '게임', exact: true }).click()
+  await expect(page.getByRole('button', { name: '검색' })).toBeEnabled()
+  await page.getByLabel('게임 이름').fill('Stardew')
+  await page.getByRole('button', { name: '검색' }).click()
+  await page.getByRole('option', { name: /Stardew Valley/ }).click()
+  const firstToggle = page.locator('button[aria-pressed]').first()
+  await expect(firstToggle).toHaveAttribute('aria-pressed', 'false')
+  await firstToggle.click()
+  const board = page.getByRole('region', { name: '친구들의 관심 게임' })
+  await expect(board.getByText('협동', { exact: true })).toBeVisible()
+  await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
+
+  const other = await browser.newContext()
+  try {
+    const friend = await other.newPage()
+    await applySessionCookie({ cookie: second.cookie, page: friend })
+    await friend.goto('/games')
+    const friendBoard = friend.getByRole('region', { name: '친구들의 관심 게임' })
+    await expect(friendBoard).toContainText('1명')
+    await expect(friendBoard).not.toContainText(first.member.displayName)
+    const secondToggle = friendBoard.locator('button[aria-pressed]')
+    await expect(secondToggle).toHaveAttribute('aria-pressed', 'false')
+    await secondToggle.click()
+    await expect(friendBoard).toContainText('2명')
+    await friendBoard.getByRole('link', { name: /모집/ }).click()
+    await expect(friend).toHaveURL(/\/parties\/new\?gameAppId=413150/)
+    await expect(friend.locator('.game-choice')).toContainText('Stardew Valley')
+    await friend.goto('/games')
+    await secondToggle.click()
+    await expect(friendBoard).toContainText('1명')
+  } finally { await other.close() }
+
+  await page.reload()
+  await board.locator('button[aria-pressed]').click()
+  await expect(board.getByText('Stardew Valley', { exact: true })).toHaveCount(0)
+  await page.reload()
+  await expect(board.locator('button[aria-pressed]')).toHaveCount(0)
+})
+
+test('a late tag refresh keeps the interest just submitted from the selected game', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '관심 응답 친구', role: 'member' })
+  await seedCatalogGame({ appId: 620, imageUrl: null, name: 'Portal 2' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/games')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let receive!: (url: string) => void
+  const firstPost = new Promise<string>((resolve) => { receive = resolve })
+  let waiting = true
+  await page.route('**/_serverFn/**', async (route) => {
+    if (!waiting || route.request().method() !== 'POST') return route.continue()
+    waiting = false
+    const response = await route.fetch()
+    receive(route.request().url())
+    await held
+    await route.fulfill({ response })
+  })
+  try {
+    await page.getByLabel('게임 이름').fill('Portal')
+    await page.getByRole('button', { name: '검색' }).click()
+    await page.getByRole('option', { name: /Portal 2/ }).click()
+    const tagUrl = await firstPost
+    const selected = page.locator('button[aria-pressed]').first()
+    await selected.click()
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    const delivered = page.waitForResponse((response) => response.url() === tagUrl)
+    release()
+    await (await delivered).finished()
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('region', { name: '친구들의 관심 게임' })).toContainText('1명')
+  } finally { release() }
+})
+
+test('unknown game links leave the draft empty and the interest board requires a member', async ({ page }) => {
+  await page.goto('/games')
+  await expect(page).toHaveURL(/\/login\?/)
+  const member = await seedBrowserMember({ displayName: '모집 초안 친구', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/parties/new?gameAppId=123456789')
+  await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
+  await expect(page.locator('.game-choice')).toHaveCount(0)
+  await expect(page.getByLabel('게임 이름')).toBeEnabled()
+})
