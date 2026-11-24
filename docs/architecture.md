@@ -142,6 +142,10 @@ T09의 세부 설계는 제안 기한을 현재 시각+24시간과 약속 시작
 
 확정 후 재오픈과 충원은 기존 일정·동의를 보존한다. 정원이 차면 모집만 닫는다. 시간 변경은 잠정 상태로 돌아가므로 확정 캘린더에서 빠지며, 새 제안에 대한 동의를 다시 모은다. 현재 방장은 양도 완료 전 개인 참가 취소를 할 수 없다. 방장 교체는 일정·동의·기한을 변경하지 않는다.
 
+## 모집 초대 DM
+
+방장이 웹에서 선택한 친구에게 기존 Discord 알림 워커가 개인 초대를 보낸다. 모집과 수신자 조합에 해당하는 outbox 행 하나가 중복 방지와 전송 상태 조회를 담당한다. 방장은 보내는 사람으로 멘션하고, 클릭한 회원은 모집 상세에서 최신 참가 조건을 확인한다. [설계 기록](notes/issue-90-party-invites/TDD.md)
+
 ## 인증과 초대
 
 Discord 단일 신원을 사용한다. 사용자명/표시명·이메일로 계정을 합치지 않고 `provider=discord + profile.id`와 앱 active member를 대응시킨다. Better Auth 1.7.16은 identify-only OAuth와 .invalid 호환 email/`emailVerified:false`, 이메일 인증·복구/다른 계정 연결 비활성화를 사용한다. 정확한 소스와 공식 근거는 [API-RESEARCH](notes/issue-20-discord-first-plan/API-RESEARCH.md)에 기록한다.

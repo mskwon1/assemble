@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-90-party-invites](issue-90-party-invites/README.md) — 방장이 친구에게 Discord 멘션과 모집 링크가 담긴 개인 초대를 보낸다. · 2026-11-24
+
 - `완료` [issue-86-interest-members](issue-86-interest-members/README.md) — 초대 회원이 게임별로 관심을 표시한 친구들의 이름과 프로필을 확인한다. · 2026-11-24
 
 - `완료` [issue-83-game-interests](issue-83-game-interests/README.md) — 웹 게임 찾기에서 관심을 표시하고 친구들의 관심 인원과 Steam 한국어 태그를 확인한다. · 2026-11-24

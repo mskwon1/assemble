@@ -34,3 +34,5 @@ T07은 서버/DB와 웹 UI 두 PR이다. D01a도 프로토콜과 저장형 실�
 기본 실행 순서와 원 T04 미커밋 코드 보존은 [전환 HANDOFF](issue-20-discord-first-plan/HANDOFF.md)를 따른다. 이전 Kakao 구현은 history와 PR #19로 보존하며 현재 Discord 완료 근거로 세지 않는다.
 
 추가 개선 #67: [한글·별칭과 Steam 인기도 검색](issue-67-steam-search/README.md). T05의 전체 이름 검색을 유지하면서 공유 검색을 확장한다. 실제 Discord 검증 중단과 별개로 로컬 자동완성 계약만 검증한다.
+
+추가 개선 [#90 모집 초대 DM](issue-90-party-invites/README.md)은 T06 알림 워커와 T07 모집 상세를 사용한다.

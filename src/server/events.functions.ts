@@ -5,6 +5,7 @@ import { getViewerForRequest } from './identity.functions.js'
 type PeriodInput = { readonly kind: 'week'; readonly monday: string } | { readonly kind: 'month'; readonly year: number; readonly month: number }
 type RecruitmentPeriodInput = PeriodInput | { readonly kind: 'undecided' }
 type CommandInput = { readonly commandId: string; readonly eventId: string }
+type RecruitmentInviteInput = CommandInput & { readonly targetMemberId: string }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const commandIdPattern = /^[A-Za-z0-9_:-]{1,128}$/
@@ -15,6 +16,12 @@ function command(value: unknown): CommandInput {
   const input = record(value)
   if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || typeof input.eventId !== 'string' || !uuidPattern.test(input.eventId)) throw new Error('요청 형식이 올바르지 않습니다.')
   return { commandId: input.commandId, eventId: input.eventId }
+}
+function recruitmentInvite(value: unknown): RecruitmentInviteInput {
+  const input = record(value)
+  const base = command(value)
+  if (!input || typeof input.targetMemberId !== 'string' || !uuidPattern.test(input.targetMemberId)) throw new Error('초대할 친구를 다시 선택해 주세요.')
+  return { ...base, targetMemberId: input.targetMemberId }
 }
 function periodInput(value: unknown, required: boolean): PeriodInput | undefined {
   const period = record(value)
@@ -56,6 +63,10 @@ function publicError(error: unknown): string {
   if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력해 주세요.'
   if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인해 주세요.'
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
+  if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있어요.'
+  if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없어요. 최신 상태를 확인해 주세요.'
+  if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없어요. Discord 수신 준비와 참가 상태를 확인해 주세요.'
+  if (error.message === 'Invitation was already sent.') return '이 친구에게는 이미 초대를 보냈어요. 최신 상태를 확인해 주세요.'
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
 }
 
@@ -85,6 +96,26 @@ export const getRecruitmentEvent = createServerFn({ method: 'GET' })
     const id = await memberId()
     const { getEventDetail } = await eventModule()
     return execute(() => getEventDetail(id, data.eventId))
+  })
+
+export const listRecruitmentInvites = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = record(value)
+    if (!input || typeof input.eventId !== 'string' || !uuidPattern.test(input.eventId)) throw new Error('모집을 찾을 수 없습니다.')
+    return { eventId: input.eventId }
+  })
+  .handler(async ({ data }) => {
+    const id = await memberId()
+    const { listRecruitmentInvites } = await invitationModule()
+    return execute(() => listRecruitmentInvites(data.eventId, { actorMemberId: id }))
+  })
+
+export const inviteRecruitmentMember = createServerFn({ method: 'POST' })
+  .validator(recruitmentInvite)
+  .handler(async ({ data }) => {
+    const id = await memberId()
+    const { inviteRecruitmentMember } = await invitationModule()
+    return execute(() => inviteRecruitmentMember(data, { actorMemberId: id }))
   })
 
 export const createRecruitmentEvent = createServerFn({ method: 'POST' })
@@ -141,3 +172,4 @@ export const acceptRecruitmentFinalTime = createServerFn({ method: 'POST' })
   })
 
 const eventModule = createServerOnlyFn(() => import('../modules/events/service.js'))
+const invitationModule = createServerOnlyFn(() => import('../modules/events/invitations.server.js'))

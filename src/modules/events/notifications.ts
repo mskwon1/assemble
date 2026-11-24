@@ -24,6 +24,12 @@ function proposalUrl(origin: string, eventId: string, proposalId: string): strin
 function hostTransferUrl(origin: string, eventId: string, transferId: string): string { return new URL(`/parties/${encodeURIComponent(eventId)}/transfers/${encodeURIComponent(transferId)}`, origin).toString() }
 
 function gameName(value: string | null): string { return value ?? '이름 없는 게임' }
+function invitationGameName(value: string | null): string {
+  return gameName(value).replaceAll('<', '＜').replaceAll('>', '＞').replaceAll('@', '@\u200b')
+}
+function invitationCapacity(minimum: number, capacity: number): string { return minimum === capacity ? `${minimum}명` : `최소 ${minimum}명 · 최대 ${capacity}명` }
+function discordUserId(value: string): string | undefined { return /^\d{17,20}$/.test(value) ? value : undefined }
+function uuid(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
 function kst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(value) }
 function proposalKst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(value) }
 function proposalActions(input: { readonly eventId: string; readonly proposalId: string; readonly participationId: string; readonly expiresAt: Date }): readonly NotificationActionDescriptor[] {
@@ -35,6 +41,30 @@ function proposalActions(input: { readonly eventId: string; readonly proposalId:
 }
 
 export const eventNotificationHandlers: readonly NotificationHandler[] = [
+  {
+    kind: 'recruitment-invitation.v1', payloadVersion: 1,
+    resolve: async ({ client, payload, recipientKey }) => {
+      if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.hostMemberId !== 'string' || typeof payload.targetMemberId !== 'string' || !uuid(payload.eventId) || !uuid(payload.hostMemberId) || !uuid(payload.targetMemberId)) return { status: 'cancel', reason: 'invalid_payload' }
+      const row = await client.query<{ readonly memberId: string; readonly hostDiscordSubject: string; readonly gameName: string | null; readonly minimum: number; readonly capacity: number }>(`SELECT target.id AS "memberId",host.discord_subject AS "hostDiscordSubject",g.name AS "gameName",e.minimum,e.capacity
+        FROM events e
+        JOIN members host ON host.id=e.host_member_id
+        JOIN members target ON target.id=$3
+        JOIN steam_games g ON g.app_id=e.game_app_id
+        LEFT JOIN event_schedule_proposals final ON final.id=e.current_proposal_id AND final.event_id=e.id
+        WHERE e.id=$1 AND e.host_member_id=$2 AND host.status='active' AND target.status='active'
+          AND e.recruitment_status='open'
+          AND ((e.phase='uncoordinated') OR (e.phase='final' AND final.status='final' AND final.starts_at > now()))
+          AND NOT EXISTS (SELECT 1 FROM event_participations current WHERE current.event_id=e.id AND current.member_id=target.id AND current.left_at IS NULL)
+          AND (SELECT count(*) FROM event_participations current WHERE current.event_id=e.id AND current.left_at IS NULL) < e.capacity`, [payload.eventId, payload.hostMemberId, payload.targetMemberId])
+      const value = row.rows[0]
+      if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_recruitment_invitation' }
+      const hostDiscordSubject = discordUserId(value.hostDiscordSubject)
+      if (!hostDiscordSubject) return { status: 'cancel', reason: 'invalid_host_discord_subject' }
+      const origin = configuredOrigin()
+      if (!origin) return { status: 'defer', reason: 'configuration' }
+      return { status: 'send', recipientMemberId: value.memberId, content: `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했어요.\n모집 인원: ${invitationCapacity(value.minimum, value.capacity)}\n모집 보기: ${partyUrl(origin, payload.eventId)}` }
+    },
+  },
   {
     kind: 'host-transfer-request.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {

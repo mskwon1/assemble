@@ -6,13 +6,14 @@ import { HostTransferControls, type PendingHostTransfer } from '../../components
 import { SetPeriodDialog } from '../../components/parties/set-period-dialog'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
 import { DiscordEventPublication } from '../../components/parties/discord-event-publication'
+import { RecruitmentInvites, type RecruitmentInvites as RecruitmentInvitesData } from '../../components/parties/recruitment-invites'
 import { scheduleDateTimeLabel, ScheduleTimeFacts } from '../../components/scheduling/proposal-ui'
 import { RescheduleDialog } from '../../components/scheduling/reschedule-dialog'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
-import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEvent, getRecruitmentEvent, joinRecruitmentEvent, leaveRecruitmentEvent, reopenRecruitmentEvent } from '../../server/events.functions'
+import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEvent, getRecruitmentEvent, joinRecruitmentEvent, leaveRecruitmentEvent, listRecruitmentInvites, reopenRecruitmentEvent } from '../../server/events.functions'
 import { getViewer } from '../../server/identity.functions'
 import { requestHostTransfer } from '../../server/transfers.functions'
 import { getEventPublication } from '../../server/discord-events.functions'
@@ -37,6 +38,8 @@ type PartyDetailData = {
   readonly error?: string
   readonly publication?: EventPublication
   readonly publicationError?: string
+  readonly invites?: RecruitmentInvitesData
+  readonly invitesError?: string
 }
 
 export const Route = createFileRoute('/parties/$eventId')({
@@ -49,22 +52,29 @@ export const Route = createFileRoute('/parties/$eventId')({
     if (!result.ok) return { viewer, defaults, error: result.message }
     if (!result.value) throw notFound()
     const publication = await getEventPublication({ data: { eventId: params.eventId } })
-    return publication.ok
-      ? { viewer, defaults, party: result.value, publication: publication.value }
-      : { viewer, defaults, party: result.value, publicationError: publication.message }
+    const invites = result.value.host.id === viewer.id
+      ? await listRecruitmentInvites({ data: { eventId: params.eventId } })
+      : undefined
+    return {
+      viewer,
+      defaults,
+      party: result.value,
+      ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
+      ...(invites?.ok ? { invites: invites.value } : invites ? { invitesError: invites.message } : {}),
+    }
   },
   component: PartyDetail,
   notFoundComponent: MissingParty,
 })
 
 function PartyDetail() {
-  const { defaults, error, party, publication, publicationError, viewer } = Route.useLoaderData()
+  const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
   if (error || !party) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
-  return <PartyDetailBody defaults={defaults} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
+  return <PartyDetailBody defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
-function PartyDetailBody({ defaults, party, publication, publicationError, viewer }: { readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
+function PartyDetailBody({ defaults, invites, invitesError, party, publication, publicationError, viewer }: { readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly invites?: RecruitmentInvitesData; readonly invitesError?: string; readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
   const command = useRef<Partial<Record<ActionKind, string>>>({})
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -140,6 +150,8 @@ function PartyDetailBody({ defaults, party, publication, publicationError, viewe
             <h2 className="section-title">참가자</h2>
             <ParticipantStack hostId={party.host.id} participants={party.participants} />
           </section>
+          {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites disabled={busy} eventId={party.id} invites={invites} /> : null}
+          {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했어요</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}
           <section aria-label="모집 행동" className="party-actions">
             {party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-primary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">가능한 시간 입력</Link> : null}
             {party.canJoin ? <Button disabled={busy} onClick={() => void perform('join')}>{pending === 'join' ? '참가 처리 중' : '참가하기'}</Button> : null}
