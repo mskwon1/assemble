@@ -20,11 +20,11 @@ async function reset(): Promise<void> {
   await db((client) => client.query('TRUNCATE game_interests, steam_games, members, account, session, verification, "user" CASCADE').then(() => undefined))
 }
 
-async function member(name: string, status = 'active'): Promise<Member> {
+async function member(name: string, { profileImageUrl, status = 'active' }: { readonly profileImageUrl?: string; readonly status?: string } = {}): Promise<Member> {
   return db(async (client) => {
     const userId = randomUUID()
     await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, name, `${userId}@fixture.invalid`])
-    const created = await client.query<{ readonly id: string }>('INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,$4) RETURNING id', [userId, `subject-${userId}`, name, status])
+    const created = await client.query<{ readonly id: string }>('INSERT INTO members (auth_user_id,discord_subject,display_name,profile_image_url,status) VALUES ($1,$2,$3,$4,$5) RETURNING id', [userId, `subject-${userId}`, name, profileImageUrl ?? null, status])
     return { id: created.rows[0]!.id }
   })
 }
@@ -40,33 +40,67 @@ beforeEach(reset)
 afterAll(async () => { await reset(); await pool.end() })
 
 describe('game interests (real PostgreSQL)', () => {
-  it('keeps one interest per member and exposes only the count and own state', async () => {
-    const viewer = await member('viewer')
+  it('keeps one interest per member and exposes active interested members without identifiers', async () => {
+    const viewer = await member('viewer', { profileImageUrl: 'https://cdn.example/viewer.png' })
     const friend = await member('friend')
     await game(413150, 'Stardew Valley', [{ id: 3859, name: '멀티플레이어' }])
     await db((client) => client.query('INSERT INTO steam_game_search_metadata (app_id,korean_name,aliases) VALUES (413150,$1,$2)', ['스타듀 밸리', ['스타듀']]).then(() => undefined))
 
     await expect(Promise.all([setInterest(viewer.id, 413150, true), setInterest(viewer.id, 413150, true)])).resolves.toEqual([
-      expect.objectContaining({ appId: 413150, interested: true, interestCount: 1, localizedName: '스타듀 밸리', tags: [{ id: 3859, name: '멀티플레이어' }] }),
+      expect.objectContaining({ appId: 413150, interested: true, interestCount: 1, interestedMembers: [{ displayName: 'viewer', profileImageUrl: 'https://cdn.example/viewer.png' }], localizedName: '스타듀 밸리', tags: [{ id: 3859, name: '멀티플레이어' }] }),
       expect.objectContaining({ interested: true, interestCount: 1 }),
     ])
     await setInterest(friend.id, 413150, true)
 
-    await expect(interestGame(viewer.id, 413150)).resolves.toMatchObject({ interested: true, interestCount: 2 })
-    await expect(listInterestGames(viewer.id)).resolves.toEqual([expect.objectContaining({ appId: 413150, interestCount: 2, interested: true })])
-    await expect(setInterest(viewer.id, 413150, false)).resolves.toMatchObject({ interested: false, interestCount: 1 })
+    const detail = await interestGame(viewer.id, 413150)
+    expect(detail).toEqual(expect.objectContaining({
+      appId: 413150,
+      interested: true,
+      interestCount: 2,
+      interestedMembers: [
+        { displayName: 'friend', profileImageUrl: null },
+        { displayName: 'viewer', profileImageUrl: 'https://cdn.example/viewer.png' },
+      ],
+    }))
+    expect(Object.keys(detail!.interestedMembers[0]!).sort()).toEqual(['displayName', 'profileImageUrl'])
+    await expect(listInterestGames(viewer.id)).resolves.toEqual([expect.objectContaining({ appId: 413150, interestCount: 2, interested: true, interestedMembers: [
+      { displayName: 'friend', profileImageUrl: null },
+      { displayName: 'viewer', profileImageUrl: 'https://cdn.example/viewer.png' },
+    ] })])
+    await expect(setInterest(viewer.id, 413150, false)).resolves.toMatchObject({ interested: false, interestCount: 1, interestedMembers: [{ displayName: 'friend', profileImageUrl: null }] })
     await expect(setInterest(friend.id, 413150, false)).resolves.toMatchObject({ interested: false, interestCount: 0 })
     await expect(listInterestGames(viewer.id)).resolves.toEqual([])
   })
 
   it('does not count inactive member interests and rejects games outside the catalog', async () => {
     const viewer = await member('viewer')
-    const inactive = await member('inactive', 'inactive')
+    const inactive = await member('inactive', { status: 'inactive' })
     await game(730, 'Counter-Strike')
     await db((client) => client.query('INSERT INTO game_interests (member_id,app_id) VALUES ($1,730)', [inactive.id]).then(() => undefined))
 
-    await expect(interestGame(viewer.id, 730)).resolves.toMatchObject({ interestCount: 0, interested: false, tags: [] })
+    await expect(interestGame(viewer.id, 730)).resolves.toMatchObject({ interestCount: 0, interested: false, interestedMembers: [], tags: [] })
     await expect(listInterestGames(viewer.id)).resolves.toEqual([])
     await expect(setInterest(viewer.id, 999999, true)).rejects.toThrow('Steam game is unavailable')
+  })
+
+  it('keeps same-name members separate and removes a changed inactive member from current interests', async () => {
+    const viewer = await member('viewer')
+    const first = await member('같은 이름', { profileImageUrl: 'https://cdn.example/first.png' })
+    const second = await member('같은 이름', { profileImageUrl: 'https://cdn.example/second.png' })
+    await game(440, 'Team Fortress 2')
+    await db((client) => client.query('INSERT INTO game_interests (member_id,app_id) VALUES ($1,440),($2,440)', [first.id, second.id]).then(() => undefined))
+
+    await expect(interestGame(viewer.id, 440)).resolves.toMatchObject({
+      interestCount: 2,
+      interestedMembers: expect.arrayContaining([
+        { displayName: '같은 이름', profileImageUrl: 'https://cdn.example/first.png' },
+        { displayName: '같은 이름', profileImageUrl: 'https://cdn.example/second.png' },
+      ]),
+    })
+    await db((client) => client.query("UPDATE members SET status = 'inactive' WHERE id = $1", [first.id]).then(() => undefined))
+    await expect(interestGame(viewer.id, 440)).resolves.toEqual(expect.objectContaining({
+      interestCount: 1,
+      interestedMembers: [{ displayName: '같은 이름', profileImageUrl: 'https://cdn.example/second.png' }],
+    }))
   })
 })

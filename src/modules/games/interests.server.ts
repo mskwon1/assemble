@@ -1,11 +1,11 @@
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { readCommunityTags, type InterestGame } from './interests.js'
+import { readCommunityTags, type InterestGame, type InterestMember } from './interests.js'
 
 type InterestGameRow = {
   readonly appId: number
   readonly imageUrl: string | null
-  readonly interestCount: string
+  readonly interestedMembers: readonly InterestMember[]
   readonly interested: boolean
   readonly localizedName: string | null
   readonly name: string | null
@@ -31,7 +31,8 @@ function fromRow(row: InterestGameRow): InterestGame {
   return {
     appId: row.appId,
     imageUrl: row.imageUrl,
-    interestCount: Number(row.interestCount),
+    interestCount: row.interestedMembers.length,
+    interestedMembers: row.interestedMembers,
     interested: row.interested,
     ...(row.localizedName ? { localizedName: row.localizedName } : {}),
     name: row.name,
@@ -39,39 +40,34 @@ function fromRow(row: InterestGameRow): InterestGame {
   }
 }
 
-const gameProjection = `
-  SELECT games.app_id AS "appId", games.name, games.image_url AS "imageUrl",
-    metadata.korean_name AS "localizedName", games.community_tags AS tags,
-    (SELECT count(*) FROM game_interests interests JOIN members interested_members ON interested_members.id = interests.member_id AND interested_members.status = 'active' WHERE interests.app_id = games.app_id) AS "interestCount",
-    EXISTS (SELECT 1 FROM game_interests own_interest WHERE own_interest.app_id = games.app_id AND own_interest.member_id = $1) AS interested
-  FROM steam_games games
-  LEFT JOIN steam_game_search_metadata metadata ON metadata.app_id = games.app_id`
+async function queryInterestGames(client: PoolClient, viewerId: string, gameId?: number): Promise<InterestGame[]> {
+  const singleGame = gameId !== undefined
+  const result = await client.query<InterestGameRow>(`WITH active_interests AS (
+    SELECT i.app_id, bool_or(i.member_id = $1) AS interested,
+      jsonb_agg(jsonb_build_object('displayName', m.display_name, 'profileImageUrl', m.profile_image_url)
+                ORDER BY m.display_name, m.id) AS profiles
+    FROM game_interests AS i
+    JOIN members AS m ON m.id = i.member_id AND m.status = 'active'
+    ${singleGame ? 'WHERE i.app_id = $2' : ''}
+    GROUP BY i.app_id
+  )
+  SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl",
+    metadata.korean_name AS "localizedName", g.community_tags AS tags,
+    coalesce(a.profiles, '[]'::jsonb) AS "interestedMembers", coalesce(a.interested, false) AS interested
+  FROM steam_games AS g
+  ${singleGame ? 'LEFT JOIN' : 'JOIN'} active_interests AS a ON a.app_id = g.app_id
+  LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = g.app_id
+  ${singleGame ? 'WHERE g.app_id = $2' : 'ORDER BY jsonb_array_length(a.profiles) DESC, g.name NULLS LAST, g.app_id'}`,
+  singleGame ? [viewerId, gameId] : [viewerId])
+  return result.rows.map(fromRow)
+}
 
 export async function interestGame(memberId: string, steamAppId: number): Promise<InterestGame | undefined> {
-  return withPool(async (client) => {
-    const result = await client.query<InterestGameRow>(`${gameProjection} WHERE games.app_id = $2`, [memberId, appId(steamAppId)])
-    return result.rows[0] ? fromRow(result.rows[0]) : undefined
-  })
+  return withPool(async (client) => (await queryInterestGames(client, memberId, appId(steamAppId)))[0])
 }
 
 export async function listInterestGames(memberId: string): Promise<readonly InterestGame[]> {
-  return withPool(async (client) => {
-    const result = await client.query<InterestGameRow>(`WITH active_interests AS (
-      SELECT interests.app_id, count(*) AS "interestCount"
-      FROM game_interests interests
-      JOIN members interested_members ON interested_members.id = interests.member_id AND interested_members.status = 'active'
-      GROUP BY interests.app_id
-    )
-    SELECT games.app_id AS "appId", games.name, games.image_url AS "imageUrl",
-      metadata.korean_name AS "localizedName", games.community_tags AS tags,
-      active_interests."interestCount",
-      EXISTS (SELECT 1 FROM game_interests own_interest WHERE own_interest.app_id = games.app_id AND own_interest.member_id = $1) AS interested
-    FROM active_interests
-    JOIN steam_games games ON games.app_id = active_interests.app_id
-    LEFT JOIN steam_game_search_metadata metadata ON metadata.app_id = games.app_id
-    ORDER BY active_interests."interestCount" DESC, games.name NULLS LAST, games.app_id`, [memberId])
-    return result.rows.map(fromRow)
-  })
+  return withPool((client) => queryInterestGames(client, memberId))
 }
 
 export async function setInterest(memberId: string, steamAppId: number, interested: boolean): Promise<InterestGame> {
@@ -83,9 +79,9 @@ export async function setInterest(memberId: string, steamAppId: number, interest
       if (game.rowCount !== 1) throw new Error('Steam game is unavailable.')
       if (interested) await client.query('INSERT INTO game_interests (member_id, app_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [memberId, id])
       else await client.query('DELETE FROM game_interests WHERE member_id = $1 AND app_id = $2', [memberId, id])
-      const result = await client.query<InterestGameRow>(`${gameProjection} WHERE games.app_id = $2`, [memberId, id])
+      const [updated] = await queryInterestGames(client, memberId, id)
       await client.query('COMMIT')
-      return fromRow(result.rows[0]!)
+      return updated!
     } catch (error) {
       await client.query('ROLLBACK')
       throw error

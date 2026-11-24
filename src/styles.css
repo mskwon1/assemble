@@ -175,6 +175,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .interest-game-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .interest-game { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-medium); padding: var(--space-small); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
 .interest-game__body { display: grid; min-width: 0; gap: var(--space-small); }
+.interest-members { display: flex; flex-wrap: wrap; }
+.interest-members li { max-width: 100%; overflow-wrap: anywhere; }
 .interest-game__title { overflow-wrap: anywhere; }
 .interest-game__meta, .interest-game__actions, .steam-tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-small); }
 .interest-game__meta { color: var(--muted-foreground); font-size: var(--type-support-font-size); }

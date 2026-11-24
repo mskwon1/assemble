@@ -20,8 +20,14 @@ export type InterestGame = {
   readonly appId: number
   readonly imageUrl: string | null
   readonly interestCount: number
+  readonly interestedMembers: readonly InterestMember[]
   readonly interested: boolean
   readonly localizedName?: string
   readonly name: string | null
   readonly tags: readonly SteamCommunityTag[]
+}
+
+export type InterestMember = {
+  readonly displayName: string
+  readonly profileImageUrl: string | null
 }
