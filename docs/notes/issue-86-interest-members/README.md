@@ -1,9 +1,9 @@
 # issue-86-interest-members — 게임별 관심 회원 공개
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-24
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-86-interest-members` · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-86-interest-members` · **커밋**: `b2b4f27` · **PR**: [#87](https://github.com/mskwon1/game-schedule-arrange/pull/87)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#86](https://github.com/mskwon1/game-schedule-arrange/issues/86)
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-게임 카드 명단과 관심 조회·설정 응답을 구현했다. 전체 회귀와 독립 검토를 진행한다.
+기능이 main에 반영됐다. 기존 관심 데이터에 추가 마이그레이션은 필요하지 않다.
