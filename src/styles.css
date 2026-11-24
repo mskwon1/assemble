@@ -172,6 +172,14 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .game-cover { width: 96px; height: auto; aspect-ratio: 460 / 215; flex: 0 0 auto; border-radius: var(--space-small); object-fit: cover; }
 .game-cover-fallback { display: grid; align-content: center; justify-items: center; gap: 4px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .game-choice { display: flex; align-items: center; gap: var(--space-small); }
+.interest-game-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
+.interest-game { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-medium); padding: var(--space-small); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.interest-game__body { display: grid; min-width: 0; gap: var(--space-small); }
+.interest-game__title { overflow-wrap: anywhere; }
+.interest-game__meta, .interest-game__actions, .steam-tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-small); }
+.interest-game__meta { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.steam-tag-list { margin: 0; padding: 0; list-style: none; }
+.steam-tag { border-radius: var(--radius-full); background: var(--surface-muted); padding: 3px 8px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .badge { display: inline-flex; width: fit-content; align-items: center; min-height: 26px; border-radius: var(--radius-full); padding: 0 10px; font-size: var(--type-label-font-size); font-weight: 700; white-space: nowrap; }
 .badge-neutral { background: var(--surface-muted); color: var(--foreground); }
 .badge-success { background: var(--success-soft); color: var(--success); }
@@ -227,7 +235,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .common-window-list li, .proposal-candidate-list li { padding: var(--space-small); border-left: 4px solid var(--success); border-radius: var(--radius-control); background: var(--success-soft); color: var(--success); }
 
 .bottom-nav { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; padding: var(--space-small) max(var(--space-gutter-mobile), env(safe-area-inset-right)) calc(var(--space-small) + env(safe-area-inset-bottom)) max(var(--space-gutter-mobile), env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--surface); }
-.bottom-nav-inner { display: grid; width: min(480px, 100%); grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.bottom-nav-inner { display: grid; width: min(480px, 100%); grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .nav-link { display: grid; min-height: 52px; place-items: center; border-radius: var(--radius-control); color: var(--muted-foreground); font-size: var(--type-support-font-size); font-weight: 700; text-decoration: none; }
 .nav-link:hover { background: var(--surface-muted); color: var(--foreground); }
 .nav-link[aria-current='page'] { background: var(--selection); color: var(--selection-foreground); }
@@ -254,7 +262,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
   .card { padding: var(--space-card); }
   .bottom-nav { position: static; justify-self: end; padding: 0; border: 0; }
   .app-shell { display: flex; flex-direction: column; padding-bottom: 0; }
-  .bottom-nav-inner { width: auto; grid-template-columns: repeat(3, max-content); justify-content: start; gap: var(--space-small); }
+  .bottom-nav-inner { width: auto; grid-template-columns: repeat(4, max-content); justify-content: start; gap: var(--space-small); }
   .nav-link { min-width: 110px; }
   .game-search-form { grid-template-columns: minmax(0, 1fr) auto; }
   .party-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

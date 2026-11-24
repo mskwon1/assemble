@@ -141,6 +141,13 @@
       "when": 1794024400000,
       "tag": "0019_steam_kr_price",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794028000000,
+      "tag": "0020_game_interests",
+      "breakpoints": true
     }
   ]
 }

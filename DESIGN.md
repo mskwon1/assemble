@@ -37,7 +37,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 
 ## Information architecture
 
-모바일 주요 탐색은 `모집 / 내 약속 / 캘린더`다. 프로필·Discord 설정은 상단 프로필, 초대 관리는 관리자 메뉴에 둔다. '모집 만들기'는 모집 상단에 표시한다.
+모바일 주요 탐색은 `모집 / 게임 / 내 약속 / 캘린더`다. 프로필·Discord 설정은 상단 프로필, 초대 관리는 관리자 메뉴에 둔다. '모집 만들기'는 모집 상단에 표시한다.
 
 | 경로 초안 | 화면 | 정보 우선순위 |
 | --- | --- | --- |
