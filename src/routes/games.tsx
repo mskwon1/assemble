@@ -29,7 +29,7 @@ function TagList({ tags }: { readonly tags: readonly SteamCommunityTag[] }) {
   return <ul aria-label="Steam 인기 태그" className="steam-tag-list">{tags.slice(0, 5).map((tag) => <li className="steam-tag" key={tag.id}>{tag.name}</li>)}</ul>
 }
 
-function InterestCard({ changing, error, game, onToggle }: { readonly changing: boolean; readonly error?: string; readonly game: InterestGame; readonly onToggle: (game: InterestGame) => void }) {
+function InterestCard({ ready, changing, error, game, onToggle }: { readonly ready: boolean; readonly changing: boolean; readonly error?: string; readonly game: InterestGame; readonly onToggle: (game: InterestGame) => void }) {
   return <li className="interest-game">
     <GameCover game={game} />
     <div className="interest-game__body">
@@ -37,7 +37,7 @@ function InterestCard({ changing, error, game, onToggle }: { readonly changing: 
       <div className="interest-game__meta"><span>관심 {game.interestCount}명</span></div>
       <TagList tags={game.tags} />
       <div className="interest-game__actions">
-        <Button aria-pressed={game.interested} disabled={changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있어요'}</Button>
+        <Button aria-pressed={game.interested} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있어요'}</Button>
         <Link className="button button-ghost" search={{ gameAppId: game.appId }} to="/parties/new">이 게임으로 모집 만들기</Link>
       </div>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
@@ -48,6 +48,7 @@ function InterestCard({ changing, error, game, onToggle }: { readonly changing: 
 function Games() {
   const { games: initialGames, viewer } = Route.useLoaderData()
   const [byId, setById] = useState(() => new Map(initialGames.map((game) => [game.appId, game])))
+  const [ready, setReady] = useState(false)
   const [selectedId, setSelectedId] = useState<number>()
   const [selectionError, setSelectionError] = useState<string>()
   const [saving, setSaving] = useState<ReadonlySet<number>>(new Set())
@@ -58,6 +59,7 @@ function Games() {
   const games = [...byId.values()].filter((game) => game.interestCount > 0).sort((left, right) =>
     right.interestCount - left.interestCount || (left.name ?? '').localeCompare(right.name ?? '', 'ko') || left.appId - right.appId)
 
+  useEffect(() => setReady(true), [])
   useEffect(() => {
     setById(new Map(initialGames.map((game) => [game.appId, game])))
     setSelectedId(undefined)
@@ -127,12 +129,12 @@ function Games() {
       {selectionError ? <p className="field-error" role="alert">{selectionError}</p> : null}
       {selected ? <section aria-live="polite" className="stack-small">
         <p className="game-choice"><Badge tone="success">선택됨</Badge> {selectedName(selected)}</p>
-        <ul className="interest-game-list"><InterestCard changing={saving.has(selected.appId)} error={interestErrors.get(selected.appId)} game={selected} onToggle={(game) => { void toggleInterest(game) }} /></ul>
+        <ul className="interest-game-list"><InterestCard ready={ready} changing={saving.has(selected.appId)} error={interestErrors.get(selected.appId)} game={selected} onToggle={(game) => { void toggleInterest(game) }} /></ul>
       </section> : null}
     </Card>
     <section aria-labelledby="interest-games-title" className="stack">
       <header className="stack-small"><h2 className="section-title" id="interest-games-title">친구들의 관심 게임</h2><p className="support-text">관심을 표시한 친구가 많은 순서예요.</p></header>
-      {games.length ? <ul className="interest-game-list">{games.map((game) => <InterestCard changing={saving.has(game.appId)} error={interestErrors.get(game.appId)} game={game} key={game.appId} onToggle={(game) => { void toggleInterest(game) }} />)}</ul> : <Card><p className="support-text">아직 관심을 남긴 게임이 없어요. 위에서 게임을 찾아 첫 관심을 남겨 보세요.</p></Card>}
+      {games.length ? <ul className="interest-game-list">{games.map((game) => <InterestCard ready={ready} changing={saving.has(game.appId)} error={interestErrors.get(game.appId)} game={game} key={game.appId} onToggle={(game) => { void toggleInterest(game) }} />)}</ul> : <Card><p className="support-text">아직 관심을 남긴 게임이 없어요. 위에서 게임을 찾아 첫 관심을 남겨 보세요.</p></Card>}
     </section>
   </main></AppShell>
 }

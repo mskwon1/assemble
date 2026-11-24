@@ -339,6 +339,14 @@ test('members discover a tagged game, share only interest counts, and start a pr
   await page.reload()
   await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
 
+  const beforeHydration = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    const staticPage = await beforeHydration.newPage()
+    await applySessionCookie({ cookie: second.cookie, page: staticPage })
+    await staticPage.goto('/games')
+    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 있어요' })).toBeDisabled()
+  } finally { await beforeHydration.close() }
+
   const other = await browser.newContext()
   try {
     const friend = await other.newPage()
