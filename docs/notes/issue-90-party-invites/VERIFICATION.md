@@ -7,3 +7,7 @@
 격리 PostgreSQL과 가짜 Discord HTTP 전송기를 사용했다. 웹에서 실제 초대 명령으로 outbox에 접수하고 메시지 본문과 수신자, 멘션 알림 차단, 정원 범위, 재시도, 마감·양도·이미 참가한 초대를 검사했다. 기능 전용 서버 시험 11개와 모바일 Chromium을 포함한 모집 초대 브라우저 시험 2개가 통과했다. 빌드, 타입 검사, 린트, 배포 빌드 기동을 확인했다.
 
 독립 구현 검토 PASS. 최종 소스에서 기능 전용 PostgreSQL 시험 11개와 Chromium 시험 2개를 재실행해 통과했다. 전체 서버 회귀 485개, 브라우저 회귀 153개, 배포 빌드 브라우저 시험 1개가 통과했다. 타입 검사, 린트와 디자인 동기화 검사도 통과했다. [GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/45355322271) 통과 후 [PR #91](https://github.com/mskwon1/game-schedule-arrange/pull/91)을 main에 병합했다.
+
+## 2026-11-26 초대 일정 보완
+
+독립 설계 검토를 통과했다. 격리 PostgreSQL과 가짜 Discord HTTP 전송기에서 주간 종료 일요일, UTC 기준 전년도인 한국의 1월, 일정 미정, 한국 자정을 넘기는 확정 후 충원 DM을 검사했다. 독립 구현 검토에서 초대 전송 시험 9개를 재실행해 통과했다. 전체 서버 테스트 488개, 타입 검사, 린트, 빌드가 통과했다. 실제 Discord 개인 DM은 별도로 확인해야 한다.

@@ -43,3 +43,7 @@ DM 안에서 즉시 참가 처리, 추가 멘션 알림, 배포는 범위 밖이
 ## 11. 기각한 접근 (Alternatives Considered)
 
 별도 Discord 클라이언트나 참가 명령을 추가하지 않고 기존 재시도 및 참가 검사를 재사용한다.
+
+## 초대 DM 일정 표시 보완 (2026-11-26)
+
+발송 시 기존 모집 조회에서 period_kind, period_starts_at, period_ends_at과 현재 final 제안의 starts_at, ends_at을 읽는다. 한국 시간으로 월은 연·월, 주는 시작일부터 배타적 종료 직전 날짜까지 표시한다. 확정 후 재모집은 한국 시간 시작·종료 일시를 우선하고 미정은 줄을 생략한다. 워커의 가짜 Discord HTTP 요청에서 주·월·미정과 자정을 넘기는 확정 일정을 검증한다. 스키마와 outbox payload는 그대로 사용한다.
