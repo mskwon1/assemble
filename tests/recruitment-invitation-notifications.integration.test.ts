@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { createEvent } from '../src/modules/events/service.js'
+import { createEvent, type CreateEventInput } from '../src/modules/events/service.js'
 import { eventNotificationHandlers } from '../src/modules/events/notifications.js'
 import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
 import { inviteRecruitmentMember } from '../src/modules/events/invitations.server.js'
@@ -32,13 +32,13 @@ async function person(displayName: string, subject: string): Promise<Person> {
   })
 }
 
-async function fixture(input: { readonly capacity: number; readonly hostSubject?: string; readonly gameName?: string }) {
+async function fixture(input: { readonly capacity: number; readonly hostSubject?: string; readonly gameName?: string; readonly period?: CreateEventInput['period'] }) {
   nextDiscordSubject += 1n
   const host = await person('민수', input.hostSubject ?? String(12345678901234567n + nextDiscordSubject))
   const target = await person('지수', String(22345678901234567n + nextDiscordSubject))
   const gameAppId = nextGameAppId++
   await db((client) => client.query('INSERT INTO steam_games (app_id,name) VALUES ($1,$2)', [gameAppId, input.gameName ?? '초대 게임']))
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: input.capacity, durationMinutes: 60 }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId, period: input.period ?? { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: input.capacity, durationMinutes: 60 }, { actorMemberId: host.id })
   await inviteRecruitmentMember({ commandId: randomUUID(), eventId: event.eventId, targetMemberId: target.id }, { actorMemberId: host.id })
   return { eventId: event.eventId, host, target }
 }
@@ -81,9 +81,36 @@ describe('recruitment invitation notifications (real PostgreSQL worker)', () => 
     expect(requests[0]).toMatchObject({ url: 'https://discord.com/api/v10/users/@me/channels', body: { recipient_id: value.target.subject } })
     expect(requests[1]?.body).toMatchObject({
       allowed_mentions: { parse: [] },
-      content: `<@${value.host.subject}>님이 ＜@\u200b12345678901234567＞ 게임 모집에 초대했어요.\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
+      content: `<@${value.host.subject}>님이 ＜@\u200b12345678901234567＞ 게임 모집에 초대했어요.\n예정 기간: 2099년 1월 5일~11일\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
     })
     expect((await db((client) => client.query<{ readonly state: string }>("SELECT state FROM notification_outbox WHERE kind='recruitment-invitation.v1'"))).rows).toEqual([{ state: 'delivered' }])
+  })
+
+  it('uses the selected Korean calendar month even when its UTC start is in the previous year', async () => {
+    await fixture({ capacity: 4, period: { kind: 'month', year: 2099, month: 1 } })
+    expect((await deliver()).requests[1]?.body.content).toContain('예정 기간: 2099년 1월\n')
+  })
+
+  it('omits the schedule line for an undecided invitation', async () => {
+    const value = await fixture({ capacity: 4, period: { kind: 'undecided' } })
+    expect((await deliver()).requests[1]?.body.content).toBe(
+      `<@${value.host.subject}>님이 초대 게임 모집에 초대했어요.\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
+    )
+  })
+
+  it('uses the current final time across Korean midnight when recruiting for a remaining seat', async () => {
+    const { eventId, host } = await fixture({ capacity: 4 })
+    await db(async (client) => {
+      const round = await client.query<{ id: string }>('INSERT INTO availability_rounds (event_id,deadline_at,closed_at) VALUES ($1,now(),now()) RETURNING id', [eventId])
+      const proposal = await client.query<{ id: string }>(`INSERT INTO event_schedule_proposals
+        (event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status)
+        SELECT $1,$2,id,'2099-01-05T14:30:00Z','2099-01-05T15:30:00Z',now(),'final'
+        FROM event_participations WHERE event_id=$1 AND member_id=$3 RETURNING id`, [eventId, round.rows[0]!.id, host.id])
+      await client.query("UPDATE events SET phase='final',current_proposal_id=$2 WHERE id=$1", [eventId, proposal.rows[0]!.id])
+    })
+    const content = (await deliver()).requests[1]?.body.content
+    expect(content).toContain('확정 일정(한국 시간): 2099년 1월 5일 오후 11:30 ~ 2099년 1월 6일 오전 12:30')
+    expect(content).not.toContain('예정 기간')
   })
 
   it('shows identical minimum and maximum values explicitly', async () => {

@@ -28,9 +28,33 @@ function invitationGameName(value: string | null): string {
   return gameName(value).replaceAll('<', '＜').replaceAll('>', '＞').replaceAll('@', '@\u200b')
 }
 function invitationCapacity(minimum: number, capacity: number): string { return minimum === capacity ? `${minimum}명` : `최소 ${minimum}명 · 최대 ${capacity}명` }
+type InvitationSchedule = {
+  readonly periodKind: 'week' | 'month' | 'undecided'
+  readonly periodStart: Date | null
+  readonly periodEnd: Date | null
+  readonly finalStart: Date | null
+  readonly finalEnd: Date | null
+}
+
+const invitationMonth = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' })
+const invitationDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' })
+const koreanDateTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Seoul' })
+
+function invitationScheduleLine(schedule: InvitationSchedule): string | undefined {
+  if (schedule.finalStart && schedule.finalEnd) {
+    return `확정 일정(한국 시간): ${koreanDateTime.formatRange(schedule.finalStart, schedule.finalEnd)}`
+  }
+  if (schedule.periodKind === 'month' && schedule.periodStart) return `예정 기간: ${invitationMonth.format(schedule.periodStart)}`
+  if (schedule.periodKind === 'week' && schedule.periodStart && schedule.periodEnd) {
+    const lastDay = new Date(schedule.periodEnd.getTime() - 1)
+    return `예정 기간: ${invitationDate.formatRange(schedule.periodStart, lastDay)}`
+  }
+  return undefined
+}
+
 function discordUserId(value: string): string | undefined { return /^\d{17,20}$/.test(value) ? value : undefined }
 function uuid(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
-function kst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(value) }
+function kst(value: Date): string { return koreanDateTime.format(value) }
 function proposalKst(value: Date): string { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(value) }
 function proposalActions(input: { readonly eventId: string; readonly proposalId: string; readonly participationId: string; readonly expiresAt: Date }): readonly NotificationActionDescriptor[] {
   const normalizedPayload = JSON.stringify({ v: 1, eventId: input.eventId, proposalId: input.proposalId, participationId: input.participationId })
@@ -45,12 +69,14 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'recruitment-invitation.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.hostMemberId !== 'string' || typeof payload.targetMemberId !== 'string' || !uuid(payload.eventId) || !uuid(payload.hostMemberId) || !uuid(payload.targetMemberId)) return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly hostDiscordSubject: string; readonly gameName: string | null; readonly minimum: number; readonly capacity: number }>(`SELECT target.id AS "memberId",host.discord_subject AS "hostDiscordSubject",g.name AS "gameName",e.minimum,e.capacity
+      const row = await client.query<InvitationSchedule & { readonly memberId: string; readonly hostDiscordSubject: string; readonly gameName: string | null; readonly minimum: number; readonly capacity: number }>(`SELECT target.id AS "memberId",host.discord_subject AS "hostDiscordSubject",g.name AS "gameName",e.minimum,e.capacity,
+          e.period_kind AS "periodKind",e.period_starts_at AS "periodStart",e.period_ends_at AS "periodEnd",
+          final.starts_at AS "finalStart",final.ends_at AS "finalEnd"
         FROM events e
         JOIN members host ON host.id=e.host_member_id
         JOIN members target ON target.id=$3
         JOIN steam_games g ON g.app_id=e.game_app_id
-        LEFT JOIN event_schedule_proposals final ON final.id=e.current_proposal_id AND final.event_id=e.id
+        LEFT JOIN event_schedule_proposals final ON e.phase='final' AND final.id=e.current_proposal_id AND final.event_id=e.id
         WHERE e.id=$1 AND e.host_member_id=$2 AND host.status='active' AND target.status='active'
           AND e.recruitment_status='open'
           AND ((e.phase='uncoordinated') OR (e.phase='final' AND final.status='final' AND final.starts_at > now()))
@@ -62,7 +88,13 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!hostDiscordSubject) return { status: 'cancel', reason: 'invalid_host_discord_subject' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했어요.\n모집 인원: ${invitationCapacity(value.minimum, value.capacity)}\n모집 보기: ${partyUrl(origin, payload.eventId)}` }
+      const content = [
+        `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했어요.`,
+        invitationScheduleLine(value),
+        `모집 인원: ${invitationCapacity(value.minimum, value.capacity)}`,
+        `모집 보기: ${partyUrl(origin, payload.eventId)}`,
+      ].filter(Boolean).join('\n')
+      return { status: 'send', recipientMemberId: value.memberId, content }
     },
   },
   {
