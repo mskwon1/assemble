@@ -338,9 +338,11 @@ test('guest cancellation notifies the host and a host can close below minimum th
   await expect(page.getByText('시간 입력 중')).toBeVisible()
   await page.unroute('**/*')
 
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
   await page.getByRole('button', { name: '전체 취소' }).click()
   await page.getByRole('dialog', { name: '전체 취소' }).getByRole('button', { name: '전체 취소', exact: true }).click()
   await expect(page.getByText('이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   await page.getByRole('link', { name: '내 약속' }).click()
   await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
   await expect(page.getByRole('link', { name: game.name })).toBeVisible()

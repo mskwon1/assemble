@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-95-recruitment-modes` · **커밋**: `e29bfb2` · **PR**: —
+- **브랜치**: `feature/issue-95-recruitment-modes` · **커밋**: `e29bfb2` · **PR**: [#105](https://github.com/mskwon1/game-schedule-arrange/pull/105)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#95](https://github.com/mskwon1/game-schedule-arrange/issues/95)
 

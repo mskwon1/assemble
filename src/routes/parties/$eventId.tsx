@@ -1,4 +1,4 @@
-import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { SteamPriceLink } from '../../components/games/steam-price'
@@ -71,10 +71,11 @@ function PartyDetail() {
   const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
   if (error || !party) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
-  return <PartyDetailBody defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
+  return <PartyDetailBody key={party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
 function PartyDetailBody({ defaults, invites, invitesError, party, publication, publicationError, viewer }: { readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly invites?: RecruitmentInvitesData; readonly invitesError?: string; readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
+  const router = useRouter()
   const command = useRef<Partial<Record<ActionKind, string>>>({})
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -100,7 +101,9 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
     try {
       const response = kind === 'join' ? await joinRecruitmentEvent({ data }) : kind === 'leave' ? await leaveRecruitmentEvent({ data }) : kind === 'close' ? await closeRecruitmentEvent({ data }) : kind === 'reopen' ? await reopenRecruitmentEvent({ data }) : await cancelRecruitmentEvent({ data })
       if (!response.ok) { setMessage(response.message); return false }
-      window.location.reload(); return true
+      await router.invalidate({ sync: true })
+      delete command.current[kind]
+      return true
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
   }
   async function acceptFinal(): Promise<boolean> {
