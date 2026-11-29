@@ -154,5 +154,14 @@
       "inbox": 0,
       "events": 0
     }
+  },
+  {
+    "at": "2026-11-29T15:49:56.367Z",
+    "name": "공개 HTTPS에서 전체 취소 후 내 약속 종료 목록으로 이동",
+    "details": {
+      "phase": "cancelled",
+      "recruitment_mode": "open",
+      "visibleInEndedList": true
+    }
   }
 ]

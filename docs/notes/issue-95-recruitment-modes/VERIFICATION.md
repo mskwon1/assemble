@@ -47,4 +47,24 @@ PostgreSQL을 사용하는 Vitest 62개 파일 491개, 개발 브라우저 154�
 
 독립 브라우저 검토에서 추가 발견한 [#106](https://github.com/mskwon1/game-schedule-arrange/issues/106)은 모집을 취소한 직후 ‘내 약속’을 눌러도 상세 화면에 머무는 현상이다. 취소 자체는 정상적으로 저장됐다. 전체 문서를 다시 불러오던 모집 명령은 성공 후 현재 라우트의 데이터를 새로 읽도록 바꿨다. 서버 재시도에 쓰는 명령 ID는 성공 확인까지 유지한다. 브라우저 회귀는 취소가 표시된 뒤에도 같은 문서에서 ‘내 약속’으로 바로 이동하여 종료 목록을 확인한다.
 
+공개 HTTPS에서 방장 계정으로 별도 자유 모집을 취소한 뒤 ‘내 약속’을 눌렀다. [종료 목록 화면](findings/cancelled.png)에 해당 모집의 제목과 전체 취소 상태가 표시됐고 개발 DB에서도 취소가 저장됐다.
+
 [실제 Discord 게임 자동완성 화면](findings/autocomplete.png)에서 입력값과 반환된 Steam 앱 번호를 함께 확인할 수 있다.
+
+## 2026-11-30 독립 구현 검증
+
+**판정 PASS.** 방장이 초대한 계정, 초대받지 않은 계정, 기존 자유 모집을 기준으로 웹 조회와 두 참가 명령을 대조했다. 검증 담당은 로컬 테스트 PostgreSQL과 Chrome을 사용했다.
+
+| 확인 범위 | 독립 실행 결과 |
+| --- | --- |
+| 데이터와 참가 자격 | Node 22.18.0에서 서버·통합 테스트 62개 파일, 491/491 통과. 유형을 생략한 생성 재시도, 비초대 회원의 열람, 일반 참가·확정 시간 수락의 권한 검사, Discord 회원·현재 메시지 확인 후 안내를 검토했다. |
+| 예약 게시·취소 경합 | PostgreSQL 경합 테스트 4/4 통과. 생성 POST 중 취소 → 늦은 원격 ID 수신 → 그 ID의 취소 한 번 → 다음 폴링에서 빈 대상 작업과 바인딩이 종료되는 것을 확인했다. 원격 생성 결과를 모르는 동안에는 다음 게시가 보류된다. |
+| 모집·초대·재모집 브라우저 | Chrome에서 원본 23개를 재시도 없이 실행해 23/23 통과. 취소 후 ‘내 약속’으로 이동하는 같은 시나리오를 따로 3회 실행해 3/3 통과. |
+| 타입·빌드 | 타입 검사, 린트(오류·경고 0), 배포 빌드, verify:production과 빌드된 서버의 인증 세션·내비게이션·쓰기 canary 1/1 통과. |
+| 실제 Discord 증거 대조 | 구현 담당이 저장한 [초대 DM](findings/invitation-dm.png)에는 Discord 멘션이 해석되지 않은 경우에도 방장 이름이 별도 줄에 보인다. [참가 완료](findings/joined.png)에는 초대 모집, 2/2명, 모집 마감이 표시됐다. |
+
+독립 검증 중 기존 경합 테스트를 확장했을 때 원격 취소 후에도 `cleanup:unknown`이 영구 차단되는 현상을 재현했다. 보완의 첫 실행에서는 INSERT의 revision 타입 추론이 PostgreSQL 오류를 일으켰다. 두 문제를 수정한 소스에서 경합 테스트와 서버 전체를 다시 실행한 결과가 위 표에 반영되어 있다.
+
+[#106](https://github.com/mskwon1/game-schedule-arrange/issues/106)은 앞선 브라우저 묶음 두 번에서 전체 취소 저장 뒤 ‘내 약속’ 이동이 시간 초과된 사례다. 모집 명령 성공 후 같은 문서에서 데이터를 새로 읽게 변경한 뒤, 문서의 timeOrigin 보존과 ‘종료된 약속’ 도달을 기존 테스트에서 확인했다.
+
+재실행할 때는 Node 22.18.0과 로컬 테스트 DB를 사용해 `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm verify:production`을 실행한다. 웹 회귀 파일은 `tests/e2e/recruitment.spec.ts`, `recruitment-invites.spec.ts`, `recruitment-reopen.spec.ts`이며, 배포 canary는 `production-canary.spec.ts`다.
