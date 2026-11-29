@@ -32,7 +32,7 @@ export async function recordPublicationCleanupIntent(client: PoolClient, input: 
   for (const binding of bindings.rows) {
     const revision = binding.desiredRevision + 1
     await client.query("UPDATE discord_event_bindings SET desired_state='absent',desired_revision=$2,sync_state='pending',error_code=$3,updated_at=now() WHERE id=$1", [binding.id, revision, input.reason])
-    await client.query(`UPDATE discord_event_sync_jobs SET state='obsolete',updated_at=now() WHERE binding_id=$1 AND state IN ('pending','retry','leased') AND operation <> 'cleanup'`, [binding.id])
+    await client.query(`UPDATE discord_event_sync_jobs SET state='obsolete',updated_at=now() WHERE binding_id=$1 AND state IN ('pending','retry','leased','blocked') AND operation <> 'cleanup'`, [binding.id])
     await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
       VALUES ($1,$2,'cleanup',$3,$4) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [binding.id, revision, `cleanup:${binding.providerEventId ?? 'unknown'}`, binding.providerEventId])
   }

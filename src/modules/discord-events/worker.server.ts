@@ -81,6 +81,10 @@ function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined
   return { name, description, location }
 }
 
+function observedStatus(status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELED'): string {
+  return status === 'CANCELED' ? 'cancelled' : status.toLowerCase()
+}
+
 function statusForCleanup(status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELED'): 'COMPLETED' | 'CANCELED' | undefined {
   if (status === 'SCHEDULED') return 'CANCELED'
   if (status === 'ACTIVE') return 'COMPLETED'
@@ -90,17 +94,36 @@ function statusForCleanup(status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCEL
 function matchesDesiredEvent(event: { readonly name: string; readonly description: string | undefined; readonly scheduledStartAt: string; readonly scheduledEndAt: string; readonly location: string }, canonical: CanonicalPayload, payload: DesiredPayload): boolean {
   return event.name === canonical.name
     && event.description === canonical.description
-    && event.scheduledStartAt === payload.startsAt
-    && event.scheduledEndAt === payload.endsAt
+    && Date.parse(event.scheduledStartAt) === Date.parse(payload.startsAt)
+    && Date.parse(event.scheduledEndAt) === Date.parse(payload.endsAt)
     && event.location === canonical.location
 }
 
+// A real create receipt can arrive after cancellation. Keep the placeholder until every
+// identified remote has finished cleanup and no create still has an unknown outcome.
+const unknownCreateAttempt = `a.operation='create' AND (a.outcome IS NULL
+  OR a.outcome IN ('network','timeout','server','malformed-response')
+  OR (a.outcome='created' AND a.candidate_provider_event_id IS NULL))`
+
+const readyBlockedCleanup = `j.state='blocked' AND j.operation='cleanup' AND j.operation_key='cleanup:unknown' AND j.attempt_count < 6
+  AND EXISTS (SELECT 1 FROM discord_event_bindings b WHERE b.id=j.binding_id AND b.desired_state='absent')
+  AND NOT EXISTS (SELECT 1 FROM discord_event_sync_attempts a WHERE a.binding_id=j.binding_id AND ${unknownCreateAttempt})
+  AND NOT EXISTS (SELECT 1 FROM discord_event_sync_jobs target WHERE target.binding_id=j.binding_id
+    AND target.operation='cleanup' AND target.remote_target_id IS NOT NULL AND target.state IN ('pending','retry','leased','blocked'))`
+
 async function candidates(client: PoolClient, limit: number): Promise<readonly string[]> {
   // Follow-up jobs created by a handler belong to the next poll.
-  const result = await client.query<{ readonly id: string }>(`SELECT id FROM discord_event_sync_jobs
+  const result = await client.query<{ readonly id: string }>(`SELECT j.id FROM discord_event_sync_jobs j
     WHERE (state IN ('pending','retry') AND next_attempt_at <= now())
       OR (state='leased' AND lease_expires_at <= now())
-    ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT $1`, [limit])
+      OR (${readyBlockedCleanup})
+      OR (j.state='blocked' AND j.operation='create' AND EXISTS (
+        SELECT 1 FROM discord_event_bindings current WHERE current.id=j.binding_id
+          AND current.desired_state='scheduled' AND current.desired_revision=j.revision AND current.error_code='predecessor_cleanup_pending' AND j.attempt_count < 6
+          AND NOT EXISTS (SELECT 1 FROM discord_event_bindings previous JOIN discord_event_sync_jobs cleanup ON cleanup.binding_id=previous.id
+            WHERE previous.event_id=current.event_id AND previous.id<>current.id AND previous.desired_state='absent'
+              AND cleanup.operation='cleanup' AND cleanup.state IN ('pending','leased','retry','blocked'))))
+    ORDER BY next_attempt_at FOR UPDATE OF j SKIP LOCKED LIMIT $1`, [limit])
   return result.rows.map((row) => row.id)
 }
 
@@ -109,7 +132,7 @@ async function claim(client: PoolClient, id: string): Promise<ClaimedJob | undef
     const rows = await client.query<ClaimedJob>(`WITH candidates AS (
       SELECT j.id FROM discord_event_sync_jobs j
       WHERE j.id=$1 AND ((j.state IN ('pending','retry') AND j.next_attempt_at <= now())
-        OR (j.state='leased' AND j.lease_expires_at <= now()))
+        OR (j.state='leased' AND j.lease_expires_at <= now()) OR (${readyBlockedCleanup}) OR (j.state='blocked' AND j.operation='create' AND EXISTS (SELECT 1 FROM discord_event_bindings b WHERE b.id=j.binding_id AND b.desired_state='scheduled' AND b.desired_revision=j.revision AND b.error_code='predecessor_cleanup_pending')))
       FOR UPDATE SKIP LOCKED
     ) UPDATE discord_event_sync_jobs j SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=now()+make_interval(secs => $2),updated_at=now()
       FROM candidates c, discord_event_bindings b
@@ -174,7 +197,7 @@ async function applyCreateResult(client: PoolClient, job: ClaimedJob, attemptId:
     const binding = current.rows[0]
     if (!binding || binding.desiredState !== 'scheduled' || binding.desiredRevision !== job.desiredRevision) {
       await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
-        VALUES ($1,$2,'cleanup',$3,$4) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [job.bindingId, job.desiredRevision, `cleanup:${result.event.id}`, result.event.id])
+        VALUES ($1,$2,'cleanup',$3,$4) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [job.bindingId, binding?.desiredRevision ?? job.desiredRevision, `cleanup:${result.event.id}`, result.event.id])
       await finish(client, job, { state: 'obsolete' })
       return
     }
@@ -184,7 +207,7 @@ async function applyCreateResult(client: PoolClient, job: ClaimedJob, attemptId:
       WHERE id=$1 AND provider_event_id IS NULL`, [job.bindingId, result.event.id, result.event.creatorId])
     if (updated.rowCount !== 1) {
       await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
-        VALUES ($1,$2,'cleanup',$3,$4) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [job.bindingId, job.desiredRevision, `cleanup:${result.event.id}`, result.event.id])
+        VALUES ($1,$2,'cleanup',$3,$4) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [job.bindingId, binding?.desiredRevision ?? job.desiredRevision, `cleanup:${result.event.id}`, result.event.id])
       await finish(client, job, { state: 'obsolete' })
       return
     }
@@ -203,7 +226,7 @@ async function runCreate(client: PoolClient, job: ClaimedJob, discord: DiscordSc
     const lease = await client.query('SELECT id FROM discord_event_sync_jobs WHERE id=$1 AND lease_token=$2 AND state=\'leased\' AND lease_expires_at > now() FOR UPDATE', [job.id, job.leaseToken])
     const unresolved = await client.query("SELECT 1 FROM discord_event_sync_attempts WHERE binding_id=$1 AND operation='create' AND operator_released_at IS NULL AND (outcome IS NULL OR outcome IN ('network','timeout','server','malformed-response')) LIMIT 1 FOR UPDATE", [job.bindingId])
     const predecessor = await client.query(`SELECT 1 FROM discord_event_bindings b JOIN discord_event_sync_jobs j ON j.binding_id=b.id
-      WHERE b.event_id=$1 AND b.id<>$2 AND b.desired_state='absent' AND j.state IN ('pending','leased','retry','blocked') LIMIT 1 FOR UPDATE`, [job.eventId, job.bindingId])
+      WHERE b.event_id=$1 AND b.id<>$2 AND b.desired_state='absent' AND j.operation='cleanup' AND j.state IN ('pending','leased','retry','blocked') LIMIT 1 FOR UPDATE`, [job.eventId, job.bindingId])
     if (!event.rowCount || event.rows[0]!.phase !== 'final' || event.rows[0]!.proposalId !== job.proposalId || !setting.rows[0]?.enabled || setting.rows[0]!.revision !== job.settingsRevision || setting.rows[0]!.guildId !== job.guildId || !binding.rows[0] || binding.rows[0]!.desiredState !== 'scheduled' || binding.rows[0]!.desiredRevision !== job.desiredRevision || !lease.rowCount) { await finish(client, job, { state: 'obsolete', errorCode: 'configuration_changed' }); return undefined }
     if (unresolved.rowCount || predecessor.rowCount) {
       if (unresolved.rowCount) await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key)
@@ -220,7 +243,26 @@ async function runCreate(client: PoolClient, job: ClaimedJob, discord: DiscordSc
 
 async function runCleanup(client: PoolClient, job: ClaimedJob, discord: DiscordScheduledEventClient, signal?: AbortSignal): Promise<void> {
   const eventId = job.remoteTargetId ?? job.providerEventId
-  if (!eventId) { await finish(client, job, { state: 'blocked', errorCode: 'unknown_remote_event' }); return }
+  if (!eventId) {
+    await transaction(client, async () => {
+      if (!await lockCurrentBindingForReceipt(client, job)) return
+      await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
+        SELECT DISTINCT a.binding_id,$2::integer,'cleanup','cleanup:' || a.candidate_provider_event_id,a.candidate_provider_event_id
+        FROM discord_event_sync_attempts a WHERE a.binding_id=$1 AND a.operation='create' AND a.outcome='created'
+          AND a.candidate_provider_event_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM discord_event_sync_jobs target WHERE target.binding_id=a.binding_id AND target.operation='cleanup'
+              AND target.remote_target_id=a.candidate_provider_event_id AND target.state<>'obsolete')
+        ON CONFLICT (binding_id,revision,operation_key) DO UPDATE SET state='pending',next_attempt_at=now(),updated_at=now()
+          WHERE discord_event_sync_jobs.state='obsolete'`, [job.bindingId, job.desiredRevision])
+      const possible = await client.query(`SELECT 1 FROM discord_event_sync_attempts a WHERE a.binding_id=$1 AND ${unknownCreateAttempt}
+        UNION ALL SELECT 1 FROM discord_event_sync_jobs target WHERE target.binding_id=$1 AND target.operation='cleanup'
+          AND target.remote_target_id IS NOT NULL AND target.state IN ('pending','retry','leased','blocked') LIMIT 1`, [job.bindingId])
+      if (possible.rowCount) { await finish(client, job, { state: 'blocked', errorCode: 'unknown_remote_event' }); return }
+      await client.query("UPDATE discord_event_bindings SET observed_state='deleted',sync_state='succeeded',error_code=NULL,updated_at=now() WHERE id=$1 AND desired_state='absent' AND provider_event_id IS NULL", [job.bindingId])
+      await finish(client, job, { state: 'succeeded' })
+    })
+    return
+  }
   const attemptId = await transaction(client, () => attempt(client, job))
   const remote = await discord.get({ guildId: job.guildId, eventId, signal })
   if (!remote.ok && remote.failure.code === 'not-found') {
@@ -234,22 +276,20 @@ async function runCleanup(client: PoolClient, job: ClaimedJob, discord: DiscordS
       if (localRateLimit) {
         const until = localRateLimit
         await finish(client, job, { state: 'retry', errorCode: remote.failure.code, nextAttemptAt: until })
-      } else if (isUnknownFailure(remote.failure)) await queueReconcile(client, job, attemptId)
-      else await finish(client, job, { state: 'retry', errorCode: remote.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
+      } else await finish(client, job, { state: 'retry', errorCode: remote.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
     })
     return
   }
   const settings = await client.query<{ readonly botUserId: string | null }>('SELECT verified_bot_user_id AS "botUserId" FROM discord_event_publication_settings WHERE id=1')
   if (!settings.rows[0]?.botUserId || remote.event.creatorId !== settings.rows[0].botUserId) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'ownership_mismatch' }); await finish(client, job, { state: 'blocked', errorCode: 'ownership_mismatch' }) }); return }
   const status = statusForCleanup(remote.event.status)
-  if (!status) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'already_terminal' }); if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, remote.event.status.toLowerCase(), eventId]); await finish(client, job, { state: 'succeeded' }) }); return }
+  if (!status) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'already_terminal' }); if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, observedStatus(remote.event.status), eventId]); await finish(client, job, { state: 'succeeded' }) }); return }
   const rate = await client.query<{ readonly until: Date | null }>('SELECT rate_limited_until AS "until" FROM discord_event_publication_settings WHERE id=1')
   if (rate.rows[0]?.until && rate.rows[0]!.until > new Date()) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'rate_limited' }); await finish(client, job, { state: 'retry', errorCode: 'rate_limited', nextAttemptAt: rate.rows[0]!.until! }) }); return }
   const result = await discord.updateStatus({ guildId: job.guildId, eventId, status, signal })
   await transaction(client, async () => {
     await recordAttempt(client, attemptId, { outcome: result.ok ? 'cleaned' : result.failure.code, ...(result.ok ? { candidateProviderEventId: result.event.id } : {}) })
-    if (result.ok || (!result.ok && result.failure.code === 'not-found')) { if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, result.ok ? result.event.status.toLowerCase() : 'deleted', eventId]); await finish(client, job, { state: 'succeeded' }) }
-    else if (isUnknownFailure(result.failure)) await queueReconcile(client, job, attemptId)
+    if (result.ok || (!result.ok && result.failure.code === 'not-found')) { if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, result.ok ? observedStatus(result.event.status) : 'deleted', eventId]); await finish(client, job, { state: 'succeeded' }) }
     else { const localRateLimit = await recordEventRateLimit(client, result.failure); await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: localRateLimit ?? new Date(Date.now() + retryMilliseconds) }) }
   })
 }
@@ -287,7 +327,7 @@ async function runReconcile(client: PoolClient, job: ClaimedJob, discord: Discor
       await finish(client, job, { state: 'succeeded' })
       return
     }
-    await client.query("UPDATE discord_event_bindings SET provider_event_id=$2,bot_user_id=$3,observed_state=$4,sync_state='succeeded',error_code=NULL,updated_at=now() WHERE id=$1 AND (provider_event_id IS NULL OR provider_event_id=$2)", [job.bindingId, remote.id, botUserId, remote.status.toLowerCase()])
+    await client.query("UPDATE discord_event_bindings SET provider_event_id=$2,bot_user_id=$3,observed_state=$4,sync_state='succeeded',error_code=NULL,updated_at=now() WHERE id=$1 AND (provider_event_id IS NULL OR provider_event_id=$2)", [job.bindingId, remote.id, botUserId, observedStatus(remote.status)])
     await finish(client, job, { state: 'succeeded' })
   })
 }
@@ -316,7 +356,7 @@ async function runInspect(client: PoolClient, job: ClaimedJob, discord: DiscordS
       return
     }
     if (!await lockCurrentBindingForReceipt(client, job)) return
-    await client.query("UPDATE discord_event_bindings SET observed_state=$2,sync_state=$3,error_code=$4,updated_at=now() WHERE id=$1", [job.bindingId, matching ? result.event.status.toLowerCase() : 'mismatch', matching ? 'succeeded' : 'needs_attention', matching ? null : ownership ? 'remote_mismatch' : 'ownership_mismatch'])
+    await client.query("UPDATE discord_event_bindings SET observed_state=$2,sync_state=$3,error_code=$4,updated_at=now() WHERE id=$1", [job.bindingId, matching ? observedStatus(result.event.status) : 'mismatch', matching ? 'succeeded' : 'needs_attention', matching ? null : ownership ? 'remote_mismatch' : 'ownership_mismatch'])
     await finish(client, job, { state: 'succeeded' })
   })
 }

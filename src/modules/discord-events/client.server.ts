@@ -134,7 +134,7 @@ async function jsonWithTimeout(response: Response, signal?: AbortSignal): Promis
 }
 
 function isFailure(value: unknown): value is DiscordScheduledEventFailure {
-  return typeof value === 'object' && value !== null && 'code' in value
+  return typeof value === 'object' && value !== null && 'code' in value && (value.code === 'timeout' || value.code === 'network' || value.code === 'configuration')
 }
 
 export function createDiscordScheduledEventClient(fetchImplementation: typeof fetch = fetch): DiscordScheduledEventClient {
