@@ -148,7 +148,8 @@ describe('Discord recruitment actions', () => {
           expect(result.rows[0]!.consumed).not.toBeNull()
         })
         await readiness(guest, { consent: true, confirmed: true })
-        expect((await handleDiscordInteraction({ request: request(component(`${label}-old`, 'guest', card.key, card.message)), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })).status).toBe(403)
+        const stale = await handleDiscordInteraction({ request: request(component(`${label}-old`, 'guest', card.key, card.message)), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+        expect(await stale.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('/약속 목록') } })
       } finally { if (previousOrigin === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previousOrigin }
     }
     await receive(slash('readiness-fresh-list', 'guest', { name: '목록', options: [] })); await work()

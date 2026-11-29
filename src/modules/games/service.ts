@@ -13,7 +13,7 @@ type CatalogSearchRow = SteamGame & {
 }
 
 const searchableWhitespace = /[\t\n\v\f\r \u00a0\u3000]+/gu
-const postgresSearchableWhitespace = '[\t\n\v\f\r \u00a0\u3000]+'
+const postgresSearchableWhitespace = '\t\n\v\f\r \u00a0\u3000'
 
 type SyncState = { readonly lastAppId: number | null; readonly nextSyncAt: Date | null; readonly nextSyncAtKey: string | null }
 
@@ -46,12 +46,12 @@ export async function searchCatalogGamesWith(client: PoolClient, query: string):
       FROM steam_games AS games
       LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = games.app_id
       WHERE $1 = '' OR (
-        strpos(regexp_replace(lower(coalesce(games.name, '')), $2, '', 'g'), $1) > 0
-        OR strpos(regexp_replace(lower(coalesce(metadata.korean_name, '')), $2, '', 'g'), $1) > 0
+        strpos(translate(lower(coalesce(games.name, '')), $2, ''), $1) > 0
+        OR strpos(translate(lower(coalesce(metadata.korean_name, '')), $2, ''), $1) > 0
         OR EXISTS (
           SELECT 1
           FROM unnest(metadata.aliases) AS alias(value)
-          WHERE strpos(regexp_replace(lower(alias.value), $2, '', 'g'), $1) > 0
+          WHERE strpos(translate(lower(alias.value), $2, ''), $1) > 0
         )
       )
     )
