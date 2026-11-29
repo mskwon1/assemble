@@ -1,9 +1,9 @@
 # issue-95-recruitment-modes — 모집 방식
 
-- **상태**: 리뷰
+- **상태**: 완료
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-95-recruitment-modes` · **커밋**: `e29bfb2` · **PR**: [#105](https://github.com/mskwon1/game-schedule-arrange/pull/105)
+- **브랜치**: `feature/issue-95-recruitment-modes` · **커밋**: `372cb06` · **PR**: [#105](https://github.com/mskwon1/game-schedule-arrange/pull/105)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#95](https://github.com/mskwon1/game-schedule-arrange/issues/95)
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-웹·Discord 참가 규칙과 실연동 결함 9건, 독립 검증에서 추가 발견한 [취소 직후 이동 #106](https://github.com/mskwon1/game-schedule-arrange/issues/106)을 수정했다. 공개 HTTPS 두 계정 시험, 실제 예약 게시·교체·정리, 실제 미가입 명령 안내 및 로컬 전체 검사를 마쳤다. [이슈별 재검증·화면 증거](VERIFICATION.md)를 참고한다.
+웹·Discord 참가 규칙과 실연동 결함 9건, 독립 검증에서 추가 발견한 [취소 직후 이동 #106](https://github.com/mskwon1/game-schedule-arrange/issues/106)을 수정했다. 공개 HTTPS 두 계정 시험, 실제 예약 게시·교체·정리, 미가입 명령 안내, 독립 검토와 GitHub CI를 통과했다. PR #105가 main에 병합됐다. [이슈별 재검증·화면 증거](VERIFICATION.md)를 참고한다.

@@ -163,5 +163,52 @@
       "recruitment_mode": "open",
       "visibleInEndedList": true
     }
+  },
+  {
+    "at": "2026-11-29T15:51:49.924Z",
+    "name": "공개 링크를 연 비초대 회원의 실제 화면과 서버 자격",
+    "details": {
+      "mode": "invite",
+      "canJoin": false,
+      "ui": "방장이 초대한 회원만 참가할 수 있어요.",
+      "fixtureCancelled": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:52:02.142Z",
+    "name": "최종 공개 HTTPS와 테스트 데이터 정리",
+    "details": {
+      "https": 200,
+      "openFixtures": 0,
+      "unfinishedEventJobs": 0,
+      "publicationEnabled": false
+    }
+  },
+  {
+    "at": "2026-11-29T15:54:34.694Z",
+    "name": "확정 일정 충원에 미초대 계정 참가 제한",
+    "details": {
+      "denied": true,
+      "visible": true,
+      "unchangedCapacity": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:55:26.432Z",
+    "name": "초대 계정이 공개 HTTPS에서 확정 시각에 동의하고 충원 참가",
+    "details": {
+      "participantCount": 2,
+      "phase": "final",
+      "recruitmentStatus": "closed",
+      "timePreserved": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:55:26.460Z",
+    "name": "충원 검증 뒤 최종 정리",
+    "details": {
+      "openFixtures": 0,
+      "unfinishedEventJobs": 0
+    }
   }
 ]
