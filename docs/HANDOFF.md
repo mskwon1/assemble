@@ -1,6 +1,6 @@
 # 새 컴퓨터에서 작업 이어가기
 
-2026-11-29 인계 기준은 개인 GitHub 저장소의 `main` 커밋 `ca2710d`다. 마지막 기능 변경은 초대 DM에 방장이 정한 플레이 시점을 표시한 [PR #93](https://github.com/mskwon1/game-schedule-arrange/pull/93)이다. 이후 변경은 최신 main과 [작업 색인](notes/INDEX.md)에서 확인한다.
+2026-11-30 기준 자유·초대 모집 및 실연동 수정은 [PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)로 `main`의 `372cb06`에 반영됐다. 검증 근거와 이후 작업 상태는 [작업 색인](notes/INDEX.md)에서 확인한다.
 
 ## 11월 30일 결정과 구현
 

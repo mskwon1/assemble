@@ -15,6 +15,8 @@
 
 근거는 [현재 제품 요구사항](../../requirements.md), [이전 초대 기능](../issue-90-party-invites/README.md), [참가·충원·조회 서비스](../../../src/modules/events/service.ts), [초대 서비스](../../../src/modules/events/invitations.server.ts), [Discord 명령](../../../src/modules/discord/commands/production.server.ts), [설계](TDD.md)와 [태스크](TASKS.md)다.
 
+[PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)의 [GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/46280639013)가 통과한 뒤 `main`의 `372cb06`으로 병합했다. 기능 이슈 #95, 연동 결함 #96–104, 취소 후 탐색 #106의 종료 상태를 각각 확인했다.
+
 ## 웹·Discord·Steam 실연동 재검증
 
 2026-11-30 KST. 허용된 테스트 채널, 두 계정의 봇 DM, 테스트 서버 예약 이벤트를 사용했다. 앱 테스트는 공개 HTTPS를 경유했다. 아래의 시각과 결과는 [실행 관측값](findings/live-checks.json)에서 대조할 수 있다.
@@ -35,8 +37,8 @@
 ### 수용 기준과 화면 증거
 
 - A1. 기존 행과 유형을 생략한 명령은 자유 모집으로 처리했다. 이전 명령의 재시도에서도 같은 모집을 반환했다. 웹과 Discord로 두 모집 방식을 생성하는 회귀가 통과했다.
-- A2. 초대 전에도 회원이 초대 모집 상세를 볼 수 있었다. 공개 목록·상세와 참가 조건은 두 계정 브라우저 시험에서 확인했다.
-- A3. 초대받은 계정은 [실제 Discord 초대 DM](findings/invitation-dm.png)을 받아 [웹에서 정원을 채웠다](findings/joined.png). 확정된 시간에 동의하면서 빈자리를 채우는 흐름도 서버·브라우저에서 검증했다.
+- A2. 초대 전에도 회원이 [공유 링크로 초대 모집 상세와 참가 제한 안내](findings/not-invited.png)를 볼 수 있었다. 공개 목록·상세와 참가 조건은 두 계정 브라우저 시험에서 확인했다.
+- A3. 초대받은 계정은 [실제 Discord 초대 DM](findings/invitation-dm.png)을 받아 [웹에서 정원을 채웠다](findings/joined.png). 별도의 확정된 모집에서는 초대 전 수락이 거절되고, 초대 후 같은 계정이 공개 HTTPS에서 [확정 시각을 확인하고 충원에 동의](findings/accept-final.png)했다. 2/2명으로 마감되고 기존 확정 시각이 유지됐다.
 - A4. 초대 전 참가 요청, 다른 회원에게 전달한 링크, 다른 모집의 초대, 반복 명령에서 참가 자격과 정원을 검사했다. [실제 가입 전 명령 응답](findings/nonmember.png)은 서비스 가입과 모집 초대가 별개임을 보여준다.
 
 ### 자동 검증
