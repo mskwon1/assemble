@@ -93,6 +93,9 @@ export async function inviteRecruitmentMember(input: { readonly commandId: strin
       WHERE m.id=$1 AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$2 AND p.member_id=m.id AND p.left_at IS NULL)
       FOR NO KEY UPDATE OF m,d`, [input.targetMemberId, event.id])
     if (target.rowCount !== 1) throw new EventError('Invitation target is unavailable.')
+    if (event.recruitmentMode === 'invite') {
+      await client.query('INSERT INTO event_recruitment_invitations (event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [event.id, input.targetMemberId])
+    }
     const result = { eventId: event.id, targetMemberId: input.targetMemberId }
     await enqueueNotification(client, { kind: invitationKind, payloadVersion: 1, payload: { eventId: event.id, hostMemberId: context.actorMemberId, targetMemberId: input.targetMemberId }, semanticKey: `event:${event.id}`, recipientKey: `member:${input.targetMemberId}`, recipientMemberId: input.targetMemberId, deliveryGeneration: target.rows[0]!.generation, scheduledAt: new Date(), expiresAt: new Date(Date.now() + invitationLifetimeMilliseconds) })
     await saveResult(client, context.actorMemberId, input.commandId, result)

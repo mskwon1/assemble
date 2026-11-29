@@ -213,6 +213,7 @@ export const events = pgTable('events', {
   id: uuid().defaultRandom().primaryKey(),
   gameAppId: integer('game_app_id').notNull().references(() => steamGames.appId),
   hostMemberId: uuid('host_member_id').notNull().references(() => members.id),
+  recruitmentMode: text('recruitment_mode').notNull().default('open'),
   recruitmentStatus: text('recruitment_status').notNull().default('open'),
   phase: text().notNull().default('uncoordinated'),
   periodKind: text('period_kind').notNull(),
@@ -229,6 +230,7 @@ export const events = pgTable('events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check('events_recruitment_mode_check', sql`${table.recruitmentMode} IN ('open', 'invite')`),
   check('events_period_kind_check', sql`${table.periodKind} IN ('week', 'month', 'undecided')`),
   check('events_period_bounds_check', sql`(${table.periodKind} = 'undecided' AND ${table.periodStartsAt} IS NULL AND ${table.periodEndsAt} IS NULL AND ${table.phase} IN ('uncoordinated', 'cancelled') AND ${table.currentRoundId} IS NULL AND ${table.currentProposalId} IS NULL) OR (${table.periodKind} IN ('week', 'month') AND ${table.periodStartsAt} IS NOT NULL AND ${table.periodEndsAt} IS NOT NULL AND ${table.periodStartsAt} < ${table.periodEndsAt})`),
   check('events_description_check', sql`${table.description} IS NULL OR char_length(${table.description}) BETWEEN 1 AND 500`),
@@ -238,6 +240,11 @@ export const events = pgTable('events', {
   check('events_duration_check', sql`${table.durationMinutes} > 0 AND mod(${table.durationMinutes}, 30) = 0`),
   index('events_current_index').on(table.recruitmentStatus, table.phase, table.createdAt),
 ])
+
+export const eventRecruitmentInvitations = pgTable('event_recruitment_invitations', {
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+}, (table) => [primaryKey({ columns: [table.eventId, table.memberId] })])
 
 export const eventParticipations = pgTable('event_participations', {
   id: uuid().defaultRandom().primaryKey(),

@@ -7,6 +7,8 @@ import { searchCatalogGamesWith } from '../../games/service.js'
 import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } from '../../games/store-price.js'
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
+import { recruitmentModeLabel } from '../../events/recruitment-mode.js'
+
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const discordEmbedTextLimit = 6_000
 const eventPageSize = 4
@@ -82,7 +84,7 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const link = canonicalEventUrl(event.id)
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
     const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
-    const prefix = `${state}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}\n${priceText(event)}`
+    const prefix = `${state} · ${recruitmentModeLabel(event.recruitmentMode)}${event.invitationRequired ? ' · 방장이 초대한 회원만 참가할 수 있어요.' : ''}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}\n${priceText(event)}`
     const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 뒤 만료돼요. 만료되면 /약속 목록을 다시 실행해 주세요.`
     const descriptionPrefix = event.description ? '\n설명:\n' : ''
     const descriptionBudget = Math.max(0, maximumEventEmbedDescriptionLength - prefix.length - suffix.length - descriptionPrefix.length)
@@ -101,6 +103,8 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (action !== '만들기') return { version: 1, content: '약속 목록, 내 일정, 만들기, 마감 중 하나를 선택해 주세요.' }
   const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간'); const rawDescription = optionValue(command.payload, '설명')
   if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== undefined && periodKind !== 'undecided' && periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.' }
+  const recruitmentMode = optionValue(command.payload, '모집방식') ?? 'open'
+  if (recruitmentMode !== 'open' && recruitmentMode !== 'invite') return { version: 1, content: '모집 방식을 다시 선택해 주세요.' }
   const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : periodKind === 'month' ? { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 } : { kind: 'undecided' as const }
   let description: string | null
   try { description = normalizeDescription(rawDescription) } catch { return { version: 1, content: '모집 설명은 500자 이내의 일반 텍스트로 입력해 주세요.' } }
@@ -108,7 +112,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   await command.client.query('SAVEPOINT discord_business')
   let result
   try {
-    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period, description }, { actorMemberId: command.actorMemberId, client: command.client })
+    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period, description, recruitmentMode }, { actorMemberId: command.actorMemberId, client: command.client })
     await command.client.query('RELEASE SAVEPOINT discord_business')
   } catch (error) {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
@@ -118,7 +122,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   }
   const link = canonicalEventUrl(result.eventId)
   const price = await priceForGame(command.client, gameAppId)
-  return { version: 1, content: content(['모집을 만들었어요.', `Steam 한국 상점: ${formatSteamPrice(price)}`, steamStoreUrl(gameAppId), description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았어요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
+  return { version: 1, content: content(['모집을 만들었어요.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, steamStoreUrl(gameAppId), description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았어요. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작해요.' : '', link ?? '웹 주소 설정이 필요해요.']) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {
@@ -138,6 +142,7 @@ async function component(command: InteractionCommand): Promise<InteractionReceip
     await command.client.query('RELEASE SAVEPOINT discord_business')
     if (!(error instanceof EventError)) throw error
     if (command.actionBindingId) await command.client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE id=$1 AND consumed_at IS NULL', [command.actionBindingId])
+    if (error.message === 'Recruitment invitation required.') return { version: 1, content: '방장이 초대한 회원만 참가할 수 있어요.' }
     return { version: 1, content: error.message === 'Discord delivery readiness is required.' ? readinessGuidance('이 버튼은 다시 사용할 수 없어요. 준비를 마친 뒤 /약속 목록에서 새 버튼을 받아 다시 시도해 주세요.') : '요청을 처리할 수 없어요. 최신 모집 상태를 확인한 뒤 /약속 목록에서 새 버튼을 받아 다시 시도해 주세요.', bindingTransition: { activateBindingIds: [], retireSource: false } }
   }
   const link = canonicalEventUrl(input.eventId)

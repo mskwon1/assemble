@@ -163,7 +163,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             {party.phase === 'final' && schedule && party.host.id === viewer.id && party.period.kind !== 'undecided' ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
             {party.host.id === viewer.id ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
             {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없어요." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
-            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.</p> : null}
+            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">{party.invitationRequired && party.recruitmentStatus === 'open' ? '방장이 초대한 회원만 참가할 수 있어요.' : '지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.'}</p> : null}
           </section>
         </Card>
       </main>

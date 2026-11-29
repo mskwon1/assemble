@@ -10,7 +10,11 @@ import { Card } from '../ui/card'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
 import { Icon } from '../ui/icon'
 
+import { recruitmentModeLabel, type RecruitmentMode } from '../../modules/events/recruitment-mode'
+
 export type Party = {
+  readonly recruitmentMode: RecruitmentMode
+  readonly invitationRequired: boolean
   readonly id: string
   readonly game: GameChoice & { readonly price?: SteamPrice | null }
   readonly host: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
@@ -62,7 +66,7 @@ export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus
 export function PartyStatusPair({ party }: { readonly party: Party }) {
   const tone = party.phase === 'cancelled' ? 'error' : party.phase === 'availability' || party.phase === 'proposed' ? 'warning' : 'success'
   const schedule = party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated' ? '기간 지정 대기' : scheduleLabel(party.phase)
-  return <span className="party-status-pair"><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{schedule}</Badge></span>
+  return <span className="party-status-pair"><Badge>{recruitmentModeLabel(party.recruitmentMode)}</Badge><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{schedule}</Badge></span>
 }
 
 export function PartyCard({ party }: { readonly party: Party }) {
