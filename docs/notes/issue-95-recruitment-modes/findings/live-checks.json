@@ -1,0 +1,158 @@
+[
+  {
+    "at": "2026-11-29T15:24:14.070Z",
+    "name": "이전 검증에서 남은 정리 작업 재개",
+    "details": {
+      "bindings": 6
+    }
+  },
+  {
+    "at": "2026-11-29T15:24:14.071Z",
+    "name": "Steam 끝 페이지 뒤 실제 자동 동기화 완료",
+    "details": {
+      "last_success_at": "2026-11-29T15:23:51.432Z",
+      "next_sync_at": "2026-11-30T15:23:51.432Z"
+    }
+  },
+  {
+    "at": "2026-11-29T15:24:43.333Z",
+    "name": "실제 서버 명령 매개변수 동기화",
+    "details": {
+      "matches": true,
+      "choices": [
+        {
+          "name": "자유 모집",
+          "value": "open"
+        },
+        {
+          "name": "초대 모집",
+          "value": "invite"
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-11-29T15:26:28.693Z",
+    "name": "실제 슬래시 초대 모집 생성·미초대 조회와 참가 제한",
+    "details": {
+      "mode": "invite",
+      "visible": true,
+      "canJoin": false,
+      "denied": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:26:28.694Z",
+    "name": "실제 Discord 명령 재검증",
+    "details": {
+      "firstAutocomplete": "스타듀 밸리 · Stardew Valley (413150)",
+      "expiredCard": "이미 사용했거나 기한이 지난 버튼이에요. /약속 목록을 다시 실행해 주세요."
+    }
+  },
+  {
+    "at": "2026-11-29T15:27:05.451Z",
+    "name": "초대 DM 수신자에게 방장 표시이름 전달",
+    "details": {
+      "hasName": true,
+      "hasMention": true,
+      "link": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:27:05.466Z",
+    "name": "이전 테스트 예약 정리 경고 해소",
+    "details": {
+      "all": 6,
+      "resolved": 6
+    }
+  },
+  {
+    "at": "2026-11-29T15:27:45.877Z",
+    "name": "실제 확정 시간 변경 후 원격 교체",
+    "details": {
+      "onlyOne": true,
+      "differentId": true,
+      "timeMatches": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:28:01.405Z",
+    "name": "삭제된 실제 이벤트 상태",
+    "details": "missing"
+  },
+  {
+    "at": "2026-11-29T15:28:19.131Z",
+    "name": "누락된 예약 이벤트 재생성",
+    "details": {
+      "newId": true
+    }
+  },
+  {
+    "at": "2026-11-29T15:29:31.340Z",
+    "name": "초대받은 참가자 브라우저에서 실제 참가",
+    "details": {
+      "joined": true,
+      "members": 2,
+      "state": "closed"
+    }
+  },
+  {
+    "at": "2026-11-29T15:29:57.833Z",
+    "name": "검증 종료 후 설정",
+    "details": {
+      "publication": false,
+      "channel": false
+    }
+  },
+  {
+    "at": "2026-11-29T15:30:39.961Z",
+    "name": "수정 후 개발 DB 자동완성 실제 검색",
+    "details": [
+      {
+        "query": "",
+        "ms": 19,
+        "choices": 20
+      },
+      {
+        "query": "스",
+        "ms": 217,
+        "choices": 20
+      },
+      {
+        "query": "스타듀",
+        "ms": 234,
+        "choices": 1
+      },
+      {
+        "query": "Stardew",
+        "ms": 212,
+        "choices": 2
+      }
+    ]
+  },
+  {
+    "at": "2026-11-29T15:30:40.299Z",
+    "name": "검증용 일정 취소 뒤 실제 예약 이벤트 수",
+    "details": 0
+  },
+  {
+    "at": "2026-11-29T15:32:37.898Z",
+    "name": "취소 후 남은 게시 작업",
+    "details": {
+      "bindings": 8,
+      "allSucceeded": true,
+      "unfinished": []
+    }
+  },
+  {
+    "at": "2026-11-29T15:41:55.407Z",
+    "name": "실제 Discord에서 미가입 계정 안내 수신",
+    "details": {
+      "isolatedDatabase": true,
+      "privateGuidance": true,
+      "members": 0,
+      "inbox": 0,
+      "events": 0
+    }
+  }
+]

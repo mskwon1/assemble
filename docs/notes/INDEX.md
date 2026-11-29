@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-95-recruitment-modes](issue-95-recruitment-modes/README.md) — 모든 회원이 모집을 보고, 초대 모집에는 해당 모집에 초대된 계정만 참가한다. · 2026-11-30
+
 - `완료` [issue-90-party-invites](issue-90-party-invites/README.md) — 방장이 친구에게 Discord 멘션과 모집 링크가 담긴 개인 초대를 보낸다. · 2026-11-26
 
 - `완료` [issue-86-interest-members](issue-86-interest-members/README.md) — 초대 회원이 게임별로 관심을 표시한 친구들의 이름과 프로필을 확인한다. · 2026-11-24
