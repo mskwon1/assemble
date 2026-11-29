@@ -34,10 +34,11 @@ export function steamAppListRequest(apiKey: string, lastAppId?: number): URL {
   return url
 }
 
-export function parseSteamAppList(value: unknown): readonly SteamGame[] {
+export function parseSteamAppList(value: unknown, lastAppId?: number): readonly SteamGame[] {
   if (!value || typeof value !== 'object' || !('response' in value) || !value.response || typeof value.response !== 'object') {
     throw new SteamCatalogError('Steam returned an unsupported game list response.')
   }
+  if (lastAppId !== undefined && !Array.isArray(value.response) && Object.keys(value.response).length === 0) return []
   const apps = (value.response as { readonly apps?: unknown }).apps
   if (!Array.isArray(apps)) throw new SteamCatalogError('Steam returned an unsupported game list response.')
   const games = apps.map((item) => {
@@ -63,7 +64,7 @@ export async function requestSteamPage({ apiKey, fetcher = fetch, lastAppId, sig
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   if (!response.ok) throw new SteamCatalogError(`Steam game list request failed (${response.status}).`)
-  const games = parseSteamAppList(await response.json())
+  const games = parseSteamAppList(await response.json(), lastAppId)
   if (lastAppId !== undefined && games.some((game) => game.appId <= lastAppId)) {
     throw new SteamCatalogError('Steam returned a game page that did not advance the cursor.')
   }

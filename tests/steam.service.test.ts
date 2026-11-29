@@ -53,10 +53,17 @@ describe('Steam catalog synchronization', () => {
   it('rejects an invalid envelope and a non-advancing page without changing stored state', async () => {
     await resetSteam()
     await query('UPDATE steam_catalog_sync SET last_app_id = 50 WHERE id = 1')
-    await expect(synchronizeSteamCatalogPage({ fetcher: async () => Response.json({ response: {} }) })).rejects.toThrow('unsupported')
+    await expect(synchronizeSteamCatalogPage({ fetcher: async () => Response.json({ response: { apps: null } }) })).rejects.toThrow('unsupported')
     await expect(synchronizeSteamCatalogPage({ fetcher: async () => page([{ appid: 50, name: 'Duplicate' }]) })).rejects.toThrow('did not advance')
     await expect(synchronizeSteamCatalogPage({ fetcher: async () => page([{ appid: 52, name: 'Later' }, { appid: 51, name: 'Earlier' }]) })).rejects.toThrow('unordered')
     expect(await query<{ readonly count: string; readonly lastAppId: number }>('SELECT count(*) AS count, (SELECT last_app_id FROM steam_catalog_sync) AS "lastAppId" FROM steam_games')).toEqual([{ count: '0', lastAppId: 50 }])
+  })
+
+  it('finishes a resumed catalog when Steam returns an empty terminal response', async () => {
+    await resetSteam()
+    await query('UPDATE steam_catalog_sync SET last_app_id=50 WHERE id=1')
+    expect(await synchronizeSteamCatalogPage({ fetcher: async () => Response.json({ response: {} }) })).toBe('complete')
+    expect(await query('SELECT last_app_id, last_success_at IS NOT NULL AS completed FROM steam_catalog_sync')).toEqual([{ last_app_id: null, completed: true }])
   })
 
   it('starts the next due cycle from the first page and refreshes existing metadata', async () => {
