@@ -29,6 +29,32 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await expect(page).toHaveURL(`/parties/${eventId}`)
 })
 
+test('members can see invite recruitment and can join after the host invites their account', async ({ page, browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  const friend = await seedAdditionalReadyBrowserMember({ displayName: '초대받을 친구', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  const id = await createParty(page, { capacity: 2, inviteOnly: true })
+  const context = await browser.newContext()
+  try {
+    const guest = await context.newPage()
+    await applySessionCookie({ cookie: friend.cookie, page: guest })
+    await guest.goto('/')
+    await expect(guest.getByText('초대 모집', { exact: true })).toBeVisible()
+    await guest.goto(`/parties/${id}`)
+    await expect(guest.getByText('방장이 초대한 회원만 참가할 수 있어요.')).toBeVisible()
+    await expect(guest.getByRole('button', { name: '참가하기' })).toHaveCount(0)
+    await page.getByRole('button', { name: '친구 초대하기' }).click()
+    await page.getByRole('button', { name: 'Discord DM 보내기' }).click()
+    await expect(page.getByText('발송 대기', { exact: true })).toBeVisible()
+    await guest.reload()
+    await guest.getByRole('button', { name: '참가하기' }).click()
+    await expect(guest.getByText('모집 마감', { exact: true })).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
 test('recruitment consistently shows the Korean Steam price and sale state', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   const host = await seedReadyBrowserMember({ displayName: '가격 확인 방장', role: 'member' })
@@ -312,9 +338,11 @@ test('guest cancellation notifies the host and a host can close below minimum th
   await expect(page.getByText('시간 입력 중')).toBeVisible()
   await page.unroute('**/*')
 
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
   await page.getByRole('button', { name: '전체 취소' }).click()
   await page.getByRole('dialog', { name: '전체 취소' }).getByRole('button', { name: '전체 취소', exact: true }).click()
   await expect(page.getByText('이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   await page.getByRole('link', { name: '내 약속' }).click()
   await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
   await expect(page.getByRole('link', { name: game.name })).toBeVisible()
@@ -434,10 +462,11 @@ test('mobile detail keeps actions and the manual copy fallback exposes a selecta
   await capture(page, 't07-web-360-detail.png')
 })
 
-async function createParty(page: import('@playwright/test').Page, { capacity }: { readonly capacity: number }): Promise<string> {
+async function createParty(page: import('@playwright/test').Page, { capacity, inviteOnly = false }: { readonly capacity: number; readonly inviteOnly?: boolean }): Promise<string> {
   await page.goto('/parties/new')
   await waitForApplication(page)
   await selectGame(page)
+  if (inviteOnly) await page.getByRole('radio', { name: '초대 모집' }).check()
   await page.getByRole('radio', { name: '주 단위', exact: true }).check()
   await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill(String(capacity))
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()

@@ -69,7 +69,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'recruitment-invitation.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.hostMemberId !== 'string' || typeof payload.targetMemberId !== 'string' || !uuid(payload.eventId) || !uuid(payload.hostMemberId) || !uuid(payload.targetMemberId)) return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<InvitationSchedule & { readonly memberId: string; readonly hostDiscordSubject: string; readonly gameName: string | null; readonly minimum: number; readonly capacity: number }>(`SELECT target.id AS "memberId",host.discord_subject AS "hostDiscordSubject",g.name AS "gameName",e.minimum,e.capacity,
+      const row = await client.query<InvitationSchedule & { readonly memberId: string; readonly hostDiscordSubject: string; readonly hostDisplayName: string; readonly gameName: string | null; readonly minimum: number; readonly capacity: number }>(`SELECT target.id AS "memberId",host.discord_subject AS "hostDiscordSubject",host.display_name AS "hostDisplayName",g.name AS "gameName",e.minimum,e.capacity,
           e.period_kind AS "periodKind",e.period_starts_at AS "periodStart",e.period_ends_at AS "periodEnd",
           final.starts_at AS "finalStart",final.ends_at AS "finalEnd"
         FROM events e
@@ -90,6 +90,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!origin) return { status: 'defer', reason: 'configuration' }
       const content = [
         `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했어요.`,
+        `방장: ${invitationGameName(value.hostDisplayName).replace(/[\r\n]+/g, ' ')}`,
         invitationScheduleLine(value),
         `모집 인원: ${invitationCapacity(value.minimum, value.capacity)}`,
         `모집 보기: ${partyUrl(origin, payload.eventId)}`,

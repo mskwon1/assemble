@@ -3,7 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { EventError, cancelEvent, createEvent, joinEvent } from '../src/modules/events/service.js'
+import { EventError, acceptFinalTime, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
+import { submitAvailability, getAvailability } from '../src/modules/events/availability.js'
+import { proposeSchedule } from '../src/modules/events/proposals.js'
 import { inviteRecruitmentMember, listRecruitmentInvites } from '../src/modules/events/invitations.server.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
@@ -42,6 +44,37 @@ describe('recruitment invitations (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(reset)
   afterAll(reset)
+
+  it('shows invite recruitment to everyone and checks the invited account for both join paths', async () => {
+    const host = await member('host')
+    const friend = await member('invited')
+    const other = await member('other')
+    const actor = (person: Member) => ({ actorMemberId: person.id })
+    const input = { commandId: randomUUID(), gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }
+    const open = await createEvent(input, actor(host))
+    expect(await createEvent({ ...input, recruitmentMode: 'open' }, actor(host))).toEqual(open)
+    expect(await getEventDetail(other.id, open.eventId)).toMatchObject({ recruitmentMode: 'open', canJoin: true })
+    const { eventId } = await createEvent({ ...input, commandId: randomUUID(), recruitmentMode: 'invite' }, actor(host))
+    const command = () => ({ eventId, commandId: randomUUID() })
+    expect(await listEvents(other.id)).toEqual(expect.arrayContaining([expect.objectContaining({ id: eventId, invitationRequired: true, canJoin: false })]))
+    await expect(joinEvent(command(), actor(other))).rejects.toThrow('Recruitment invitation required')
+    await inviteRecruitmentMember({ ...command(), targetMemberId: friend.id }, actor(host))
+    expect(await getEventDetail(friend.id, eventId)).toMatchObject({ canJoin: true })
+    await closeEvent(command(), actor(host))
+    const availability = await getAvailability(host.id, { eventId })
+    if (availability?.status !== 'current') throw new Error('Expected an active round')
+    const startAt = '2099-01-06T01:00:00.000Z'
+    await submitAvailability({ ...command(), roundId: availability.roundId, participationId: availability.participationId, ranges: [{ startAt, endAt: '2099-01-06T03:00:00.000Z' }] }, actor(host))
+    const final = await proposeSchedule({ ...command(), roundId: availability.roundId, startAt }, actor(host))
+    await reopenRecruitment(command(), actor(host))
+    if (final.phase !== 'final') throw new Error('Expected a confirmed solo event')
+    const proposalId = final.proposalId
+    await expect(acceptFinalTime({ ...command(), proposalId }, actor(other))).rejects.toThrow('Recruitment invitation required')
+    expect(await getEventDetail(other.id, eventId)).toMatchObject({ canAcceptFinalTime: false })
+    expect(await getEventDetail(friend.id, eventId)).toMatchObject({ canAcceptFinalTime: true })
+    await acceptFinalTime({ ...command(), proposalId }, actor(friend))
+    expect(await getEventDetail(friend.id, eventId)).toMatchObject({ participantCount: 2, joined: true })
+  })
 
   it('lists only ready, active nonparticipants and exposes invite state to the host', async () => {
     const host = await member('host'); const candidate = await member('candidate'); const joined = await member('joined')

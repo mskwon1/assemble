@@ -234,9 +234,9 @@ async function activeMember(client: PoolClient, subject: string): Promise<{ read
   return result.rows[0]
 }
 
-async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden'> {
+async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | 'stale-card'> {
   const member = await activeMember(client, interaction.subject)
-  if (!member) return 'forbidden'
+  if (!member) return interaction.type === 2 && interaction.guildId === configuration.guildId && interaction.channelId === configuration.commandChannelId ? 'membership-required' : 'forbidden'
   const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null; readonly sourceMessageId: string | null; readonly actionBindingId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId",source_message_id AS "sourceMessageId",action_binding_id AS "actionBindingId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
   const stored = existing.rows[0]
   if (stored) {
@@ -258,7 +258,7 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
     const componentSourceKind = interaction.guildId ? 'guild_component' : 'dm_component'
     if (!row.purpose || !componentPurposes.has(row.purpose) || row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'forbidden'
     if (statusComponentPurposes.has(row.purpose) && (!row.sourceOutboxId || componentSourceKind !== 'dm_component')) return 'forbidden'
-    if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) { if (!statusComponentPurposes.has(row.purpose)) return 'forbidden'; componentMode = 'status' }
+    if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) { if (!statusComponentPurposes.has(row.purpose)) return componentSourceKind === 'guild_component' && row.sourceInboxId && row.purpose.startsWith('event.') ? 'stale-card' : 'forbidden'; componentMode = 'status' }
     sourceKind = componentSourceKind; commandName = row.purpose; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
   } else return 'forbidden'
   const normalizedPayload = canonical(payload)
@@ -321,15 +321,20 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
         if (!active || !autocomplete) return { member: active, choices: [] as const }
         return { member: active, choices: await autocomplete({ actorMemberId: active.id, client, payload: interaction.payload, guildId: interaction.guildId!, channelId: interaction.channelId! }) }
       }, acknowledgement))
-      if (deadline.aborted || !member.member) return new Response(null, { status: 403 })
+      if (!member.member) return new Response(null, { status: 403 })
       return Response.json({ type: 8, data: { choices: member.choices } })
-    } catch { return new Response(null, { status: 503 }) }
+    } catch {
+      // Discord autocomplete only accepts a choices response. The next keystroke can retry.
+      return Response.json({ type: 8, data: { choices: [] } })
+    }
   }
   if (interaction.type === 2 && (!interaction.commandName || !(input.allowedCommands ?? productionInteractionCommands).has(interaction.commandName))) return new Response(null, { status: 404 })
   try {
     if (deadline.aborted) return new Response(null, { status: 503 })
     const componentPurposes = input.componentPurposes ?? new Set<string>()
     const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes, input.statusComponentPurposes ?? new Set<string>()), acknowledgement))
+    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자에게 가입 초대를 요청하고 웹에서 Discord로 로그인한 뒤 /약속 목록을 실행해 주세요.', allowed_mentions: { parse: [] } } })
+    if (outcome === 'stale-card') return Response.json({ type: 4, data: { flags: 64, content: '이미 사용했거나 기한이 지난 버튼이에요. /약속 목록을 다시 실행해 주세요.', allowed_mentions: { parse: [] } } })
     if (outcome === 'conflict') return new Response(null, { status: 409 })
     if (outcome === 'forbidden') return new Response(null, { status: 403 })
     return Response.json({ type: 5, data: { flags: 64 } })

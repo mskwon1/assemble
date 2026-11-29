@@ -96,16 +96,21 @@ describe('Discord event synchronization races (real PostgreSQL)', () => {
     const first = db((client) => runDiscordEventSyncBatch({ client, discord: provider({ createExternal: async () => { started.resolve(); return post.promise } }) }))
     await started.promise
     await expect(cancelEvent({ commandId: `cancel-${randomUUID()}`, eventId: value.eventId }, { actorMemberId: value.hostId })).resolves.toMatchObject({ phase: 'cancelled' })
+    await db((client) => runDiscordEventSyncBatch({ client, discord: provider({}) }))
+    await expect(db(async (client) => (await client.query("SELECT state FROM discord_event_sync_jobs WHERE binding_id=$1 AND operation_key='cleanup:unknown'", [value.bindingId])).rows)).resolves.toEqual([{ state: 'blocked' }])
     post.resolve({ ok: true, event: remote(value, 'late-event') }); await first
     await db((client) => runDiscordEventSyncBatch({ client, discord: provider({ get: async ({ eventId }) => ({ ok: true, event: remote(value, eventId) }), updateStatus: async ({ eventId }) => { cleanup.push(eventId); return { ok: true, event: { ...remote(value, eventId), status: 'CANCELED' } } } }) }))
-    expect(cleanup).toContain('late-event')
+    expect(cleanup).toEqual(['late-event'])
+    await db((client) => runDiscordEventSyncBatch({ client, discord: provider({}) }))
+    await expect(db(async (client) => (await client.query("SELECT state FROM discord_event_sync_jobs WHERE binding_id=$1 AND operation='cleanup' AND state <> 'succeeded'", [value.bindingId])).rows)).resolves.toEqual([])
+    await expect(db(async (client) => (await client.query('SELECT observed_state, sync_state, error_code FROM discord_event_bindings WHERE id=$1', [value.bindingId])).rows[0])).resolves.toEqual({ observed_state: 'deleted', sync_state: 'succeeded', error_code: null })
     await expect(db(async (client) => (await client.query<{ readonly phase: string; readonly candidate: string | null }>(`SELECT e.phase,a.candidate_provider_event_id AS candidate FROM events e JOIN discord_event_sync_attempts a ON a.binding_id=$2 WHERE e.id=$1 AND a.candidate_provider_event_id='late-event'`, [value.eventId, value.bindingId])).rows[0]!)).resolves.toEqual({ phase: 'cancelled', candidate: 'late-event' })
   })
 
   it('blocks the new finalization binding before POST while an earlier cleanup is unresolved', async () => {
     const old = await fixture({ oldAbsent: true })
     await db(async (client) => {
-      await client.query("UPDATE discord_event_sync_jobs SET operation='cleanup',operation_key='cleanup:unknown',state='retry' WHERE id=$1", [old.jobId])
+      await client.query("UPDATE discord_event_sync_jobs SET operation='cleanup',operation_key='cleanup:unknown',state='retry',next_attempt_at=now()+interval '1 hour' WHERE id=$1", [old.jobId])
       const proposalId = randomUUID()
       await client.query("INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status) SELECT $1,event_id,source_round_id,proposer_participation_id,'2099-02-03T10:00:00Z','2099-02-03T11:00:00Z','2099-02-01T00:00:00Z','final' FROM event_schedule_proposals WHERE id=$2", [proposalId, old.proposalId])
       await client.query('UPDATE events SET current_proposal_id=$2 WHERE id=$1', [old.eventId, proposalId])
@@ -117,6 +122,11 @@ describe('Discord event synchronization races (real PostgreSQL)', () => {
     await db((client) => runDiscordEventSyncBatch({ client, discord: provider({ createExternal: async () => { creates += 1; throw new Error('must not POST') } }) }))
     expect(creates).toBe(0)
     await expect(db(async (client) => (await client.query<{ readonly state: string; readonly error: string | null }>("SELECT j.state,b.error_code AS error FROM discord_event_sync_jobs j JOIN discord_event_bindings b ON b.id=j.binding_id WHERE j.operation='create' ORDER BY j.created_at DESC LIMIT 1")).rows[0]!)).resolves.toEqual({ state: 'blocked', error: 'predecessor_cleanup_pending' })
+    await db((client) => client.query('UPDATE discord_event_sync_jobs SET next_attempt_at=now() WHERE id=$1', [old.jobId]))
+    const discord = provider({ createExternal: async () => { creates += 1; return { ok: true, event: remote(old, 'replacement') } } })
+    await db((client) => runDiscordEventSyncBatch({ client, discord }))
+    await db((client) => runDiscordEventSyncBatch({ client, discord }))
+    expect(creates).toBe(1)
   })
 
   it('does not re-POST after a claimed lease expires, and preserves a same-ID late receipt without cleanup', async () => {

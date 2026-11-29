@@ -31,17 +31,19 @@ function periodInput(value: unknown, required: boolean): PeriodInput | undefined
   if (!required && period === undefined) return undefined
   throw new Error('모집 기간을 다시 확인해 주세요.')
 }
-function createInput(value: unknown): { readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
+function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invite'; readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
   const input = record(value)
   const gameAppId = number(input?.gameAppId)
   const minimum = number(input?.minimum)
   const capacity = number(input?.capacity)
   const durationMinutes = number(input?.durationMinutes)
   if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || !gameAppId || !minimum || !capacity || !durationMinutes) throw new Error('모집 입력을 다시 확인해 주세요.')
+  const recruitmentMode = input.recruitmentMode === undefined ? 'open' : input.recruitmentMode
+  if (recruitmentMode !== 'open' && recruitmentMode !== 'invite') throw new Error('모집 방식을 선택해 주세요.')
   const period = record(input?.period)
-  if (period?.kind === 'undecided' || input?.period === undefined) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'undecided' }, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
+  if (period?.kind === 'undecided' || input?.period === undefined) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'undecided' }, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
   const concrete = periodInput(input?.period, true)
-  if (concrete) return { commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: concrete, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
+  if (concrete) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: concrete, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
   throw new Error('모집 기간을 다시 확인해 주세요.')
 }
 
@@ -60,6 +62,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Only the host can close the event.' || error.message === 'Only the host can cancel the event.') return '방장만 할 수 있는 작업입니다.'
   if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
   if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택해 주세요.'
+  if (error.message === 'Recruitment invitation required.') return '방장이 초대한 회원만 참가할 수 있어요.'
   if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력해 주세요.'
   if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인해 주세요.'
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'

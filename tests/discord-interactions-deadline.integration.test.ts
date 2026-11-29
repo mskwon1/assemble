@@ -160,7 +160,7 @@ describe('Discord interaction acknowledgement deadline', () => {
       await lock.query('SELECT id FROM members WHERE id=$1 FOR UPDATE', [memberId])
       const started = performance.now()
       const response = await handleDiscordInteraction({ request: signedRequest(autocomplete(id, 'autocomplete-lock')), configuration, allowedCommands, acknowledgementTimeoutMilliseconds: acknowledgementBudgetMilliseconds })
-      expect(response.status).toBe(503)
+      expect(await response.json()).toEqual({ type: 8, data: { choices: [] } })
       expectBeforeDeadline(performance.now() - started)
       await lock.query('ROLLBACK')
       await wait(50)

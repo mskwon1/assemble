@@ -55,7 +55,7 @@ export async function setPublicationEnabled(input: { readonly expectedRevision: 
       const pending = await client.query<{ readonly id: string }>("SELECT id FROM discord_event_bindings WHERE desired_state='scheduled' FOR UPDATE")
       await client.query(`UPDATE discord_event_publication_settings SET enabled=false,revision=revision+1,disabled_at=now(),updated_at=now() WHERE id=1`)
       if (pending.rowCount) await client.query(`UPDATE discord_event_bindings SET desired_state='absent',desired_revision=desired_revision+1,sync_state='pending',error_code='publication_disabled',updated_at=now() WHERE desired_state='scheduled'`)
-      await client.query("UPDATE discord_event_sync_jobs SET state='obsolete',lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE state IN ('pending','retry','leased') AND operation <> 'cleanup'")
+      await client.query("UPDATE discord_event_sync_jobs SET state='obsolete',lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE state IN ('pending','retry','leased','blocked') AND operation <> 'cleanup'")
       await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
         SELECT id,desired_revision,'cleanup','cleanup:' || COALESCE(provider_event_id,'unknown'),provider_event_id FROM discord_event_bindings WHERE desired_state='absent'
         ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`)
@@ -121,6 +121,11 @@ export async function requestPublicationAction(input: { readonly bindingId: stri
         VALUES ($1,$2,'cleanup',$3,$4,$5,now()) ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [row.id, row.desiredRevision + 1, `cleanup:${row.providerEventId}`, row.providerEventId, context.actorMemberId])
       await client.query("UPDATE discord_event_sync_jobs SET state='obsolete',lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE binding_id=$1 AND state IN ('pending','retry','leased') AND operation <> 'cleanup'", [row.id])
       await client.query("UPDATE discord_event_bindings SET provider_event_id=NULL,desired_revision=desired_revision+1,sync_state='pending',error_code=NULL,updated_at=now() WHERE id=$1", [row.id])
+    }
+    if (input.action === 'retry' && row.desiredState === 'absent') {
+      const resumed = await client.query(`UPDATE discord_event_sync_jobs SET state='pending',attempt_count=0,next_attempt_at=now(),updated_at=now()
+        WHERE binding_id=$1 AND operation='cleanup' AND state IN ('blocked','retry')`, [row.id])
+      if (resumed.rowCount) return
     }
     const revision = input.action === 'recreate' || input.action === 'cleanup' ? row.desiredRevision + 1 : row.desiredRevision
     const key = input.action === 'cleanup' || input.action === 'adopt' ? `${input.action}:${requestedRemoteId}` : input.action

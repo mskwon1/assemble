@@ -22,6 +22,12 @@ describe('Discord scheduled event client', () => {
     expect(failure).toEqual({ ok: false, failure: { code: 'rate-limited', global: true, retryAfterSeconds: 2 } })
   })
 
+  it('recognizes the real Discord unknown scheduled event error envelope', async () => {
+    process.env.DISCORD_BOT_TOKEN = 'fixture-token'
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ code: 10070, message: 'Unknown Guild Scheduled Event' }, { status: 404 }))
+    expect(await createDiscordScheduledEventClient(fetcher).get({ guildId: 'guild-1', eventId: 'deleted' })).toEqual({ ok: false, failure: { code: 'not-found' } })
+  })
+
   it('does not accept malformed or cross-guild responses as a successful event', async () => {
     process.env.DISCORD_BOT_TOKEN = 'fixture-token'
     const malformed = await createDiscordScheduledEventClient(vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ...fixture, guild_id: 'other-guild' }))).get({ guildId: 'guild-1', eventId: 'event-1' })
