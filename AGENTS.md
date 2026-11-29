@@ -4,7 +4,7 @@ This is a personal project, independent of the user's employer. The repository h
 
 ## Read before work
 
-- `README.md` for the project map.
+- `README.md` for the project map and `docs/HANDOFF.md` for session handoff, open decisions, and machine setup.
 - `docs/notes/INDEX.md` and the current task's README for state and handoff.
 - `docs/requirements.md`, `docs/architecture.md`, and `DESIGN.md` for current product, technical, and visual contracts.
 - `CONTRIBUTING.md` for the repository's artifact workflow.
