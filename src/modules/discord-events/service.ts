@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg'
+import { commitWorkerChanges } from '../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { EventError, activeMember } from '../events/internal/command.server.js'
 import { publicationConfiguration } from './config.server.js'
@@ -15,7 +16,7 @@ async function withClient<T>(context: Context, operation: (client: PoolClient) =
 }
 async function transaction<T>(context: Context, operation: (client: PoolClient) => Promise<T>): Promise<T> {
   if (context.client) return operation(context.client)
-  return withClient(context, async (client) => { await client.query('BEGIN'); try { const value = await operation(client); await client.query('COMMIT'); return value } catch (error) { await client.query('ROLLBACK'); throw error } })
+  return withClient(context, async (client) => { await client.query('BEGIN'); try { const value = await operation(client); await commitWorkerChanges(client); return value } catch (error) { await client.query('ROLLBACK'); throw error } })
 }
 async function requireAdmin(client: PoolClient, memberId: string): Promise<void> {
   const row = await client.query("SELECT 1 FROM members WHERE id=$1 AND status='active' AND role='admin' FOR KEY SHARE", [memberId])

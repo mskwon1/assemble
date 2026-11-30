@@ -1,5 +1,7 @@
 # 이슈별 구현 순서
 
+[#117 서버리스 배포](issue-117-serverless/README.md)는 기존 웹·작업자를 패키징해 AWS 계정과 Supabase 프로젝트 준비 후 운영 검증으로 이어간다.
+
 [#111 후속 약속](issue-111-follow-up/README.md)은 확정 일정·모집 방식·시간 조율 경로를 사용한다.
 
 11월 30일에는 [자유·초대 모집 #95](issue-95-recruitment-modes/README.md)와 실연동 결함 #96–104를 함께 검증했다. 각 이슈의 원래 증상, 수정 후 결과와 화면 증거는 [검증 기록](issue-95-recruitment-modes/VERIFICATION.md)에 있다.

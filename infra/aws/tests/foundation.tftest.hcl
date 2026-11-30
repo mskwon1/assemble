@@ -1,0 +1,26 @@
+mock_provider "aws" {}
+
+run "before_migration" {
+  command = plan
+  assert {
+    condition     = !aws_lambda_event_source_mapping.wake.enabled && alltrue([for job in aws_scheduler_schedule.jobs : job.state == "DISABLED"])
+    error_message = "Remote processing must start disabled."
+  }
+  assert {
+    condition     = length(fileset(local.public_assets, "**")) > 0 && aws_s3_bucket_public_access_block.assets.block_public_policy
+    error_message = "Build private, nonempty frontend assets before deployment."
+  }
+}
+
+run "operational" {
+  command = plan
+  variables { enable_processing = true }
+  assert {
+    condition     = aws_lambda_event_source_mapping.wake.enabled && aws_scheduler_schedule.jobs["sweep"].schedule_expression == "rate(1 minute)" && aws_scheduler_schedule.jobs["steam"].state == "ENABLED"
+    error_message = "Enable the queue, minute recovery and separate Steam schedule together."
+  }
+  assert {
+    condition     = aws_sqs_queue.wake.visibility_timeout_seconds >= 6 * aws_lambda_function.app["worker"].timeout && aws_lambda_function.app["steam"].timeout < 300
+    error_message = "Workers must finish within the redelivery and scheduling windows."
+  }
+}

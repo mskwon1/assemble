@@ -1,3 +1,4 @@
+import { withEventRead } from './internal/command.server.js'
 import type { PoolClient } from 'pg'
 import { enqueueNotification } from '../notifications/service.js'
 import { EventError, activeMember, existingCommand, lockedEvent, saveResult, stablePayload, withEventTransaction, type EventCommandContext } from './service.js'
@@ -66,7 +67,7 @@ export async function assertRecruitmentCanInvite(client: PoolClient, event: Awai
 }
 
 export async function listRecruitmentInvites(eventId: string, context: EventCommandContext): Promise<RecruitmentInviteList> {
-  return withEventTransaction(context, async (client) => {
+  return withEventRead(context, async (client) => {
     const event = await assertHost(client, eventId, context.actorMemberId)
     const invitationRows = await client.query<{ readonly memberId: string; readonly displayName: string; readonly state: string }>(`SELECT m.id AS "memberId",m.display_name AS "displayName",n.state FROM notification_outbox n
       JOIN members m ON m.id=n.resolved_recipient_member_id

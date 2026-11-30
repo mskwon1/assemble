@@ -2,7 +2,11 @@
 
 2026-11-05 갱신. 개인 프로젝트, 관리자 초대 회원만 이용, 월 운영비 목표 1만~2만 원. 웹 프레임워크는 사용자 요청으로 TanStack Start를 선택했다. 나머지는 [확정 요구사항](requirements.md)을 구현하기 위한 설계다. Discord 로그인과 본인 테스트 DM은 실제 환경에서 확인했다. Steam 실제 목록 접근·부분 페이지 재개·검색은 검증했다. 예약 DM 등 남은 실제 연동 검증은 각 작업 기록에서 추적하며 운영 배포는 아직 완료하지 않았다.
 
-## 추천 구성
+## 2026-11-30 운영 배포 결정
+
+신규 시험 배포는 서울 AWS Lambda·SQS·EventBridge Scheduler와 Supabase PostgreSQL을 사용한다. 아래 Railway 구성은 기존 상시 실행 방식의 기록이다. [서버리스 배포 설계](notes/issue-117-serverless/TDD.md)
+
+## 기존 추천 구성
 
 **TypeScript + TanStack Start(React) + PostgreSQL을 Railway에서 운영한다.** 한 저장소에 웹/API와 알림 작업 코드를 두고, 실행 프로세스만 웹과 작업자로 나눈다. 예약 알림이 브라우저 접속이나 웹 요청 수명에 의존하지 않도록 한다.
 

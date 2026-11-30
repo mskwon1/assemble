@@ -2,6 +2,10 @@
 
 2026-11-30 기준 자유·초대 모집의 최초 구현은 [PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)에, 이어진 서버 멤버 가입·모집 통합 초대와 Discord 카드 갱신은 [PR #110](https://github.com/mskwon1/game-schedule-arrange/pull/110)에 기록했다. 검증 근거와 이후 작업 상태는 [작업 색인](notes/INDEX.md)에서 확인한다.
 
+## AWS 시험 배포 준비
+
+AWS·Supabase 계정 연결 후 [서울 Lambda 배포 절차](../infra/aws/README.md)를 사용한다. 배포 전 로컬 검증과 실제 클라우드에서 확인할 항목은 [#117 작업 기록](notes/issue-117-serverless/VERIFICATION.md)에 있다.
+
 ## 11월 30일 결정과 구현
 
 최종 확정된 이전 약속 상세에서 방장이 **같은 멤버로 다음 약속 만들기**를 선택할 수 있다. 새 회차의 기간을 정하면 기존 참가자와 새 시간을 조율한다. [후속 약속 작업 기록](notes/issue-111-follow-up/README.md)

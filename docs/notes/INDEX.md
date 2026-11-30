@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `구현중` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
+
 - `완료` [issue-111-follow-up](issue-111-follow-up/README.md) — 최종 확정된 약속의 방장이 같은 멤버로 다음 회차를 만들고 새 시간을 조율한다. · 2026-11-30
 
 - `완료` [issue-108-guild-recruitment](issue-108-guild-recruitment/README.md) — 방장이 서버 멤버에게 가입과 모집을 함께 초대하고, Discord 카드에서 현재 모집 상태를 확인한다. · 2026-11-30

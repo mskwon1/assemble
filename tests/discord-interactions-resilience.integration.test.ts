@@ -272,11 +272,28 @@ describe('Discord interaction resilience', () => {
     })
   })
 
+  it('retries a fresh webhook 404 using the stored receipt without repeating the command', async () => {
+    await seedMember()
+    const id = interactionId()
+    expect((await receiveCommand(id)).status).toBe(200)
+    let effects = 0
+    const registry: InteractionRegistry = new Map([['fixture', async () => { effects++; return { version: 1, content: 'done' } }]])
+    await withClient(async client => {
+      await runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: false, status: 404 }) } })
+      const retry = await client.query("UPDATE discord_interaction_inbox SET next_attempt_at=now() WHERE interaction_id=$1 AND state='retry' AND encrypted_webhook_token IS NOT NULL RETURNING id", [id])
+      expect(retry.rowCount).toBe(1)
+      await runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123' }) } })
+      expect((await client.query('SELECT delivery_state FROM discord_interaction_inbox WHERE interaction_id=$1', [id])).rows[0].delivery_state).toBe('delivered')
+      expect(effects).toBe(1)
+    })
+  })
+
   it.each([401, 404])('treats interaction webhook %i as terminal without changing bot notification controls', async (status) => {
     await seedMember()
     const id = interactionId()
     expect((await receiveCommand(id)).status).toBe(200)
     const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'done' })]])
+    if (status === 404) await withClient(client => client.query("UPDATE discord_interaction_inbox SET created_at=now()-interval '20 seconds' WHERE interaction_id=$1", [id]))
     await withClient((client) => runDiscordInteractionBatch({ client, configuration, registry, webhook: { editOriginal: async () => ({ ok: false, status }) } }))
     await withClient(async (client) => {
       const row = await client.query<{ readonly state: string; readonly delivery: string; readonly failure: string; readonly token: string | null }>('SELECT state,delivery_state AS delivery,delivery_failure_code AS failure,encrypted_webhook_token AS token FROM discord_interaction_inbox WHERE interaction_id=$1', [id])

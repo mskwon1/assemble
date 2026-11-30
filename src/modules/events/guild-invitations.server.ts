@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { configuredGuild, findGuildPerson, searchGuildPeople, type GuildPerson } from '../discord/guild-members.server.js'
 import { assertHost, assertRecruitmentCanInvite, inviteRecruitmentMember } from './invitations.server.js'
+import { withEventRead } from './internal/command.server.js'
 import { EventError, withEventTransaction, type EventCommandContext } from './service.js'
 
 export type GuildInviteDelivery = { readonly kind: 'dm' } | { readonly kind: 'link'; readonly path: string }
@@ -12,10 +13,10 @@ function tokenFor(id: string, expiresAt: Date): string {
 }
 
 export async function searchRecruitmentGuild(eventId: string, query: string, context: EventCommandContext, directory = searchGuildPeople): Promise<readonly GuildPerson[]> {
-  await withEventTransaction(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId)))
+  await withEventRead(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId)))
   const people = await directory(query)
   if (!people.length) return []
-  return withEventTransaction(context, async client => {
+  return withEventRead(context, async client => {
     await assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId))
     const excluded = await client.query<{ subject: string }>(`SELECT m.discord_subject AS subject FROM members m
       WHERE m.discord_subject=ANY($2::text[]) AND (m.status<>'active' OR EXISTS (
@@ -29,7 +30,7 @@ export async function searchRecruitmentGuild(eventId: string, query: string, con
 }
 
 export async function inviteGuildPerson(input: { eventId: string; commandId: string; subject: string }, context: EventCommandContext, directory = findGuildPerson): Promise<GuildInviteDelivery> {
-  await withEventTransaction(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, input.eventId, context.actorMemberId)))
+  await withEventRead(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, input.eventId, context.actorMemberId)))
   const person = await directory(input.subject)
   if (!person || person.subject !== input.subject) throw new EventError('Invitation target is unavailable.')
   const guild = configuredGuild()

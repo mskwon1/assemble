@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { channel } from 'node:diagnostics_channel'
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { access } from 'node:fs/promises'
+import { createServer } from 'node:http'
+
+const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+const config = {
+  DATABASE_URL: 'postgresql://fixture:fixture@127.0.0.1:1/fixture?sslmode=verify-full',
+  BETTER_AUTH_SECRET: randomBytes(32).toString('hex'), DISCORD_CLIENT_ID: 'fixture',
+  DISCORD_CLIENT_SECRET: 'fixture', DISCORD_BOT_TOKEN: 'fixture', DISCORD_GUILD_ID: 'fixture-guild',
+  DISCORD_APPLICATION_ID: 'fixture-app', DISCORD_COMMAND_CHANNEL_ID: 'fixture-channel',
+  DISCORD_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'),
+  DISCORD_INTERACTION_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+}
+let reads = 0
+const mock = createServer(async (req, res) => {
+  assert.equal(req.headers['x-amz-target'], 'AmazonSSM.GetParameter')
+  let input = ''
+  for await (const chunk of req) input += chunk
+  assert.equal(JSON.parse(input).Name, '/fixture:7')
+  reads++
+  res.setHeader('Content-Type', 'application/x-amz-json-1.1')
+  res.end(JSON.stringify({ Parameter: { Value: JSON.stringify(config) } }))
+})
+await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve))
+try {
+  const endpoint = 'http://127.0.0.1:' + mock.address().port
+  Object.assign(process.env, {
+    AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_REGION: 'ap-northeast-2',
+    AWS_EC2_METADATA_DISABLED: 'true', AWS_ENDPOINT_URL_SSM: endpoint, AWS_ENDPOINT_URL_SQS: endpoint,
+    CONFIG_PARAMETER: '/fixture', CONFIG_VERSION: '7', BETTER_AUTH_URL: 'https://fixture.invalid', WAKE_QUEUE_URL: endpoint + '/000000000000/fixture',
+  })
+  delete process.env.AWS_PROFILE
+  const web = await import('../.artifacts/aws/web/handler.mjs')
+  const worker = await import('../.artifacts/aws/worker/handler.mjs')
+  const context = { getRemainingTimeInMillis: () => 55_000 }
+  function event(method, path) {
+    return { version: '2.0', routeKey: '$default', rawPath: path, rawQueryString: '',
+      headers: { host: 'gateway.invalid', 'x-forwarded-proto': 'https' }, isBase64Encoded: false,
+      requestContext: { domainName: 'gateway.invalid', timeEpoch: Date.now(), stage: '$default',
+        http: { method, path, protocol: 'HTTP/1.1', sourceIp: '127.0.0.1', userAgent: 'offline' } } }
+  }
+
+  const page = await web.handler(event('GET', '/login'), context)
+  assert.equal(page.statusCode, 200)
+  assert.match(page.body, /<!doctype html/i)
+  const assets = [...page.body.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
+  assert.ok(assets.length)
+  for (const [, asset] of assets) await access('.artifacts/aws/nitro/public' + asset)
+  const logout = event('POST', '/api/auth/sign-out')
+  logout.headers.origin = process.env.BETTER_AUTH_URL
+  logout.headers['content-type'] = 'application/json'
+  logout.body = '{}'
+  const cleared = await web.handler(logout, context)
+  assert.equal(cleared.statusCode, 200)
+  assert.ok(cleared.cookies?.length >= 2, 'OAuth session cookie clearing must preserve multiple Set-Cookie headers')
+
+  const ping = event('POST', '/api/discord/interactions')
+  const raw = JSON.stringify({ type: 1, application_id: config.DISCORD_APPLICATION_ID, id: '1', token: 'fixture' })
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  Object.assign(ping.headers, { 'content-type': 'application/json', 'x-signature-timestamp': timestamp,
+    'x-signature-ed25519': sign(null, Buffer.from(timestamp + raw), privateKey).toString('hex') })
+  ping.body = Buffer.from(raw).toString('base64')
+  ping.isBase64Encoded = true
+  const pong = await web.handler(ping, context)
+  assert.equal(pong.statusCode, 200)
+  assert.deepEqual(JSON.parse(pong.body), { type: 1 })
+  assert.equal(reads, 1)
+
+  let wakes = 0
+  const send = async () => { wakes++ }
+  const mutation = event('POST', '/_serverFn/fixture')
+  const success = { statusCode: 200, cookies: ['session=a; Secure', 'state=b; Secure'] }
+  const reply = await web.serve(mutation, context, async request => {
+    assert.equal(request.headers.host, 'fixture.invalid')
+    channel('game-schedule.worker-commit').publish(undefined)
+    return success
+  }, send)
+  assert.deepEqual(reply.cookies, success.cookies)
+  await web.serve(mutation, context, async () => ({ statusCode: 200, body: '{"ok":false}' }), send)
+  assert.equal(wakes, 1)
+  const ack = { statusCode: 200, body: '{"type":5}' }
+  const slowQueue = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
+  ping.requestContext.timeEpoch = Date.now()
+  const started = performance.now()
+  assert.equal(await web.serve(ping, context, async () => ack, slowQueue), ack)
+  assert.ok(performance.now() - started < 1000)
+  ping.requestContext.timeEpoch = Date.now() - 2700
+  const expired = await web.serve(ping, context, () => assert.fail('Expired request reached Nitro'), send, () => assert.fail('Expired request reached SSM'))
+  assert.equal(expired.statusCode, 503)
+  assert.equal(wakes, 1)
+  ping.requestContext.timeEpoch = Date.now() - 2450
+  const slowConfig = async signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('SSM timeout')), { once: true }))
+  const timedOut = await web.serve(ping, context, () => assert.fail('SSM timeout reached Nitro'), send, slowConfig)
+  assert.equal(timedOut.statusCode, 503)
+  const jobs = []
+  const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam')]
+  await worker.run({ Records: [{ eventSource: 'aws:sqs', body: 'wake' }, { eventSource: 'aws:sqs', body: 'wake' }] }, context, ...fake)
+  await worker.run({ task: 'sweep' }, context, ...fake)
+  await worker.run({ task: 'steam' }, context, ...fake)
+  assert.deepEqual(jobs, ['wake', 'sweep', 'steam'])
+  await assert.rejects(worker.run({ task: 'other' }, context, ...fake))
+  console.log('Passed packaged SSR/assets, signed base64 PING, SSM cache, commit/queue deadline, cookies and worker dispatch')
+} finally {
+  mock.closeAllConnections()
+  await new Promise(resolve => mock.close(resolve))
+}

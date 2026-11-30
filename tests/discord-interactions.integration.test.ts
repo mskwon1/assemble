@@ -1,10 +1,12 @@
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration, type InteractionRegistry } from '../src/modules/discord/interactions.server.js'
 import { createEvent } from '../src/modules/events/service.js'
+import { productionInteractionCommands } from '../src/modules/discord/commands/production.server.js'
+import { processDueWork } from '../src/worker/lambda.js'
 import { Route } from '../src/routes/api/discord/interactions.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
@@ -71,6 +73,35 @@ beforeEach(reset)
 afterAll(reset)
 
 describe('Discord interaction ingress and worker', () => {
+  it('recovers a committed slash command on the minute sweep and ignores a later duplicate wake', async () => {
+    await member()
+    for (let index = 0; index < 7; index++) {
+      const body = { ...command('minute-recovery-' + index), data: { name: '약속', options: [{ name: '목록', type: 1 }] } }
+      const response = await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ type: 5 })
+    }
+    const calls: string[] = []
+    vi.stubEnv('DISCORD_APPLICATION_ID', configuration.applicationId)
+    vi.stubEnv('DISCORD_PUBLIC_KEY', configuration.publicKey)
+    vi.stubEnv('DISCORD_GUILD_ID', configuration.guildId)
+    vi.stubEnv('DISCORD_COMMAND_CHANNEL_ID', configuration.commandChannelId)
+    vi.stubEnv('DISCORD_INTERACTION_ENCRYPTION_KEY', configuration.encryptionKey)
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(String(url))
+      return Response.json({ id: '100000000000000001' })
+    })
+    try {
+      await processDueWork(AbortSignal.timeout(10_000))
+      await processDueWork(AbortSignal.timeout(10_000), 'wake')
+      await processDueWork(AbortSignal.timeout(10_000), 'wake')
+      expect(calls.filter(url => url.endsWith('/messages/@original'))).toHaveLength(7)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('verifies raw bytes before parsing and only accepts the configured active guild actor', async () => {
     await member()
     await expect(handleDiscordInteraction({ request: request(command('raw-reject'), { raw: '{', signature: true }), configuration, allowedCommands })).resolves.toMatchObject({ status: 400 })

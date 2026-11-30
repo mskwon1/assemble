@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
+import { commitWorkerChanges } from '../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { createDiscordClient, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
 import { discordProviderBlocked, recordDiscordProviderFailure, withNotificationPool } from '../notifications/service.js'
@@ -42,7 +43,7 @@ async function transaction<T>(operation: (client: PoolClient) => Promise<T>): Pr
     await client.query('BEGIN')
     try {
       const result = await operation(client)
-      await client.query('COMMIT')
+      await commitWorkerChanges(client)
       return result
     } catch (error: unknown) {
       await client.query('ROLLBACK')

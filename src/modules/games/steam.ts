@@ -17,7 +17,7 @@ function optionalText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-export function steamAppListRequest(apiKey: string, lastAppId?: number): URL {
+export function steamAppListRequest(apiKey: string, lastAppId?: number, pageSize = 10_000): URL {
   if (!apiKey) throw new SteamCatalogError('STEAM_API_KEY is required to synchronize games.')
   const input = {
     include_dlc: false,
@@ -26,7 +26,7 @@ export function steamAppListRequest(apiKey: string, lastAppId?: number): URL {
     include_software: false,
     include_videos: false,
     last_appid: lastAppId,
-    max_results: 10_000,
+    max_results: pageSize,
   }
   const url = new URL(steamAppListUrl)
   url.searchParams.set('key', apiKey)
@@ -57,9 +57,9 @@ export function parseSteamAppList(value: unknown, lastAppId?: number): readonly 
   return games
 }
 
-export async function requestSteamPage({ apiKey, fetcher = fetch, lastAppId, signal }: { readonly apiKey: string; readonly fetcher?: typeof fetch; readonly lastAppId?: number; readonly signal?: AbortSignal }): Promise<readonly SteamGame[]> {
+export async function requestSteamPage({ apiKey, fetcher = fetch, lastAppId, signal, pageSize }: { readonly pageSize?: number; readonly apiKey: string; readonly fetcher?: typeof fetch; readonly lastAppId?: number; readonly signal?: AbortSignal }): Promise<readonly SteamGame[]> {
   const timeout = AbortSignal.timeout(10_000)
-  const response = await fetcher(steamAppListRequest(apiKey, lastAppId), {
+  const response = await fetcher(steamAppListRequest(apiKey, lastAppId, pageSize), {
     headers: { accept: 'application/json' },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })

@@ -133,13 +133,13 @@ async function savePage(client: PoolClient, snapshot: SyncState, games: readonly
   }
 }
 
-export async function synchronizeSteamCatalogPage({ fetcher, signal }: { readonly fetcher?: typeof fetch; readonly signal?: AbortSignal } = {}): Promise<SteamSyncResult> {
+export async function synchronizeSteamCatalogPage({ fetcher, signal, pageSize }: { readonly pageSize?: number; readonly fetcher?: typeof fetch; readonly signal?: AbortSignal } = {}): Promise<SteamSyncResult> {
   const apiKey = process.env.STEAM_API_KEY
   if (!apiKey) throw new Error('STEAM_API_KEY is required to synchronize games.')
   return withPool(async (client) => {
     const state = await readState(client)
     if (state.lastAppId === null && state.nextSyncAt && state.nextSyncAt > new Date()) return 'idle'
-    const games = await requestSteamPage({ apiKey, fetcher, lastAppId: state.lastAppId ?? undefined, signal })
+    const games = await requestSteamPage({ apiKey, fetcher, lastAppId: state.lastAppId ?? undefined, signal, pageSize })
     return savePage(client, state, games)
   })
 }
