@@ -29,7 +29,7 @@ function optionValue(input: unknown, name: string): unknown { for (const option 
 function stringOption(input: unknown, name: string): string | undefined { const value = optionValue(input, name); return typeof value === 'string' ? value : undefined }
 function integerOption(input: unknown, name: string): number | undefined { const value = optionValue(input, name); return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined }
 function selectedGameAppId(input: unknown): number | undefined { const value = stringOption(input, '게임'); if (!value || !/^[1-9]\d*$/.test(value)) return undefined; const appId = Number(value); return Number.isSafeInteger(appId) ? appId : undefined }
-function subcommand(input: unknown): string | undefined { for (const option of options(input)) { if ((option.name === '목록' || option.name === '내일정' || option.name === '만들기' || option.name === '마감') && (option.options !== undefined || option.value === undefined)) return option.name } return undefined }
+function subcommand(input: unknown): string | undefined { for (const option of options(input)) { if ((option.name === '목록' || option.name === '내일정' || option.name === '만들기' || option.name === '마감' || option.name === '도움말') && (option.options !== undefined || option.value === undefined)) return option.name } return undefined }
 function korea(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
 function koreaTime(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
 function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_URL; if (!raw) return undefined; try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined } catch { return undefined } }
@@ -97,10 +97,21 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
 
 async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   const action = subcommand(command.payload)
+  if (action === '도움말') {
+    const origin = webOrigin()
+    return { version: 1, content: content([
+      '**하면하지 명령어**',
+      '`/약속 목록` — 모집을 찾아 참가합니다.',
+      '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다.',
+      '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
+      '`/약속 마감` — 방장인 내가 마감할 수 있는 모집을 확인합니다.',
+      origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
+    ]) }
+  }
   if (action === '목록') return eventPage(command, 'all')
   if (action === '내일정') return eventPage(command, 'mine')
   if (action === '마감') return eventPage(command, 'host-closeable')
-  if (action !== '만들기') return { version: 1, content: '약속 목록, 내 일정, 만들기, 마감 중 하나를 선택하십시오.' }
+  if (action !== '만들기') return { version: 1, content: '사용 가능한 명령은 `/약속 도움말`에서 확인할 수 있습니다.' }
   const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간'); const rawDescription = optionValue(command.payload, '설명')
   if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== undefined && periodKind !== 'undecided' && periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인하십시오.' }
   const recruitmentMode = optionValue(command.payload, '모집방식') ?? 'open'

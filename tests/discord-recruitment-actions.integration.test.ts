@@ -22,6 +22,37 @@ async function work(): Promise<void> { await db((client) => runDiscordInteractio
 beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) }); beforeEach(reset); afterAll(reset)
 
 describe('Discord recruitment actions', () => {
+  it.each([
+    ['https://guide.example', '[스크린샷으로 보는 이용 가이드](https://guide.example/guide)'],
+    ['invalid-origin', '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.'],
+  ])('answers help privately in the configured channel with origin %s', async (origin, expectedGuide) => {
+    const previous = process.env.BETTER_AUTH_URL
+    process.env.BETTER_AUTH_URL = origin
+    try {
+      const actor = await member('reader')
+      await readiness(actor, { consent: false, confirmed: false })
+      const body = slash('help', 'reader', { type: 1, name: '도움말' })
+      const dispatch = (payload: object) => handleDiscordInteraction({ request: request(payload), configuration, allowedCommands: productionInteractionCommands })
+      expect((await dispatch({ ...body, channel_id: 'other-channel' })).status).toBe(403)
+      expect((await dispatch({ ...body, guild_id: 'other-guild' })).status).toBe(403)
+      const onboarding = await dispatch(slash('guest-help', 'not-enrolled', { type: 1, name: '도움말' }))
+      expect(await onboarding.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('가입 초대') } })
+      expect(await (await dispatch(body)).json()).toMatchObject({ type: 5, data: { flags: 64 } })
+      await work()
+      await db(async (client) => {
+        const result = await client.query<{ receipt: string; state: string }>('SELECT receipt,state FROM discord_interaction_inbox WHERE interaction_id=$1', [id('help')])
+        expect(result.rows[0]?.state).toBe('completed')
+        const response = JSON.parse(result.rows[0]!.receipt) as { content: string }
+        for (const action of ['목록', '만들기', '내일정', '마감']) expect(response.content).toContain(`/약속 ${action}`)
+        expect(response.content).toContain(expectedGuide)
+        expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0)
+        expect((await client.query('SELECT 1 FROM discord_interaction_action_bindings')).rowCount).toBe(0)
+      })
+    } finally {
+      if (previous === undefined) delete process.env.BETTER_AUTH_URL
+      else process.env.BETTER_AUTH_URL = previous
+    }
+  })
   it.each([['Stardew', 'name'], ['9007199254740992', 'unsafe'], ['0', 'zero'], ['-1', 'negative'], ['123.5', 'decimal'], [123, 'numeric']])('rejects invalid selected game %s without event writes', async (game, label) => {
     await member('host')
     const interaction = `invalid-game-${label}`

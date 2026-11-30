@@ -50,6 +50,7 @@ test('guide links each step to the relevant action', async ({ page }) => {
 
   for (const destination of destinations) {
     await page.goto('/guide')
+    await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
     await page.getByRole('link', { name: destination.label, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`${destination.path.replaceAll('/', '\\/')}$`))
     await expect(page.getByRole('heading', { name: destination.heading, exact: true })).toBeVisible()
@@ -64,6 +65,25 @@ for (const width of [360, 1280] as const) {
     await page.goto('/guide')
 
     await expect(page.getByRole('heading', { name: '하면하지 이용 가이드', exact: true })).toBeVisible()
+    const flow = page.getByRole('region', { name: '모집부터 일정 확정까지' })
+    await expect(flow.getByText('전원 동의')).toBeVisible()
+    await expect(flow.getByText('일정 확정', { exact: true })).toBeVisible()
+    await flow.getByRole('link', { name: '가능한 시간 다시 제출' }).click()
+    await expect(page).toHaveURL(/#guide-availability$/)
+    await expect(page.locator('#guide-availability')).toBeInViewport()
+    const steps = page.getByRole('list', { name: '약속을 잡는 순서' }).getByRole('listitem')
+    await expect(steps).toHaveCount(4)
+    for (const step of await steps.all()) {
+      const examples = step.getByRole('link', { name: /원본 보기/ })
+      await expect(examples).toHaveCount(2)
+      for (const link of await examples.all()) {
+        const image = link.getByRole('img')
+        await image.scrollIntoViewIfNeeded()
+        await expect(image).toHaveAccessibleName(/.+/)
+        await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+        await expect(link).toHaveAttribute('href', (await image.getAttribute('src'))!)
+      }
+    }
     const details = page.locator('details').filter({ has: page.getByText('모두 함께할 수 있는 시간이 없으면 어떻게 합니까?', { exact: true }) })
     const question = details.locator('summary')
     await expect(details).not.toHaveAttribute('open', '')

@@ -51,7 +51,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 | `/parties/$partyId/proposals/$proposalId` | 잠정 일정 응답 | 정확한 시간 → 동의 진행 → 동의·거절 |
 | `/calendar` | 공용 캘린더 | 최종 확정 일정의 월·목록 보기 |
 | `/settings` | 내 설정 | Discord 표시 프로필·수신 동의/철회·수신 테스트 |
-| `/guide` | 이용 가이드 | DM 준비 → 참가와 모집 → 시간 입력 → 전원 동의와 캘린더. 홈과 내 설정에서 진입하고 예외는 질문별로 펼친다. |
+| `/guide` | 이용 가이드 | 역할별 조율 흐름도와 단계별 실제 화면을 표시한다. 홈, 내 설정, Discord 도움말에서 진입하고 예외는 질문별로 펼친다. |
 | `/invite/$token` | 초대 가입 | 초대 확인 → Discord 로그인 → 회원 활성화 |
 
 경로는 구현 전 계약 초안이다. 지난 제안 링크는 현재 제안으로 안내하며 이전 제안에 동의를 받지 않는다. 초대 링크 원문은 로그·분석·공유 이미지에 노출하지 않는다.

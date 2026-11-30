@@ -20,6 +20,7 @@ describe('Discord command registration', () => {
   })
 
   it('declares required inputs before optional undecided period and description inputs', () => {
+    expect(managedCommand.options).toContainEqual({ type: 1, name: '도움말', description: '명령어와 이용 가이드를 확인합니다.' })
     const create = managedCommand.options.find((option) => option.name === '만들기')!
     const game = create.options.find((option) => option.name === '게임')!
     expect(game).toMatchObject({ type: 3, required: true, autocomplete: true })
