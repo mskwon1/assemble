@@ -273,17 +273,25 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
   const status = (b: typeof current) => b.phase === 'cancelled' ? '모집 취소' : b.closed ? '모집 마감' : b.expired ? '버튼 만료' : '이미 사용한 버튼'
   const original = current.original ? safeReceipt(current.original) : undefined
   const cardStatus = new Map<number, typeof current>()
+  const cardsWithButtons = new Set<number>()
   const components = (original?.components ?? []).map(row => ({ ...row, components: row.components.map(button => {
+    const number = button.label.match(/· (\d+)번/)
+    if (number) cardsWithButtons.add(Number(number[1]))
     const state = button.custom_id && byKey.get(button.custom_id)
     if (!state || (!ended(state) && !state.used && !state.expired)) return button
-    const number = button.label.match(/· (\d+)번/)
     if (number) cardStatus.set(Number(number[1]), state)
     return { ...button, disabled: true }
   }) }))
   const embeds = (original?.embeds ?? []).map((embed, index) => {
     const state = cardStatus.get(index + 1)
-    if (!state) return embed
     const lines = (embed.description ?? '').split('\n')
+    if (!state) {
+      // Older receipts also put an expiry hint on listings without controls.
+      if (!cardsWithButtons.has(index + 1) && lines[lines.length - 1] === '버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.') {
+        return { ...embed, description: lines.slice(0, -1).join('\n') }
+      }
+      return embed
+    }
     if (state.phase) {
       const currentState = state.phase === 'cancelled' ? '모집 취소' : state.closed ? '모집 마감' : state.phase === 'final' ? '추가 모집 중' : '모집 중'
       lines[0] = (lines[0] ?? '').replace(/^[^·\n]+/, currentState + ' ').trimEnd()

@@ -175,6 +175,42 @@ describe('Discord recruitment actions', () => {
     expect(await response.json()).toMatchObject({type:7,data:{content:expect.stringContaining('버튼 만료'),embeds:[{description:expect.stringContaining('모집 중')}],components:[{components:[{disabled:true}]}]}})
   })
 
+  it('shows expiry only on listings with buttons and removes a legacy hint from the other listing', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (811,'Mixed controls')"))
+    const input = { gameAppId: 811, period: { kind: 'undecided' as const }, minimum: 1, capacity: 3, durationMinutes: 60 }
+    await createEvent({ ...input, commandId: 'with-controls' }, { actorMemberId: host })
+    await createEvent({ ...input, commandId: 'without-controls', recruitmentMode: 'invite' }, { actorMemberId: host })
+    await receive(slash('mixed-controls', 'guest', { name: '목록', options: [] }))
+    await work()
+
+    const hint = '버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.'
+    const original = await db(async client => {
+      const binding = (await client.query<{ key: string; message: string; source: string }>(
+        "UPDATE discord_interaction_action_bindings SET expires_at=now()-interval '1 second' WHERE member_id=$1 RETURNING action_key AS key,message_id AS message,source_inbox_id AS source", [guest])).rows
+      expect(binding).toHaveLength(1)
+      const action = binding[0]!
+      const stored = (await client.query<{ receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE id=$1', [action.source])).rows[0]!
+      const receipt = JSON.parse(stored.receipt) as { embeds: { description: string }[] }
+      expect(receipt.embeds).toHaveLength(2)
+      const untouched = receipt.embeds.find(embed => embed.description.includes('초대 모집'))!
+      expect(untouched.description).not.toContain(hint)
+      expect(receipt.embeds.find(embed => embed.description.includes('자유 모집'))?.description).toContain(hint)
+      const originalText = untouched.description
+      untouched.description += '\n' + hint
+      await client.query('UPDATE discord_interaction_inbox SET receipt=$2 WHERE id=$1', [action.source, JSON.stringify(receipt)])
+      return { ...action, originalText }
+    })
+    const response = await handleDiscordInteraction({ request: request(component('expired-mixed-controls', 'guest', original.key, original.message)),
+      configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+    const update = await response.json()
+    expect(update.type).toBe(7)
+    expect(update.data.embeds).toContainEqual(expect.objectContaining({ description: original.originalText }))
+    expect(update.data.embeds).toContainEqual(expect.objectContaining({ description: expect.stringContaining('버튼 만료') }))
+    expect(update.data.components[0].components[0].disabled).toBe(true)
+  })
+
   it('updates a closed item in the original private list and preserves another live join button', async () => {
     const host = await member('host')
     const guest = await member('guest')
