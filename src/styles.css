@@ -17,7 +17,8 @@ a { color: inherit; }
 .shell-header-inner { width: min(var(--size-content-max), calc(100% - (var(--space-gutter-mobile) * 2))); margin: 0 auto; }
 .shell-header-inner { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--space-medium); padding-block: var(--space-compact); }
 .app-brand { display: inline-flex; align-items: center; gap: var(--space-small); min-width: 0; color: var(--foreground); font-weight: 800; text-decoration: none; }
-.app-brand-mark { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--selection); color: var(--selection-foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 16%, transparent); }
+.app-brand-mark { display: block; width: 40px; height: 40px; flex: 0 0 auto; }
+.login-brand .app-brand-mark { width: 56px; height: 56px; }
 .app-brand-name { white-space: nowrap; }
 .viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-medium); min-width: 0; }
 .viewer-profile, .viewer-account, .viewer-actions, .settings-title-row, .settings-actions, .party-card-top, .party-card-heading, .party-host, .party-status-pair, .party-actions, .party-detail-header, .share-party { display: flex; align-items: center; gap: var(--space-small); }

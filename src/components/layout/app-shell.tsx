@@ -2,7 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar } from '../ui/avatar'
 import { Button } from '../ui/button'
-import { Icon } from '../ui/icon'
+import { Brand } from './brand'
 
 export type Viewer = {
   readonly displayName: string
@@ -49,8 +49,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
       {viewer || showNavigation ? <header className="shell-header">
         <div className="shell-header-inner">
           {showNavigation ? <Link aria-label="하면하지 모집" className="app-brand" to="/">
-            <span className="app-brand-mark"><Icon name="gamepad" size={20} /></span>
-            <span className="app-brand-name">하면하지</span>
+            <Brand />
           </Link> : null}
           {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
             <div className="bottom-nav-inner">

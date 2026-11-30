@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { AppShell } from '../components/layout/app-shell'
+import { Brand } from '../components/layout/brand'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
 import { safeReturnTo } from '../lib/safe-return-to'
@@ -68,6 +69,7 @@ function Login() {
       <main className="page stack login-page">
         <Card className="stack-small">
           <CardHeader>
+            <div className="app-brand login-brand"><Brand /></div>
             <p className="eyebrow">초대받은 친구 전용</p>
             <h1 className="page-title">Discord로 로그인</h1>
             <p className="support-text">{enrollment === 'recruitment' ? '초대받은 Discord 계정으로 하면하지에 가입하면 초대받은 모집으로 이동해요. 참가 여부는 거기서 직접 정할 수 있어요.' : '처음이라면 받은 초대 링크를 먼저 열어 주세요. 이미 가입했다면 바로 로그인할 수 있어요.'}</p>
