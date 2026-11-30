@@ -44,7 +44,7 @@ Discord 인증 오류로 전체 발송이 보류되면 로컬 환경의 봇 설�
 
 ```sh
 pnpm notifications reset-provider
-pnpm notifications requeue <notification-id>
+pnpm notifications requeue <workspace-id> <notification-id>
 ```
 
 재큐잉은 등록된 종류/버전, 현재 사건·수신 준비, 유효 기한과 발송 한도를 통과한 작업에만 적용한다. T06에는 제품용 알림 종류가 아직 등록되지 않았으며 T07부터 해당 업무와 함께 추가한다. 확인용 DM은 기존처럼 즉시 발송하고 원문 확인 토큰을 outbox에 저장하지 않는다. nonce는 짧은 시간의 중복을 줄이며 정확히 한 번 도착을 보장하지 않는다.

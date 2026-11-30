@@ -428,11 +428,36 @@ describe('notification worker', () => {
     const invalid = await enqueue('requeue-invalid', new Date(Date.now() + 60_000))
     const unready = await enqueue('requeue-unready', new Date(Date.now() + 60_000))
     await withClient((client) => client.query("UPDATE notification_outbox SET payload='{', kind='unknown' WHERE id=$1", [invalid]))
-    expect(await withClient((client) => requeueBlockedNotification(client, valid, registry))).toBe(true)
+    expect(await withClient((client) => requeueBlockedNotification(client, 1, valid, registry))).toBe(true)
     await withClient((client) => client.query('UPDATE discord_delivery_preferences SET consent_at=NULL,confirmed_at=NULL WHERE member_id=$1', [memberId]))
-    expect(await withClient((client) => requeueBlockedNotification(client, expired, registry))).toBe(false)
-    expect(await withClient((client) => requeueBlockedNotification(client, invalid, registry))).toBe(false)
-    expect(await withClient((client) => requeueBlockedNotification(client, unready, registry))).toBe(false)
+    expect(await withClient((client) => requeueBlockedNotification(client, 1, expired, registry))).toBe(false)
+    expect(await withClient((client) => requeueBlockedNotification(client, 1, invalid, registry))).toBe(false)
+    expect(await withClient((client) => requeueBlockedNotification(client, 1, unready, registry))).toBe(false)
+  })
+
+  it('requeues a blocked job only in its recipient workspace when the same account belongs to both servers', async () => {
+    const memberA = await member('two-server-requeue')
+    await withClient(async client => {
+      const workspace = await client.query<{ id: number }>('INSERT INTO guild_workspaces (guild_id,channel_id,name) VALUES ($1,$2,$3) RETURNING id', [randomUUID(),randomUUID(),'B'])
+      const workspaceB = workspace.rows[0]!.id
+      try {
+        const memberB = (await client.query<{ id: string }>(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status)
+          SELECT $2,auth_user_id,discord_subject,display_name,'active' FROM members WHERE id=$1 RETURNING id`, [memberA,workspaceB])).rows[0]!.id
+        await ready(memberB)
+        await enqueueNotification(client, { kind:'test', payload:{}, payloadVersion:1, semanticKey:'workspace-requeue', recipientKey:'member:'+memberB, recipientMemberId:memberB, deliveryGeneration:1, scheduledAt:new Date(), expiresAt:new Date(Date.now()+60_000) })
+        const jobId = (await client.query<{ id: string }>("UPDATE notification_outbox SET state='blocked_unsupported_kind' WHERE semantic_key='workspace-requeue' RETURNING id")).rows[0]!.id
+        const snapshot = async () => (await client.query('SELECT * FROM notification_outbox WHERE id=$1', [jobId])).rows[0]
+        const blocked = await snapshot()
+        expect(await requeueBlockedNotification(client, 1, jobId, registry)).toBe(false)
+        expect(await snapshot()).toEqual(blocked)
+        expect(await requeueBlockedNotification(client, workspaceB, jobId, registry)).toBe(true)
+        expect(await snapshot()).toMatchObject({ state:'retry_wait', resolved_recipient_member_id:memberB })
+      } finally {
+        await client.query("DELETE FROM notification_outbox WHERE semantic_key='workspace-requeue'")
+        await client.query('DELETE FROM members WHERE workspace_id=$1', [workspaceB])
+        await client.query('DELETE FROM guild_workspaces WHERE id=$1', [workspaceB])
+      }
+    })
   })
 
   it('does not requeue a same-member job reconfirmed after its scheduled time', async () => {
@@ -443,6 +468,6 @@ describe('notification worker', () => {
       return (await client.query<{ readonly id: string }>("UPDATE notification_outbox SET state='blocked_unsupported_kind' WHERE semantic_key='requeue-late-reconfirm' RETURNING id")).rows[0]!.id
     })
     await withClient((client) => client.query('UPDATE discord_delivery_preferences SET generation=2,confirmed_at=now() WHERE member_id=$1', [memberId]))
-    expect(await withClient((client) => requeueBlockedNotification(client, id, registry))).toBe(false)
+    expect(await withClient((client) => requeueBlockedNotification(client, 1, id, registry))).toBe(false)
   })
 })

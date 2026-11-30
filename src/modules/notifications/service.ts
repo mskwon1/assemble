@@ -218,9 +218,13 @@ export async function resetDiscordProviderControl(client: PoolClient): Promise<v
   await client.query("UPDATE notification_provider_controls SET credential_blocked_at=NULL, block_reason=NULL, updated_at=now() WHERE provider='discord'")
 }
 
-export async function requeueBlockedNotification(client: PoolClient, id: string, registry: NotificationRegistry = productionNotificationRegistry): Promise<boolean> {
+export async function requeueBlockedNotification(client: PoolClient, workspaceId: number, id: string, registry: NotificationRegistry = productionNotificationRegistry): Promise<boolean> {
   return transaction(client, async () => {
-    const result = await client.query<Job>('SELECT id, kind, payload_version AS "payloadVersion", expires_at AS "expiresAt", payload, recipient_key AS "recipientKey", resolved_recipient_member_id AS "resolvedRecipientMemberId", resolved_delivery_generation AS "resolvedDeliveryGeneration", state, scheduled_at AS "scheduledAt", next_attempt_at AS "nextAttemptAt", lease_token AS "leaseToken", delivery_cycle_count AS "deliveryCycleCount" FROM notification_outbox WHERE id=$1 FOR UPDATE', [id])
+    const result = await client.query<Job>(`SELECT n.id, n.kind, n.payload_version AS "payloadVersion", n.expires_at AS "expiresAt", n.payload,
+      n.recipient_key AS "recipientKey", n.resolved_recipient_member_id AS "resolvedRecipientMemberId", n.resolved_delivery_generation AS "resolvedDeliveryGeneration",
+      n.state, n.scheduled_at AS "scheduledAt", n.next_attempt_at AS "nextAttemptAt", n.lease_token AS "leaseToken", n.delivery_cycle_count AS "deliveryCycleCount"
+      FROM notification_outbox n JOIN members owner ON owner.id=n.resolved_recipient_member_id
+      WHERE n.id=$1 AND owner.workspace_id=$2 FOR UPDATE OF n`, [id, workspaceId])
     const job = result.rows[0]
     if (!job || job.expiresAt <= new Date() || job.deliveryCycleCount >= maxCycles || !registry.has(`${job.kind}:${job.payloadVersion}`)) return false
     let payload: unknown

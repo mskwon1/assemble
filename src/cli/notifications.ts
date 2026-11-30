@@ -1,13 +1,16 @@
-import { productionNotificationRegistry, requeueBlockedNotification, withNotificationPool, resetDiscordProviderControl } from '../modules/notifications/service.js'
+import { workspaceNumber } from '../lib/workspace.js'
+import { requeueBlockedNotification, withNotificationPool, resetDiscordProviderControl } from '../modules/notifications/service.js'
 
 async function run(): Promise<void> {
-  if (process.argv[2] === 'reset-provider') {
+  const [command, scope, notificationId] = process.argv.slice(2)
+  const workspaceId = workspaceNumber(scope)
+  if (command === 'reset-provider') {
     await withNotificationPool(resetDiscordProviderControl)
     process.stdout.write('Discord provider control reset.\n')
-  } else if (process.argv[2] === 'requeue' && process.argv[3]) {
-    const requeued = await withNotificationPool((client) => requeueBlockedNotification(client, process.argv[3]!, productionNotificationRegistry))
+  } else if (command === 'requeue' && notificationId && workspaceId) {
+    const requeued = await withNotificationPool((client) => requeueBlockedNotification(client, workspaceId, notificationId))
     process.stdout.write(requeued ? 'Notification requeued.\n' : 'Notification is not eligible for requeue.\n')
-  } else throw new Error('Usage: notifications reset-provider | requeue <notification-id>')
+  } else throw new Error('Usage: notifications reset-provider | requeue <workspace-id> <notification-id>')
 }
 
 run().catch((error: unknown) => {
