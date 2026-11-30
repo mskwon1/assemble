@@ -15,7 +15,7 @@ def verify():
         host, port = server.get_host_and_port()
         endpoint = f"http://{host}:{port}"
         region = "ap-northeast-2"
-        bucket = "hanpanhaja-fixture"
+        bucket = "hamyeonhaji-fixture"
         s3 = boto3.client("s3", region_name=region, endpoint_url=endpoint,
                           aws_access_key_id="fixture", aws_secret_access_key="fixture")
         s3.create_bucket(Bucket=bucket, CreateBucketConfiguration={"LocationConstraint": region})

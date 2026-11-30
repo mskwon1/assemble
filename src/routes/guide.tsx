@@ -4,7 +4,7 @@ import { Card } from '../components/ui/card'
 import { getViewer } from '../server/identity.functions'
 
 export const Route = createFileRoute('/guide')({
-  head: () => ({ meta: [{ title: '게임 약속 이용 가이드' }] }),
+  head: () => ({ meta: [{ title: '하면하지 이용 가이드' }] }),
   loader: async () => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/guide' } })
@@ -42,7 +42,7 @@ function Guide() {
     <AppShell viewer={viewer}>
       <main className="page stack guide-page">
         <header className="stack-small">
-          <h1 className="page-title">게임 약속 이용 가이드</h1>
+          <h1 className="page-title">하면하지 이용 가이드</h1>
           <p className="support-text">하고 싶은 게임을 골라 가능한 시간을 맞춰요. 모두 동의하면 약속이 확정돼요.</p>
         </header>
         <div className="guide-layout">

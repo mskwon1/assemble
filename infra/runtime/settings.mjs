@@ -1,4 +1,4 @@
-export const parameterName = '/hanpanhaja/prod/runtime'
+export const parameterName = '/hamyeonhaji/prod/runtime'
 const required = [
   'DATABASE_URL', 'BETTER_AUTH_SECRET', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_BOT_TOKEN',
   'DISCORD_GUILD_ID', 'DISCORD_APPLICATION_ID', 'DISCORD_PUBLIC_KEY', 'DISCORD_COMMAND_CHANNEL_ID',

@@ -70,7 +70,7 @@ function Login() {
           <CardHeader>
             <p className="eyebrow">초대받은 친구 전용</p>
             <h1 className="page-title">Discord로 로그인</h1>
-            <p className="support-text">{enrollment === 'recruitment' ? '초대받은 Discord 계정으로 로그인하면 한판하자에 가입하고 초대받은 모집으로 이동해요. 참가 여부는 모집에서 직접 정할 수 있어요.' : '처음이라면 받은 초대 링크를 먼저 열어 주세요. 이미 가입했다면 바로 로그인할 수 있어요.'}</p>
+            <p className="support-text">{enrollment === 'recruitment' ? '초대받은 Discord 계정으로 하면하지에 가입하면 초대받은 모집으로 이동해요. 참가 여부는 거기서 직접 정할 수 있어요.' : '처음이라면 받은 초대 링크를 먼저 열어 주세요. 이미 가입했다면 바로 로그인할 수 있어요.'}</p>
           </CardHeader>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 초대를 보낸 사람에게 새 링크를 요청해 주세요.</p> : null}
           {oauthFailed ? <p className="field-error" role="alert">{enrollment === 'recruitment' ? '초대를 완료하지 못했어요. 방장이 선택한 Discord 계정으로 다시 로그인해 주세요. 모집이 마감됐다면 방장에게 확인해 주세요.' : 'Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요.'}</p> : null}

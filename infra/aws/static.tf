@@ -1,5 +1,5 @@
 resource "aws_s3_bucket" "assets" {
-  bucket_prefix = "hanpanhaja-assets-"
+  bucket_prefix = "${local.app}-assets-"
 }
 
 resource "aws_s3_bucket_public_access_block" "assets" {
@@ -27,7 +27,7 @@ resource "terraform_data" "assets" {
 }
 
 resource "aws_cloudfront_origin_access_control" "assets" {
-  name                              = "hanpanhaja-assets"
+  name                              = "${local.app}-assets"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"

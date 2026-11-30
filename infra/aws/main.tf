@@ -15,7 +15,7 @@ terraform {
 provider "aws" {
   region = "ap-northeast-2"
   default_tags {
-    tags = { Project = "hanpanhaja" }
+    tags = { Project = local.app }
   }
 }
 
@@ -36,8 +36,8 @@ variable "config_version" {
 }
 
 locals {
-  app           = "hanpanhaja"
-  parameter     = "/hanpanhaja/prod/runtime"
+  app           = "hamyeonhaji"
+  parameter     = "/${local.app}/prod/runtime"
   artifacts     = "${path.module}/../../.artifacts/aws"
   origin        = "https://${aws_cloudfront_distribution.app.domain_name}"
   public_assets = "${local.artifacts}/nitro/public/assets"

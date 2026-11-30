@@ -44,7 +44,7 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   const host = new URL(process.env.BETTER_AUTH_URL).host
   const request = {
     ...event,
-    headers: { ...event.headers, host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https', 'x-hanpanhaja-ack-deadline': String(deadline) },
+    headers: { ...event.headers, host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https', 'x-hamyeonhaji-ack-deadline': String(deadline) },
     requestContext: { ...event.requestContext, domainName: host },
   }
   let committed = false

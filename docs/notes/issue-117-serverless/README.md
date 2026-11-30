@@ -17,7 +17,7 @@
 
 ## 핵심 결정 (요약)
 
-서울 Lambda와 Supabase PostgreSQL을 사용한다. 로컬 DB와 기존 상시 워커로도 개발할 수 있다.
+서울 Lambda와 Supabase PostgreSQL을 사용한다. 웹 서비스와 Discord 앱·봇의 표시 이름은 **하면하지**다. AWS 리소스 접두사와 Supabase 프로젝트 이름에는 `hamyeonhaji`를 쓴다. 로컬 DB와 기존 상시 워커로도 개발할 수 있다.
 
 ## 진행 / 다음 할 일
 

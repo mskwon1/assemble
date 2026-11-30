@@ -48,9 +48,9 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
     <div className="app-shell" data-app-ready={hydrated ? 'true' : 'false'}>
       {viewer || showNavigation ? <header className="shell-header">
         <div className="shell-header-inner">
-          {showNavigation ? <Link aria-label="게임 약속 모집" className="app-brand" to="/">
+          {showNavigation ? <Link aria-label="하면하지 모집" className="app-brand" to="/">
             <span className="app-brand-mark"><Icon name="gamepad" size={20} /></span>
-            <span className="app-brand-name">게임 약속</span>
+            <span className="app-brand-name">하면하지</span>
           </Link> : null}
           {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
             <div className="bottom-nav-inner">

@@ -21,7 +21,7 @@ terraform -chdir=infra/aws test
 ## 계정 연결과 데이터베이스 준비
 
 1. AWS CLI/SDK에 사용할 개인 개발 계정 프로필로 로그인한다. `$env:AWS_PROFILE='개인프로필명'`을 지정하고 `aws sts get-caller-identity`로 계정을 확인한다. 배포용 신원은 S3, CloudFront, HTTP API, IAM 역할과 PassRole, Lambda, SQS, Scheduler, 로그 그룹을 관리해야 한다. 비밀 등록에는 서울 리전 SSM PutParameter가 필요하다. Lambda 실행 역할은 Terraform이 따로 만든다.
-2. Supabase에서 서울 프로젝트를 만들고 **Data API를 끈 뒤** 기존 스키마를 이관한다. 앱은 Drizzle로 DB에 직접 연결하고 공개 스키마에 회원·초대·작업 테이블을 만든다. Data API를 다른 앱이 쓰는 기존 프로젝트라면 전용 프로젝트를 사용한다. [Data API 접근 제어](https://supabase.com/docs/guides/api/securing-your-api)
+2. Supabase에서 `mskwon` 조직에 `hamyeonhaji` 프로젝트를 서울 리전으로 만들고 **Data API를 끈 뒤** 기존 스키마를 이관한다. 앱은 Drizzle로 DB에 직접 연결하고 공개 스키마에 회원·초대·작업 테이블을 만든다. Data API를 다른 앱이 쓰는 기존 프로젝트라면 전용 프로젝트를 사용한다. [Data API 접근 제어](https://supabase.com/docs/guides/api/securing-your-api)
 3. 프로젝트의 Connect 화면에서 **마이그레이션용 direct** 연결을 복사한다. IPv4만 가능한 PC에서는 **Session pooler, 포트 5432**를 쓴다. 런타임에는 **Transaction pooler, 포트 6543** 연결을 사용한다. 비밀번호는 URL 인코딩하고 모두 `sslmode=verify-full`을 사용한다. 프로젝트 CA가 필요하면 대시보드의 인증서를 받아 마이그레이션 URL의 `sslrootcert`에 로컬 경로를 지정한다. [Supabase 연결 안내](https://supabase.com/docs/guides/database/connecting-to-postgres)
 4. 아래 예시의 두 파일은 저장소 밖에 만들고 현재 Windows 계정만 읽게 한다. `$migrationEnv`에는 마이그레이션용 `DATABASE_URL`, `$runtimeEnv`에는 트랜잭션 풀러용 `DATABASE_URL`을 넣는다. 여러 줄 PEM이 필요하면 런타임 파일에 따옴표로 감싼 `DATABASE_CA_PEM`을 추가한다. 운영용 Discord·Better Auth 값이 기존 개발 앱과 다르면 런타임 파일에서 덮어쓴다. `.env.local`의 테스트 DB와 localhost origin은 배포 설정에 쓰지 않는다.
 
@@ -35,7 +35,7 @@ node scripts/configure-aws.mjs .env.local $runtimeEnv
 
 `DATABASE_URL`이 셸에 이미 설정돼 있으면 Node가 파일보다 셸 값을 우선한다. 마이그레이션 전 새 PowerShell에서 실행하고 대상 프로젝트를 확인한다. 기존 데이터가 있는 DB는 먼저 백업한다. 위 이관은 스키마를 생성하며 개발 회원·Discord 작업은 복사하지 않는다. 첫 관리자의 가입과 승격은 아래 클라우드 주소·DB 절차로 진행한다.
 
-SSM Standard SecureString `/hanpanhaja/prod/runtime`에는 TLS DB URL, Better Auth 비밀, Discord 인증·봇·허용 guild/channel·공개키·상호작용 암호화 키, 선택 Steam 키만 저장한다. 기본 SSM 암호화 키를 사용한다. 설정 스크립트는 값을 출력하지 않고 기존 파라미터 덮어쓰기를 기본적으로 거부한다. 등록 명령이 출력하는 실제 SSM 버전을 첫 plan 전부터 `infra/aws/terraform.tfvars`의 `config_version`에 적는다. 함수는 이 버전만 읽는다. 교체 시 `--overwrite`로 새 버전을 만들고 그 버전 번호로 다시 배포한다. 롤백 시 이전 버전이 SSM에 남아 있고 해당 자격증명이 유효해야 한다. `DISCORD_INTERACTION_ENCRYPTION_KEY`와 `BETTER_AUTH_SECRET`은 기존 암호문과 연결되어 있다. 일반 설정 교체 시 두 키는 유지한다. 별도 키 교체가 필요하면 새 수신을 중지하고 DB 대기 작업을 소진한 뒤 기존 OAuth 토큰의 재암호화 또는 재로그인·재연결을 먼저 계획한다.
+SSM Standard SecureString `/hamyeonhaji/prod/runtime`에는 TLS DB URL, Better Auth 비밀, Discord 인증·봇·허용 guild/channel·공개키·상호작용 암호화 키, 선택 Steam 키만 저장한다. 기본 SSM 암호화 키를 사용한다. 설정 스크립트는 값을 출력하지 않고 기존 파라미터 덮어쓰기를 기본적으로 거부한다. 등록 명령이 출력하는 실제 SSM 버전을 첫 plan 전부터 `infra/aws/terraform.tfvars`의 `config_version`에 적는다. 함수는 이 버전만 읽는다. 교체 시 `--overwrite`로 새 버전을 만들고 그 버전 번호로 다시 배포한다. 롤백 시 이전 버전이 SSM에 남아 있고 해당 자격증명이 유효해야 한다. `DISCORD_INTERACTION_ENCRYPTION_KEY`와 `BETTER_AUTH_SECRET`은 기존 암호문과 연결되어 있다. 일반 설정 교체 시 두 키는 유지한다. 별도 키 교체가 필요하면 새 수신을 중지하고 DB 대기 작업을 소진한 뒤 기존 OAuth 토큰의 재암호화 또는 재로그인·재연결을 먼저 계획한다.
 
 ## 첫 배포와 가동
 
