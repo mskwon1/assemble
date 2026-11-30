@@ -17,6 +17,7 @@ test('common submitted windows remain visible but do not intercept the availabil
   await seedSubmittedCommonWindow(event)
   await applySessionCookie({ cookie: host.cookie, page })
   const hydrationErrors: string[] = []
+  page.on('pageerror', (error) => hydrationErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes('Hydration failed')) hydrationErrors.push(message.text())
   })

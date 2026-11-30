@@ -1,3 +1,4 @@
+import { parseDate } from '@internationalized/date'
 import { useEffect, useState } from 'react'
 import { Button } from '../ui/button'
 import { DatePicker } from './date-picker'
@@ -14,14 +15,13 @@ export type PeriodPickerProps = {
   readonly label?: string
 }
 
-const weekFormatter = new Intl.DateTimeFormat('ko-KR', {
-  year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC',
-})
-
 function weekDescription(value: string) {
   if (!isDate(value)) return '날짜를 선택하면 해당 주의 월요일부터 일요일까지 모집합니다.'
   const { monday, sunday } = weekRange(value)
-  return `선택한 기간: ${weekFormatter.formatRange(new Date(monday), new Date(sunday))}`
+  const start = parseDate(monday)
+  const end = parseDate(sunday)
+  const endYear = start.year === end.year ? '' : `${end.year}년 `
+  return `선택한 기간: ${start.year}년 ${start.month}월 ${start.day}일 (월) ~ ${endYear}${end.month}월 ${end.day}일 (일)`
 }
 
 function kstToday(): string {
