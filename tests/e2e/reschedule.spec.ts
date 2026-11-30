@@ -174,6 +174,47 @@ async function moveCalendarToKstMonth(page: Page, startsAt: string): Promise<voi
 }
 async function rescheduleFromDetail(page: Page, eventId: string, startKst: string): Promise<string> { await page.goto(`/parties/${eventId}`); await page.getByRole('button', { name: '확정 시간 변경' }).click(); const dialog = page.getByRole('dialog', { name: '확정 시간 변경' }); await expect(dialog.getByText(/응답 기한/)).toBeVisible(); await setNewStart(page, startKst); await dialog.getByRole('button', { name: '변경하고 다시 동의받기' }).click(); await expect(page).toHaveURL(new RegExp(`/parties/${eventId}/proposals/`)); return proposalIdFrom(page.url()) }
 
+test('the host continues a final game and a guest can opt out of only the next session', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '캠페인 방장', role: 'member' })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '캠페인 참가자', role: 'member' })
+  if (!host.member.id || !guest.member.id) throw new Error('Expected both participants')
+  const { eventId } = await seedFinalEvent(host.member.id, [guest.member.id])
+  const hostContext = await browser.newContext()
+  const guestContext = await browser.newContext()
+  try {
+    const hostPage = await hostContext.newPage()
+    const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: host.cookie, page: hostPage })
+    await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await guestPage.goto(`/parties/${eventId}`)
+    const label = '같은 멤버로 다음 약속 만들기'
+    await expect(guestPage.getByRole('button', { name: label })).toHaveCount(0)
+    await hostPage.goto(`/parties/${eventId}`)
+    await hostPage.getByRole('button', { name: label }).click()
+    const dialog = hostPage.getByRole('dialog', { name: label })
+    await dialog.getByRole('button', { name: label }).click()
+    const previous = hostPage.getByRole('link', { name: '이전 약속 보기' })
+    await expect(previous).toHaveAttribute('href', '/parties/' + eventId)
+    const next = hostPage.url()
+    const roster = (page: Page) => page.getByRole('list', { name: '참가자 명단' })
+    await expect(roster(hostPage).getByRole('listitem')).toHaveCount(2)
+    await expect(hostPage.getByRole('button', { name: '기간 정하기' })).toBeVisible()
+    await previous.click()
+    await hostPage.getByRole('link',{ name:'다음 약속 보기' }).click()
+    await expect(hostPage).toHaveURL(next)
+    await guestPage.goto(next)
+    await guestPage.getByRole('button',{name:'참가 취소'}).click()
+    await guestPage.getByRole('dialog',{name:'참가 취소'}).getByRole('button',{name:'참가 취소'}).click()
+    await expect(roster(guestPage).getByRole('listitem')).toHaveCount(1)
+    await guestPage.getByRole('link',{name:'이전 약속 보기'}).click()
+    await expect(roster(guestPage)).toContainText('캠페인 참가자')
+    await expect(roster(guestPage).getByRole('listitem')).toHaveCount(2)
+  } finally {
+    await hostContext.close()
+    await guestContext.close()
+  }
+})
+
 async function seedFinalEvent(hostMemberId: string, guestMemberIds: readonly string[] = [], recruitmentStatus: 'closed' | 'open' = 'closed'): Promise<{ eventId: string; oldProposalId: string }> {
   const eventId = randomUUID(), roundId = randomUUID(), oldProposalId = randomUUID(), client = new Client({ connectionString }); await client.connect()
   try {
