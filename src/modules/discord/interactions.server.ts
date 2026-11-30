@@ -234,7 +234,52 @@ async function activeMember(client: PoolClient, subject: string): Promise<{ read
   return result.rows[0]
 }
 
-async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | 'stale-card'> {
+type CardUpdate = { readonly content: string; readonly components: readonly InteractionComponent[]; readonly embeds: readonly InteractionEmbed[]; readonly allowed_mentions: { readonly parse: readonly string[] } }
+
+async function refreshRecruitmentCard(client: PoolClient, source: string, clicked: string, at: Date): Promise<CardUpdate | undefined> {
+  const buttons = await client.query<{ key: string; purpose: string; expired: boolean; used: boolean; phase: string | null; closed: boolean; count: number; capacity: number | null; original: string | null }>(`SELECT b.action_key AS key,b.purpose,b.expires_at<=$2 AS expired,b.consumed_at IS NOT NULL AS used,
+    e.phase,(e.recruitment_status='closed' OR (e.phase='final' AND proposal.starts_at<=$2)) AS closed,e.capacity,
+    (SELECT count(*)::int FROM event_participations p WHERE p.event_id=e.id AND p.left_at IS NULL) AS count,i.receipt AS original
+    FROM discord_interaction_action_bindings b JOIN discord_interaction_inbox i ON i.id=b.source_inbox_id
+    LEFT JOIN events e ON e.id=CASE WHEN b.normalized_payload::jsonb->>'eventId' ~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' THEN (b.normalized_payload::jsonb->>'eventId')::uuid END
+    LEFT JOIN event_schedule_proposals proposal ON proposal.id=e.current_proposal_id
+    WHERE b.source_inbox_id=$1 AND b.activated_at IS NOT NULL`, [source, at])
+  const byKey = new Map(buttons.rows.map(row => [row.key, row]))
+  const current = byKey.get(clicked)
+  if (!current) return undefined
+  const ended = (b: typeof current) => b.phase === 'cancelled' || (b.closed && ['event.join.v1','event.close.v1','event.accept-final.v1'].includes(b.purpose))
+  if (!current.expired && !current.used && !ended(current)) return undefined
+  const status = (b: typeof current) => b.phase === 'cancelled' ? '모집 취소' : b.closed ? '모집 마감' : b.expired ? '버튼 만료' : '이미 사용한 버튼'
+  const original = current.original ? safeReceipt(current.original) : undefined
+  const cardStatus = new Map<number, typeof current>()
+  const components = (original?.components ?? []).map(row => ({ ...row, components: row.components.map(button => {
+    const state = button.custom_id && byKey.get(button.custom_id)
+    if (!state || (!ended(state) && !state.used && !state.expired)) return button
+    const number = button.label.match(/· (\d+)번/)
+    if (number) cardStatus.set(Number(number[1]), state)
+    return { ...button, disabled: true }
+  }) }))
+  const embeds = (original?.embeds ?? []).map((embed, index) => {
+    const state = cardStatus.get(index + 1)
+    if (!state) return embed
+    const lines = (embed.description ?? '').split('\n')
+    if (state.phase) {
+      const currentState = state.phase === 'cancelled' ? '모집 취소' : state.closed ? '모집 마감' : state.phase === 'final' ? '추가 모집 중' : '모집 중'
+      lines[0] = (lines[0] ?? '').replace(/^[^·\n]+/, currentState + ' ').trimEnd()
+    }
+    if (lines[1] && state.capacity) lines[1] = lines[1].replace(/ · \d+\/\d+명 · /, ` · ${state.count}/${state.capacity}명 · `)
+    const hint = lines.length - 1
+    if (lines[hint]?.startsWith('버튼은 15분')) lines[hint] = state.expired ? '버튼 만료 · /약속 목록에서 다시 열기' : state.used ? '사용한 버튼 · /약속 목록에서 다시 열기' : '최신 목록 · /약속 목록'
+    const description = lines.join('\n')
+    // Keeping each edited description within its original budget preserves Discord's combined 6,000-character limit.
+    if (description.length <= (embed.description?.length ?? 0)) return { ...embed, description }
+    const detailLink = lines.reverse().find(line => /^https?:\/\/.+\/parties\//.test(line))
+    return { ...embed, description: [status(state), detailLink].filter(Boolean).join('\n') }
+  })
+  return { content: status(current) + ' · 최신 모집 목록은 /약속 목록에서 확인해 주세요.', components, embeds, allowed_mentions: { parse: [] } }
+}
+
+async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate> {
   const member = await activeMember(client, interaction.subject)
   if (!member) return interaction.type === 2 && interaction.guildId === configuration.guildId && interaction.channelId === configuration.commandChannelId ? 'membership-required' : 'forbidden'
   const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null; readonly sourceMessageId: string | null; readonly actionBindingId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId",source_message_id AS "sourceMessageId",action_binding_id AS "actionBindingId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
@@ -258,7 +303,14 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
     const componentSourceKind = interaction.guildId ? 'guild_component' : 'dm_component'
     if (!row.purpose || !componentPurposes.has(row.purpose) || row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'forbidden'
     if (statusComponentPurposes.has(row.purpose) && (!row.sourceOutboxId || componentSourceKind !== 'dm_component')) return 'forbidden'
-    if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) { if (!statusComponentPurposes.has(row.purpose)) return componentSourceKind === 'guild_component' && row.sourceInboxId && row.purpose.startsWith('event.') ? 'stale-card' : 'forbidden'; componentMode = 'status' }
+    if (componentSourceKind === 'guild_component' && row.sourceInboxId && row.purpose.startsWith('event.')) {
+      const update = await refreshRecruitmentCard(client, row.sourceInboxId, interaction.customId, receivedAt)
+      if (update) return update
+    }
+    if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) {
+      if (!statusComponentPurposes.has(row.purpose)) return 'forbidden'
+      componentMode = 'status'
+    }
     sourceKind = componentSourceKind; commandName = row.purpose; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
   } else return 'forbidden'
   const normalizedPayload = canonical(payload)
@@ -333,8 +385,8 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (deadline.aborted) return new Response(null, { status: 503 })
     const componentPurposes = input.componentPurposes ?? new Set<string>()
     const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes, input.statusComponentPurposes ?? new Set<string>()), acknowledgement))
-    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자에게 가입 초대를 요청하고 웹에서 Discord로 로그인한 뒤 /약속 목록을 실행해 주세요.', allowed_mentions: { parse: [] } } })
-    if (outcome === 'stale-card') return Response.json({ type: 4, data: { flags: 64, content: '이미 사용했거나 기한이 지난 버튼이에요. /약속 목록을 다시 실행해 주세요.', allowed_mentions: { parse: [] } } })
+    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자의 가입 초대 또는 모집 방장이 보낸 내 계정 전용 링크를 열어 주세요. 웹에서 Discord로 로그인한 뒤 /약속 목록을 사용할 수 있어요.', allowed_mentions: { parse: [] } } })
+    if (typeof outcome === 'object') return Response.json({ type: 7, data: outcome })
     if (outcome === 'conflict') return new Response(null, { status: 409 })
     if (outcome === 'forbidden') return new Response(null, { status: 403 })
     return Response.json({ type: 5, data: { flags: 64 } })

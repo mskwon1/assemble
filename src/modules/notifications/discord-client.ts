@@ -7,7 +7,11 @@ export type DiscordDeliveryFailure = {
   readonly retryAfterSeconds?: number
 }
 
+export type InviteCardEdit = { readonly channelId: string; readonly messageId: string; readonly status: string; readonly signal?: AbortSignal }
+export type InviteCardResult = { readonly ok: true } | { readonly ok: false; readonly missing?: boolean; readonly failure: DiscordDeliveryFailure }
+
 export type DiscordClient = {
+  readonly updateInviteCard?: (input: InviteCardEdit) => Promise<InviteCardResult>
   readonly sendTestMessage: (input: { readonly confirmationUrl: string; readonly recipientId: string }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }>
   readonly sendMessage: (input: { readonly content: string; readonly nonce: string; readonly recipientId: string; readonly components?: readonly { readonly type: 1; readonly components: readonly { readonly type: 2; readonly style: 1 | 2 | 4; readonly label: string; readonly custom_id: string }[] }[]; readonly signal?: AbortSignal }) => Promise<{ readonly ok: true; readonly channelId: string; readonly messageId: string } | { readonly ok: false; readonly failure: DiscordDeliveryFailure }>
   readonly clearMessageComponents?: (input: { readonly channelId: string; readonly messageId: string; readonly signal?: AbortSignal }) => Promise<void>
@@ -64,6 +68,25 @@ export function createDiscordClient(fetchImplementation: typeof fetch = fetch): 
 
   return {
     sendMessage,
+    async updateInviteCard({ channelId, messageId, status, signal }) {
+      const token = configuredToken()
+      if (!token) return { ok: false, failure: { code: 'configuration' } }
+      const url = `${discordApi}/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`
+      const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' }
+      const timeout = AbortSignal.timeout(timeoutMilliseconds)
+      const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout
+      try {
+        const original = await fetchImplementation(url, { headers, signal: deadline })
+        if (!original.ok) return { ok: false, missing: original.status === 404, failure: await failureFromResponse(original) }
+        const message = await original.json() as { content?: string }
+        if (typeof message.content !== 'string' || !message.content.includes('모집 보기: ')) return { ok: false, missing: true, failure: { code: 'server' } }
+        const body = message.content.replace(/\n\n모집 상태: [^\n]*$/, '')
+        const content = body + '\n\n모집 상태: ' + status
+        if (message.content === content) return { ok: true }
+        const changed = await fetchImplementation(url, { headers, method: 'PATCH', body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: deadline })
+        return changed.ok ? { ok: true } : { ok: false, missing: changed.status === 404, failure: await failureFromResponse(changed) }
+      } catch { return { ok: false, failure: { code: deadline.aborted ? 'timeout' : 'network' } } }
+    },
     async clearMessageComponents({ channelId, messageId, signal }) {
       const token = configuredToken(); if (!token) return
       try { await fetchImplementation(`${discordApi}/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`, { method: 'PATCH', headers: { authorization: `Bot ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ components: [], allowed_mentions: { parse: [] } }), signal }) } catch { /* cosmetic only */ }

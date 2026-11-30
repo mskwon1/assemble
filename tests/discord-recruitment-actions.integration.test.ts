@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
 import { productionComponentPurposes, productionInteractionAutocompleteRegistry, productionInteractionCommands, productionInteractionRegistry } from '../src/modules/discord/commands/production.server.js'
-import { createEvent, joinEvent, leaveEvent, listEventPage, listEvents } from '../src/modules/events/service.js'
+import { closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' }); const keys = generateKeyPairSync('ed25519'); const configuration: InteractionConfiguration = { applicationId: 'recruitment-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'recruitment-guild', commandChannelId: 'recruitment-channel', encryptionKey: randomBytes(32).toString('base64') }
 const epoch = 1_420_070_400_000; const issuedAt = Date.now()
@@ -127,6 +127,49 @@ describe('Discord recruitment actions', () => {
     } finally { if (previous === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previous }
   })
 
+  it('shows the reopened state when a participant clicks an expired button from a previously closed list', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (811,'Reopened card')"))
+    const {eventId} = await createEvent({ commandId:'make', gameAppId:811, period:{kind:'undecided'}, minimum:1, capacity:3, durationMinutes:60 }, { actorMemberId:host })
+    await joinEvent({ commandId:'join',eventId }, {actorMemberId:guest})
+    await closeEvent({ commandId:'close',eventId }, {actorMemberId:host})
+    await receive(slash('closed-list','guest',{ name:'목록',options:[] }))
+    await work()
+    const old = await db(async client => (await client.query<{key:string;message:string}>(
+      "UPDATE discord_interaction_action_bindings SET expires_at=now()-interval '1 second' WHERE member_id=$1 AND purpose='event.leave.v1' RETURNING action_key AS key,message_id AS message", [guest])).rows[0]!)
+    await reopenRecruitment({ commandId:'open',eventId }, {actorMemberId:host})
+    const response = await handleDiscordInteraction({ request: request(component('closed-expired','guest',old.key,old.message)), configuration, allowedCommands:productionInteractionCommands, componentPurposes:productionComponentPurposes })
+    expect(await response.json()).toMatchObject({type:7,data:{content:expect.stringContaining('버튼 만료'),embeds:[{description:expect.stringContaining('모집 중')}],components:[{components:[{disabled:true}]}]}})
+  })
+
+  it('updates a closed item in the original private list and preserves another live join button', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (810,'Card game')"))
+    const make = (commandId: string) => createEvent({ commandId, gameAppId: 810, period: { kind: 'undecided' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    const ended = await make('first')
+    const live = await make('second')
+    await receive(slash('mixed-list', 'guest', { name: '목록', options: [] }))
+    await work()
+    const bindings = await db(async client => (await client.query<{ key: string; event: string; message: string }>(
+      "SELECT action_key AS key,normalized_payload::jsonb->>'eventId' AS event,message_id AS message FROM discord_interaction_action_bindings WHERE member_id=$1 AND purpose='event.join.v1'", [guest])).rows)
+    const old = bindings.find(b => b.event === ended.eventId)!
+    const other = bindings.find(b => b.event === live.eventId)!
+    await closeEvent({ eventId: ended.eventId, commandId: 'web-close' }, { actorMemberId: host })
+    const response = await handleDiscordInteraction({ request: request(component('mixed-old','guest',old.key,old.message)), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+    const update = await response.json()
+    expect(update).toMatchObject({ type: 7, data: { content: expect.stringContaining('모집 마감') } })
+    const buttons = update.data.components.flatMap((row: { components: object[] }) => row.components)
+    expect(buttons).toContainEqual(expect.objectContaining({ custom_id: old.key, disabled: true }))
+    expect(buttons.find((b: { custom_id: string }) => b.custom_id === other.key)?.disabled).not.toBe(true)
+    expect(update.data.embeds).toHaveLength(2)
+    expect(JSON.stringify(update.data.embeds)).toContain('일정 미정')
+    await receive(component('mixed-valid','guest',other.key,other.message))
+    await work()
+    expect(await db(async c => (await c.query('SELECT 1 FROM event_participations WHERE member_id=$1 AND event_id=$2',[guest,live.eventId])).rowCount)).toBe(1)
+  })
+
   it('explains DM readiness failures, consumes the old join card, and accepts a fresh card after confirmation', async () => {
     const host = await member('host'); const guest = await member('guest'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (83,'Readiness fixture')"))
     const event = await createEvent({ commandId: 'readiness-create', gameAppId: 83, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
@@ -149,7 +192,7 @@ describe('Discord recruitment actions', () => {
         })
         await readiness(guest, { consent: true, confirmed: true })
         const stale = await handleDiscordInteraction({ request: request(component(`${label}-old`, 'guest', card.key, card.message)), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
-        expect(await stale.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('/약속 목록') } })
+        expect(await stale.json()).toMatchObject({ type: 7, data: { content: expect.stringContaining('/약속 목록'), components: expect.any(Array) } })
       } finally { if (previousOrigin === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previousOrigin }
     }
     await receive(slash('readiness-fresh-list', 'guest', { name: '목록', options: [] })); await work()

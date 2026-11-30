@@ -148,12 +148,12 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
           {party.phase === 'final' && publication ? <DiscordEventPublication publication={publication} onRefresh={() => window.location.reload()} pending={!hydrated} /> : null}
           {party.phase === 'final' && publicationError ? <Card aria-labelledby="discord-event-publication-error" className="state-panel state-panel-error"><h2 className="section-title" id="discord-event-publication-error">Discord 예약 이벤트 상태를 불러오지 못했어요</h2><p className="support-text">{publicationError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></Card> : null}
           {party.phase === 'cancelled' ? <p className="state-panel state-panel-error">이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.</p> : null}
-          {message ? <p className="field-error" role="alert">{message} <a href={`/parties/${party.id}`}>최신 상태 새로고침</a></p> : null}
+          {message ? <p className="field-error" role="alert">{message} {message.includes('Discord 알림 수신') ? <Link to="/settings" search={{ party: party.id }}>Discord 수신 설정 열기</Link> : null} <a href={`/parties/${party.id}`}>최신 상태 새로고침</a></p> : null}
           <section className="stack-small">
             <h2 className="section-title">참가자</h2>
             <ParticipantStack hostId={party.host.id} participants={party.participants} />
           </section>
-          {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites disabled={busy} eventId={party.id} invites={invites} /> : null}
+          {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites openForInvites={party.recruitmentStatus === 'open'} disabled={busy} eventId={party.id} invites={invites} /> : null}
           {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했어요</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}
           <section aria-label="모집 행동" className="party-actions">
             {party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-primary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">가능한 시간 입력</Link> : null}

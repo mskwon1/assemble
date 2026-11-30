@@ -112,7 +112,12 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const once = input.once ?? false
   const signal = input.signal
   const isRunning = () => !signal?.aborted
-  const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => runNotificationBatch({ client, registry: productionNotificationRegistry, signal })))
+  const pollNotifications = input.pollNotifications ?? (() => withNotificationPool(async (client) => {
+    const sent = await runNotificationBatch({ client, registry: productionNotificationRegistry, signal })
+    const { syncRecruitmentCards } = await import('../modules/notifications/recruitment-cards.server.js')
+    await syncRecruitmentCards(client, undefined, signal)
+    return sent
+  }))
   const pollDiscordEvents = input.pollDiscordEvents ?? (() => import('../modules/discord-events/worker.server.js').then(async ({ runDiscordEventSyncBatch }) => runDiscordEventSyncBatch({ signal })))
   const pollDiscordChannelStatus = input.pollDiscordChannelStatus ?? (() => import('../modules/discord-channel-status/worker.server.js').then(async ({ runDiscordChannelStatusBatch }) => runDiscordChannelStatusBatch({ signal })))
   const pollDiscordInteractions = input.pollDiscordInteractions ?? (() => Promise.all([import('../modules/discord/interactions.server.js'), import('../modules/discord/commands/production.server.js'), import('../modules/notifications/discord-client.js')]).then(async ([interactions, commands, discord]) => {

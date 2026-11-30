@@ -109,14 +109,14 @@ export function getAuth(): Auth {
         const intentId = typeof intentValue === 'string' ? intentValue : undefined
         if (action === 'create-user') {
           if (!intentId) return { error: 'An invitation is required.' }
-          await assertEnrollmentIntent(intentId)
+          await assertEnrollmentIntent(intentId, subject)
           return
         }
         if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
         await assertDiscordAccountBinding(authUserId, subject)
         const member = await findMemberByIdentity(authUserId, subject)
-        if (member?.status === 'active') return
-        if (member) return { error: 'This member is inactive.' }
+        if (member?.status === 'active' && !intentId) return
+        if (member && member.status !== 'active') return { error: 'This member is inactive.' }
         if (!intentId) return { error: 'An invitation is required.' }
         await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
       },

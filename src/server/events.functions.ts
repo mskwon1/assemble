@@ -68,6 +68,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
   if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있어요.'
   if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없어요. 최신 상태를 확인해 주세요.'
+  if (error.message === 'Guild directory unavailable.') return 'Discord 서버 멤버를 확인할 수 없어요. 잠시 후 다시 검색해 주세요.'
   if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없어요. Discord 수신 준비와 참가 상태를 확인해 주세요.'
   if (error.message === 'Invitation was already sent.') return '이 친구에게는 이미 초대를 보냈어요. 최신 상태를 확인해 주세요.'
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
@@ -120,6 +121,34 @@ export const inviteRecruitmentMember = createServerFn({ method: 'POST' })
     const { inviteRecruitmentMember } = await invitationModule()
     return execute(() => inviteRecruitmentMember(data, { actorMemberId: id }))
   })
+
+export const searchGuildInvitees = createServerFn({ method: 'GET' })
+  .validator((value: { eventId: string; query: string }) => {
+    if (!uuidPattern.test(value.eventId) || typeof value.query !== 'string' || value.query.length > 100) throw new Error('검색어를 확인해 주세요.')
+    return value
+  }).handler(async ({ data }) => {
+    const actorMemberId = await memberId()
+    const { searchRecruitmentGuild } = await guildInviteModule()
+    return execute(() => searchRecruitmentGuild(data.eventId, data.query, { actorMemberId }))
+  })
+
+export const sendGuildInvite = createServerFn({ method: 'POST' })
+  .validator((value: { eventId: string; commandId: string; subject: string }) => {
+    if (!/^\d{17,20}$/.test(value.subject)) throw new Error('서버 멤버를 다시 선택해 주세요.')
+    return { ...command(value), subject: value.subject }
+  }).handler(async ({ data }) => {
+    const actorMemberId = await memberId()
+    const { inviteGuildPerson } = await guildInviteModule()
+    return execute(async () => {
+      const result = await inviteGuildPerson(data, { actorMemberId })
+      if (result.kind === 'dm') return result
+      const origin = new URL(process.env.BETTER_AUTH_URL!)
+      if (!['https:', 'http:'].includes(origin.protocol) || origin.username || origin.password) throw new Error('Invalid application URL.')
+      return { kind: 'link' as const, url: new URL(result.path, origin.origin).href }
+    })
+  })
+
+const guildInviteModule = createServerOnlyFn(() => import('../modules/events/guild-invitations.server.js'))
 
 export const createRecruitmentEvent = createServerFn({ method: 'POST' })
   .validator(createInput)

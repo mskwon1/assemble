@@ -53,6 +53,7 @@ export const authVerification = pgTable('verification', {
 })
 
 export const invitations = pgTable('invitations', {
+  guildRecruitmentOnly: boolean('guild_recruitment_only').notNull().default(false),
   id: uuid().defaultRandom().primaryKey(),
   tokenHash: text('token_hash').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -181,6 +182,8 @@ export const notificationProviderControls = pgTable('notification_provider_contr
 })
 
 export const notificationOutbox = pgTable('notification_outbox', {
+  recruitmentCardState: text('recruitment_card_state'),
+  recruitmentCardRetryAt: timestamp('recruitment_card_retry_at', { withTimezone: true }),
   id: uuid().defaultRandom().primaryKey(),
   kind: text().notNull(),
   payloadVersion: integer('payload_version').notNull(),
@@ -207,6 +210,7 @@ export const notificationOutbox = pgTable('notification_outbox', {
 }, (table) => [
   uniqueIndex('notification_outbox_semantic_recipient_unique').on(table.kind, table.semanticKey, table.recipientKey),
   index('notification_outbox_due_index').on(table.state, table.nextAttemptAt),
+  index('recruitment_card_sync_idx').on(table.recruitmentCardRetryAt).where(sql`${table.kind}='recruitment-invitation.v1' AND ${table.state}='delivered' AND ${table.finalMessageId} IS NOT NULL`),
 ])
 
 export const events = pgTable('events', {
@@ -240,6 +244,14 @@ export const events = pgTable('events', {
   check('events_duration_check', sql`${table.durationMinutes} > 0 AND mod(${table.durationMinutes}, 30) = 0`),
   index('events_current_index').on(table.recruitmentStatus, table.phase, table.createdAt),
 ])
+
+export const guildRecruitmentInvites = pgTable('guild_recruitment_invites', {
+  invitationId: uuid('invitation_id').primaryKey().references(() => invitations.id, { onDelete: 'cascade' }),
+  eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
+  guildId: text('guild_id').notNull(),
+  subject: text().notNull(),
+  displayName: text('display_name').notNull(),
+}, (table) => [uniqueIndex('guild_recruitment_invites_event_id_subject_key').on(table.eventId, table.subject)])
 
 export const eventRecruitmentInvitations = pgTable('event_recruitment_invitations', {
   eventId: uuid('event_id').notNull().references(() => events.id, { onDelete: 'cascade' }),
