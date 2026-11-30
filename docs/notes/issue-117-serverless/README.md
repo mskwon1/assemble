@@ -1,9 +1,9 @@
 # issue-117-serverless — Lambda와 Supabase 배포 기반
 
-- **상태**: 구현중
+- **상태**: 리뷰
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-117-serverless` · **커밋**: — · **PR**: —
+- **브랜치**: `feature/issue-117-serverless` · **커밋**: `eca5232` · **PR**: [#118](https://github.com/mskwon1/game-schedule-arrange/pull/118)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [배포 기반 #117](https://github.com/mskwon1/game-schedule-arrange/issues/117)
 

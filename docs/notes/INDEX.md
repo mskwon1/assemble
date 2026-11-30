@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `구현중` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
+- `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
 
 - `완료` [issue-111-follow-up](issue-111-follow-up/README.md) — 최종 확정된 약속의 방장이 같은 멤버로 다음 회차를 만들고 새 시간을 조율한다. · 2026-11-30
 
