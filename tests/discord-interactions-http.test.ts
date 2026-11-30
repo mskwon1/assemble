@@ -92,7 +92,9 @@ describe('Discord interaction HTTP route', () => {
 
   it('verifies a signed PING and rejects a bad signature through a fresh local server', async () => {
     const ping = JSON.stringify({ id: 'http-ping', application_id: applicationId, token: 'not-stored', type: 1 })
-    const pong = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: signedHeaders(ping), signal: AbortSignal.timeout(requestTimeoutMilliseconds) })
+    const headers = signedHeaders(ping)
+    headers.set('X-Hamyeonhaji-Ack-Deadline', '1')
+    const pong = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers, signal: AbortSignal.timeout(requestTimeoutMilliseconds) })
     expect(pong.status).toBe(200)
     await expect(pong.json()).resolves.toEqual({ type: 1 })
     const rejected = await fetch(`${baseUrl}/api/discord/interactions`, { method: 'POST', body: ping, headers: { 'Content-Type': 'application/json', 'X-Signature-Timestamp': String(Math.floor(Date.now() / 1000)), 'X-Signature-Ed25519': '00'.repeat(64) }, signal: AbortSignal.timeout(requestTimeoutMilliseconds) })

@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
 
-const maxBodyBytes = 64 * 1024
+export const maxInteractionBodyBytes = 64 * 1024
 const timestampWindowMilliseconds = 5 * 60 * 1000
 const tokenLifetimeMilliseconds = 15 * 60 * 1000
 const leaseSeconds = 60
@@ -150,7 +150,7 @@ function interactionCreatedAt(id: string, receivedAt: Date): Date | undefined {
 
 async function readBoundedBody(request: Request, signal: AbortSignal): Promise<Uint8Array | undefined> {
   const length = Number(request.headers.get('content-length'))
-  if (Number.isFinite(length) && length > maxBodyBytes) return undefined
+  if (Number.isFinite(length) && length > maxInteractionBodyBytes) return undefined
   if (!request.body) return new Uint8Array()
   const reader = request.body.getReader(); const chunks: Uint8Array[] = []; let size = 0
   if (signal.aborted) { reader.cancel().catch(() => undefined); reader.releaseLock(); throw new Error('deadline') }
@@ -162,7 +162,7 @@ async function readBoundedBody(request: Request, signal: AbortSignal): Promise<U
     while (true) {
       const next = await Promise.race([reader.read(), deadline]); if (next.done) break
       size += next.value.byteLength
-      if (size > maxBodyBytes) { await reader.cancel(); return undefined }
+      if (size > maxInteractionBodyBytes) { await reader.cancel(); return undefined }
       chunks.push(next.value)
     }
     const body = new Uint8Array(size); let offset = 0

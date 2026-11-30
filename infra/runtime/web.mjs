@@ -30,7 +30,7 @@ async function sendWake(signal, delaySeconds) {
 
 export async function serve(event, context, invoke, wake = sendWake, configure = configureRuntime) {
   const started = Date.now()
-  const discord = event.rawPath === '/api/discord/interactions'
+  const discord = event.requestContext.http.method === 'POST' && event.rawPath === '/api/discord/interactions'
   const received = Math.min(started, Number(event.requestContext.timeEpoch) || started)
   const deadline = received + 2500
   const unavailable = { statusCode: 503, body: '' }
@@ -44,7 +44,7 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   const host = new URL(process.env.BETTER_AUTH_URL).host
   const request = {
     ...event,
-    headers: { ...event.headers, host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https', 'x-hamyeonhaji-ack-deadline': String(deadline) },
+    headers: { ...event.headers, host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https' },
     requestContext: { ...event.requestContext, domainName: host },
   }
   let committed = false
@@ -52,7 +52,7 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   changes.subscribe(markCommit)
   let result
   try {
-    result = await withinDeadline(() => invoke(request, context, signal), signal)
+    result = await withinDeadline(() => invoke(request, context, signal, discord ? deadline : undefined), signal)
   } catch (error) {
     if (discord && (signal.aborted || Date.now() >= deadline)) return unavailable
     throw error
@@ -87,9 +87,12 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
 }
 
 export function handler(event, context) {
-  return serve(event, context, async (request, invocation, signal) => {
+  return serve(event, context, async (request, invocation, signal, deadline) => {
+    if (deadline !== undefined) {
+      const { handleGatewayInteraction } = await import('./discord.mjs')
+      return handleGatewayInteraction(request, deadline, signal)
+    }
     const nitro = await import('./server/index.mjs')
-    signal?.throwIfAborted()
     return nitro.handler(request, invocation)
   })
 }
