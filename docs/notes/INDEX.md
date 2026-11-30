@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-108-guild-recruitment](issue-108-guild-recruitment/README.md) — 방장이 서버 멤버에게 가입과 모집을 함께 초대하고, Discord 카드에서 현재 모집 상태를 확인한다. · 2026-11-30
+- `완료` [issue-108-guild-recruitment](issue-108-guild-recruitment/README.md) — 방장이 서버 멤버에게 가입과 모집을 함께 초대하고, Discord 카드에서 현재 모집 상태를 확인한다. · 2026-11-30
 
 - `완료` [issue-95-recruitment-modes](issue-95-recruitment-modes/README.md) — 모든 회원이 모집을 보고, 초대 모집에는 해당 모집에 초대된 계정만 참가한다. · 2026-11-30
 

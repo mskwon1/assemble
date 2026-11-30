@@ -1,6 +1,6 @@
 # 새 컴퓨터에서 작업 이어가기
 
-2026-11-30 기준 자유·초대 모집 및 실연동 수정은 [PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)로 `main`의 `372cb06`에 반영됐다. 검증 근거와 이후 작업 상태는 [작업 색인](notes/INDEX.md)에서 확인한다.
+2026-11-30 기준 자유·초대 모집의 최초 구현은 [PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)에, 이어진 서버 멤버 가입·모집 통합 초대와 Discord 카드 갱신은 [PR #110](https://github.com/mskwon1/game-schedule-arrange/pull/110)에 기록했다. 검증 근거와 이후 작업 상태는 [작업 색인](notes/INDEX.md)에서 확인한다.
 
 ## 11월 30일 결정과 구현
 
