@@ -426,6 +426,7 @@ test('a real detail query failure shows a safe error and retry succeeds after th
     await page.goto(`/parties/${eventId}`)
     await expect(page.getByRole('heading', { name: '모집을 불러오지 못했습니다' })).toBeVisible()
     await expect(page.getByText('요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.')).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('relation "events" does not exist')
     await expect(page.getByRole('link', { name: '다시 시도' })).toHaveAttribute('href', `/parties/${eventId}`)
   } finally {
     if (tableRenamed) await client.query('ALTER TABLE public.events_unavailable_for_query_test RENAME TO events')
