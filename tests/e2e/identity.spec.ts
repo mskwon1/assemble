@@ -3,6 +3,23 @@ import { applySessionCookie, invitationCount, prepareBrowserDatabase, resetBrows
 
 test.beforeAll(prepareBrowserDatabase)
 
+test('Discord login becomes available when client scripts are ready to handle the first click', async ({ page }) => {
+  let resumeScripts!: () => void
+  const scriptsReady = new Promise<void>(resolve => { resumeScripts = resolve })
+  await page.route('**/*', async route => {
+    if (route.request().resourceType() === 'script') await scriptsReady
+    await route.continue()
+  })
+  const login = page.getByRole('button', { name: 'Discord로 로그인' })
+  try {
+    await page.goto('/login', { waitUntil: 'commit' })
+    await expect(login).toBeDisabled()
+  } finally {
+    resumeScripts()
+  }
+  await expect(login).toBeEnabled()
+})
+
 async function expectInvitationDenial({ label, response }: { readonly label: string; readonly response: { text(): Promise<string> } }): Promise<void> {
   const body = await response.text()
   expect(body, `${label} did not receive a serialized server-function error`).toContain('"error"')

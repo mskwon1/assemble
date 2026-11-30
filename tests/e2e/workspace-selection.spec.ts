@@ -26,7 +26,11 @@ test('starts each invitation with its own workspace and retries the correct tab 
     await context.route('https://discord.com/**', route => route.fulfill({contentType:'text/html',body:'<main>Discord fixture</main>'}))
     const states: string[] = []
     for (const [index,tab] of [page,b].entries()) {
-      await tab.getByRole('button',{name:'Discord로 로그인'}).click()
+      const [start] = await Promise.all([
+        tab.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/sign-in/social' && response.request().method() === 'POST'),
+        tab.getByRole('button',{name:'Discord로 로그인'}).click(),
+      ])
+      expect(start.status()).toBe(200)
       await expect(tab).toHaveURL(/^https:\/\/discord\.com\//)
       const state = new URL(tab.url()).searchParams.get('state')!
       states.push(state)
