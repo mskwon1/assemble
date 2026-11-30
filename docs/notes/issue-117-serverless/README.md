@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-[계정 연결과 배포 절차](../../../infra/aws/README.md)를 따라 첫 배포 후 실제 Discord 응답·취소 알림·비용을 확인한다.
+[첫 배포 도메인 결정](ADR-0003-site-domain.md)과 [배포 절차](../../../infra/aws/README.md)를 따라 공개 HTTPS, 실제 Discord 응답·취소 알림·비용을 확인한다.

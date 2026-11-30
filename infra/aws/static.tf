@@ -38,8 +38,10 @@ data "aws_cloudfront_cache_policy" "assets" { name = "Managed-CachingOptimized" 
 data "aws_cloudfront_origin_request_policy" "api" { name = "Managed-AllViewerExceptHostHeader" }
 
 resource "aws_cloudfront_distribution" "app" {
-  enabled     = true
-  price_class = "PriceClass_200"
+  enabled         = true
+  price_class     = "PriceClass_200"
+  aliases         = [for domain in local.domains : domain.hostname]
+  is_ipv6_enabled = var.site_domain != null
 
   origin {
     domain_name              = aws_s3_bucket.assets.bucket_regional_domain_name
@@ -80,7 +82,12 @@ resource "aws_cloudfront_distribution" "app" {
   restrictions {
     geo_restriction { restriction_type = "none" }
   }
-  viewer_certificate { cloudfront_default_certificate = true }
+  viewer_certificate {
+    cloudfront_default_certificate = var.site_domain == null
+    acm_certificate_arn            = try(aws_acm_certificate_validation.site["web"].certificate_arn, null)
+    ssl_support_method             = var.site_domain == null ? null : "sni-only"
+    minimum_protocol_version       = var.site_domain == null ? "TLSv1" : "TLSv1.2_2021"
+  }
 }
 
 resource "aws_s3_bucket_policy" "assets" {

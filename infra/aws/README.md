@@ -37,6 +37,10 @@ node scripts/configure-aws.mjs .env.local $runtimeEnv
 
 SSM Standard SecureString `/hamyeonhaji/prod/runtime`에는 TLS DB URL, Better Auth 비밀, Discord 인증·봇·허용 guild/channel·공개키·상호작용 암호화 키, 선택 Steam 키만 저장한다. 기본 SSM 암호화 키를 사용한다. 설정 스크립트는 값을 출력하지 않고 기존 파라미터 덮어쓰기를 기본적으로 거부한다. 등록 명령이 출력하는 실제 SSM 버전을 첫 plan 전부터 `infra/aws/terraform.tfvars`의 `config_version`에 적는다. 함수는 이 버전만 읽는다. 교체 시 `--overwrite`로 새 버전을 만들고 그 버전 번호로 다시 배포한다. 롤백 시 이전 버전이 SSM에 남아 있고 해당 자격증명이 유효해야 한다. `DISCORD_INTERACTION_ENCRYPTION_KEY`와 `BETTER_AUTH_SECRET`은 기존 암호문과 연결되어 있다. 일반 설정 교체 시 두 키는 유지한다. 별도 키 교체가 필요하면 새 수신을 중지하고 DB 대기 작업을 소진한 뒤 기존 OAuth 토큰의 재암호화 또는 재로그인·재연결을 먼저 계획한다.
 
+## 사용자 도메인
+
+이번 배포는 `hamyeonhaji.mskwon.in`을 사용한다. 기존 공개 호스팅 영역의 위임 NS와 등록기관 NS가 일치하고 대상 호스트에 별칭이나 자식 영역 위임이 없는지 먼저 확인한다. `terraform.tfvars`에 `site_domain = { hostname = "hamyeonhaji.mskwon.in", hosted_zone_id = "실제_공개_영역_ID" }`를 넣는다. Terraform은 us-east-1 ACM 인증서를 검증하고 CloudFront에 연결한 뒤 IPv4·IPv6 별칭을 만든다. 기존 인증서 검증 레코드를 발견하면 소유권과 갱신 사용처를 확인한 뒤 처리한다. 기본 CloudFront 호스트를 쓰려면 이 입력을 생략한다.
+
 ## 첫 배포와 가동
 
 ```powershell

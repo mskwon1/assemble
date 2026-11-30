@@ -39,7 +39,7 @@ locals {
   app           = "hamyeonhaji"
   parameter     = "/${local.app}/prod/runtime"
   artifacts     = "${path.module}/../../.artifacts/aws"
-  origin        = "https://${aws_cloudfront_distribution.app.domain_name}"
+  origin        = var.site_domain == null ? "https://${aws_cloudfront_distribution.app.domain_name}" : "https://${var.site_domain.hostname}"
   public_assets = "${local.artifacts}/nitro/public/assets"
   roles         = toset(["web", "worker", "steam"])
   packages      = toset(["web", "worker"])

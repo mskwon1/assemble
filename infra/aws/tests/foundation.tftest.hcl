@@ -1,4 +1,30 @@
 mock_provider "aws" {}
+mock_provider "aws" { alias = "edge" }
+
+run "custom_domain" {
+  command = plan
+  variables { site_domain = { hostname = "hamyeonhaji.mskwon.in", hosted_zone_id = "Z123456789" } }
+  override_data {
+    target = data.aws_route53_zone.site["web"]
+    values = { name = "mskwon.in.", private_zone = false }
+  }
+  assert {
+    condition = (
+      output.public_url == "https://hamyeonhaji.mskwon.in" &&
+      output.oauth_callback == "https://hamyeonhaji.mskwon.in/api/auth/callback/discord" &&
+      aws_cloudfront_distribution.app.is_ipv6_enabled &&
+      contains(aws_cloudfront_distribution.app.aliases, "hamyeonhaji.mskwon.in") &&
+      length(aws_route53_record.web) == 2
+    )
+    error_message = "The selected hostname must serve both the website and OAuth over HTTPS."
+  }
+}
+
+run "invalid_hostname" {
+  command = plan
+  variables { site_domain = { hostname = "*.example.org", hosted_zone_id = "Z123456789" } }
+  expect_failures = [var.site_domain]
+}
 
 run "before_migration" {
   command = plan

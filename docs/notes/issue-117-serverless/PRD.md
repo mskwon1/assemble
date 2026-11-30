@@ -21,4 +21,4 @@ A1 HTTPS 웹·자산·Discord PING이 기존 경로에서 열린다. A2 커밋�
 ## 10. 미해결 / 후속 (Open questions / Follow-ups)
 AWS 권한·Supabase 프로젝트 준비 후 실제 지연, 비용 및 백업 복구를 검증한다.
 ## 11. 결정 로그 (Decisions)
-2026-11-30 사용자가 Lambda와 Supabase 및 1분 예약 점검 기반 작업을 승인했다.
+2026-11-30 사용자가 Lambda와 Supabase 및 1분 예약 점검 기반 작업을 승인했다. 첫 배포의 웹·OAuth 공개 호스트는 `hamyeonhaji.mskwon.in`으로 결정했다.
