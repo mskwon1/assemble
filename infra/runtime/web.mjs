@@ -11,6 +11,19 @@ function deferredInteraction(result) {
   try { return JSON.parse(body).type === 5 } catch { return false }
 }
 
+// The SDK and Nitro may continue resolving after abort. Release the HTTP response and ignore their late result.
+async function withinDeadline(operation, signal) {
+  if (!signal) return operation()
+  signal.throwIfAborted()
+  let abort
+  const elapsed = new Promise((_, reject) => {
+    abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+  try { return await Promise.race([elapsed, operation()]) }
+  finally { signal.removeEventListener('abort', abort) }
+}
+
 async function sendWake(signal, delaySeconds) {
   await sqs.send(new SendMessageCommand({ QueueUrl: process.env.WAKE_QUEUE_URL, MessageBody: 'wake', DelaySeconds: delaySeconds }), { abortSignal: signal })
 }
@@ -23,8 +36,8 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   const unavailable = { statusCode: 503, body: '' }
   if (discord && deadline <= started) return unavailable
   const signal = discord ? AbortSignal.timeout(deadline - started) : undefined
-  try { await configure(signal) } catch (error) {
-    if (signal?.aborted) return unavailable
+  try { await withinDeadline(() => configure(signal), signal) } catch (error) {
+    if (discord && (signal.aborted || Date.now() >= deadline)) return unavailable
     throw error
   }
   if (discord && Date.now() >= deadline) return unavailable
@@ -38,8 +51,13 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   function markCommit() { committed = true }
   changes.subscribe(markCommit)
   let result
-  try { result = await invoke(request, context) }
-  finally { changes.unsubscribe(markCommit) }
+  try {
+    result = await withinDeadline(() => invoke(request, context, signal), signal)
+  } catch (error) {
+    if (discord && (signal.aborted || Date.now() >= deadline)) return unavailable
+    throw error
+  } finally { changes.unsubscribe(markCommit) }
+  if (discord && Date.now() >= deadline) return unavailable
 
   const wakeNeeded = discord ? deferredInteraction(result) : committed && event.requestContext.http.method === 'POST'
   if (!wakeNeeded || !process.env.WAKE_QUEUE_URL) return result
@@ -61,5 +79,9 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
 }
 
 export function handler(event, context) {
-  return serve(event, context, async (request, invocation) => (await import('./server/index.mjs')).handler(request, invocation))
+  return serve(event, context, async (request, invocation, signal) => {
+    const nitro = await import('./server/index.mjs')
+    signal?.throwIfAborted()
+    return nitro.handler(request, invocation)
+  })
 }

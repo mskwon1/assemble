@@ -94,6 +94,20 @@ try {
   const slowConfig = async signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('SSM timeout')), { once: true }))
   const timedOut = await web.serve(ping, context, () => assert.fail('SSM timeout reached Nitro'), send, slowConfig)
   assert.equal(timedOut.statusCode, 503)
+  // Providers/imports can ignore abort. A late type 5 or a late rejection must never wake a worker.
+  for (const slow of ['settings', 'nitro']) {
+    ping.requestContext.timeEpoch = Date.now() - 2350
+    let finish
+    const delayed = () => new Promise((resolve, reject) => { finish = slow === 'settings' ? reject : resolve })
+    const before = performance.now()
+    const reply = await web.serve(ping, context, slow === 'nitro' ? delayed : () => assert.fail('Late configuration reached Nitro'),
+      send, slow === 'settings' ? delayed : async () => {})
+    assert.equal(reply.statusCode, 503)
+    assert.ok(performance.now() - before < 500)
+    finish(slow === 'settings' ? new Error('late config') : ack)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(wakes, 1)
+  }
   const jobs = []
   const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam')]
   await worker.run({ Records: [{ eventSource: 'aws:sqs', body: 'wake' }, { eventSource: 'aws:sqs', body: 'wake' }] }, context, ...fake)
