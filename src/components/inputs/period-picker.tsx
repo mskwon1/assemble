@@ -30,19 +30,30 @@ function kstToday(): string {
 }
 
 export function PeriodPicker({ disabled = false, error, kind, label = kind === 'week' ? '모집 주' : '모집 월', min, onChange, value }: PeriodPickerProps) {
-  const dateValue = kind === 'month' ? `${value.slice(0, 7)}-01` : value
-  const normalize = kind === 'week' ? mondayFor : monthFor
+  const [pickedDate, setPickedDate] = useState(value)
+  const dateValue = mondayFor(pickedDate) === value ? pickedDate : value
+  const selectDate = (next: string) => {
+    setPickedDate(next)
+    onChange(mondayFor(next))
+  }
   const quick = (offset: number) => {
     const today = new Date(`${kstToday()}T00:00:00.000Z`)
-    if (kind === 'week') today.setUTCDate(today.getUTCDate() + offset * 7)
-    else { today.setUTCDate(1); today.setUTCMonth(today.getUTCMonth() + offset) }
-    onChange(normalize(today.toISOString().slice(0, 10)))
+    if (kind === 'week') {
+      today.setUTCDate(today.getUTCDate() + offset * 7)
+      selectDate(mondayFor(today.toISOString().slice(0, 10)))
+    } else {
+      today.setUTCDate(1)
+      today.setUTCMonth(today.getUTCMonth() + offset)
+      onChange(monthFor(today.toISOString().slice(0, 10)))
+    }
   }
   const valueYear = Number((/^\d{4}/.exec(value) ?? /^\d{4}/.exec(min ?? '') ?? ['1970'])[0])
   const [visibleYear, setVisibleYear] = useState(valueYear)
   useEffect(() => setVisibleYear(valueYear), [valueYear])
   return <div className="period-picker stack-small">
     <div className="preset-list" aria-label={`${label} 빠른 선택`}><Button compact disabled={disabled} onClick={() => quick(0)} variant="secondary">이번 {kind === 'week' ? '주' : '달'}</Button><Button compact disabled={disabled} onClick={() => quick(1)} variant="secondary">다음 {kind === 'week' ? '주' : '달'}</Button></div>
-    {kind === 'week' ? <DatePicker week disabled={disabled} error={error} hint={weekDescription(value)} label={label} min={min} onChange={(next) => onChange(normalize(next))} value={dateValue} /> : <fieldset className="month-picker"><legend>{label}</legend><div className="month-picker__year"><Button aria-label="이전 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year - 1)} variant="secondary"><Icon name="chevron-left" /></Button><strong>{visibleYear}년</strong><Button aria-label="다음 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year + 1)} variant="secondary"><Icon name="chevron-right" /></Button></div><div className="month-picker__grid" aria-label={`${visibleYear}년 월 선택`}>{Array.from({ length: 12 }, (_, index) => { const month = `${visibleYear}-${String(index + 1).padStart(2, '0')}`; return <Button aria-pressed={value === month} compact disabled={disabled || Boolean(min && month < min.slice(0, 7))} key={month} onClick={() => onChange(month)} variant={value === month ? 'primary' : 'secondary'}>{index + 1}월</Button> })}</div>{error ? <p className="field-error">{error}</p> : <p className="field-help">연도를 바꾼 뒤 모집할 달을 선택하십시오.</p>}</fieldset>}
+    {kind === 'week' ? (
+      <DatePicker week disabled={disabled} error={error} hint={weekDescription(value)} label={label} min={min} onChange={selectDate} value={dateValue} />
+    ) : <fieldset className="month-picker"><legend>{label}</legend><div className="month-picker__year"><Button aria-label="이전 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year - 1)} variant="secondary"><Icon name="chevron-left" /></Button><strong>{visibleYear}년</strong><Button aria-label="다음 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year + 1)} variant="secondary"><Icon name="chevron-right" /></Button></div><div className="month-picker__grid" aria-label={`${visibleYear}년 월 선택`}>{Array.from({ length: 12 }, (_, index) => { const month = `${visibleYear}-${String(index + 1).padStart(2, '0')}`; return <Button aria-pressed={value === month} compact disabled={disabled || Boolean(min && month < min.slice(0, 7))} key={month} onClick={() => onChange(month)} variant={value === month ? 'primary' : 'secondary'}>{index + 1}월</Button> })}</div>{error ? <p className="field-error">{error}</p> : <p className="field-help">연도를 바꾼 뒤 모집할 달을 선택하십시오.</p>}</fieldset>}
   </div>
 }
