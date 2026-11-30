@@ -11,7 +11,7 @@ export async function syncRecruitmentCards(client: PoolClient, discord: DiscordC
         SELECT n.id,n.final_channel_id AS "channelId",n.final_message_id AS "messageId",s.status
         FROM notification_outbox n JOIN events e ON n.semantic_key='event:' || e.id::text
         JOIN discord_delivery_preferences d ON d.member_id=n.resolved_recipient_member_id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL AND d.generation=n.resolved_delivery_generation
-        JOIN members m ON m.id=d.member_id AND m.status='active'
+        JOIN members m ON m.id=d.member_id AND m.workspace_id=e.workspace_id AND m.status='active'
         LEFT JOIN event_schedule_proposals p ON p.id=e.current_proposal_id
         CROSS JOIN LATERAL (SELECT count(*) AS n FROM event_participations ep WHERE ep.event_id=e.id AND ep.left_at IS NULL) seats
         CROSS JOIN LATERAL (SELECT (CASE WHEN e.phase='cancelled' THEN '모집 취소'

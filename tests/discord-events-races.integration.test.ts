@@ -88,7 +88,10 @@ function provider(input: Partial<DiscordScheduledEventClient>): DiscordScheduled
 
 describe('Discord event synchronization races (real PostgreSQL)', () => {
   beforeAll(async () => { process.env.DISCORD_GUILD_ID = 'guild-race'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'; await migrateDatabase({ purpose: 'test' }) })
-  beforeEach(reset)
+  beforeEach(async () => {
+    await reset()
+    await db(client => client.query("UPDATE guild_workspaces SET guild_id='guild-race',channel_id='race-channel' WHERE id=1"))
+  })
   afterAll(() => { delete process.env.DISCORD_GUILD_ID; delete process.env.DISCORD_EVENTS_PUBLIC_ORIGIN })
 
   it('queues cleanup for a late POST result when cancellation commits while creation is in flight', async () => {

@@ -19,6 +19,12 @@ provider "aws" {
   }
 }
 
+variable "enable_workspace_registration" {
+  description = "Allow Discord server managers to register new workspaces after the migration has been verified."
+  type        = bool
+  default     = false
+}
+
 variable "enable_processing" {
   type        = bool
   default     = false
@@ -141,12 +147,13 @@ resource "aws_lambda_function" "app" {
   timeout          = each.key == "steam" ? 120 : each.key == "worker" ? 55 : 28
   environment {
     variables = {
-      CONFIG_PARAMETER             = local.parameter
-      CONFIG_VERSION               = tostring(var.config_version)
-      BETTER_AUTH_URL              = local.origin
-      DISCORD_EVENTS_PUBLIC_ORIGIN = local.origin
-      WAKE_QUEUE_URL               = each.key == "web" && var.enable_processing ? aws_sqs_queue.wake.url : ""
-      NODE_ENV                     = "production"
+      CONFIG_PARAMETER                       = local.parameter
+      CONFIG_VERSION                         = tostring(var.config_version)
+      BETTER_AUTH_URL                        = local.origin
+      DISCORD_EVENTS_PUBLIC_ORIGIN           = local.origin
+      DISCORD_WORKSPACE_REGISTRATION_ENABLED = tostring(var.enable_workspace_registration)
+      WAKE_QUEUE_URL                         = each.key == "web" && var.enable_processing ? aws_sqs_queue.wake.url : ""
+      NODE_ENV                               = "production"
     }
   }
   depends_on = [aws_iam_role_policy.lambda, terraform_data.assets]

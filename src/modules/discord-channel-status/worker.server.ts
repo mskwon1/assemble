@@ -6,7 +6,6 @@ import { discordProviderBlocked, recordDiscordProviderFailure } from '../notific
 import { createDiscordChannelStatusClient } from './client.server.js'
 import { renderChannelStatus } from './render.js'
 import type { DiscordChannelStatusClient, DiscordChannelStatusFailure, StatusSnapshot } from './types.js'
-import { ensureChannelStatusSettings } from './service.server.js'
 
 const leaseSeconds = 30
 const retryMilliseconds = 15_000
@@ -19,25 +18,30 @@ async function transaction<T>(client: PoolClient, operation: () => Promise<T>): 
 function fingerprint(value: unknown): string { return createHash('sha256').update(JSON.stringify(value)).digest('hex') }
 function nonce(): string { return createHash('sha256').update(randomUUID()).digest('base64url').slice(0, 25) }
 function unknownFailure(value: DiscordChannelStatusFailure): boolean { return value.code === 'timeout' || value.code === 'network' || value.code === 'server' || value.code === 'malformed-response' }
-async function setting(client: PoolClient): Promise<Setting | undefined> {
-  const row = await client.query<Setting>('SELECT enabled,revision,guild_id AS "guildId",channel_id AS "channelId",public_origin AS "publicOrigin",enabled_at AS "enabledAt",rate_limited_until AS "rateLimitedUntil" FROM discord_channel_status_settings WHERE id=1')
+async function setting(client: PoolClient, binding: Binding, lock = false): Promise<Setting | undefined> {
+  const row = await client.query<Setting>(`SELECT s.enabled,s.revision,s.guild_id AS "guildId",s.channel_id AS "channelId",
+    s.public_origin AS "publicOrigin",s.enabled_at AS "enabledAt",s.rate_limited_until AS "rateLimitedUntil"
+    FROM events e JOIN guild_workspaces w ON w.id=e.workspace_id JOIN discord_channel_status_settings s ON s.id=w.id
+    WHERE e.id=$1 AND w.guild_id=$2 AND w.channel_id=$3 ${lock ? 'FOR SHARE OF w,s' : ''}`, [binding.eventId, binding.guildId, binding.channelId])
   return row.rows[0]
 }
-async function discover(client: PoolClient, current?: Setting): Promise<void> {
-  const configured = current ?? await setting(client)
-  if (!configured?.enabled || !configured.enabledAt || !configured.guildId || !configured.channelId || !configured.publicOrigin) return
-  await client.query(`INSERT INTO discord_channel_status_bindings (event_id,guild_id,channel_id,public_origin,settings_revision)
-    SELECT e.id,$1,$2,$3,$4 FROM events e JOIN availability_rounds r ON r.id=e.current_round_id
-    WHERE r.created_at >= $5
-    ON CONFLICT (event_id) DO UPDATE SET settings_revision=EXCLUDED.settings_revision,sync_state='pending',error_code=NULL,next_attempt_at=now(),updated_at=now()
-    WHERE discord_channel_status_bindings.sync_state='disabled' AND discord_channel_status_bindings.guild_id=EXCLUDED.guild_id AND discord_channel_status_bindings.channel_id=EXCLUDED.channel_id AND discord_channel_status_bindings.public_origin=EXCLUDED.public_origin`, [configured.guildId, configured.channelId, configured.publicOrigin, configured.revision, configured.enabledAt])
+async function discover(client: PoolClient): Promise<void> {
+  await client.query(`INSERT INTO discord_channel_status_bindings AS b (event_id,guild_id,channel_id,public_origin,settings_revision)
+    SELECT e.id,s.guild_id,s.channel_id,s.public_origin,s.revision FROM discord_channel_status_settings s
+    JOIN guild_workspaces w ON w.id=s.id AND w.guild_id=s.guild_id AND w.channel_id=s.channel_id
+    JOIN events e ON e.workspace_id=s.id JOIN availability_rounds r ON r.id=e.current_round_id
+    WHERE s.enabled AND s.public_origin IS NOT NULL AND r.created_at >= s.enabled_at
+    ORDER BY s.id,e.id FOR SHARE OF s
+    ON CONFLICT (event_id) DO UPDATE SET settings_revision=EXCLUDED.settings_revision,channel_id=EXCLUDED.channel_id,
+      public_origin=EXCLUDED.public_origin,sync_state='pending',error_code=NULL,next_attempt_at=now(),updated_at=now(),
+      message_id=CASE WHEN b.channel_id=EXCLUDED.channel_id THEN b.message_id END,
+      applied_fingerprint=CASE WHEN b.channel_id=EXCLUDED.channel_id THEN b.applied_fingerprint END,
+      create_nonce=NULL,create_started_at=NULL,create_unknown_at=NULL,attempt_count=0
+    WHERE b.sync_state='disabled' AND b.guild_id=EXCLUDED.guild_id`)
 }
 async function claim(client: PoolClient, limit: number): Promise<Binding[]> {
   return transaction(client, async () => {
-    await ensureChannelStatusSettings(client)
-    // Setters lock this singleton before bindings; preserve that order.
-    const current = await client.query<Setting>('SELECT enabled,revision,guild_id AS "guildId",channel_id AS "channelId",public_origin AS "publicOrigin",enabled_at AS "enabledAt",rate_limited_until AS "rateLimitedUntil" FROM discord_channel_status_settings WHERE id=1 FOR SHARE')
-    await discover(client, current.rows[0])
+    await discover(client)
     const result = await client.query<Binding>(`WITH candidates AS (
       SELECT id FROM discord_channel_status_bindings
       WHERE (sync_state IN ('pending','retry','succeeded') AND next_attempt_at <= now()) OR (sync_state='syncing' AND lease_expires_at <= now())
@@ -71,7 +75,7 @@ async function failure(client: PoolClient, binding: Binding, value: DiscordChann
   if (!binding.messageId) await client.query('UPDATE discord_channel_status_bindings SET create_started_at=NULL,create_nonce=NULL WHERE id=$1 AND lease_token=$2', [binding.id, binding.leaseToken])
   if (value.code === 'rate-limited') {
     const until = new Date(Date.now() + Math.max(1, value.retryAfterSeconds ?? 1) * 1000)
-    if (!value.global) await client.query('UPDATE discord_channel_status_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=1', [until])
+    if (!value.global) await client.query('UPDATE discord_channel_status_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=(SELECT workspace_id FROM events WHERE id=$2)', [until, binding.eventId])
     await finish(client, binding, { state: binding.attemptCount >= 5 ? 'needs_attention' : 'retry', errorCode: binding.attemptCount >= 5 ? 'retry_limit' : value.code, nextAttemptAt: until, incrementAttempt: true }); return
   }
   if (value.code === 'not-found' && binding.messageId) { await finish(client, binding, { state: 'needs_attention', errorCode: 'remote_deleted', incrementAttempt: true }); return }
@@ -80,19 +84,18 @@ async function failure(client: PoolClient, binding: Binding, value: DiscordChann
 }
 async function preflight(client: PoolClient, binding: Binding): Promise<Setting | undefined> {
   return transaction(client, async () => {
-    const current = await client.query<Setting>('SELECT enabled,revision,guild_id AS "guildId",channel_id AS "channelId",public_origin AS "publicOrigin",enabled_at AS "enabledAt",rate_limited_until AS "rateLimitedUntil" FROM discord_channel_status_settings WHERE id=1 FOR SHARE')
+    const value = await setting(client, binding, true)
     const lease = await client.query('SELECT 1 FROM discord_channel_status_bindings WHERE id=$1 AND lease_token=$2 AND sync_state=\'syncing\' AND lease_expires_at > now() FOR UPDATE', [binding.id, binding.leaseToken])
     if (!lease.rowCount) return undefined
     // Transport requests have a bounded 5s timeout. Renew immediately before the
     // request so a second worker cannot apply an older snapshot while it is in flight.
     await client.query('UPDATE discord_channel_status_bindings SET lease_expires_at=now()+make_interval(secs => $3),updated_at=now() WHERE id=$1 AND lease_token=$2 AND sync_state=\'syncing\'', [binding.id, binding.leaseToken, leaseSeconds])
-    const value = current.rows[0]
     if (!value || (value.enabled && (value.revision !== binding.settingsRevision || value.guildId !== binding.guildId || value.channelId !== binding.channelId || value.publicOrigin !== binding.publicOrigin))) return undefined
     return value
   })
 }
 async function currentSettingForBinding(client: PoolClient, binding: Binding): Promise<Setting | undefined> {
-  const current = await setting(client)
+  const current = await setting(client, binding)
   if (!current) return undefined
   if (current.enabled && (current.revision !== binding.settingsRevision || current.guildId !== binding.guildId || current.channelId !== binding.channelId || current.publicOrigin !== binding.publicOrigin)) return undefined
   return current

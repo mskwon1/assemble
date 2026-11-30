@@ -6,7 +6,8 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import * as schema from '../../db/schema.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, findMemberByIdentity, IdentityError } from './service.js'
+import { workspaceCookie } from '../../lib/workspace.js'
+import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, IdentityError } from './service.js'
 
 const enrollmentCookie = 'enrollment_intent'
 type Auth = {
@@ -109,15 +110,15 @@ export function getAuth(): Auth {
         const intentId = typeof intentValue === 'string' ? intentValue : undefined
         if (action === 'create-user') {
           if (!intentId) return { error: 'An invitation is required.' }
-          await assertEnrollmentIntent(intentId, subject)
+          await verifyEnrollmentGuild(intentId, subject)
           return
         }
         if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
         await assertDiscordAccountBinding(authUserId, subject)
-        const member = await findMemberByIdentity(authUserId, subject)
-        if (member?.status === 'active' && !intentId) return
-        if (member && member.status !== 'active') return { error: 'This member is inactive.' }
-        if (!intentId) return { error: 'An invitation is required.' }
+        if (!intentId) {
+          if ((await membershipsForAuthUser(authUserId)).length) return
+          return { error: 'An active membership or invitation is required.' }
+        }
         await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
       },
     },
@@ -145,11 +146,21 @@ export function getAuth(): Auth {
             if (!userId) return false
             const client = await pool.connect()
             try {
-              const member = await client.query("SELECT 1 FROM members WHERE auth_user_id = $1 AND status = 'active'", [userId])
-              return member.rowCount === 1
+              const member = await client.query("SELECT 1 FROM members WHERE auth_user_id = $1 AND status = 'active' LIMIT 1", [userId])
+              return Boolean(member.rowCount)
             } finally {
               client.release()
             }
+          },
+          after: async (session, context) => {
+            if (!context) return
+            const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
+            const intent = state?.serverContext?.enrollmentIntentId
+            if (typeof intent !== 'string') return
+            const workspaceId = await enrollmentWorkspaceForUser(intent, session.userId)
+            if (workspaceId) context.setCookie(workspaceCookie, String(workspaceId), {
+              path: '/', httpOnly: true, sameSite: 'lax', secure: process.env.BETTER_AUTH_URL?.startsWith('https:') ?? false,
+            })
           },
         },
       },

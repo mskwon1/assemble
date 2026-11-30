@@ -1,11 +1,14 @@
+import { bindTestWorkspace } from './helpers/workspace-fixture.js'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url'
 import { migrateDatabase } from '../src/db/migrate'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth'
-import { IdentityError, activateMember, beginEnrollment, createInvitation, listActiveMembers, promoteAdministrator, revokeInvitation } from '../src/modules/identity/service'
+import { IdentityError, activateMember as activateWithLookup, beginEnrollment, createInvitation, listActiveMembers, promoteAdministrator, revokeInvitation } from '../src/modules/identity/service'
 import { getViewerForRequest } from '../src/server/identity.functions'
 import { handleInvitationRequest } from '../src/routes/invite/$token'
+
+const activateMember = (input: Parameters<typeof activateWithLookup>[0]) => activateWithLookup(input, async subject => ({ subject }))
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
@@ -32,17 +35,20 @@ async function createAuthUser(id: string, discordSubject = id): Promise<void> {
 }
 
 describe('invitation activation', () => {
+  let restoreWorkspace: () => Promise<void>
   beforeAll(async () => {
     await migrateDatabase({ purpose: 'test' })
+    restoreWorkspace = await bindTestWorkspace('600000000000000120')
     await resetIdentityTables()
   })
-  afterAll(resetIdentityTables)
+  afterAll(async () => { await resetIdentityTables(); await restoreWorkspace() })
 
   it('allows OAuth to begin without an invite while requiring a live intent to activate a new Discord account', async () => {
     process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
+    process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
     process.env.DISCORD_CLIENT_ID = 'test-client-id'
     process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     const request = (cookie?: string) => new Request('http://localhost:3000/api/auth/sign-in/social', {
       method: 'POST',
@@ -65,7 +71,8 @@ describe('invitation activation', () => {
     globalThis.fetch = async (input) => {
       const url = input instanceof Request ? input.url : String(input)
       if (url.includes('/api/oauth2/token')) return Response.json({ access_token: 'test-token', token_type: 'bearer' })
-      if (url.includes('/users/%40me')) return Response.json({ id: '12345', username: 'discord-user', global_name: 'Discord 친구', avatar: null, discriminator: '0' })
+      if (url.includes('/members/100000000000000051')) return Response.json({ user: { id: '100000000000000051', username: 'discord-user' } })
+      if (url.includes('/users/%40me')) return Response.json({ id: '100000000000000051', username: 'discord-user', global_name: 'Discord 친구', avatar: null, discriminator: '0' })
       throw new Error(`Unexpected provider request: ${url}`)
     }
     try {
@@ -74,13 +81,13 @@ describe('invitation activation', () => {
       }))
       expect(callback.status).toBeGreaterThanOrEqual(300)
       expect(callback.status).toBeLessThan(400)
-      expect((await listActiveMembers()).some((member) => member.discordSubject === '12345')).toBe(true)
+      expect((await listActiveMembers(1)).some((member) => member.discordSubject === '100000000000000051')).toBe(true)
       const sessionCookies = callback.headers.getSetCookie()
       expect(sessionCookies).not.toHaveLength(0)
       const cookieHeader = sessionCookies.map((cookie) => cookie.slice(0, cookie.indexOf(';'))).join('; ')
       const viewerRequest = new Request('http://localhost:3000/', { headers: { cookie: cookieHeader } })
       await expect(getViewerForRequest(viewerRequest)).resolves.toMatchObject({ displayName: 'Discord 친구', role: 'member' })
-      await deleteSessionsForDiscordSubject('12345')
+      await deleteSessionsForDiscordSubject('100000000000000051')
       await expect(getViewerForRequest(viewerRequest)).resolves.toBeNull()
     } finally {
       globalThis.fetch = originalFetch
@@ -89,25 +96,25 @@ describe('invitation activation', () => {
   })
 
   it('consumes one invite once and promotes only its exact active subject', async () => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     await createAuthUser('user-1', 'discord-1')
     const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, discordSubject: 'discord-1', displayName: '친구' })
     expect(member.role).toBe('member')
     await expect(beginEnrollment(invitation.token)).rejects.toBeInstanceOf(IdentityError)
-    await expect(promoteAdministrator('other-subject')).rejects.toBeInstanceOf(IdentityError)
-    await promoteAdministrator('discord-1')
-    expect((await listActiveMembers()).find((member) => member.discordSubject === 'discord-1')?.role).toBe('admin')
+    await expect(promoteAdministrator('other-subject', 1)).rejects.toBeInstanceOf(IdentityError)
+    await promoteAdministrator('discord-1', 1)
+    expect((await listActiveMembers(1)).find((member) => member.discordSubject === 'discord-1')?.role).toBe('admin')
   })
 
   it('rejects revoked invitation and only lets one concurrent activation consume it', async () => {
-    const revoked = await createInvitation()
+    const revoked = await createInvitation({ workspaceId: 1 })
     const revokedIntent = await beginEnrollment(revoked.token)
-    await revokeInvitation((await invitationId(revokedIntent.intentId)))
+    await revokeInvitation(await invitationId(revokedIntent.intentId), 1)
     await createAuthUser('user-2', 'discord-2')
     await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, discordSubject: 'discord-2', displayName: '친구' })).rejects.toBeInstanceOf(IdentityError)
 
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const first = await beginEnrollment(invitation.token)
     const second = await beginEnrollment(invitation.token)
     await Promise.all([createAuthUser('user-3', 'discord-3'), createAuthUser('user-4', 'discord-4')])
@@ -119,19 +126,19 @@ describe('invitation activation', () => {
   })
 
   it('rejects expired intents, inactive members, and mismatched persisted Discord accounts', async () => {
-    const expired = await createInvitation()
+    const expired = await createInvitation({ workspaceId: 1 })
     const expiredIntent = await beginEnrollment(expired.token)
     await createAuthUser('expired-user', 'expired-subject')
     await expireIntent(expiredIntent.intentId)
     await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, discordSubject: 'expired-subject', displayName: '만료' })).rejects.toBeInstanceOf(IdentityError)
 
-    const inactive = await createInvitation()
+    const inactive = await createInvitation({ workspaceId: 1 })
     const inactiveIntent = await beginEnrollment(inactive.token)
     await createAuthUser('inactive-user', 'inactive-subject')
     await createInactiveMember('inactive-user', 'inactive-subject')
     await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, discordSubject: 'inactive-subject', displayName: '비활성' })).rejects.toBeInstanceOf(IdentityError)
 
-    const mismatched = await createInvitation()
+    const mismatched = await createInvitation({ workspaceId: 1 })
     const mismatchedIntent = await beginEnrollment(mismatched.token)
     await createAuthUser('mismatch-user', 'stored-subject')
     await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, discordSubject: 'callback-subject', displayName: '불일치' })).rejects.toBeInstanceOf(IdentityError)
@@ -139,9 +146,10 @@ describe('invitation activation', () => {
 
   it('ignores a stale enrollment cookie when starting OAuth for a returning member', async () => {
     process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
+    process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
     process.env.DISCORD_CLIENT_ID = 'test-client-id'
     process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     await expireIntent(intent.intentId)
     await resetAuthForTesting()
@@ -174,7 +182,7 @@ describe('invitation activation', () => {
   })
 
   it('uses secure intent cookies only for HTTPS and redirects only expected invitation failures', async () => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const https = await handleInvitationRequest(new Request('https://example.test/invite/token'), invitation.token)
     expect(https.status).toBe(302)
     expect(https.headers.get('set-cookie')).toContain('; Secure')

@@ -42,7 +42,7 @@ function client(input: Partial<DiscordScheduledEventClient>): DiscordScheduledEv
   }
 }
 
-async function fixture(): Promise<{ readonly bindingId: string; readonly jobId: string; readonly remoteId: string; readonly eventId: string; readonly proposalId: string; readonly memberId: string }> {
+async function fixture(workspace = { id: 1, guildId: 'guild-1' }): Promise<{ readonly bindingId: string; readonly jobId: string; readonly remoteId: string; readonly eventId: string; readonly proposalId: string; readonly memberId: string }> {
   return withClient(async (db) => {
     const userId = randomUUID()
     const memberId = randomUUID()
@@ -53,14 +53,14 @@ async function fixture(): Promise<{ readonly bindingId: string; readonly jobId: 
     const proposalId = randomUUID()
     const remoteId = `remote-${randomUUID()}`
     await db.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, 'fixture', `${userId}@example.invalid`])
-    await db.query('INSERT INTO members (id,auth_user_id,discord_subject,display_name,role) VALUES ($1,$2,$3,$4,$5)', [memberId, userId, `fixture-${userId}`, 'fixture', 'admin'])
+    await db.query('INSERT INTO members (id,auth_user_id,discord_subject,display_name,role,workspace_id) VALUES ($1,$2,$3,$4,$5,$6)', [memberId, userId, `fixture-${userId}`, 'fixture', 'admin', workspace.id])
     await db.query('INSERT INTO steam_games (app_id,name) VALUES ($1,$2)', [gameAppId, 'Fixture game'])
     await db.query("INSERT INTO events (id,game_app_id,host_member_id,recruitment_status,phase,period_kind,period_starts_at,period_ends_at,minimum,capacity,duration_minutes,current_round_id,current_proposal_id) VALUES ($1,$2,$3,'closed','final','week','2099-01-01T00:00:00Z','2099-01-08T00:00:00Z',1,1,60,$4,$5)", [eventId, gameAppId, memberId, roundId, proposalId])
     await db.query("INSERT INTO availability_rounds (id,event_id,deadline_at) VALUES ($1,$2,'2099-01-01T00:00:00Z')", [roundId, eventId])
     await db.query('INSERT INTO event_participations (id,event_id,member_id) VALUES ($1,$2,$3)', [participationId, eventId, memberId])
     await db.query("INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status) VALUES ($1,$2,$3,$4,'2099-01-02T10:00:00Z','2099-01-02T11:00:00Z','2099-01-01T00:00:00Z','final')", [proposalId, eventId, roundId, participationId])
-    await db.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,1,'guild-1','https://game-schedule.example') ON CONFLICT (id) DO UPDATE SET enabled=EXCLUDED.enabled,revision=EXCLUDED.revision,guild_id=EXCLUDED.guild_id,public_origin=EXCLUDED.public_origin,rate_limited_until=NULL")
-    const binding = await db.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,'guild-1',1,'marker-1',$3) RETURNING id", [eventId, proposalId, JSON.stringify({ gameName: 'Fixture game', startsAt: '2099-01-02T10:00:00.000Z', endsAt: '2099-01-02T11:00:00.000Z', location: `https://game-schedule.example/parties/${eventId}`, marker: 'marker-1' })])
+    await db.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES ($1,true,1,$2,'https://game-schedule.example') ON CONFLICT (id) DO UPDATE SET enabled=EXCLUDED.enabled,revision=EXCLUDED.revision,guild_id=EXCLUDED.guild_id,public_origin=EXCLUDED.public_origin,rate_limited_until=NULL", [workspace.id,workspace.guildId])
+    const binding = await db.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,$4,1,'marker-1',$3) RETURNING id", [eventId, proposalId, JSON.stringify({ gameName: 'Fixture game', startsAt: '2099-01-02T10:00:00.000Z', endsAt: '2099-01-02T11:00:00.000Z', location: `https://game-schedule.example/parties/${eventId}`, marker: 'marker-1' }), workspace.guildId])
     const job = await db.query<{ readonly id: string }>("INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key) VALUES ($1,1,'create','create') RETURNING id", [binding.rows[0]!.id])
     return { bindingId: binding.rows[0]!.id, jobId: job.rows[0]!.id, remoteId, eventId, proposalId, memberId }
   })
@@ -96,8 +96,38 @@ async function jobState(bindingId: string, operation: string): Promise<{ readonl
 
 describe('Discord event worker', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
-  beforeEach(async () => { process.env.DISCORD_GUILD_ID = 'guild-1'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'; await reset() })
+  beforeEach(async () => {
+    process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'
+    await reset()
+    await withClient(client => client.query("UPDATE guild_workspaces SET guild_id='guild-1',channel_id='worker-channel' WHERE id=1"))
+  })
   afterAll(() => { delete process.env.DISCORD_GUILD_ID; delete process.env.DISCORD_EVENTS_PUBLIC_ORIGIN })
+
+  it('routes creates to their owning guild and blocks a misbound cleanup before contacting Discord', async () => {
+    const secondGuild = randomUUID()
+    const workspace = await withClient(db => db.query<{ id: number }>('INSERT INTO guild_workspaces (guild_id,channel_id,name) VALUES ($1,$2,$1) RETURNING id', [secondGuild, randomUUID()]))
+    const a = await fixture()
+    const b = await fixture({ id: workspace.rows[0]!.id, guildId: secondGuild })
+    const posted = new Map<string, string>()
+    await withClient(db => runDiscordEventSyncBatch({ client: db, discord: client({
+      createExternal: async ({ guildId, location }) => {
+        posted.set(guildId, location)
+        return { ok: true, event: { ...remote(guildId === secondGuild ? b.remoteId : a.remoteId), guildId } }
+      },
+    }) }))
+    expect(posted.get('guild-1')).toBe(`https://game-schedule.example/parties/${a.eventId}`)
+    expect(posted.get(secondGuild)).toBe(`https://game-schedule.example/parties/${b.eventId}`)
+    await withClient(db => db.query("UPDATE discord_event_bindings SET guild_id=$2,desired_state='absent' WHERE id=$1", [a.bindingId, secondGuild]))
+    await enqueue(a, 'cleanup')
+    let calls = 0
+    await withClient(db => runDiscordEventSyncBatch({ client: db, discord: client({
+      getCurrentBot: async () => { calls++; return { ok: true, userId: 'bot-1' } },
+      get: async () => { calls++; return { ok: true, event: remote() } },
+      updateStatus: async () => { calls++; return { ok: true, event: remote() } },
+    }) }))
+    expect(calls).toBe(0)
+    await expect(jobState(a.bindingId, 'cleanup')).resolves.toMatchObject({ state: 'blocked', error: 'guild_scope_changed' })
+  })
 
   it('commits an attempt before a single create and records the owned remote event', async () => {
     const item = await fixture()

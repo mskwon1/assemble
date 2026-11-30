@@ -29,7 +29,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(stale.status).toBeLessThan(400)
     expect(stale.headers.get('location')).toBe('/login?error=oauth&error=state_mismatch')
 
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     const started = await startDiscordOAuth(intent.intentId)
     const cancelled = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(started.state)}`, {
@@ -46,7 +46,7 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it('activates a valid invited account and permits its later login without consuming another invitation', async () => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     const activation = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000002')
     const firstCookie = sessionCookie(activation)
@@ -56,7 +56,7 @@ describe('Better Auth Discord enrollment boundary', () => {
       email: '100000000000000002@discord.placeholder.invalid',
       email_verified: false,
     })
-    const spareInvitation = await createInvitation()
+    const spareInvitation = await createInvitation({ workspaceId: 1 })
     const returning = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000002')
 
     expect(returning.status).toBeGreaterThanOrEqual(300)
@@ -65,8 +65,67 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [spareInvitation.id]))[0]?.consumed_at).toBeNull()
   })
 
+  it('joins a second guild without copying admin authority; binds writes to the displayed membership', async () => {
+    const subject = '100000000000000119'
+    const guildB = await query<{ id: number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('600000000000000125','600000000000000126','시험 B') RETURNING id")
+    const workspaceB = guildB[0]!.id
+    try {
+      const join = async (workspaceId: number) => {
+        const invite = await createInvitation({ workspaceId })
+        return completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(invite.token)).intentId), subject)
+      }
+      await join(1)
+      await execute("UPDATE members SET role='admin' WHERE workspace_id=1 AND discord_subject=$1", [subject])
+      const b = await join(workspaceB)
+      const cookie = sessionCookie(b)
+      expect(cookie).toContain('hanpanhaja_workspace=' + workspaceB)
+      const viewer = (method: string, scope?: string) => getViewerForRequest(new Request('http://localhost:3000/', {
+        method, headers: { cookie, ...(scope ? { 'x-hanpanhaja-workspace': scope } : {}) },
+      }))
+      await expect(viewer('GET')).resolves.toMatchObject({ workspaceId: workspaceB, role: 'member' })
+      await expect(viewer('POST', '1')).resolves.toMatchObject({ workspaceId: 1, role: 'admin' })
+      await expect(viewer('POST')).resolves.toBeNull()
+      await expect(viewer('GET', '99999999')).resolves.toBeNull()
+      const relogin = await completeDiscordOAuth(await startDiscordOAuth(), subject)
+      expect(sessionCookie(relogin)).toContain('session_token=')
+      await execute("UPDATE members SET status='inactive' WHERE workspace_id=1 AND discord_subject=$1", [subject])
+      const active = await completeDiscordOAuth(await startDiscordOAuth(), subject)
+      await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(active) } }))).resolves.toMatchObject({ workspaceId: workspaceB, role: 'member' })
+    } finally {
+      await execute('DELETE FROM enrollment_intents WHERE invitation_id IN (SELECT id FROM invitations WHERE workspace_id=$1)', [workspaceB])
+      await execute('DELETE FROM invitations WHERE workspace_id=$1', [workspaceB])
+      await execute('DELETE FROM members WHERE workspace_id=$1', [workspaceB])
+      await execute('DELETE FROM guild_workspaces WHERE id=$1', [workspaceB])
+    }
+  })
+
+  it('redeems an admin invitation only for its bound Discord subject in its own guild', async () => {
+    const owner = '100000000000000117'
+    const original = (await query<{ setup_subject: string | null }>('SELECT setup_subject FROM guild_workspaces WHERE id=1'))[0]!.setup_subject
+    try {
+      await execute('UPDATE guild_workspaces SET setup_subject=$1 WHERE id=1', [owner])
+      const invite = await createInvitation({ workspaceId: 1 })
+      await execute('UPDATE invitations SET admin_subject=$1 WHERE id=$2', [owner, invite.id])
+      const intent = await beginEnrollment(invite.token)
+      await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000116')
+      await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+      const ownerLogin = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), owner)
+      await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(ownerLogin) } }))).resolves.toMatchObject({ role: 'admin', workspaceId: 1 })
+    } finally {
+      await execute('UPDATE guild_workspaces SET setup_subject=$1 WHERE id=1', [original])
+    }
+  })
+
+  it.each([404, 429] as const)('keeps a guild invite available after Discord returns %i', async status => {
+    const invite = await createInvitation({ workspaceId: 1 })
+    const intent = await beginEnrollment(invite.token)
+    await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000118', status)
+    expect((await query<{ consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id=$1', [invite.id]))[0]?.consumed_at).toBeNull()
+    await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+  })
+
   it('deletes the current app session on sign-out', async () => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     const activated = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000011')
     const cookie = sessionCookie(activated)
@@ -83,10 +142,10 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it.each(['revoked', 'expired'] as const)('rejects callback when the intent is %s at callback time', async (condition) => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     const start = await startDiscordOAuth(intent.intentId)
-    if (condition === 'revoked') await revokeInvitation(invitation.id)
+    if (condition === 'revoked') await revokeInvitation(invitation.id, 1)
     else await execute("UPDATE enrollment_intents SET expires_at = now() - interval '1 second' WHERE id = $1", [intent.intentId])
 
     const response = await completeDiscordOAuth(start, condition === 'revoked' ? '100000000000000003' : '100000000000000004')
@@ -95,7 +154,7 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it('leaves a pending auth account without a session on callback-time revocation, then recovers it through existing-account validation', async () => {
-    const firstInvitation = await createInvitation()
+    const firstInvitation = await createInvitation({ workspaceId: 1 })
     const firstIntent = await beginEnrollment(firstInvitation.token)
     await execute(`
       CREATE OR REPLACE FUNCTION oauth_test_revoke_invitation_after_account_insert() RETURNS trigger AS $$
@@ -118,7 +177,7 @@ describe('Better Auth Discord enrollment boundary', () => {
       await execute('DROP TRIGGER IF EXISTS oauth_test_revoke_invitation_after_account_insert ON account; DROP FUNCTION IF EXISTS oauth_test_revoke_invitation_after_account_insert()')
     }
 
-    const secondInvitation = await createInvitation()
+    const secondInvitation = await createInvitation({ workspaceId: 1 })
     const secondIntent = await beginEnrollment(secondInvitation.token)
     const recovered = await completeDiscordOAuth(await startDiscordOAuth(secondIntent.intentId), '100000000000000005')
     expect(recovered.status).toBeGreaterThanOrEqual(300)
@@ -136,7 +195,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     await execute("INSERT INTO \"user\" (id, name, email) VALUES ('inactive-user', 'inactive', 'inactive@discord.placeholder.invalid')")
     await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('inactive-account', '100000000000000007', 'discord', 'inactive-user')")
     await execute("INSERT INTO members (auth_user_id, discord_subject, display_name, status) VALUES ('inactive-user', '100000000000000007', 'inactive', 'inactive')")
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const inactive = await completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(invitation.token)).intentId), '100000000000000007')
     expect(inactive.status).toBeGreaterThanOrEqual(300)
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count).toBe('0')
@@ -144,7 +203,7 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it('serializes callbacks so one invitation activates only one Discord identity', async () => {
-    const invitation = await createInvitation()
+    const invitation = await createInvitation({ workspaceId: 1 })
     const [firstIntent, secondIntent] = await Promise.all([beginEnrollment(invitation.token), beginEnrollment(invitation.token)])
     const responses = await completeDiscordOAuthConcurrently([
       { start: await startDiscordOAuth(firstIntent.intentId), discordSubject: '100000000000000008' },
@@ -157,8 +216,8 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it('keeps the Discord provider-account mapping unique during concurrent same-identity callbacks', async () => {
-    const firstInvitation = await createInvitation()
-    const secondInvitation = await createInvitation()
+    const firstInvitation = await createInvitation({ workspaceId: 1 })
+    const secondInvitation = await createInvitation({ workspaceId: 1 })
     const [firstIntent, secondIntent] = await Promise.all([beginEnrollment(firstInvitation.token), beginEnrollment(secondInvitation.token)])
     const responses = await completeDiscordOAuthConcurrently([
       { start: await startDiscordOAuth(firstIntent.intentId), discordSubject: '100000000000000010' },

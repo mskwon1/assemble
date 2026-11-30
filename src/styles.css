@@ -12,6 +12,7 @@ p, h1, h2, h3, dl { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--selection-foreground); outline-offset: 3px; }
 
+.workspace-picker { max-width: min(38vw, 14rem); min-height: 28px; font: inherit; font-size: .875rem; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
 .app-shell { min-height: 100dvh; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .shell-header { border-bottom: 1px solid var(--border); background: var(--surface); }
 .shell-header-inner { width: min(var(--size-content-max), calc(100% - (var(--space-gutter-mobile) * 2))); margin: 0 auto; }
@@ -295,7 +296,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
   .page { padding-top: var(--space-xlarge); }
   .card { padding: var(--space-card); }
   .bottom-nav { position: static; justify-self: end; padding: 0; border: 0; }
-  .app-shell { display: flex; flex-direction: column; padding-bottom: 0; }
+  .workspace-picker { max-width: min(38vw, 14rem); min-height: 28px; font: inherit; font-size: .875rem; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.app-shell { display: flex; flex-direction: column; padding-bottom: 0; }
   .bottom-nav-inner { width: auto; grid-template-columns: repeat(4, max-content); justify-content: start; gap: var(--space-small); }
   .nav-link { min-width: 110px; }
   .game-search-form { grid-template-columns: minmax(0, 1fr) auto; }

@@ -84,7 +84,7 @@ async function ensureCurrent(value: Current, roundId: string): Promise<void> { i
 
 export async function saveAvailabilityDraft(input: AvailabilityMutationInput, context: EventCommandContext): Promise<AvailabilityCommandResult> {
   return withEventTransaction(context, async (client) => {
-    await activeMember(client, context.actorMemberId); await lockedEvent(client, input.eventId)
+    await activeMember(client, context.actorMemberId); await lockedEvent(client, input.eventId, context.actorMemberId)
     const normalized = normalizeRanges(input.ranges)
     const replay = await existingCommand<AvailabilityCommandResult>(client, context, input.commandId, 'availability-draft', payload({ eventId: input.eventId, participationId: input.participationId, ranges: normalized, roundId: input.roundId })); if (replay) return replay
     const value = await current(client, input.eventId, context.actorMemberId); await ensureCurrent(value, input.roundId); if (value.participationId !== input.participationId) throw new EventError('Current participation is unavailable.'); normalizeAvailabilityRanges(normalized, { startsAt: value.periodStartsAt, endsAt: value.periodEndsAt })
@@ -95,7 +95,7 @@ export async function saveAvailabilityDraft(input: AvailabilityMutationInput, co
 
 export async function submitAvailability(input: AvailabilityMutationInput, context: EventCommandContext): Promise<AvailabilityCommandResult> {
   return withEventTransaction(context, async (client) => {
-    await activeMember(client, context.actorMemberId); await lockedEvent(client, input.eventId)
+    await activeMember(client, context.actorMemberId); await lockedEvent(client, input.eventId, context.actorMemberId)
     const normalized = normalizeRanges(input.ranges)
     const replay = await existingCommand<AvailabilityCommandResult>(client, context, input.commandId, 'availability-submit', payload({ eventId: input.eventId, participationId: input.participationId, ranges: normalized, roundId: input.roundId })); if (replay) return replay
     const value = await current(client, input.eventId, context.actorMemberId); await ensureCurrent(value, input.roundId); if (value.participationId !== input.participationId) throw new EventError('Current participation is unavailable.'); normalizeAvailabilityRanges(normalized, { startsAt: value.periodStartsAt, endsAt: value.periodEndsAt })
@@ -137,7 +137,7 @@ async function submittedState(client: PoolClient, eventId: string, roundId: stri
 
 export async function setAvailabilityDeadline(input: { readonly commandId: string; readonly eventId: string; readonly roundId: string; readonly deadlineAt: string }, context: EventCommandContext): Promise<AvailabilityDeadlineResult> {
   return withEventTransaction(context, async (client) => {
-    await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId); const deadlineAt = parseOffsetIso(input.deadlineAt)
+    await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId); const deadlineAt = parseOffsetIso(input.deadlineAt)
     const replay = await existingCommand<AvailabilityDeadlineResult>(client, context, input.commandId, 'availability-deadline', payload({ deadlineAt: deadlineAt.toISOString(), eventId: input.eventId, roundId: input.roundId })); if (replay) return replay
     if (event.hostMemberId !== context.actorMemberId || event.currentRoundId !== input.roundId || event.phase !== 'availability' || deadlineAt <= new Date()) throw new EventError('Availability deadline cannot be changed.')
     await client.query('UPDATE availability_rounds SET deadline_at=$2 WHERE id=$1', [input.roundId, deadlineAt])
@@ -154,7 +154,7 @@ export async function setAvailabilityDeadline(input: { readonly commandId: strin
 export async function changeAvailabilityPeriod(input: { readonly commandId: string; readonly eventId: string; readonly roundId: string; readonly period: EventPeriodInput }, context: EventCommandContext): Promise<AvailabilityDeadlineResult> {
   const nextPeriod = periodFor(input.period)
   return withEventTransaction(context, async (client) => {
-    await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId)
+    await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId)
     const replay = await existingCommand<AvailabilityDeadlineResult>(client, context, input.commandId, 'availability-period', payload({ eventId: input.eventId, period: { endsAt: nextPeriod.endsAt.toISOString(), kind: nextPeriod.kind, startsAt: nextPeriod.startsAt.toISOString() }, roundId: input.roundId })); if (replay) return replay
     if (event.hostMemberId !== context.actorMemberId || event.currentRoundId !== input.roundId || event.phase !== 'availability' || nextPeriod.endsAt <= new Date()) throw new EventError('Availability period cannot be changed.')
     const value = await current(client, input.eventId, context.actorMemberId); if (event.durationMinutes > (nextPeriod.endsAt.getTime() - nextPeriod.startsAt.getTime()) / 60_000) throw new EventError('Event period is unavailable.')
@@ -171,7 +171,7 @@ export async function changeAvailabilityPeriod(input: { readonly commandId: stri
 export async function getAvailability(actorMemberId: string, input: { readonly eventId: string; readonly roundId?: string }): Promise<AvailabilityView | undefined> {
   return read(async (client) => {
     await activeMember(client, actorMemberId)
-    const event = await client.query<{ readonly id: string; readonly appId: number; readonly gameName: string | null; readonly imageUrl: string | null; readonly hostMemberId: string; readonly phase: string; readonly roundId: string | null; readonly deadlineAt: Date | null; readonly closedAt: Date | null; readonly durationMinutes: number; readonly periodKind: 'week' | 'month' | 'undecided'; readonly periodStartsAt: Date | null; readonly periodEndsAt: Date | null }>(`SELECT e.id,e.game_app_id AS "appId",g.name AS "gameName",g.image_url AS "imageUrl",e.host_member_id AS "hostMemberId",e.phase,e.current_round_id AS "roundId",r.deadline_at AS "deadlineAt",r.closed_at AS "closedAt",e.duration_minutes AS "durationMinutes",e.period_kind AS "periodKind",e.period_starts_at AS "periodStartsAt",e.period_ends_at AS "periodEndsAt" FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN availability_rounds r ON r.id=e.current_round_id WHERE e.id=$1`, [input.eventId])
+    const event = await client.query<{ readonly id: string; readonly appId: number; readonly gameName: string | null; readonly imageUrl: string | null; readonly hostMemberId: string; readonly phase: string; readonly roundId: string | null; readonly deadlineAt: Date | null; readonly closedAt: Date | null; readonly durationMinutes: number; readonly periodKind: 'week' | 'month' | 'undecided'; readonly periodStartsAt: Date | null; readonly periodEndsAt: Date | null }>(`SELECT e.id,e.game_app_id AS "appId",g.name AS "gameName",g.image_url AS "imageUrl",e.host_member_id AS "hostMemberId",e.phase,e.current_round_id AS "roundId",r.deadline_at AS "deadlineAt",r.closed_at AS "closedAt",e.duration_minutes AS "durationMinutes",e.period_kind AS "periodKind",e.period_starts_at AS "periodStartsAt",e.period_ends_at AS "periodEndsAt" FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN availability_rounds r ON r.id=e.current_round_id WHERE e.id=$1 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$2)`, [input.eventId, actorMemberId])
     const value = event.rows[0]
     if (!value || value.periodKind === 'undecided' || !value.periodStartsAt || !value.periodEndsAt || !value.roundId || !value.deadlineAt) return undefined
     const summary: AvailabilityEventSummary = { eventId: value.id, game: { appId: value.appId, name: value.gameName, imageUrl: value.imageUrl }, period: { kind: value.periodKind, startsAt: value.periodStartsAt.toISOString(), endsAt: value.periodEndsAt.toISOString() }, durationMinutes: value.durationMinutes, isHost: value.hostMemberId === actorMemberId }

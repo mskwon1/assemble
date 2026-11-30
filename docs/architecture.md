@@ -4,6 +4,8 @@
 
 ## 2026-11-30 운영 배포 결정
 
+한 배포와 PostgreSQL에서 Discord 서버를 `guild_workspaces`로 식별한다. 인증 사용자 한 명이 여러 서버의 서로 다른 회원 UUID를 가질 수 있다. 모집과 초대는 서버를 소유하고, 웹 요청은 현재 화면의 서버와 사용자의 활성 회원권을 대조한다. Discord 워커는 저장된 서버·채널과 원본 메시지 바인딩을 확인한다. [서버 경계와 복구 설계](notes/issue-119-multi-guild/TDD.md)
+
 신규 시험 배포는 서울 AWS Lambda·SQS·EventBridge Scheduler와 Supabase PostgreSQL을 사용한다. 아래 Railway 구성은 기존 상시 실행 방식의 기록이다. [서버리스 배포 설계](notes/issue-117-serverless/TDD.md)
 
 ## 기존 추천 구성

@@ -1,10 +1,11 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { productionComponentPurposes, productionInteractionCommands, productionInteractionRegistry, productionInteractionStatusRegistry, productionStatusComponentPurposes } from '../src/modules/discord/commands/production.server.js'
-import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch } from '../src/modules/discord/interactions.server.js'
 import { submitAvailability } from '../src/modules/events/availability.js'
 import { answerProposal, proposeSchedule } from '../src/modules/events/proposals.js'
 import { cancelEvent, createEvent, joinEvent, leaveEvent } from '../src/modules/events/service.js'
@@ -12,7 +13,7 @@ import { productionNotificationRegistry, runNotificationBatch } from '../src/mod
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const keys = generateKeyPairSync('ed25519')
-const config: InteractionConfiguration = { applicationId: 'proposal-actions-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'proposal-actions-guild', commandChannelId: 'proposal-actions-channel', encryptionKey: randomBytes(32).toString('base64') }
+const config: GuildFixtureConfiguration = { applicationId: 'proposal-actions-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'proposal-actions-guild', commandChannelId: 'proposal-actions-channel', encryptionKey: randomBytes(32).toString('base64') }
 const epoch = 1_420_070_400_000; const issuedAt = Date.now()
 const range = [{ startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T03:00:00+00:00' }]
 function id(label: string): string { let hash = 0; for (const character of label) hash = (hash * 31 + character.charCodeAt(0)) & 0x3fffff; return ((BigInt(issuedAt - epoch) << 22n) | BigInt(hash)).toString() }
@@ -46,7 +47,7 @@ async function deliver(expectedSends = 1): Promise<readonly Binding[]> {
 function action(bindings: readonly Binding[], purpose: string, memberId?: string): Binding { const value = bindings.find((binding) => binding.purpose === purpose && (memberId === undefined || binding.memberId === memberId)); if (!value) throw new Error(`missing ${purpose}`); return value }
 async function domainSnapshot() { return db(async (client) => (await client.query<{ readonly commands: string; readonly responses: string; readonly rounds: string; readonly outbox: string; readonly event: string }>(`SELECT (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id), '[]'::jsonb)::text FROM event_commands c) AS commands,(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]'::jsonb)::text FROM proposal_responses r) AS responses,(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id), '[]'::jsonb)::text FROM availability_rounds a) AS rounds,(SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n.id), '[]'::jsonb)::text FROM notification_outbox n) AS outbox,(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id), '[]'::jsonb)::text FROM events e) AS event`)).rows[0]!) }
 
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; process.env.DISCORD_BOT_TOKEN = 'proposal-actions-fixture-token'; process.env.BETTER_AUTH_URL = 'https://proposal-actions.example.test'; await migrateDatabase({ purpose: 'test' }) })
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; process.env.DISCORD_BOT_TOKEN = 'proposal-actions-fixture-token'; process.env.BETTER_AUTH_URL = 'https://proposal-actions.example.test'; await migrateDatabase({ purpose: 'test' }); return bindTestDiscordWorkspace(config) })
 beforeEach(reset)
 afterAll(async () => { await reset(); delete process.env.DISCORD_BOT_TOKEN; delete process.env.BETTER_AUTH_URL })
 

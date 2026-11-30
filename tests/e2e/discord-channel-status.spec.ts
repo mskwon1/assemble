@@ -14,6 +14,9 @@ test.beforeEach(async () => {
 
 test('administrator can review the disabled channel response-status scope without a configured channel', async ({ page }, testInfo: TestInfo) => {
   const admin = await seedReadyBrowserMember({ displayName: '채널 현황 관리자', role: 'admin' })
+  const client = new Client({ connectionString })
+  await client.connect()
+  try { await client.query('UPDATE guild_workspaces SET guild_id=NULL,channel_id=NULL WHERE id=1') } finally { await client.end() }
   await applySessionCookie({ cookie: admin.cookie, page })
 
   await page.goto('/admin/discord-channel-status')

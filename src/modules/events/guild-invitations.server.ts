@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { configuredGuild, findGuildPerson, searchGuildPeople, type GuildPerson } from '../discord/guild-members.server.js'
+import { findGuildPerson, searchGuildPeople, type GuildPerson } from '../discord/guild-members.server.js'
 import { assertHost, assertRecruitmentCanInvite, inviteRecruitmentMember } from './invitations.server.js'
 import { withEventRead } from './internal/command.server.js'
 import { EventError, withEventTransaction, type EventCommandContext } from './service.js'
@@ -12,14 +12,25 @@ function tokenFor(id: string, expiresAt: Date): string {
   return createHmac('sha256', secret).update(`guild-recruitment:${id}:${expiresAt.toISOString()}`).digest('base64url')
 }
 
+async function invitationGuild(eventId: string, context: EventCommandContext): Promise<string> {
+  return withEventRead(context, async client => {
+    await assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId))
+    const result = await client.query<{ guildId: string | null }>(
+      'SELECT w.guild_id AS "guildId" FROM events e JOIN guild_workspaces w ON w.id=e.workspace_id WHERE e.id=$1', [eventId])
+    const guildId = result.rows[0]?.guildId
+    if (!guildId) throw new EventError('Guild directory unavailable.')
+    return guildId
+  })
+}
+
 export async function searchRecruitmentGuild(eventId: string, query: string, context: EventCommandContext, directory = searchGuildPeople): Promise<readonly GuildPerson[]> {
-  await withEventRead(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId)))
-  const people = await directory(query)
+  const guild = await invitationGuild(eventId, context)
+  const people = await directory(query, guild)
   if (!people.length) return []
   return withEventRead(context, async client => {
     await assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId))
     const excluded = await client.query<{ subject: string }>(`SELECT m.discord_subject AS subject FROM members m
-      WHERE m.discord_subject=ANY($2::text[]) AND (m.status<>'active' OR EXISTS (
+      WHERE m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) AND m.discord_subject=ANY($2::text[]) AND (m.status<>'active' OR EXISTS (
         SELECT 1 FROM event_participations p WHERE p.member_id=m.id AND p.event_id=$1 AND p.left_at IS NULL)
         OR EXISTS (SELECT 1 FROM notification_outbox n WHERE n.resolved_recipient_member_id=m.id
           AND n.kind='recruitment-invitation.v1' AND n.semantic_key='event:'||$1::text))`, [eventId, people.map(p => p.subject)])
@@ -30,10 +41,9 @@ export async function searchRecruitmentGuild(eventId: string, query: string, con
 }
 
 export async function inviteGuildPerson(input: { eventId: string; commandId: string; subject: string }, context: EventCommandContext, directory = findGuildPerson): Promise<GuildInviteDelivery> {
-  await withEventRead(context, async client => assertRecruitmentCanInvite(client, await assertHost(client, input.eventId, context.actorMemberId)))
-  const person = await directory(input.subject)
+  const guild = await invitationGuild(input.eventId, context)
+  const person = await directory(input.subject, guild)
   if (!person || person.subject !== input.subject) throw new EventError('Invitation target is unavailable.')
-  const guild = configuredGuild()
   return withEventTransaction(context, async client => {
     const event = await assertHost(client, input.eventId, context.actorMemberId)
     await assertRecruitmentCanInvite(client, event)
@@ -41,7 +51,7 @@ export async function inviteGuildPerson(input: { eventId: string; commandId: str
       EXISTS(SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL) AS participating,
       EXISTS(SELECT 1 FROM discord_delivery_preferences d WHERE d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL) AS ready,
       EXISTS(SELECT 1 FROM notification_outbox n WHERE n.kind='recruitment-invitation.v1' AND n.semantic_key='event:'||$1::text AND n.recipient_key='member:'||m.id::text) AS "dmRequested"
-      FROM members m WHERE m.discord_subject=$2 FOR UPDATE OF m`, [event.id, person.subject])).rows[0]
+      FROM members m WHERE m.discord_subject=$2 AND m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) FOR UPDATE OF m`, [event.id, person.subject])).rows[0]
     if (target && (target.status !== 'active' || target.participating)) throw new EventError('Invitation target is unavailable.')
     if (target?.dmRequested) return { kind: 'dm' }
     const previous = (await client.query<{ id: string; expires: Date; valid: boolean }>(`SELECT i.id,i.expires_at AS expires,
@@ -58,7 +68,7 @@ export async function inviteGuildPerson(input: { eventId: string; commandId: str
       expires = new Date(Date.now() + 7 * 86400000)
       const hash = createHash('sha256').update(tokenFor(id, expires)).digest('hex')
       if (previous) await client.query('UPDATE invitations SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1', [previous.id])
-      await client.query('INSERT INTO invitations(id,token_hash,expires_at,guild_recruitment_only) VALUES ($1,$2,$3,true)', [id, hash, expires])
+      await client.query('INSERT INTO invitations(id,token_hash,expires_at,guild_recruitment_only,workspace_id) SELECT $1,$2,$3,true,workspace_id FROM events WHERE id=$4', [id, hash, expires, event.id])
       await client.query(`INSERT INTO guild_recruitment_invites(invitation_id,event_id,guild_id,subject,display_name) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT(event_id,subject) DO UPDATE SET invitation_id=EXCLUDED.invitation_id,guild_id=EXCLUDED.guild_id,display_name=EXCLUDED.display_name`, [id,event.id,guild,person.subject,person.displayName])
     }

@@ -1,3 +1,4 @@
+import { bindTestWorkspace } from './workspace-fixture.js'
 import { Client } from 'pg'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../../src/db/database-url.js'
@@ -40,6 +41,7 @@ export function configureOAuthEnvironment(): void {
   process.env.DATABASE_URL = connectionString
   process.env.BETTER_AUTH_URL = 'http://localhost:3000'
   process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
+  process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
   process.env.DISCORD_CLIENT_ID = 'test-discord-client-id'
   process.env.DISCORD_CLIENT_SECRET = 'test-discord-client-secret'
 }
@@ -62,9 +64,12 @@ export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OA
   return { state: state!, cookies: [cookiePairs(response), ...(enrollmentIntentId ? [`enrollment_intent=${enrollmentIntentId}`] : [])].filter(Boolean).join('; ') }
 }
 
-export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string): Promise<Response> {
+export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200): Promise<Response> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input)
+    if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({}, { status: membershipStatus })
+    const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
+    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       return Response.json({ access_token: `token-${discordSubject}`, token_type: 'bearer' })
     }
@@ -86,6 +91,8 @@ export async function completeDiscordOAuthConcurrently(callbacks: readonly { rea
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : undefined
     const url = request?.url ?? String(input)
+    const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
+    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       const body = request ? await request.clone().text() : String(init?.body ?? '')
       const code = new URLSearchParams(body).get('code')
@@ -114,13 +121,16 @@ export function sessionCookie(response: Response): string {
 }
 
 export function installOAuthFixture(): void {
+  let restoreWorkspace: () => Promise<void>
   beforeEach(async () => {
     configureOAuthEnvironment()
     await migrateDatabase({ purpose: 'test' })
+    restoreWorkspace = await bindTestWorkspace('600000000000000121')
     await resetAuthForTesting()
     await resetIdentityTables()
   })
   afterEach(async () => {
+    await restoreWorkspace()
     await resetAuthForTesting()
     await resetIdentityTables()
   })

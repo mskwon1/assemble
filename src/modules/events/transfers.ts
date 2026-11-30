@@ -29,7 +29,7 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
 
 export async function requestHostTransfer(input: { readonly commandId: string; readonly eventId: string; readonly targetParticipationId: string }, context: EventCommandContext): Promise<HostTransferCommandResult> {
   return withEventTransaction(context, async (client) => {
-    const event = await lockedEvent(client, input.eventId)
+    const event = await lockedEvent(client, input.eventId, context.actorMemberId)
     const replay = await existingCommand<HostTransferCommandResult>(client, context, input.commandId, 'host-transfer-request', stablePayload({ eventId: input.eventId, targetParticipationId: input.targetParticipationId }))
     if (replay) return replay
     if (event.phase === 'cancelled') throw new EventError('Cancelled events cannot transfer host.')
@@ -52,7 +52,7 @@ export async function requestHostTransfer(input: { readonly commandId: string; r
 
 export async function respondHostTransfer(input: { readonly commandId: string; readonly eventId: string; readonly transferId: string; readonly answer: 'accept' | 'reject' }, context: EventCommandContext): Promise<HostTransferCommandResult> {
   return withEventTransaction(context, async (client) => {
-    const event = await lockedEvent(client, input.eventId)
+    const event = await lockedEvent(client, input.eventId, context.actorMemberId)
     const replay = await existingCommand<HostTransferCommandResult>(client, context, input.commandId, 'host-transfer-response', stablePayload({ answer: input.answer, eventId: input.eventId, transferId: input.transferId }))
     if (replay) return replay
     const transfer = await client.query<{ readonly fromMemberId: string; readonly targetMemberId: string; readonly targetParticipationId: string; readonly status: string }>(`SELECT t.from_member_id AS "fromMemberId",p.member_id AS "targetMemberId",t.to_participation_id AS "targetParticipationId",t.status
@@ -80,7 +80,7 @@ export async function getHostTransfer(actorMemberId: string, input: { readonly e
   return withPool(async (client) => {
     await activeMember(client, actorMemberId)
     const result = await client.query<{ readonly eventId: string; readonly transferId: string; readonly gameName: string | null; readonly currentHostMemberId: string; readonly fromMemberId: string; readonly fromDisplayName: string; readonly targetParticipationId: string; readonly targetMemberId: string; readonly targetDisplayName: string; readonly transferStatus: HostTransferView['transferStatus']; readonly phase: EventPhase; readonly recruitmentStatus: 'open' | 'closed'; readonly cancelled: boolean; readonly targetCurrent: boolean }>(`SELECT e.id AS "eventId",t.id AS "transferId",g.name AS "gameName",e.host_member_id AS "currentHostMemberId",t.from_member_id AS "fromMemberId",from_member.display_name AS "fromDisplayName",t.to_participation_id AS "targetParticipationId",target.member_id AS "targetMemberId",target_member.display_name AS "targetDisplayName",t.status AS "transferStatus",e.phase,e.recruitment_status AS "recruitmentStatus",e.phase='cancelled' AS cancelled,target.left_at IS NULL AS "targetCurrent"
-      FROM event_host_transfers t JOIN events e ON e.id=t.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN members from_member ON from_member.id=t.from_member_id JOIN event_participations target ON target.id=t.to_participation_id JOIN members target_member ON target_member.id=target.member_id WHERE t.id=$1 AND t.event_id=$2`, [input.transferId, input.eventId])
+      FROM event_host_transfers t JOIN events e ON e.id=t.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN members from_member ON from_member.id=t.from_member_id JOIN event_participations target ON target.id=t.to_participation_id JOIN members target_member ON target_member.id=target.member_id WHERE t.id=$1 AND t.event_id=$2 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$3)`, [input.transferId, input.eventId, actorMemberId])
     const row = result.rows[0]
     if (!row) return undefined
     if (actorMemberId !== row.currentHostMemberId && actorMemberId !== row.targetMemberId) return { status: 'forbidden' }

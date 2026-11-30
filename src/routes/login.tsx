@@ -74,6 +74,7 @@ function Login() {
             <h1 className="page-title">Discord로 로그인</h1>
             <p className="support-text">{enrollment === 'recruitment' ? '초대받은 Discord 계정으로 하면하지에 가입하면 초대받은 모집으로 이동합니다. 참가 여부는 거기서 직접 정할 수 있습니다.' : '처음이라면 받은 초대 링크를 먼저 열어 주십시오. 이미 가입했다면 바로 로그인할 수 있습니다.'}</p>
           </CardHeader>
+          <a href="/install">Discord 서버에 하면하지 추가</a>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 초대를 보낸 사람에게 새 링크를 요청하십시오.</p> : null}
           {oauthFailed ? <p className="field-error" role="alert">{enrollment === 'recruitment' ? '초대를 완료하지 못했습니다. 방장이 선택한 Discord 계정으로 다시 로그인하십시오. 모집이 마감됐다면 방장에게 확인하십시오.' : 'Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도하십시오.'}</p> : null}
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}

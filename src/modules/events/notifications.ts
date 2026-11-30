@@ -74,7 +74,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
           final.starts_at AS "finalStart",final.ends_at AS "finalEnd"
         FROM events e
         JOIN members host ON host.id=e.host_member_id
-        JOIN members target ON target.id=$3
+        JOIN members target ON target.id=$3 AND target.workspace_id=e.workspace_id
         JOIN steam_games g ON g.app_id=e.game_app_id
         LEFT JOIN event_schedule_proposals final ON e.phase='final' AND final.id=e.current_proposal_id AND final.event_id=e.id
         WHERE e.id=$1 AND e.host_member_id=$2 AND host.status='active' AND target.status='active'

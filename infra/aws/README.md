@@ -56,12 +56,12 @@ CloudFront 전파 뒤 브라우저의 자산 URL은 200, 동일 객체의 S3 직
 
 ```powershell
 $publicUrl = terraform -chdir=infra/aws output -raw public_url
-$inviteToken = node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts bootstrap-invite
+$inviteToken = node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts bootstrap-invite 1
 if ($LASTEXITCODE -ne 0) { throw '초대 생성 실패' }
 "$publicUrl/invite/$inviteToken"
-node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts list-members
+node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts list-members 1
 $discordId = Read-Host '가입된 방장 Discord ID'
-node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts promote $discordId
+node --env-file="$migrationEnv" --import=tsx src/cli/identity.ts promote 1 $discordId
 ```
 
 3. `infra/aws/terraform.tfvars`에 아래 내용을 저장하고 다시 `plan -out=enable.tfplan`, `apply enable.tfplan`을 실행한다. 다음 배포에서도 같은 설정 파일을 사용한다. 동일 DB의 기존 상시 워커는 먼저 중지한다.
@@ -75,6 +75,10 @@ config_version    = 1 # 등록 명령이 출력한 실제 버전으로 변경
 5. CloudWatch의 함수별 Errors·Throttles·Duration과 SQS의 가장 오래된 메시지·DLQ 깊이를 확인한다. 로그 보관은 7일이다. 큐에는 고정 문자열만 들어가며 DB에 남은 작업은 다음 점검에서 복구된다. Steam은 5분마다 최대 카탈로그 500건, 인기도·가격은 각각 최대 8건을 시도한다. 후보가 없으면 즉시 끝내고, 밀려 있으면 5초 간격과 API backoff를 지킨다. 잔여 수량과 최신 가격 갱신 시각으로 주기를 조정한다.
 
 ## 복구와 비용 확인
+
+새 서버 설치는 공개 주소의 `/install`에서 시작한다. 최초 전환에는 복구 가능한 백업을 만들고 복원본에서 `pnpm db:migrate`, `node --env-file=<migration-env> scripts/bind-legacy-workspace.mjs <서버ID> <채널ID> <이름>` 순으로 리허설한다. 기존 설정과 실제 Discord 채널 소속이 일치해야 한다. 운영에서도 같은 절차를 적용하고 모든 기존 회원 UUID와 모집·초대·발송 정보를 대조한다.
+
+Terraform의 `enable_workspace_registration=false` 상태에서 웹·워커를 교체하고 첫 서버에서 동작을 확인한다. 운영 Discord 앱 자격증명으로 `pnpm discord:commands --apply`를 실행해 일반 명령과 관리자 설정 명령을 전역 등록한다. 실제 클라이언트의 전역 명령 제공을 확인한 뒤 `pnpm discord:commands --apply --retire-legacy --confirmed-available`로 지정한 원래 서버의 중복 명령을 정리한다. 이후 `enable_workspace_registration=true`를 운영 tfvars에 보존하고 plan과 apply를 실행한다. 새 길드가 데이터를 쓴 뒤 생기는 장애는 신규 등록을 먼저 닫고 서버 격리를 유지하는 버전으로 복구한다.
 
 - 백그라운드 전송을 멈출 때는 `enable_processing = false`를 적용한다. 이미 실행 중인 호출은 종료까지 기다린다. 큐 소비와 분당/Steam 스케줄, 웹의 새 큐 신호가 중지된다. 웹은 DB에 계속 기록하며 사용자가 직접 누르는 테스트 DM도 발송할 수 있다. 전체 전송을 중단할 때는 웹 유입도 차단한다. 이전 릴리스로 돌아갈 때는 그 버전에서 다시 빌드·plan·apply한다. 필요하면 이전 외부 URL 설정을 복구하고 동일 DB의 상시 워커를 재개한다. DB를 이전 시점으로 복원할 때에는 외부에 이미 보낸 DM과 이벤트를 먼저 대조한다.
 - 30일 기준 예약 점검은 43,200회, Steam 점검은 8,640회다. 월 16만 회 예시에서는 웹 100,000회와 두 스케줄을 제외하면 8,160회가 즉시 작업자 호출에 해당한다. 512MB·평균 0.5초의 분당 점검은 AWS 무료 혜택 전 약 $0.19다. 밀린 Steam 작업으로 모든 호출이 35초씩 실행되면 512MB 기준 Steam 실행료만 월 약 $2.52다. 실제 실행 시간, SQS 수신, 자산·로그·전송 비용을 첫 주에 Cost Explorer에서 대조한다. [Lambda 요금](https://aws.amazon.com/lambda/pricing/) · [Scheduler 요금](https://aws.amazon.com/eventbridge/pricing/)

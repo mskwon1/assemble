@@ -35,7 +35,7 @@ async function enqueueProposalRequests(client: PoolClient, proposal: Proposal): 
 }
 
 export async function proposeSchedule(input: ProposalInput, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
-  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId); const start = iso(input.startAt)
+  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId); const start = iso(input.startAt)
   const replay = await existingCommand<ProposalCommandResult>(client, context, input.commandId, 'proposal-create', stablePayload({ eventId: input.eventId, roundId: input.roundId, startAt: start.toISOString() })); if (replay) return replay
   if (event.hostMemberId !== context.actorMemberId || event.phase !== 'availability' || event.currentRoundId !== input.roundId) throw new EventError('Proposal is unavailable.')
   const host = await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.id, context.actorMemberId]); if (!host.rowCount || start <= new Date() || start.getTime() % slot !== 0) throw new EventError('Proposal time is invalid.')
@@ -48,7 +48,7 @@ export async function proposeSchedule(input: ProposalInput, context: EventComman
 }) }
 
 export async function rescheduleEvent(input: RescheduleEventInput, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
-  const event = await lockedEvent(client, input.eventId)
+  const event = await lockedEvent(client, input.eventId, context.actorMemberId)
   await activeMember(client, context.actorMemberId)
   let start: Date
   try { start = parseOffsetIso(input.startAt) } catch { throw new EventError('Reschedule time is invalid.') }
@@ -88,7 +88,7 @@ async function reopen(client: PoolClient, proposal: Proposal): Promise<ProposalC
 }
 
 export async function answerProposal(input: ProposalAnswerInput, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
-  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId)
+  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId)
   if (input.expectedDeliveryGeneration !== undefined) {
     const preference = await client.query<{ readonly generation: number }>('SELECT generation FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL AND confirmed_at IS NOT NULL FOR SHARE', [context.actorMemberId])
     if (preference.rows[0]?.generation !== input.expectedDeliveryGeneration) throw new EventError('Proposal is no longer current.')
@@ -102,7 +102,7 @@ export async function answerProposal(input: ProposalAnswerInput, context: EventC
 }) }
 
 export async function setProposalDeadline(input: { readonly commandId: string; readonly eventId: string; readonly proposalId: string; readonly deadlineAt: string }, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
-  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId); const deadline = iso(input.deadlineAt); const replay = await existingCommand<ProposalCommandResult>(client, context, input.commandId, 'proposal-deadline', stablePayload({ deadlineAt: deadline.toISOString(), eventId: input.eventId, proposalId: input.proposalId })); if (replay) return replay
+  await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId); const deadline = iso(input.deadlineAt); const replay = await existingCommand<ProposalCommandResult>(client, context, input.commandId, 'proposal-deadline', stablePayload({ deadlineAt: deadline.toISOString(), eventId: input.eventId, proposalId: input.proposalId })); if (replay) return replay
   const row = await client.query<Proposal>(`SELECT id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status FROM event_schedule_proposals WHERE id=$1 FOR UPDATE`, [input.proposalId]); const proposal = row.rows[0]
   if (!proposal || event.hostMemberId !== context.actorMemberId || event.phase !== 'proposed' || event.currentProposalId !== proposal.id || proposal.status !== 'pending' || deadline <= new Date() || deadline > proposal.startsAt) throw new EventError('Proposal deadline cannot be changed.')
   await client.query('UPDATE event_schedule_proposals SET deadline_at=$2 WHERE id=$1', [proposal.id, deadline]); const updated = { ...proposal, deadlineAt: deadline }
@@ -114,7 +114,7 @@ export async function setProposalDeadline(input: { readonly commandId: string; r
 export type ProposalView = { readonly status: 'current'; readonly eventId: string; readonly proposalId: string; readonly game: { readonly appId: number; readonly name: string | null; readonly imageUrl: string | null }; readonly durationMinutes: number; readonly startsAt: string; readonly endsAt: string; readonly deadlineAt: string; readonly phase: 'proposed' | 'final'; readonly participationId: string; readonly participants: readonly { readonly participationId: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly answer: 'agree' | 'reject' | null }[]; readonly agreedCount: number; readonly requiredCount: number; readonly actions: { readonly canAgree: boolean; readonly canReject: boolean; readonly canChangeDeadline: boolean } } | { readonly status: 'stale'; readonly eventId: string; readonly proposalId: string; readonly currentProposalId: string | null; readonly reason: 'not-current' | 'terminal' } | { readonly status: 'forbidden'; readonly eventId: string; readonly proposalId: string; readonly currentProposalId: string | null }
 export async function getProposalWith(client: PoolClient, actorMemberId: string, input: { readonly eventId: string; readonly proposalId: string }): Promise<ProposalView | undefined> {
   await activeMember(client, actorMemberId)
-  const q = await client.query<any>(`SELECT e.id,e.current_proposal_id AS "currentProposalId",e.phase,e.host_member_id AS "hostMemberId",e.duration_minutes AS "durationMinutes",g.app_id AS "appId",g.name AS "gameName",g.image_url AS "imageUrl",p.starts_at AS "startsAt",p.ends_at AS "endsAt",p.deadline_at AS "deadlineAt",p.status AS "proposalStatus" FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN event_schedule_proposals p ON p.id=$2 AND p.event_id=e.id WHERE e.id=$1`, [input.eventId, input.proposalId])
+  const q = await client.query<any>(`SELECT e.id,e.current_proposal_id AS "currentProposalId",e.phase,e.host_member_id AS "hostMemberId",e.duration_minutes AS "durationMinutes",g.app_id AS "appId",g.name AS "gameName",g.image_url AS "imageUrl",p.starts_at AS "startsAt",p.ends_at AS "endsAt",p.deadline_at AS "deadlineAt",p.status AS "proposalStatus" FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN event_schedule_proposals p ON p.id=$2 AND p.event_id=e.id WHERE e.id=$1 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$3)`, [input.eventId, input.proposalId, actorMemberId])
   const event = q.rows[0]
   if (!event || !event.startsAt) return undefined
   const mine = await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [input.eventId, actorMemberId])

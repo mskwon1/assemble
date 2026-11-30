@@ -29,17 +29,17 @@ async function reset(): Promise<void> {
 
 type Fixture = { readonly eventId: string; readonly participationId: string; readonly memberId: string; readonly roundId: string }
 
-async function fixture(input: { readonly roundCreatedAt?: string; readonly enabledAt?: string; readonly status?: 'active' | 'inactive' } = {}): Promise<Fixture> {
+async function fixture(input: { readonly workspace?: { id: number; guildId: string; channelId: string }; readonly roundCreatedAt?: string; readonly enabledAt?: string; readonly status?: 'active' | 'inactive' } = {}): Promise<Fixture> {
   return db(async (client) => {
     const userId = randomUUID(); const memberId = randomUUID()
     await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, 'lifecycle fixture', `${userId}@fixture.invalid`])
-    await client.query("INSERT INTO members (id,auth_user_id,discord_subject,display_name,status,role) VALUES ($1,$2,'123456789012345678','fixture',$3,'admin')", [memberId, userId, input.status ?? 'active'])
-    await client.query("INSERT INTO steam_games (app_id,name) VALUES (992,'Lifecycle game')")
+    await client.query("INSERT INTO members (id,auth_user_id,discord_subject,display_name,status,role,workspace_id) VALUES ($1,$2,'123456789012345678','fixture',$3,'admin',$4)", [memberId, userId, input.status ?? 'active', input.workspace?.id ?? 1])
+    await client.query("INSERT INTO steam_games (app_id,name) VALUES (992,'Lifecycle game') ON CONFLICT (app_id) DO NOTHING")
     const event = await client.query<{ readonly id: string }>("INSERT INTO events (game_app_id,host_member_id,recruitment_status,phase,period_kind,period_starts_at,period_ends_at,minimum,capacity,duration_minutes) VALUES (992,$1,'closed','availability','week','2099-01-01T00:00:00Z','2099-01-08T00:00:00Z',1,1,60) RETURNING id", [memberId])
     const participation = await client.query<{ readonly id: string }>('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2) RETURNING id', [event.rows[0]!.id, memberId])
     const round = await client.query<{ readonly id: string }>("INSERT INTO availability_rounds (event_id,deadline_at,created_at) VALUES ($1,'2099-01-02T00:00:00Z',$2) RETURNING id", [event.rows[0]!.id, input.roundCreatedAt ?? '2098-01-02T00:00:00Z'])
     await client.query('UPDATE events SET current_round_id=$2 WHERE id=$1', [event.rows[0]!.id, round.rows[0]!.id])
-    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES (1,true,1,$1,$2,'https://game-schedule.example',$3)", [guildId, channelId, input.enabledAt ?? '2098-01-01T00:00:00Z'])
+    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES ($4,true,1,$1,$2,'https://game-schedule.example',$3)", [input.workspace?.guildId ?? guildId, input.workspace?.channelId ?? channelId, input.enabledAt ?? '2098-01-01T00:00:00Z', input.workspace?.id ?? 1])
     return { eventId: event.rows[0]!.id, participationId: participation.rows[0]!.id, memberId, roundId: round.rows[0]!.id }
   })
 }
@@ -62,8 +62,7 @@ function remote(input: { readonly create?: 'ok' | 'network'; readonly edit?: 'ok
 
 beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
 beforeEach(async () => {
-  process.env.DISCORD_GUILD_ID = guildId
-  process.env.DISCORD_COMMAND_CHANNEL_ID = channelId
+  await db(client => client.query('UPDATE guild_workspaces SET guild_id=$1,channel_id=$2 WHERE id=1', [guildId, channelId]))
   process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'
   await reset()
 })
@@ -75,6 +74,56 @@ afterAll(async () => {
 })
 
 describe('Discord channel status lifecycle', () => {
+  it('sends each status card to its own guild and isolates inspection, retries and disable', async () => {
+    const secondGuild = '987654321098765433'
+    const secondChannel = '876543210987654322'
+    const { rows: [row] } = await pool.query<{ id: number }>(`INSERT INTO guild_workspaces (guild_id,channel_id,name)
+      VALUES ($1,$2,$1) ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id RETURNING id`, [secondGuild, secondChannel])
+    const a = await fixture()
+    const b = await fixture({ workspace: { id: row!.id, guildId: secondGuild, channelId: secondChannel } })
+    const sent = new Map<string, string>()
+    const discord: DiscordChannelStatusClient = {
+      getChannel: async ({ channelId: target }) => ({ ok: true, channel: { id: target, guildId: target === channelId ? guildId : secondGuild, type: 0 } }),
+      create: async ({ channelId: target, message }) => {
+        sent.set(target, JSON.stringify(message))
+        return { ok: true, messageId: target === channelId ? messageId : '765432109876543211' }
+      },
+      edit: async value => ({ ok: true, messageId: value.messageId }),
+    }
+    await db(client => runDiscordChannelStatusBatch({ client, discord, limit: 2 }))
+    expect(sent.get(channelId)).toContain(a.eventId)
+    expect(sent.get(channelId)).not.toContain(b.eventId)
+    expect(sent.get(secondChannel)).toContain(b.eventId)
+    const bindingA = (await getChannelStatusSettings({ actorMemberId: a.memberId })).bindings
+    const before = await getChannelStatusSettings({ actorMemberId: b.memberId })
+    expect(bindingA.map(binding => binding.eventId)).toEqual([a.eventId])
+    expect(before.bindings.map(binding => binding.eventId)).toEqual([b.eventId])
+    await expect(requestChannelStatusAction({ bindingId: before.bindings[0]!.id, expectedRevision: before.revision, action: 'retry' }, { actorMemberId: a.memberId })).rejects.toThrow('unavailable')
+    await setChannelStatusEnabled({ enabled: false, expectedRevision: 1, exposureAcknowledged: false }, { actorMemberId: a.memberId })
+    await expect(getChannelStatusSettings({ actorMemberId: b.memberId })).resolves.toEqual(before)
+  })
+
+  it('creates a new card in the replacement channel after the old card has stopped', async () => {
+    const item = await fixture()
+    const replacement = '876543210987654323'
+    const old = remote()
+    await expect(db(client => runDiscordChannelStatusBatch({ client, discord: old.client, limit: 1 }))).resolves.toBe(1)
+    expect(old.creates).toHaveLength(1)
+    await setChannelStatusEnabled({ enabled: false, expectedRevision: 1, exposureAcknowledged: false }, { actorMemberId: item.memberId })
+    await expect(db(client => runDiscordChannelStatusBatch({ client, discord: old.client, limit: 1 }))).resolves.toBe(1)
+    expect((await getChannelStatusSettings({ actorMemberId: item.memberId })).bindings[0]?.syncState).toBe('disabled')
+    await pool.query('UPDATE guild_workspaces SET channel_id=$1 WHERE id=1', [replacement])
+    const next = remote()
+    const discord: DiscordChannelStatusClient = { ...next.client, getChannel: async () => ({ ok: true, channel: { id: replacement, guildId, type: 0 } }) }
+    await setChannelStatusEnabled({ enabled: true, expectedRevision: 2, exposureAcknowledged: true, discord }, { actorMemberId: item.memberId })
+    const round = await pool.query<{ id: string }>(`INSERT INTO availability_rounds (event_id,deadline_at,created_at)
+      SELECT $1,'2099-01-03T00:00:00Z',enabled_at + interval '1 second' FROM discord_channel_status_settings WHERE id=1 RETURNING id`, [item.eventId])
+    await pool.query('UPDATE events SET current_round_id=$1 WHERE id=$2', [round.rows[0]!.id, item.eventId])
+    await expect(db(client => runDiscordChannelStatusBatch({ client, discord, limit: 1 }))).resolves.toBe(1)
+    expect(next.creates).toMatchObject([{ channelId: replacement }])
+    expect(next.edits).toHaveLength(0)
+  })
+
   it('does not backfill a round created before channel sharing was enabled', async () => {
     await fixture({ roundCreatedAt: '2098-01-01T00:00:00Z', enabledAt: '2098-01-02T00:00:00Z' })
     const fake = remote(); const client = await pool.connect()
