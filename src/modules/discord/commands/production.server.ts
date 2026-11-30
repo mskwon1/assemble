@@ -8,6 +8,7 @@ import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } fro
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 import { recruitmentModeLabel } from '../../events/recruitment-mode.js'
+import { undecidedPeriodText } from '../recruitment-card.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const discordEmbedTextLimit = 6_000
@@ -39,7 +40,7 @@ function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week'
 function escapedDescription(value: string): string { return value.replace(/([\\`*_~|>])/g, '\\$1') }
 function takeText(value: string, maximumLength: number): string { let result = ''; for (const character of value) { if (result.length + character.length > maximumLength) break; result += character } return result }
 function periodText(event: EventSummary): string {
-  if (event.period.kind === 'undecided') return event.recruitmentStatus === 'closed' ? '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작합니다.' : '일정 미정 · 방장이 웹에서 기간을 정할 수 있습니다.'
+  if (event.period.kind === 'undecided') return undecidedPeriodText[event.phase === 'cancelled' ? 'cancelled' : event.recruitmentStatus]
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
 function priceText(event: EventSummary): string {

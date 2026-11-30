@@ -4,6 +4,8 @@
 
 ## AWS 첫 배포
 
+2026년 12월 1일부터 서버별 운영 버전이 배포됐다. 신규 설치는 https://hamyeonhaji.mskwon.in/install 에서 시작한다. 서버 관리 권한이 있는 사람이 사용할 텍스트 채널에서 `/하면하지설정`을 실행한다. 기존 한판하자 서버와 테스트채널은 워크스페이스 1로 유지한다. 배포 브랜치는 `feature/issue-119-multi-guild`이며 Terraform의 `enable_workspace_registration` 값은 운영에서 `true`다. [PR #120](https://github.com/mskwon1/game-schedule-arrange/pull/120) · [운영 검증표](notes/issue-119-multi-guild/ACCEPTANCE.md)
+
 운영 주소는 https://hamyeonhaji.mskwon.in 이다. AWS 서울 Lambda와 Supabase 서울 DB로 첫 배포를 완료했다. [실제 배포 결과](notes/issue-117-serverless/FIRST-RELEASE.md) · [후속 배포 절차](../infra/aws/README.md)
 
 ## 11월 30일 결정과 구현

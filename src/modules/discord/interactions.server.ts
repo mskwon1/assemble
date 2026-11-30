@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqu
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
+import { undecidedPeriodText } from './recruitment-card.js'
 
 export const maxInteractionBodyBytes = 64 * 1024
 const timestampWindowMilliseconds = 5 * 60 * 1000
@@ -285,12 +286,16 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
   const embeds = (original?.embeds ?? []).map((embed, index) => {
     const state = cardStatus.get(index + 1)
     const lines = (embed.description ?? '').split('\n')
+    const cancelled = state ? state.phase === 'cancelled' : lines[0]?.startsWith('모집 취소 · ')
+    if (cancelled && (lines[2] === undecidedPeriodText.open || lines[2] === undecidedPeriodText.closed)) {
+      lines[2] = undecidedPeriodText.cancelled
+    }
     if (!state) {
       // Older receipts also put an expiry hint on listings without controls.
       if (!cardsWithButtons.has(index + 1) && lines[lines.length - 1] === '버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.') {
-        return { ...embed, description: lines.slice(0, -1).join('\n') }
+        lines.pop()
       }
-      return embed
+      return embed.description ? { ...embed, description: lines.join('\n') } : embed
     }
     if (state.phase) {
       const currentState = state.phase === 'cancelled' ? '모집 취소' : state.closed ? '모집 마감' : state.phase === 'final' ? '추가 모집 중' : '모집 중'
