@@ -25,7 +25,7 @@ for (const width of viewports) {
 
     await page.goto('/me/parties')
     await expect(page.getByRole('heading', { name: '내 약속' })).toBeVisible()
-    const emptyParties = page.locator('.card').filter({ has: page.getByRole('heading', { name: '아직 참가한 약속이 없어요' }) })
+    const emptyParties = page.locator('.card').filter({ has: page.getByRole('heading', { name: '아직 참가한 약속이 없습니다' }) })
     await expect(emptyParties).toBeVisible()
     await expect(emptyParties).toHaveCSS('padding-inline-start', width >= 768 ? '24px' : '20px')
     await assertPageFitsViewport(page)
@@ -118,7 +118,7 @@ for (const width of viewports) {
 
     await applySessionCookie({ cookie: administrator.cookie, page })
     await page.goto(`/parties/${proposal.eventId}/proposals/${proposal.proposalId}`)
-    await expect(page.getByRole('heading', { name: '이 시간은 어떠세요?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '이 시간에 동의하십니까?' })).toBeVisible()
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('button', { name: '동의' }), page.getByRole('button', { name: '거절하고 재조율' }), page.getByRole('button', { name: '응답 기한 변경' })])
     await capturePreview(page, `proposal-${width}.png`)
@@ -130,7 +130,7 @@ for (const width of viewports) {
     await capturePreview(page, `calendar-${width}.png`)
 
     await page.goto(`/parties/${finalEventId}`)
-    const schedulePanel = page.locator('.state-panel').filter({ hasText: '시간이 정해졌어요.' })
+    const schedulePanel = page.locator('.state-panel').filter({ hasText: '시간이 정해졌습니다.' })
     await expect(schedulePanel).toBeVisible()
     await expect(schedulePanel).toHaveCSS('padding-inline-start', '16px')
     await assertPageFitsViewport(page)
@@ -142,7 +142,7 @@ for (const width of viewports) {
 
     await applySessionCookie({ cookie: transferTarget.cookie, page })
     await page.goto(`/parties/${transfer.eventId}/transfers/${transfer.transferId}`)
-    await expect(page.getByRole('heading', { name: '방장을 맡아 주세요' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '방장을 맡아 주십시오' })).toBeVisible()
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('button', { name: '방장 맡기' }), page.getByRole('button', { name: '거절' })])
     await capturePreview(page, `transfer-${width}.png`)
@@ -177,7 +177,7 @@ for (const width of viewports) {
     const viewer = await seedBrowserMember({ displayName: '알림 확인 화면 사용자', role: 'member' })
     await applySessionCookie({ cookie: viewer.cookie, page })
     await page.goto('/notifications/confirm')
-    await expect(page.getByRole('heading', { name: '테스트 DM을 받았나요?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '테스트 DM을 받으셨습니까?' })).toBeVisible()
     await expect(page.getByRole('alert')).toContainText('이 확인 링크를 사용할 수 없습니다.')
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('button', { name: '수신 확인 완료' })], { enabled: false })

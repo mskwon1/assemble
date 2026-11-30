@@ -20,7 +20,7 @@ function command(value: unknown): CommandInput {
 function recruitmentInvite(value: unknown): RecruitmentInviteInput {
   const input = record(value)
   const base = command(value)
-  if (!input || typeof input.targetMemberId !== 'string' || !uuidPattern.test(input.targetMemberId)) throw new Error('초대할 친구를 다시 선택해 주세요.')
+  if (!input || typeof input.targetMemberId !== 'string' || !uuidPattern.test(input.targetMemberId)) throw new Error('초대할 친구를 다시 선택하십시오.')
   return { ...base, targetMemberId: input.targetMemberId }
 }
 function periodInput(value: unknown, required: boolean): PeriodInput | undefined {
@@ -29,7 +29,7 @@ function periodInput(value: unknown, required: boolean): PeriodInput | undefined
   const year = number(period?.year); const month = number(period?.month)
   if (period?.kind === 'month' && year && month) return { kind: 'month', year, month }
   if (!required && period === undefined) return undefined
-  throw new Error('모집 기간을 다시 확인해 주세요.')
+  throw new Error('모집 기간을 다시 확인하십시오.')
 }
 function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invite'; readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
   const input = record(value)
@@ -37,14 +37,14 @@ function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invi
   const minimum = number(input?.minimum)
   const capacity = number(input?.capacity)
   const durationMinutes = number(input?.durationMinutes)
-  if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || !gameAppId || !minimum || !capacity || !durationMinutes) throw new Error('모집 입력을 다시 확인해 주세요.')
+  if (!input || typeof input.commandId !== 'string' || !commandIdPattern.test(input.commandId) || !gameAppId || !minimum || !capacity || !durationMinutes) throw new Error('모집 입력을 다시 확인하십시오.')
   const recruitmentMode = input.recruitmentMode === undefined ? 'open' : input.recruitmentMode
-  if (recruitmentMode !== 'open' && recruitmentMode !== 'invite') throw new Error('모집 방식을 선택해 주세요.')
+  if (recruitmentMode !== 'open' && recruitmentMode !== 'invite') throw new Error('모집 방식을 선택하십시오.')
   const period = record(input?.period)
   if (period?.kind === 'undecided' || input?.period === undefined) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'undecided' }, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
   const concrete = periodInput(input?.period, true)
   if (concrete) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: concrete, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
-  throw new Error('모집 기간을 다시 확인해 주세요.')
+  throw new Error('모집 기간을 다시 확인하십시오.')
 }
 
 async function memberId(): Promise<string> {
@@ -54,26 +54,26 @@ async function memberId(): Promise<string> {
 }
 
 function publicError(error: unknown): string {
-  if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
-  if (error.message === 'Discord delivery readiness is required.') return '설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인해 주세요.'
-  if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인해 주세요.'
-  if (error.message === 'Event is full.') return '방금 정원이 찼어요. 최신 모집 상태를 확인해 주세요.'
-  if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있어요.'
-  if (error.message === 'A final schedule is required.') return '이전 일정이 최종 확정된 뒤에 다음 약속을 만들 수 있어요.'
+  if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도하십시오.'
+  if (error.message === 'Discord delivery readiness is required.') return '설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인하십시오.'
+  if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인하십시오.'
+  if (error.message === 'Event is full.') return '방금 정원이 찼습니다. 최신 모집 상태를 확인하십시오.'
+  if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있습니다.'
+  if (error.message === 'A final schedule is required.') return '이전 일정이 최종 확정된 뒤에 다음 약속을 만들 수 있습니다.'
   if (error.message === 'Event is closed.') return '이미 마감되었거나 시간 조율을 시작한 모집입니다.'
   if (error.message === 'Only the host can close the event.' || error.message === 'Only the host can cancel the event.') return '방장만 할 수 있는 작업입니다.'
-  if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
-  if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택해 주세요.'
-  if (error.message === 'Recruitment invitation required.') return '방장이 초대한 회원만 참가할 수 있어요.'
-  if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력해 주세요.'
-  if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인해 주세요.'
-  if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도해 주세요.'
-  if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있어요.'
-  if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없어요. 최신 상태를 확인해 주세요.'
-  if (error.message === 'Guild directory unavailable.') return 'Discord 서버 멤버를 확인할 수 없어요. 잠시 후 다시 검색해 주세요.'
-  if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없어요. Discord 수신 준비와 참가 상태를 확인해 주세요.'
-  if (error.message === 'Invitation was already sent.') return '이 친구에게는 이미 초대를 보냈어요. 최신 상태를 확인해 주세요.'
-  return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
+  if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있습니다.'
+  if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택하십시오.'
+  if (error.message === 'Recruitment invitation required.') return '방장이 초대한 회원만 참가할 수 있습니다.'
+  if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력하십시오.'
+  if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인하십시오.'
+  if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도하십시오.'
+  if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있습니다.'
+  if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없습니다. 최신 상태를 확인하십시오.'
+  if (error.message === 'Guild directory unavailable.') return 'Discord 서버 멤버를 확인할 수 없습니다. 잠시 후 다시 검색하십시오.'
+  if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없습니다. Discord 수신 준비와 참가 상태를 확인하십시오.'
+  if (error.message === 'Invitation was already sent.') return '이 친구에게는 이미 초대를 보냈습니다. 최신 상태를 확인하십시오.'
+  return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
 }
 
 async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {
@@ -126,7 +126,7 @@ export const inviteRecruitmentMember = createServerFn({ method: 'POST' })
 
 export const searchGuildInvitees = createServerFn({ method: 'GET' })
   .validator((value: { eventId: string; query: string }) => {
-    if (!uuidPattern.test(value.eventId) || typeof value.query !== 'string' || value.query.length > 100) throw new Error('검색어를 확인해 주세요.')
+    if (!uuidPattern.test(value.eventId) || typeof value.query !== 'string' || value.query.length > 100) throw new Error('검색어를 확인하십시오.')
     return value
   }).handler(async ({ data }) => {
     const actorMemberId = await memberId()
@@ -136,7 +136,7 @@ export const searchGuildInvitees = createServerFn({ method: 'GET' })
 
 export const sendGuildInvite = createServerFn({ method: 'POST' })
   .validator((value: { eventId: string; commandId: string; subject: string }) => {
-    if (!/^\d{17,20}$/.test(value.subject)) throw new Error('서버 멤버를 다시 선택해 주세요.')
+    if (!/^\d{17,20}$/.test(value.subject)) throw new Error('서버 멤버를 다시 선택하십시오.')
     return { ...command(value), subject: value.subject }
   }).handler(async ({ data }) => {
     const actorMemberId = await memberId()
@@ -183,7 +183,7 @@ export const closeRecruitmentEvent = createServerFn({ method: 'POST' }).validato
 
 export const setRecruitmentPeriod = createServerFn({ method: 'POST' }).validator((value: unknown) => {
   const input = command(value); const period = periodInput(record(value)?.period, true)
-  if (!period) throw new Error('모집 기간을 다시 확인해 주세요.')
+  if (!period) throw new Error('모집 기간을 다시 확인하십시오.')
   return { ...input, period }
 }).handler(async ({ data }) => {
   const id = await memberId(); const { setEventPeriod } = await eventModule()
@@ -203,7 +203,7 @@ export const reopenRecruitmentEvent = createServerFn({ method: 'POST' }).validat
 export const acceptRecruitmentFinalTime = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     const input = command(value); const recordValue = record(value)
-    if (!recordValue || typeof recordValue.proposalId !== 'string' || !uuidPattern.test(recordValue.proposalId)) throw new Error('확정 시간을 다시 확인해 주세요.')
+    if (!recordValue || typeof recordValue.proposalId !== 'string' || !uuidPattern.test(recordValue.proposalId)) throw new Error('확정 시간을 다시 확인하십시오.')
     return { ...input, proposalId: recordValue.proposalId }
   })
   .handler(async ({ data }) => {

@@ -60,7 +60,7 @@ function proposalActions(input: { readonly eventId: string; readonly proposalId:
   const normalizedPayload = JSON.stringify({ v: 1, eventId: input.eventId, proposalId: input.proposalId, participationId: input.participationId })
   return [
     { purpose: 'proposal.agree.v1', label: '동의', style: 1, normalizedPayload, expiresAt: input.expiresAt },
-    { purpose: 'proposal.reject.v1', label: '어려워요', style: 4, normalizedPayload, expiresAt: input.expiresAt },
+    { purpose: 'proposal.reject.v1', label: '거절', style: 4, normalizedPayload, expiresAt: input.expiresAt },
   ]
 }
 
@@ -89,7 +89,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
       const content = [
-        `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했어요.`,
+        `<@${hostDiscordSubject}>님이 ${invitationGameName(value.gameName)} 모집에 초대했습니다.`,
         `방장: ${invitationGameName(value.hostDisplayName).replace(/[\r\n]+/g, ' ')}`,
         invitationScheduleLine(value),
         `모집 인원: ${invitationCapacity(value.minimum, value.capacity)}`,
@@ -108,7 +108,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
           AND e.phase <> 'cancelled' AND e.host_member_id=t.from_member_id AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.toParticipationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_transfer' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 방장을 맡아 달라는 요청이 왔어요.\n${hostTransferUrl(origin, payload.eventId, payload.transferId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 방장을 맡아 달라는 요청이 왔습니다.\n${hostTransferUrl(origin, payload.eventId, payload.transferId)}` }
     },
   },
   {
@@ -122,7 +122,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
           AND e.phase <> 'cancelled' AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.recipientParticipationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_change' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 새 방장은 ${value.hostName}님이에요.\n${partyUrl(origin, payload.eventId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 새 방장은 ${value.hostName}님입니다.\n${partyUrl(origin, payload.eventId)}` }
     },
   },
   {
@@ -133,7 +133,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_schedule' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const reminder = payload.offsetHours === 24 ? '하루 전 알림' : '1시간 전 알림'
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} ${reminder}이에요.\n${kst(value.startsAt)} ~ ${kst(value.endsAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} ${reminder}입니다.\n${kst(value.startsAt)} ~ ${kst(value.endsAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
     },
   },
   {
@@ -144,7 +144,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const expiresAt = new Date(Math.min(value.deadlineAt.getTime(), value.startsAt.getTime()))
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속을 이 시간에 잡을까요?\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속을 이 시간에 잡으시겠습니까?\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
     },
   },
   {
@@ -154,7 +154,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_confirmation' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속이 확정되었어요.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속이 확정되었습니다.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
     },
   },
   {
@@ -169,7 +169,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_availability' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 가능한 시간을 입력해 주세요.\n${partyUrl(origin, value.eventId, payload.roundId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)}의 가능한 시간을 입력하십시오.\n${partyUrl(origin, value.eventId, payload.roundId)}` }
     },
   },
   {
@@ -183,7 +183,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!value || recipientKey !== `current-host:${payload.eventId}`) return { status: 'cancel', reason: 'stale_participant_leave' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.hostMemberId, content: `${value.participantName}님이 ${gameName(value.gameName)} 모집 참가를 취소했어요. 모집 현황을 확인해 주세요.\n${partyUrl(origin, payload.eventId)}` }
+      return { status: 'send', recipientMemberId: value.hostMemberId, content: `${value.participantName}님이 ${gameName(value.gameName)} 모집 참가를 취소했습니다. 모집 현황을 확인하십시오.\n${partyUrl(origin, payload.eventId)}` }
     },
   },
   {
@@ -197,7 +197,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'missing_cancellation_recipient' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 취소됐어요.\n${partyUrl(origin, value.eventId)}` }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 취소되었습니다.\n${partyUrl(origin, value.eventId)}` }
     },
   },
 ]

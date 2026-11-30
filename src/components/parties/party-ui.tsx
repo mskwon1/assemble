@@ -145,7 +145,7 @@ export function CopyPartyLink({ disabled = false, eventId }: { readonly disabled
   const [shareUrl, setShareUrl] = useState(path)
   useEffect(() => setShareUrl(new URL(path, window.location.origin).toString()), [path])
   async function copy() {
-    try { await navigator.clipboard.writeText(shareUrl); setMessage('링크를 복사했어요.') } catch { setMessage('아래 링크를 선택해 직접 복사해 주세요.') }
+    try { await navigator.clipboard.writeText(shareUrl); setMessage('링크를 복사했습니다.') } catch { setMessage('아래 링크를 선택해 직접 복사하십시오.') }
   }
   return <div className="share-party"><Button disabled={disabled} onClick={copy} variant="secondary">링크 복사</Button>{message ? <p aria-live="polite" className="support-text">{message}</p> : null}<input aria-label="공유할 모집 링크" className="field-input" readOnly value={shareUrl} /></div>
 }

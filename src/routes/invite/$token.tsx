@@ -47,5 +47,5 @@ const isIdentityErrorOnServer = createServerOnlyFn(async (error: unknown) => {
 })
 
 function Invite() {
-  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있어요</h1><Link className="button" to="/login">Discord 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
+  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있습니다</h1><Link className="button" to="/login">Discord 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
 }

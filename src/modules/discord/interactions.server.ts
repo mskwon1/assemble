@@ -276,7 +276,7 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
     const detailLink = lines.reverse().find(line => /^https?:\/\/.+\/parties\//.test(line))
     return { ...embed, description: [status(state), detailLink].filter(Boolean).join('\n') }
   })
-  return { content: status(current) + ' · 최신 모집 목록은 /약속 목록에서 확인해 주세요.', components, embeds, allowed_mentions: { parse: [] } }
+  return { content: status(current) + ' · 최신 모집 목록은 /약속 목록에서 확인하십시오.', components, embeds, allowed_mentions: { parse: [] } }
 }
 
 async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate> {
@@ -385,7 +385,7 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (deadline.aborted) return new Response(null, { status: 503 })
     const componentPurposes = input.componentPurposes ?? new Set<string>()
     const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes, input.statusComponentPurposes ?? new Set<string>()), acknowledgement))
-    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자의 가입 초대 또는 모집 방장이 보낸 내 계정 전용 링크를 열어 주세요. 웹에서 Discord로 로그인한 뒤 /약속 목록을 사용할 수 있어요.', allowed_mentions: { parse: [] } } })
+    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자의 가입 초대 또는 모집 방장이 보낸 내 계정 전용 링크를 열어 주십시오. 웹에서 Discord로 로그인한 뒤 /약속 목록을 사용할 수 있습니다.', allowed_mentions: { parse: [] } } })
     if (typeof outcome === 'object') return Response.json({ type: 7, data: outcome })
     if (outcome === 'conflict') return new Response(null, { status: 409 })
     if (outcome === 'forbidden') return new Response(null, { status: 403 })

@@ -31,7 +31,7 @@ const actionHandler: NotificationHandler = {
     status: 'send', recipientMemberId: recipientKey.slice('member:'.length), content: 'proposal',
     actions: [
       { purpose: 'proposal.agree.v1', label: '동의', style: 1, normalizedPayload: JSON.stringify({ v: 1, eventId: 'event', proposalId: 'proposal', participationId: 'participation' }), expiresAt: deadline },
-      { purpose: 'proposal.reject.v1', label: '어려워요', style: 4, normalizedPayload: JSON.stringify({ v: 1, eventId: 'event', proposalId: 'proposal', participationId: 'participation' }), expiresAt: deadline },
+      { purpose: 'proposal.reject.v1', label: '거절', style: 4, normalizedPayload: JSON.stringify({ v: 1, eventId: 'event', proposalId: 'proposal', participationId: 'participation' }), expiresAt: deadline },
     ],
   }),
 }

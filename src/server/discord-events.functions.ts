@@ -19,7 +19,7 @@ function eventInput(value: unknown): { readonly eventId: string } {
 function settingsInput(value: unknown): { readonly expectedRevision: number; readonly enabled: boolean; readonly exposureAcknowledged: boolean } {
   const input = record(value)
   const expectedRevision = positiveInteger(input?.expectedRevision)
-  if (expectedRevision === undefined || typeof input?.enabled !== 'boolean' || typeof input.exposureAcknowledged !== 'boolean') throw new Error('게시 설정을 다시 확인해 주세요.')
+  if (expectedRevision === undefined || typeof input?.enabled !== 'boolean' || typeof input.exposureAcknowledged !== 'boolean') throw new Error('게시 설정을 다시 확인하십시오.')
   return { expectedRevision, enabled: input.enabled, exposureAcknowledged: input.exposureAcknowledged }
 }
 
@@ -35,9 +35,9 @@ function actionInput(value: unknown): {
   const bindingId = text(input?.bindingId)
   const expectedRevision = positiveInteger(input?.expectedRevision)
   const action = input?.action
-  if (!bindingId || !uuid.test(bindingId) || expectedRevision === undefined || (action !== 'adopt' && action !== 'cleanup' && action !== 'inspect' && action !== 'recreate' && action !== 'restore' && action !== 'retry')) throw new Error('Discord 이벤트 작업을 다시 확인해 주세요.')
+  if (!bindingId || !uuid.test(bindingId) || expectedRevision === undefined || (action !== 'adopt' && action !== 'cleanup' && action !== 'inspect' && action !== 'recreate' && action !== 'restore' && action !== 'retry')) throw new Error('Discord 이벤트 작업을 다시 확인하십시오.')
   const remoteEventUrl = text(input?.remoteEventUrl)
-  if (remoteEventUrl !== undefined && remoteEventUrl.length > 500) throw new Error('Discord 이벤트 주소를 다시 확인해 주세요.')
+  if (remoteEventUrl !== undefined && remoteEventUrl.length > 500) throw new Error('Discord 이벤트 주소를 다시 확인하십시오.')
   return {
     action,
     bindingId,
@@ -55,21 +55,21 @@ async function memberId(): Promise<string> {
 }
 
 function message(error: unknown): string {
-  if (!(error instanceof Error)) return 'Discord 예약 이벤트 상태를 처리하지 못했습니다. 최신 상태를 확인해 주세요.'
-  if (error.message === 'An active administrator is required.') return '관리자만 Discord 예약 이벤트 게시를 관리할 수 있어요.'
-  if (error.message === 'Event is unavailable.') return '이 모집의 Discord 예약 이벤트 정보를 볼 수 없어요.'
-  if (error.message === 'Discord publication settings changed. Refresh and try again.' || error.message === 'Discord publication changed. Refresh and try again.') return '다른 관리자가 설정을 바꿨어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
-  if (error.message === 'Discord publication configuration or exposure acknowledgement is required.') return '서버 전체 공개 범위를 확인하고 Discord 서버 ID와 HTTPS 공개 주소를 설정해 주세요.'
-  if (error.message === 'Discord event public origin is invalid.') return 'Discord 이벤트 공개 주소는 localhost가 아닌 HTTPS 주소여야 해요.'
-  if (error.message === 'Existing Discord event cleanup must finish before publishing again.') return '기존 Discord 이벤트 정리가 끝난 뒤 다시 게시를 켤 수 있어요. 작업 상태를 확인해 주세요.'
-  if (error.message === 'Existing Discord event cleanup must finish before changing the server.') return '기존 Discord 이벤트 정리가 끝난 뒤 서버를 변경할 수 있어요. 작업 상태를 확인해 주세요.'
-  if (error.message === 'Discord publication is currently being synchronized.') return '이 Discord 이벤트를 처리 중이에요. 잠시 뒤 상태를 다시 확인해 주세요.'
-  if (error.message === 'Discord publication is no longer a future final schedule.') return '현재 확정된 미래 약속에만 이 작업을 요청할 수 있어요. 상태를 새로 확인해 주세요.'
-  if (error.message === 'Discord event link is required.') return '연결할 Discord 이벤트 주소를 입력해 주세요.'
-  if (error.message === 'Discord event link is invalid.' || error.message === 'Discord event link is unavailable.') return '이 Discord 서버의 유효한 이벤트 주소를 입력해 주세요.'
-  if (error.message === 'Duplicate risk acknowledgement is required.') return '중복 이벤트가 생길 수 있음을 확인해 주세요.'
-  if (error.message === 'Remote ownership acknowledgement is required.') return '이 이벤트가 이 약속의 Discord 이벤트인지 확인해 주세요.'
-  return 'Discord 예약 이벤트 상태를 처리하지 못했습니다. 최신 상태를 확인해 주세요.'
+  if (!(error instanceof Error)) return 'Discord 예약 이벤트 상태를 처리하지 못했습니다. 최신 상태를 확인하십시오.'
+  if (error.message === 'An active administrator is required.') return '관리자만 Discord 예약 이벤트 게시를 관리할 수 있습니다.'
+  if (error.message === 'Event is unavailable.') return '이 모집의 Discord 예약 이벤트 정보를 볼 수 없습니다.'
+  if (error.message === 'Discord publication settings changed. Refresh and try again.' || error.message === 'Discord publication changed. Refresh and try again.') return '다른 관리자가 설정을 변경했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
+  if (error.message === 'Discord publication configuration or exposure acknowledgement is required.') return '서버 전체 공개 범위를 확인하고 Discord 서버 ID와 HTTPS 공개 주소를 설정하십시오.'
+  if (error.message === 'Discord event public origin is invalid.') return 'Discord 이벤트 공개 주소는 localhost가 아닌 HTTPS 주소여야 합니다.'
+  if (error.message === 'Existing Discord event cleanup must finish before publishing again.') return '기존 Discord 이벤트 정리가 끝난 뒤 다시 게시를 켤 수 있습니다. 작업 상태를 확인하십시오.'
+  if (error.message === 'Existing Discord event cleanup must finish before changing the server.') return '기존 Discord 이벤트 정리가 끝난 뒤 서버를 변경할 수 있습니다. 작업 상태를 확인하십시오.'
+  if (error.message === 'Discord publication is currently being synchronized.') return '이 Discord 이벤트를 처리 중입니다. 잠시 뒤 상태를 다시 확인하십시오.'
+  if (error.message === 'Discord publication is no longer a future final schedule.') return '현재 확정된 미래 약속에만 이 작업을 요청할 수 있습니다. 상태를 새로 확인하십시오.'
+  if (error.message === 'Discord event link is required.') return '연결할 Discord 이벤트 주소를 입력하십시오.'
+  if (error.message === 'Discord event link is invalid.' || error.message === 'Discord event link is unavailable.') return '이 Discord 서버의 유효한 이벤트 주소를 입력하십시오.'
+  if (error.message === 'Duplicate risk acknowledgement is required.') return '중복 이벤트가 생길 수 있음을 확인하십시오.'
+  if (error.message === 'Remote ownership acknowledgement is required.') return '이 이벤트가 이 약속의 Discord 이벤트인지 확인하십시오.'
+  return 'Discord 예약 이벤트 상태를 처리하지 못했습니다. 최신 상태를 확인하십시오.'
 }
 
 async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {

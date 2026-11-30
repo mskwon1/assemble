@@ -2,6 +2,8 @@
 
 ## Source of truth
 
+웹과 Discord에서 상태와 동작은 “저장했습니다”, “모집이 마감되었습니다”처럼 존댓말로 안내한다. 결정을 확인할 때는 “취소하시겠습니까?”처럼 묻고, 버튼에는 “취소”, “달력 열기”처럼 짧은 행동 이름을 쓴다. 모집 주 선택기에서는 날짜 구분자의 간격을 좁히고, 44px 이상의 조작 영역 중앙에 선형 화살표를 표시한다.
+
 Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.5. Date: 2026-11-17.
 
 사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 웹과 Discord에 표시하는 서비스 이름은 **하면하지**다.

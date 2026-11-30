@@ -45,10 +45,10 @@ function DiscordConfirmation() {
       await confirmDiscordTest({ data: { token } })
       await navigate({ replace: true, to: '/settings' })
     } catch {
-      setError('이 확인 링크를 사용할 수 없습니다. 로그인한 계정, Discord 수신 동의와 링크 유효 시간을 확인해 주세요.')
+      setError('이 확인 링크를 사용할 수 없습니다. 로그인한 계정, Discord 수신 동의와 링크 유효 시간을 확인하십시오.')
       setIsConfirming(false)
     }
   }
 
-  return <AppShell showNavigation={false} viewer={viewer}><main className="page stack confirmation-page"><Card className="stack-small"><CardHeader><p className="eyebrow">Discord 수신 확인</p><h1 className="page-title">테스트 DM을 받았나요?</h1><p className="support-text">DM을 받은 계정으로 로그인한 뒤 수신을 확인해 주세요. 이 링크는 한 번만 쓸 수 있어요.</p></CardHeader>{!tokenIsPresent ? <p className="field-error" role="alert">이 확인 링크를 사용할 수 없습니다. 설정에서 테스트 DM을 다시 보내 주세요.</p> : null}{error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}<Button disabled={!tokenIsPresent || isConfirming} onClick={confirm}>{isConfirming ? '확인 중' : '수신 확인 완료'}</Button></Card></main></AppShell>
+  return <AppShell showNavigation={false} viewer={viewer}><main className="page stack confirmation-page"><Card className="stack-small"><CardHeader><p className="eyebrow">Discord 수신 확인</p><h1 className="page-title">테스트 DM을 받으셨습니까?</h1><p className="support-text">DM을 받은 계정으로 로그인한 뒤 수신을 확인하십시오. 이 링크는 한 번만 쓸 수 있습니다.</p></CardHeader>{!tokenIsPresent ? <p className="field-error" role="alert">이 확인 링크를 사용할 수 없습니다. 설정에서 테스트 DM을 다시 보내 주십시오.</p> : null}{error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}<Button disabled={!tokenIsPresent || isConfirming} onClick={confirm}>{isConfirming ? '확인 중' : '수신 확인 완료'}</Button></Card></main></AppShell>
 }

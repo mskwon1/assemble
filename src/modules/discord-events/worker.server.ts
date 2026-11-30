@@ -73,7 +73,7 @@ function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined
   const marker = `[game-schedule:${payload.marker}]`
   const fullLocation = payload.location.trim()
   if (!fullLocation || marker.length > 1000) return undefined
-  const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인해 주세요.'
+  const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인하십시오.'
   const name = safeText(payload.gameName).slice(0, 100) || 'Steam 게임'
   const suffix = `\n${fullLocation}\n\n${marker}`
   if (suffix.length > 1000) return undefined

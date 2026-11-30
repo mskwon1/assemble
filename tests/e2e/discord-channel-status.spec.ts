@@ -50,7 +50,7 @@ test('administrator can stop publication and recover from a stale setting revisi
   await incrementChannelStatusRevision()
   await page.getByRole('button', { name: '게시 끄기' }).click()
   await page.getByRole('dialog', { name: 'Discord 채널 현황 게시 끄기' }).getByRole('button', { name: 'Discord 채널 현황 게시 끄기' }).click()
-  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 바꿨어요.')
+  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 변경했습니다.')
   await page.getByRole('button', { name: '최신 상태 확인' }).click()
   await expect(page.getByRole('alert')).toBeHidden()
 
@@ -107,7 +107,7 @@ test('channel status action RPC rejects anonymous and ordinary members', async (
     const ordinaryPage = await ordinary.newPage()
     await applySessionCookie({ cookie: member.cookie, page: ordinaryPage })
     const response = await ordinary.request.fetch(request.url(), { data: body, headers, method: 'POST' })
-    await expect(response.text()).resolves.toContain('관리자만 Discord 채널 현황을 관리할 수 있어요.')
+    await expect(response.text()).resolves.toContain('관리자만 Discord 채널 현황을 관리할 수 있습니다.')
   } finally {
     await ordinary.close()
   }

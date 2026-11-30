@@ -23,7 +23,7 @@ test('member can save Discord DM consent and receives a clear missing-bot result
   await expect(page.getByRole('button', { name: '테스트 DM 보내기' })).toBeVisible()
 
   await page.getByRole('button', { name: '테스트 DM 보내기' }).click()
-  await expect(page.getByRole('alert')).toHaveText('Discord 봇 설정이 아직 완료되지 않았어요. 운영자에게 알려 주세요.')
+  await expect(page.getByRole('alert')).toHaveText('Discord 봇 설정이 아직 완료되지 않았습니다. 운영자에게 알려 주십시오.')
 })
 
 test('confirmation page only presents an explicit POST action', async ({ page }) => {
@@ -39,7 +39,7 @@ test('confirmation page only presents an explicit POST action', async ({ page })
 
   await page.goto(`/notifications/confirm?token=${token}`)
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
-  await expect(page.getByRole('heading', { name: '테스트 DM을 받았나요?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '테스트 DM을 받으셨습니까?' })).toBeVisible()
   await expect(page.getByRole('button', { name: '수신 확인 완료' })).toBeEnabled()
   expect(posts).toEqual([])
   await expect(readChallengeState(memberId)).resolves.toEqual({ confirmedAt: null, consumedAt: null })

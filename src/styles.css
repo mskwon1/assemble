@@ -127,14 +127,21 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .date-picker-input:focus-within { border-color: var(--selection-foreground); outline: 2px solid var(--selection-foreground); outline-offset: 2px; }
 .date-picker-segments { display: flex; flex: 1; min-width: 0; padding: 0 var(--space-medium); }
 .date-picker-segment { padding: 2px; border-radius: 4px; }
+.period-picker .date-picker-input { width: min(100%, 21rem); }
+.date-picker-segment[data-type='literal'] { padding-inline: 0; }
 .date-picker-segment[data-focused] { background: var(--selection); color: var(--selection-foreground); outline: none; }
-.date-picker-trigger { align-self: stretch; min-width: var(--size-touch-min); border: 0; border-left: 1px solid var(--border); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--surface-muted); color: var(--foreground); }
+.date-picker-trigger, .time-picker__trigger { display: grid; place-items: center; align-self: stretch; flex: 0 0 var(--size-touch-min); min-height: var(--size-touch-min); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted-foreground); }
+.date-picker-trigger:hover:not(:disabled), .time-picker__trigger:hover:not(:disabled) { background: var(--selection); color: var(--foreground); }
+.date-picker-trigger[aria-expanded="true"] svg, .time-picker__trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .date-picker-popover { z-index: 20; width: min(336px, calc(100vw - 16px)); border: 1px solid var(--control-border); border-radius: var(--radius-overlay); background: var(--surface); color: var(--foreground); padding: var(--space-small); box-shadow: 0 12px 32px #00000066; }
 .date-picker-calendar { display: grid; gap: var(--space-small); }
 .date-picker-calendar__header { display: grid; grid-template-columns: var(--size-touch-min) 1fr var(--size-touch-min); align-items: center; text-align: center; }
-.date-picker-calendar__header button { min-width: var(--size-touch-min); min-height: var(--size-touch-min); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--foreground); }
+.date-picker-calendar__header button { display: grid; place-items: center; padding: 0; min-width: var(--size-touch-min); min-height: var(--size-touch-min); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--foreground); }
 .date-picker-calendar__header button:hover { background: var(--selection); color: var(--selection-foreground); }
 .date-picker-calendar table { width: 100%; border-collapse: collapse; text-align: center; }
+.date-picker-calendar[data-week] tr:has([data-selected]) td { background: var(--selection); }
+.date-picker-calendar[data-week] tr:has([data-selected]) td:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.date-picker-calendar[data-week] tr:has([data-selected]) td:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .date-picker-calendar th { color: var(--muted-foreground); font-size: var(--type-label-font-size); font-weight: 600; }
 .date-picker-calendar__cell { display: grid; width: 44px; height: 44px; place-items: center; border-radius: var(--radius-full); color: var(--foreground); }
 .date-picker-calendar__cell[data-selected] { background: var(--primary); color: var(--primary-foreground); }
@@ -144,7 +151,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .time-picker > label { font-size: var(--type-support-font-size); font-weight: 700; }
 .time-picker__input { display: flex; }
 .time-picker__input .field-input { border-radius: var(--radius-control) 0 0 var(--radius-control); }
-.time-picker__trigger { min-width: var(--size-touch-min); border: 1px solid var(--control-border); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--surface-muted); color: var(--foreground); }
+.time-picker__trigger { border: 1px solid var(--control-border); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .time-picker-popover { z-index: 20; max-height: 264px; overflow: auto; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); box-shadow: 0 12px 32px #00000066; }
 .time-picker-options { display: grid; margin: 0; padding: var(--space-small); outline: none; }
 .time-picker-options [role='option'] { min-height: var(--size-touch-min); padding: var(--space-small) var(--space-medium); border-radius: var(--radius-control); }

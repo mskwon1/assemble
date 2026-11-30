@@ -183,41 +183,41 @@ function AvailabilityPage() {
   if (view.status === 'load-failure')
     return (
       <StatePanel
-        description="작성 중인 입력은 이 브라우저에 남아 있어요. 연결을 확인한 뒤 다시 시도해 주세요."
+        description="작성 중인 입력은 이 브라우저에 남아 있습니다. 연결을 확인한 뒤 다시 시도하십시오."
         drafts={retainedDrafts}
         onRetry={() => refresh(loaded.view.eventId, loaded.requestedRoundId)}
-        title="최신 상태를 불러오지 못했어요"
+        title="최신 상태를 불러오지 못했습니다"
         viewer={loaded.viewer}
       />
     )
   if (view.status === 'unavailable')
     return (
       <StatePanel
-        description="주소가 잘못되었거나 더 이상 사용할 수 없는 회차예요."
+        description="주소가 잘못되었거나 더 이상 사용할 수 없는 회차입니다."
         drafts={retainedDrafts}
         eventId={view.eventId}
-        title="시간 입력 회차를 찾을 수 없어요"
+        title="시간 입력 회차를 찾을 수 없습니다"
         viewer={loaded.viewer}
       />
     )
   if (view.status === 'stale')
     return (
       <StatePanel
-        description="이전 회차의 초안은 자동으로 제출되지 않았어요."
+        description="이전 회차의 초안은 자동으로 제출되지 않았습니다."
         drafts={retainedDrafts}
         eventId={view.eventId}
         roundId={view.currentRoundId}
-        title="새 시간 입력 회차가 있어요"
+        title="새 시간 입력 회차가 있습니다"
         viewer={loaded.viewer}
       />
     )
   if (view.status === 'forbidden')
     return (
       <StatePanel
-        description="현재 참가자만 가능한 시간을 입력할 수 있어요."
+        description="현재 참가자만 가능한 시간을 입력할 수 있습니다."
         drafts={retainedDrafts}
         eventId={view.eventId}
-        title="시간 입력 권한이 없어요"
+        title="시간 입력 권한이 없습니다"
         viewer={loaded.viewer}
       />
     )
@@ -263,8 +263,8 @@ function StatePanel({
             <section aria-label="복구할 초안" className="stack-small">
               <h2 className="section-title">복구할 초안</h2>
               <p className="support-text">
-                이 브라우저에 남아 있는 이전 회차 초안이에요. 새 회차에는
-                자동으로 제출되지 않아요.
+                이 브라우저에 남아 있는 이전 회차 초안입니다. 새 회차에는
+                자동으로 제출되지 않습니다.
               </p>
               <ul className="common-window-list">
                 {normalizeRanges(drafts).map((range) => (
@@ -393,7 +393,7 @@ function CurrentAvailability({
     setMessage(
       fresh
         ? success
-        : `${success} 최신 화면을 불러오지 못했어요. 작성 중인 입력은 유지했어요.`,
+        : `${success} 최신 화면을 불러오지 못했습니다. 작성 중인 입력은 유지했습니다.`,
     )
   }
   async function mutate(kind: 'save' | 'submit') {
@@ -428,11 +428,11 @@ function CurrentAvailability({
         setEmptyOpen(false)
         await afterSuccess(
           kind,
-          kind === 'save' ? '초안을 저장했어요.' : '가능한 시간을 제출했어요.',
+          kind === 'save' ? '초안을 저장했습니다.' : '가능한 시간을 제출했습니다.',
         )
       }
     } catch {
-      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.')
+      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.')
     } finally {
       setPending(undefined)
     }
@@ -440,9 +440,9 @@ function CurrentAvailability({
   const validDeadline = () => {
     const value = fromKstDateTime(deadline)
     return !value
-      ? '한국 시간 날짜와 시간을 모두 입력해 주세요.'
+      ? '한국 시간 날짜와 시간을 모두 입력하십시오.'
       : new Date(value) <= new Date()
-        ? '미래의 한국 시간 기한을 입력해 주세요.'
+        ? '미래의 한국 시간 기한을 입력하십시오.'
         : undefined
   }
   async function changeDeadline() {
@@ -469,11 +469,11 @@ function CurrentAvailability({
       else {
         setDeadlineOpen(false)
         setDeadlineConfirm(false)
-        await afterSuccess('deadline', '입력 기한을 변경했어요.')
+        await afterSuccess('deadline', '입력 기한을 변경했습니다.')
       }
     } catch {
       setManagementError(
-        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.',
+        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.',
       )
     } finally {
       setPending(undefined)
@@ -494,8 +494,8 @@ function CurrentAvailability({
     const selected = selectedPeriod()
     if (!selected)
       return periodKind === 'week'
-        ? '실제 월요일 날짜를 선택해 주세요.'
-        : '유효한 연도와 월을 선택해 주세요.'
+        ? '실제 월요일 날짜를 선택하십시오.'
+        : '유효한 연도와 월을 선택하십시오.'
     const end =
       selected.kind === 'week'
         ? new Date(`${selected.monday}T00:00:00+09:00`).getTime() +
@@ -504,7 +504,7 @@ function CurrentAvailability({
             Date.UTC(selected.year, selected.month, 1) - 9 * 3_600_000,
           ).getTime()
     return end <= Date.now()
-      ? '지나지 않은 모집 기간을 선택해 주세요.'
+      ? '지나지 않은 모집 기간을 선택하십시오.'
       : undefined
   }
   async function changePeriod() {
@@ -530,11 +530,11 @@ function CurrentAvailability({
       if (!result.ok) setManagementError(result.message)
       else if (!(await onMoveToRound(view.eventId, result.value.roundId)))
         setManagementError(
-          '새 회차를 만들었지만 최신 화면을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+          '새 회차를 만들었지만 최신 화면을 불러오지 못했습니다. 잠시 후 다시 시도하십시오.',
         )
     } catch {
       setManagementError(
-        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.',
+        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.',
       )
     } finally {
       setPending(undefined)
@@ -552,11 +552,11 @@ function CurrentAvailability({
       if (!result.ok) setManagementError(result.message)
       else {
         setCancelOpen(false)
-        await afterSuccess('cancel', '모집을 취소했어요.')
+        await afterSuccess('cancel', '모집을 취소했습니다.')
       }
     } catch {
       setManagementError(
-        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.',
+        '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.',
       )
     } finally {
       setPending(undefined)
@@ -570,13 +570,13 @@ function CurrentAvailability({
     try {
       const result = await proposeSchedule({ data: { ...payload, commandId: commandId('propose', payload) } })
       if (!result.ok) setMessage(result.message)
-      else if (result.value.phase === 'availability') setMessage('새 시간 입력 회차가 열렸어요. 최신 상태를 확인해 주세요.')
+      else if (result.value.phase === 'availability') setMessage('새 시간 입력 회차가 열렸습니다. 최신 상태를 확인하십시오.')
       else {
         setProposalOpen(false)
         await navigate({ params: { eventId: view.eventId, proposalId: result.value.proposalId }, to: '/parties/$eventId/proposals/$proposalId' })
       }
     } catch {
-      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.')
+      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.')
     } finally { setPending(undefined) }
   }
   const locked = !hydrated || Boolean(pending) || !view.actions.canSave
@@ -592,7 +592,7 @@ function CurrentAvailability({
     )
   const durationHint =
     hydrated && hasSelectedAvailability && !hasSufficientDuration
-      ? `플레이 ${view.durationMinutes}분 이상 연속으로 가능한 시간을 선택해 주세요.`
+      ? `플레이 ${view.durationMinutes}분 이상 연속으로 가능한 시간을 선택하십시오.`
       : undefined
   const canSubmit =
     !locked &&
@@ -634,15 +634,15 @@ function CurrentAvailability({
             {!view.actions.canSave ? (
               <div className="stack-small">
                 <p className="field-error" role="alert">
-                  입력 기한이 지났어요. 방장이 기한을 연장한 뒤 최신 상태를
-                  확인해 주세요.
+                  입력 기한이 지났습니다. 방장이 기한을 연장한 뒤 최신 상태를
+                  확인하십시오.
                 </p>
                 <Button
                   compact
                   disabled={Boolean(pending)}
                   onClick={async () => {
                     if (!(await onRefresh(view.eventId, view.roundId)))
-                      setMessage('최신 상태를 불러오지 못했어요.')
+                      setMessage('최신 상태를 불러오지 못했습니다.')
                   }}
                   variant="ghost"
                 >
@@ -651,10 +651,10 @@ function CurrentAvailability({
               </div>
             ) : view.submittedAt ? (
               <p className="state-panel state-panel-loading">
-                제출함 · 현재 초안을 다시 제출하면 반영돼요.
+                제출함 · 현재 초안을 다시 제출하면 반영됩니다.
               </p>
             ) : (
-              <p className="support-text">아직 제출하지 않았어요.</p>
+              <p className="support-text">아직 제출하지 않았습니다.</p>
             )}
           </Card>
           {message ? (
@@ -666,7 +666,7 @@ function CurrentAvailability({
                   disabled={Boolean(pending)}
                   onClick={async () => {
                     if (!(await onRefresh(view.eventId, view.roundId)))
-                      setMessage('최신 상태를 불러오지 못했어요.')
+                      setMessage('최신 상태를 불러오지 못했습니다.')
                   }}
                   variant="ghost"
                 >
@@ -753,10 +753,10 @@ function CurrentAvailability({
       >
         <DialogContent>
           <DialogTitle className="section-title">
-            가능한 시간 없음으로 제출할까요?
+            가능한 시간 없음으로 제출하시겠습니까?
           </DialogTitle>
           <DialogDescription className="support-text">
-            빈 제출은 가능한 시간이 없다는 응답으로 처리돼요.
+            빈 제출은 가능한 시간이 없다는 응답으로 처리됩니다.
           </DialogDescription>
           <div className="dialog-actions">
             <Button
@@ -819,10 +819,10 @@ function CurrentAvailability({
       />
       <Dialog onOpenChange={(open) => { if (!dialogLocked) setProposalOpen(open) }} open={proposalOpen}>
         <DialogContent>
-          <DialogTitle className="section-title">이 시간으로 제안할까요?</DialogTitle>
+          <DialogTitle className="section-title">이 시간으로 제안하시겠습니까?</DialogTitle>
           {proposalStart ? <ProposalScheduleSummary durationMinutes={view.durationMinutes} schedule={{ startsAt: proposalStart, endsAt: new Date(new Date(proposalStart).getTime() + view.durationMinutes * 60_000).toISOString(), deadlineAt: new Date(Math.min(Date.now() + 86_400_000, new Date(proposalStart).getTime())).toISOString() }} /> : null}
-          <DialogDescription className="support-text">방장의 동의가 함께 기록돼요. 현재 참가자 전원이 동의하면 확정돼요.</DialogDescription>
-          {proposalStart && new Date(proposalStart).getTime() - Date.now() < 86_400_000 ? <p className="support-text">시작까지 24시간이 남지 않아 응답 기한을 시작 시각으로 맞췄어요.</p> : null}
+          <DialogDescription className="support-text">방장의 동의가 함께 기록됩니다. 현재 참가자 전원이 동의하면 확정됩니다.</DialogDescription>
+          {proposalStart && new Date(proposalStart).getTime() - Date.now() < 86_400_000 ? <p className="support-text">시작까지 24시간이 남지 않아 응답 기한을 시작 시각으로 맞췄습니다.</p> : null}
           <div className="dialog-actions"><Button disabled={dialogLocked} onClick={() => setProposalOpen(false)} variant="secondary">돌아가기</Button><Button disabled={dialogLocked} onClick={propose}>{pending === 'propose' ? '제안 중' : '일정 제안'}</Button></div>
         </DialogContent>
       </Dialog>
@@ -866,11 +866,11 @@ function DeadlineDialog({
         <DialogTitle className="section-title">입력 기한 변경</DialogTitle>
         <DialogDescription className="support-text">
           현재 기한: {toKstDateTime(previous).replace('T', ' ')}. 미응답은
-          그대로 유지되고 이미 보낸 요청을 다시 보내지 않아요.
+          그대로 유지되고 이미 보낸 요청을 다시 보내지 않습니다.
         </DialogDescription>
         {confirming ? (
           <p className="support-text">
-            새 기한: {deadline.replace('T', ' ')}. 이 기한으로 변경할까요?
+            새 기한: {deadline.replace('T', ' ')}. 이 기한으로 변경하시겠습니까?
           </p>
         ) : (
           <DeadlinePicker
@@ -946,12 +946,12 @@ function PeriodDialog({
           {toKstDateTime(
             new Date(new Date(previous.endsAt).getTime() - 1).toISOString(),
           ).slice(0, 10)}
-          . 전원에게 다시 입력을 요청하고 기한은 24시간으로 시작해요. 겹치는
-          기존 시간은 초안으로만 남고 모두 다시 제출해야 해요.
+          . 전원에게 다시 입력을 요청하고 기한은 24시간으로 시작합니다. 겹치는
+          기존 시간은 초안으로만 남고 모두 다시 제출해야 합니다.
         </DialogDescription>
         {confirming ? (
           <p className="support-text">
-            새 기간: {selectedLabel}. 새 회차에서 전원이 다시 제출해야 해요.
+            새 기간: {selectedLabel}. 새 회차에서 전원이 다시 제출해야 합니다.
           </p>
         ) : (
           <>
@@ -1025,10 +1025,10 @@ function CancelDialog({
       open={open}
     >
       <DialogContent>
-        <DialogTitle className="section-title">모집을 취소할까요?</DialogTitle>
+        <DialogTitle className="section-title">모집을 취소하시겠습니까?</DialogTitle>
         <DialogDescription className="support-text">
-          참가자에게 취소를 알리고 현재 시간 입력을 중단해요. 이 작업은 되돌릴
-          수 없어요.
+          참가자에게 취소를 알리고 현재 시간 입력을 중단합니다. 이 작업은 되돌릴
+          수 없습니다.
         </DialogDescription>
         {requestError ? (
           <p className="field-error" role="alert">
@@ -1060,15 +1060,15 @@ function CommonWindows({
     <Card className="stack-small">
       <h2 className="section-title">전원 공통 시간</h2>
       {!complete ? (
-        <p className="support-text">모두 제출할 때까지 기다리고 있어요.</p>
+        <p className="support-text">모두 제출할 때까지 기다리고 있습니다.</p>
       ) : windows.length === 0 ? (
         <p className="support-text">
-          필요한 연속 플레이 시간의 공통 시간이 없어요.
+          필요한 연속 플레이 시간의 공통 시간이 없습니다.
         </p>
       ) : (
         <>
           <p className="support-text">
-            초안을 수정해도 여기에는 반영되지 않아요. 다시 제출해 주세요.
+            초안을 수정해도 여기에는 반영되지 않습니다. 다시 제출하십시오.
           </p>
           <ul className="common-window-list">
             {windows.map((range) => (

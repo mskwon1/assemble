@@ -19,6 +19,7 @@ import {
   Text,
 } from 'react-aria-components'
 import { useEffect, useId, useRef, useState } from 'react'
+import { Icon } from '../ui/icon'
 import { isDate } from './date-utils'
 
 export type DatePickerProps = {
@@ -31,6 +32,7 @@ export type DatePickerProps = {
   readonly describedBy?: string
   readonly hint?: string
   readonly min?: string
+  readonly week?: boolean
   readonly max?: string
 }
 
@@ -38,12 +40,12 @@ function calendarDate(value: string): CalendarDate | null {
   return isDate(value) ? parseDate(value) : null
 }
 
-function CalendarContents() {
-  return <Calendar className="date-picker-calendar">
+function CalendarContents({ week }: { readonly week: boolean }) {
+  return <Calendar className="date-picker-calendar" data-week={week || undefined} firstDayOfWeek={week ? 'mon' : undefined}>
     <header className="date-picker-calendar__header">
-      <AriaButton aria-label="이전 달" slot="previous" type="button">‹</AriaButton>
+      <AriaButton aria-label="이전 달" slot="previous" type="button"><Icon name="chevron-left" /></AriaButton>
       <CalendarHeading />
-      <AriaButton aria-label="다음 달" slot="next" type="button">›</AriaButton>
+      <AriaButton aria-label="다음 달" slot="next" type="button"><Icon name="chevron-right" /></AriaButton>
     </header>
     <CalendarGrid>
       <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day}</CalendarHeaderCell>}</CalendarGridHeader>
@@ -52,7 +54,7 @@ function CalendarContents() {
   </Calendar>
 }
 
-export function DatePicker({ describedBy: consumerDescribedBy, disabled = false, error, hint, invalid = false, label, max, min, onChange, value }: DatePickerProps) {
+export function DatePicker({ describedBy: consumerDescribedBy, disabled = false, error, hint, invalid = false, label, max, min, onChange, value, week = false }: DatePickerProps) {
   const root = useRef<HTMLDivElement>(null)
   const id = useId()
   const [portal, setPortal] = useState<Element | undefined>()
@@ -72,10 +74,10 @@ export function DatePicker({ describedBy: consumerDescribedBy, disabled = false,
     <Label>{label}</Label>
     <Group aria-describedby={describedBy} className="date-picker-input" aria-invalid={Boolean(error) || invalid}>
       <DateInput className="date-picker-segments">{(segment) => <DateSegment className="date-picker-segment" segment={segment} />}</DateInput>
-      <AriaButton aria-label={`${label} 달력 열기`} className="date-picker-trigger">⌄</AriaButton>
+      <AriaButton aria-label={`${label} 달력 열기`} className="date-picker-trigger" type="button"><Icon name="chevron-down" /></AriaButton>
     </Group>
-    <Popover UNSTABLE_portalContainer={portal} className="date-picker-popover" offset={8}>
-      <Dialog>{() => <CalendarContents />}</Dialog>
+    <Popover UNSTABLE_portalContainer={portal} className="date-picker-popover" offset={8} placement="bottom start">
+      <Dialog>{() => <CalendarContents week={week} />}</Dialog>
     </Popover>
     {error ? <Text className="field-error" id={ownDescriptionId} slot="errorMessage">{error}</Text> : hint ? <Text className="field-help" id={ownDescriptionId} slot="description">{hint}</Text> : null}
   </AriaDatePicker></I18nProvider>

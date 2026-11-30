@@ -42,7 +42,7 @@ test('a stale administrator setting preserves the exposure acknowledgement and e
   await acknowledgement.check()
   await incrementSettingsRevision()
   await page.getByRole('button', { name: '게시 켜기' }).click()
-  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 바꿨어요.')
+  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 변경했습니다.')
   await expect(acknowledgement).toBeChecked()
   await page.getByRole('button', { name: '최신 상태 확인' }).click()
   await expect(page.getByRole('alert')).toBeHidden()
@@ -125,7 +125,7 @@ test('direct publication-action RPC rejects anonymous and ordinary members', asy
     const memberPage = await ordinary.newPage()
     await applySessionCookie({ cookie: member.cookie, page: memberPage })
     const response = await ordinary.request.fetch(request.url(), { data: body, headers, method: 'POST' })
-    await expect(response.text()).resolves.toContain('관리자만 Discord 예약 이벤트 게시를 관리할 수 있어요.')
+    await expect(response.text()).resolves.toContain('관리자만 Discord 예약 이벤트 게시를 관리할 수 있습니다.')
   } finally {
     await ordinary.close()
   }

@@ -12,7 +12,7 @@ function nonNegativeInteger(value: unknown): number | undefined { return typeof 
 function settingInput(value: unknown): { readonly expectedRevision: number; readonly enabled: boolean; readonly exposureAcknowledged: boolean } {
   const input = record(value)
   const expectedRevision = nonNegativeInteger(input?.expectedRevision)
-  if (expectedRevision === undefined || typeof input?.enabled !== 'boolean' || typeof input.exposureAcknowledged !== 'boolean') throw new Error('채널 현황 설정을 다시 확인해 주세요.')
+  if (expectedRevision === undefined || typeof input?.enabled !== 'boolean' || typeof input.exposureAcknowledged !== 'boolean') throw new Error('채널 현황 설정을 다시 확인하십시오.')
   return { expectedRevision, enabled: input.enabled, exposureAcknowledged: input.exposureAcknowledged }
 }
 
@@ -21,7 +21,7 @@ function actionInput(value: unknown): { readonly action: 'recreate' | 'retry'; r
   const bindingId = typeof input?.bindingId === 'string' ? input.bindingId : undefined
   const expectedRevision = nonNegativeInteger(input?.expectedRevision)
   const action = input?.action
-  if (!bindingId || !uuid.test(bindingId) || expectedRevision === undefined || (action !== 'recreate' && action !== 'retry')) throw new Error('채널 현황 작업을 다시 확인해 주세요.')
+  if (!bindingId || !uuid.test(bindingId) || expectedRevision === undefined || (action !== 'recreate' && action !== 'retry')) throw new Error('채널 현황 작업을 다시 확인하십시오.')
   return { action, bindingId, expectedRevision, ...(input?.duplicateRiskAcknowledged === true ? { duplicateRiskAcknowledged: true } : {}) }
 }
 
@@ -32,18 +32,18 @@ async function memberId(): Promise<string> {
 }
 
 function message(error: unknown): string {
-  if (!(error instanceof Error)) return 'Discord 채널 현황을 처리하지 못했습니다. 최신 상태를 확인해 주세요.'
-  if (error.message === 'An active administrator is required.') return '관리자만 Discord 채널 현황을 관리할 수 있어요.'
-  if (error.message === 'Discord channel status settings changed. Refresh and try again.' || error.message === 'Discord channel status changed. Refresh and try again.') return '다른 관리자가 설정을 바꿨어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
-  if (error.message === 'Discord channel status configuration is required.' || error.message === 'Discord channel status configuration or exposure acknowledgement is required.') return 'Discord 서버 ID, 명령 채널 ID, localhost가 아닌 HTTPS 공개 주소를 먼저 설정해 주세요.'
-  if (error.message === 'Discord channel status channel configuration is invalid.') return '설정한 채널이 이 Discord 서버의 일반 텍스트 채널인지, 봇이 채널을 볼 수 있는지 확인해 주세요.'
-  if (error.message === 'Existing Discord channel status must be stopped before changing the channel.') return '기존 채널 상태 메시지를 정리한 뒤 다른 채널로 바꿀 수 있어요.'
-  if (error.message === 'Existing Discord channel status must be stopped before enabling again.') return '기존 상태 메시지의 참가자 태그와 입력 버튼 정리가 끝난 뒤 다시 게시를 켤 수 있어요.'
-  if (error.message === 'Discord channel status is currently being synchronized.') return '이 채널 현황을 처리 중이에요. 잠시 뒤 다시 시도해 주세요.'
-  if (error.message === 'Discord channel status binding is unavailable.' || error.message === 'Discord channel status action is unavailable.') return '이 채널 현황은 이미 바뀌었어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
-  if (error.message === 'Discord channel status cannot be recreated.') return '채널 현황 공유가 켜져 있을 때만 새 상태 메시지를 게시할 수 있어요.'
-  if (error.message === 'Duplicate risk acknowledgement is required.') return '이전 생성 결과가 늦게 도착하면 메시지가 중복될 수 있음을 확인해 주세요.'
-  return 'Discord 채널 현황을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.'
+  if (!(error instanceof Error)) return 'Discord 채널 현황을 처리하지 못했습니다. 최신 상태를 확인하십시오.'
+  if (error.message === 'An active administrator is required.') return '관리자만 Discord 채널 현황을 관리할 수 있습니다.'
+  if (error.message === 'Discord channel status settings changed. Refresh and try again.' || error.message === 'Discord channel status changed. Refresh and try again.') return '다른 관리자가 설정을 변경했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
+  if (error.message === 'Discord channel status configuration is required.' || error.message === 'Discord channel status configuration or exposure acknowledgement is required.') return 'Discord 서버 ID, 명령 채널 ID, localhost가 아닌 HTTPS 공개 주소를 먼저 설정하십시오.'
+  if (error.message === 'Discord channel status channel configuration is invalid.') return '설정한 채널이 이 Discord 서버의 일반 텍스트 채널인지, 봇이 채널을 볼 수 있는지 확인하십시오.'
+  if (error.message === 'Existing Discord channel status must be stopped before changing the channel.') return '기존 채널 상태 메시지를 정리한 뒤 다른 채널로 바꿀 수 있습니다.'
+  if (error.message === 'Existing Discord channel status must be stopped before enabling again.') return '기존 상태 메시지의 참가자 태그와 입력 버튼 정리가 끝난 뒤 다시 게시를 켤 수 있습니다.'
+  if (error.message === 'Discord channel status is currently being synchronized.') return '이 채널 현황을 처리 중입니다. 잠시 뒤 다시 시도하십시오.'
+  if (error.message === 'Discord channel status binding is unavailable.' || error.message === 'Discord channel status action is unavailable.') return '이 채널 현황은 이미 변경되었습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
+  if (error.message === 'Discord channel status cannot be recreated.') return '채널 현황 공유가 켜져 있을 때만 새 상태 메시지를 게시할 수 있습니다.'
+  if (error.message === 'Duplicate risk acknowledgement is required.') return '이전 생성 결과가 늦게 도착하면 메시지가 중복될 수 있음을 확인하십시오.'
+  return 'Discord 채널 현황을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
 }
 
 async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {

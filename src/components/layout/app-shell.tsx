@@ -39,7 +39,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
       if (!response.ok) throw new Error('sign-out failed')
       window.location.assign('/login')
     } catch {
-      setLogoutError('로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+      setLogoutError('로그아웃하지 못했습니다. 잠시 후 다시 시도하십시오.')
       setIsSigningOut(false)
     }
   }

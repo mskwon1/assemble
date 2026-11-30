@@ -143,7 +143,7 @@ export function ProposalCandidateForm({
 
   function submit() {
     if (!startAt || !valid) {
-      setError('전원 공통 시간 안의 30분 단위 시작 시간을 선택해 주세요.')
+      setError('전원 공통 시간 안의 30분 단위 시작 시간을 선택하십시오.')
       return
     }
     setError(undefined)
@@ -155,10 +155,10 @@ export function ProposalCandidateForm({
       <h2 className="section-title">일정 제안</h2>
       <p className="support-text">
         전원 공통 시간 안에서 시작을 고르면 플레이 시간은 {durationMinutes}분으로
-        고정돼요.
+        고정됩니다.
       </p>
       {commonWindows.length === 0 ? (
-        <p className="support-text">제안할 공통 시간이 없어요.</p>
+        <p className="support-text">제안할 공통 시간이 없습니다.</p>
       ) : (
         <>
           <ul className="proposal-candidate-list" aria-label="제안 가능한 공통 시간">
@@ -179,7 +179,7 @@ export function ProposalCandidateForm({
               </li>
             ))}
           </ul>
-          {selected ? <div className="field-grid"><DatePicker disabled={disabled} error={error} label="제안 날짜 (한국 시간)" max={selectedMax} min={selectedMin} onChange={(date) => { setError(undefined); setStartAt(`${date}T${candidateTimesForDate(selected, date, durationMinutes)[0] ?? ''}`) }} value={selectedDate} /><TimePicker disabled={disabled} error={error} hint="공통 시간 안의 30분 단위 시작만 선택해 주세요." label="제안 시각 (한국 시간)" onChange={(time) => { setError(undefined); setStartAt(`${selectedDate}T${time}`) }} options={times} value={selectedTime} /></div> : null}
+          {selected ? <div className="field-grid"><DatePicker disabled={disabled} error={error} label="제안 날짜 (한국 시간)" max={selectedMax} min={selectedMin} onChange={(date) => { setError(undefined); setStartAt(`${date}T${candidateTimesForDate(selected, date, durationMinutes)[0] ?? ''}`) }} value={selectedDate} /><TimePicker disabled={disabled} error={error} hint="공통 시간 안의 30분 단위 시작만 선택하십시오." label="제안 시각 (한국 시간)" onChange={(time) => { setError(undefined); setStartAt(`${selectedDate}T${time}`) }} options={times} value={selectedTime} /></div> : null}
           {endAt ? (
             <p className="support-text">
               종료: {kstDateTimeLabel(endAt)}

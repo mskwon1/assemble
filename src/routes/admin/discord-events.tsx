@@ -48,7 +48,7 @@ function DiscordEventAdmin() {
       setExposureAcknowledged(false)
       setMessage(enabled ? 'Discord 예약 이벤트 게시를 켰습니다. 지금부터 새로 확정하는 약속만 게시 대상이 됩니다.' : '새 Discord 예약 이벤트 게시를 중지했습니다. 기존 이벤트는 정리 작업을 진행합니다.')
     } catch {
-      setError('Discord 예약 이벤트 설정을 저장하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.')
+      setError('Discord 예약 이벤트 설정을 저장하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.')
     } finally {
       setPending(false)
     }
@@ -66,7 +66,7 @@ function DiscordEventAdmin() {
       setSettings(result.value)
       return true
     } catch {
-      setError('Discord 예약 이벤트 상태를 불러오지 못했습니다. 다시 시도해 주세요.')
+      setError('Discord 예약 이벤트 상태를 불러오지 못했습니다. 다시 시도하십시오.')
       return false
     }
   }
@@ -78,11 +78,11 @@ function DiscordEventAdmin() {
     try {
       const result = await requestPublicationAction({ data: { action, bindingId: binding.id, expectedRevision: binding.desiredRevision, ...options } })
       if (!result.ok) { setError(result.message); return false }
-      setMessage('Discord 이벤트 요청을 보냈습니다. 연결 상태가 갱신되면 결과를 확인할 수 있어요.')
+      setMessage('Discord 이벤트 요청을 보냈습니다. 연결 상태가 갱신되면 결과를 확인할 수 있습니다.')
       await refresh()
       return true
     } catch {
-      setError('Discord 이벤트 작업을 요청하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.')
+      setError('Discord 이벤트 작업을 요청하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.')
       return false
     } finally {
       setPendingBindingId(undefined)
@@ -96,13 +96,13 @@ function DiscordEventAdmin() {
         <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-publication-settings-title">게시 설정</h2><Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? '게시 켜짐' : '게시 꺼짐'}</Badge></div><p className="support-text">활성화하면 게시 요청을 허용합니다. 게시할 때 봇 연결과 권한을 확인합니다.</p></CardHeader>
         <dl className="proposal-summary"><div><dt>Discord 서버</dt><dd>{settings.guildId ?? settings.configuration.guildId ?? '아직 설정하지 않음'}</dd></div><div><dt>공개 주소</dt><dd>{settings.publicOrigin ?? settings.configuration.publicOrigin ?? '아직 설정하지 않음'}</dd></div><div><dt>봇 계정 확인</dt><dd>{settings.verifiedBotUserId ? '확인됨' : '확인 전'}</dd></div></dl>
         {settings.rateLimitedUntil ? <p className="support-text">Discord 요청 제한이 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(settings.rateLimitedUntil))}까지 적용됩니다.</p> : null}
-        {!enabled ? <label className="field discord-exposure-check"><span><input checked={exposureAcknowledged} disabled={busy} onChange={(event) => setExposureAcknowledged(event.target.checked)} type="checkbox" /> 서버 전체 공개 범위를 확인했습니다.</span><span className="field-help">게임명, 확정 시각, 이 약속의 웹 링크가 Discord 서버의 이벤트에 보입니다. 앱 초대 가입 여부와 별개로 서버 멤버가 볼 수 있어요.</span></label> : <p className="support-text">게시를 끄면 새 약속은 게시하지 않고, 기존 봇 이벤트의 정리를 요청합니다.</p>}
+        {!enabled ? <label className="field discord-exposure-check"><span><input checked={exposureAcknowledged} disabled={busy} onChange={(event) => setExposureAcknowledged(event.target.checked)} type="checkbox" /> 서버 전체 공개 범위를 확인했습니다.</span><span className="field-help">게임명, 확정 시각, 이 약속의 웹 링크가 Discord 서버의 이벤트에 보입니다. 앱 초대 가입 여부와 별개로 서버 멤버가 볼 수 있습니다.</span></label> : <p className="support-text">게시를 끄면 새 약속은 게시하지 않고, 기존 봇 이벤트의 정리를 요청합니다.</p>}
         {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
         {message ? <p aria-live="polite" className="support-text">{message}</p> : null}
-        {!configured && !enabled ? <p className="field-error" role="alert">서버 환경에 Discord 서버 ID와 HTTPS 공개 주소를 먼저 설정해 주세요.</p> : null}
+        {!configured && !enabled ? <p className="field-error" role="alert">서버 환경에 Discord 서버 ID와 HTTPS 공개 주소를 먼저 설정하십시오.</p> : null}
         <div className="settings-actions">{!enabled ? <Button disabled={busy || !exposureAcknowledged} onClick={() => void update(true)}>{pending ? '저장 중' : '게시 켜기'}</Button> : <ConfirmAction action={() => update(false)} description="새 Discord 예약 이벤트 게시를 중지하고, 기존 봇 이벤트의 정리 작업을 요청합니다. 웹의 확정 약속과 참가 정보는 바뀌지 않습니다." disabled={busy} title="Discord 이벤트 게시 끄기"><span>{pending ? '중지 중' : '게시 끄기'}</span></ConfirmAction>}</div>
       </Card>
-      <section aria-labelledby="discord-event-binding-list" className="stack-small"><div className="settings-title-row"><h2 className="section-title" id="discord-event-binding-list">게시·복구 작업</h2><Button compact disabled={busy} onClick={() => void refresh()} variant="ghost">최신 상태 확인</Button></div>{settings.bindings.length === 0 ? <Card className="state-panel"><p>아직 Discord 예약 이벤트 작업이 없어요. 게시를 켠 뒤 새로 확정된 약속부터 대상이 됩니다.</p></Card> : <div className="invitation-list">{settings.bindings.map((binding) => <PublicationBindingCard adoption={adoption} binding={binding} key={binding.id} onAdoptionChange={setAdoption} onAdoptionClose={(bindingId) => { setAdoption(undefined); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-adoption-trigger="${bindingId}"]`)?.focus()) }} onAdoptionOpen={() => undefined} onRequest={requestAction} pending={busy} recreateAcknowledged={duplicateRiskBindingId === binding.id} setRecreateAcknowledged={(checked) => setDuplicateRiskBindingId(checked ? binding.id : undefined)} />)}</div>}</section>
+      <section aria-labelledby="discord-event-binding-list" className="stack-small"><div className="settings-title-row"><h2 className="section-title" id="discord-event-binding-list">게시·복구 작업</h2><Button compact disabled={busy} onClick={() => void refresh()} variant="ghost">최신 상태 확인</Button></div>{settings.bindings.length === 0 ? <Card className="state-panel"><p>아직 Discord 예약 이벤트 작업이 없습니다. 게시를 켠 뒤 새로 확정된 약속부터 대상이 됩니다.</p></Card> : <div className="invitation-list">{settings.bindings.map((binding) => <PublicationBindingCard adoption={adoption} binding={binding} key={binding.id} onAdoptionChange={setAdoption} onAdoptionClose={(bindingId) => { setAdoption(undefined); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-adoption-trigger="${bindingId}"]`)?.focus()) }} onAdoptionOpen={() => undefined} onRequest={requestAction} pending={busy} recreateAcknowledged={duplicateRiskBindingId === binding.id} setRecreateAcknowledged={(checked) => setDuplicateRiskBindingId(checked ? binding.id : undefined)} />)}</div>}</section>
     </main>
   </AppShell>
 }
@@ -118,15 +118,15 @@ function publicationStatus(binding: PublicationBinding): { readonly label: strin
 }
 
 function publicationReason(binding: PublicationBinding): string {
-  if (binding.errorCode === 'publication_disabled') return '게시 설정이 꺼져 기존 이벤트를 정리하고 있어요.'
-  if (binding.errorCode === 'configuration_changed') return 'Discord 서버 또는 공개 주소가 바뀌어 관리자의 재확인이 필요해요.'
-  if (binding.syncState === 'needs_attention') return 'Discord의 이전 요청 결과를 안전하게 판정하지 못했어요.'
-  if (binding.syncState === 'failed') return 'Discord 요청이 완료되지 않았어요. 확인 후 다시 요청할 수 있어요.'
-  if (binding.observedState === 'deleted') return 'Discord에서 이전 이벤트를 찾지 못했어요.'
-  if (binding.observedState === 'mismatch') return 'Discord 이벤트의 게임·시간·링크가 웹의 약속과 달라요.'
-  if (binding.desiredState === 'absent') return '이전 예약 이벤트를 정리하는 중이에요.'
-  if (binding.providerEventId && binding.observedState === 'scheduled') return 'Discord 예약 이벤트가 게시되어 있어요.'
-  return 'Discord 이벤트 상태를 확인하는 중이에요.'
+  if (binding.errorCode === 'publication_disabled') return '게시 설정이 꺼져 기존 이벤트를 정리하고 있습니다.'
+  if (binding.errorCode === 'configuration_changed') return 'Discord 서버 또는 공개 주소가 바뀌어 관리자의 재확인이 필요합니다.'
+  if (binding.syncState === 'needs_attention') return 'Discord의 이전 요청 결과를 안전하게 판정하지 못했습니다.'
+  if (binding.syncState === 'failed') return 'Discord 요청이 완료되지 않았습니다. 확인 후 다시 요청할 수 있습니다.'
+  if (binding.observedState === 'deleted') return 'Discord에서 이전 이벤트를 찾지 못했습니다.'
+  if (binding.observedState === 'mismatch') return 'Discord 이벤트의 게임·시간·링크가 웹의 약속과 다릅니다.'
+  if (binding.desiredState === 'absent') return '이전 예약 이벤트를 정리하는 중입니다.'
+  if (binding.providerEventId && binding.observedState === 'scheduled') return 'Discord 예약 이벤트가 게시되어 있습니다.'
+  return 'Discord 이벤트 상태를 확인하는 중입니다.'
 }
 
 function bindingDate(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) }

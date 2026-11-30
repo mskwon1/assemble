@@ -26,16 +26,16 @@ describe('Discord recruitment actions', () => {
     await member('host')
     const interaction = `invalid-game-${label}`
     await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: game }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
-    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인해 주세요.') })
+    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인하십시오.') })
   })
 
   it.each([
-    ['week without a baseline', { kind: 'week', options: [] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
-    ['week with an invalid baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-02-30' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
-    ['week with a Saturday baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-01-10' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력해 주세요. 연도와 월은 입력하지 않아도 돼요.'],
-    ['month without a year', { kind: 'month', options: [{ name: '월', value: 1 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
-    ['month without a month', { kind: 'month', options: [{ name: '연도', value: 2099 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
-    ['month with an invalid month', { kind: 'month', options: [{ name: '연도', value: 2099 }, { name: '월', value: 13 }] }, '월 단위 모집은 연도와 월(1~12)을 입력해 주세요. 기준일은 입력하지 않아도 돼요.'],
+    ['week without a baseline', { kind: 'week', options: [] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력하십시오. 연도와 월은 입력하지 않아도 됩니다.'],
+    ['week with an invalid baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-02-30' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력하십시오. 연도와 월은 입력하지 않아도 됩니다.'],
+    ['week with a Saturday baseline', { kind: 'week', options: [{ name: '기준일', value: '2099-01-10' }] }, '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력하십시오. 연도와 월은 입력하지 않아도 됩니다.'],
+    ['month without a year', { kind: 'month', options: [{ name: '월', value: 1 }] }, '월 단위 모집은 연도와 월(1~12)을 입력하십시오. 기준일은 입력하지 않아도 됩니다.'],
+    ['month without a month', { kind: 'month', options: [{ name: '연도', value: 2099 }] }, '월 단위 모집은 연도와 월(1~12)을 입력하십시오. 기준일은 입력하지 않아도 됩니다.'],
+    ['month with an invalid month', { kind: 'month', options: [{ name: '연도', value: 2099 }, { name: '월', value: 13 }] }, '월 단위 모집은 연도와 월(1~12)을 입력하십시오. 기준일은 입력하지 않아도 됩니다.'],
   ])('explains %s without event or command writes', async (label, period, guidance) => {
     await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (76,'Period fixture')"))
     const interaction = `invalid-period-${label}`
@@ -66,14 +66,14 @@ describe('Discord recruitment actions', () => {
     const previous = process.env.BETTER_AUTH_URL
     try {
       process.env.BETTER_AUTH_URL = 'https://cards.fixture/'
-      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '설명', value: '  같이 해요\r\n`편하게`  ' }] }))
+      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '설명', value: '  같이 합니다\r\n`편하게`  ' }] }))
       await work()
       await db(async (client) => {
-        expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 해요\n`편하게`' }])
+        expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 합니다\n`편하게`' }])
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('undecided-create')])
         const content = JSON.parse(receipt.rows[0]!.receipt).content as string
-        expect(content).toContain('일정은 아직 정하지 않았어요.')
-        expect(content).toContain('설명: 같이 해요\n\\`편하게\\`')
+        expect(content).toContain('일정은 아직 정하지 않았습니다.')
+        expect(content).toContain('설명: 같이 합니다\n\\`편하게\\`')
       })
       await receive(slash('undecided-list', 'host', { name: '목록', options: [] }))
       await work()
@@ -94,7 +94,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null }])
       const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('explicit-undecided-create')])
-      expect(receipt.rows[0]!.receipt).toContain('일정은 아직 정하지 않았어요.')
+      expect(receipt.rows[0]!.receipt).toContain('일정은 아직 정하지 않았습니다.')
     })
   })
 
@@ -108,7 +108,7 @@ describe('Discord recruitment actions', () => {
       expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0)
       expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
       const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)])
-      expect(receipt.rows[0]!.receipt).toContain('모집 설명은 500자 이내의 일반 텍스트로 입력해 주세요.')
+      expect(receipt.rows[0]!.receipt).toContain('모집 설명은 500자 이내의 일반 텍스트로 입력하십시오.')
     })
   })
 
@@ -123,7 +123,7 @@ describe('Discord recruitment actions', () => {
       await db(async (client) => { const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('url-valid')]); expect(receipt.rows[0]!.receipt).toContain(`https://cards.fixture/parties/${eventId}`); expect(receipt.rows[0]!.receipt).not.toContain('/ignored/path') })
       process.env.BETTER_AUTH_URL = 'https://user:password@cards.fixture/'
       await receive(slash('url-invalid', 'guest', { name: '목록', options: [] })); await work()
-      await db(async (client) => { const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('url-invalid')]); expect(receipt.rows[0]!.receipt).toContain('웹 주소 설정이 필요해요.'); expect(receipt.rows[0]!.receipt).not.toContain('cards.fixture') })
+      await db(async (client) => { const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('url-invalid')]); expect(receipt.rows[0]!.receipt).toContain('웹 주소 설정이 필요합니다.'); expect(receipt.rows[0]!.receipt).not.toContain('cards.fixture') })
     } finally { if (previous === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previous }
   })
 
@@ -185,7 +185,7 @@ describe('Discord recruitment actions', () => {
           expect((await client.query('SELECT 1 FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, guest])).rowCount).toBe(0)
           expect((await client.query('SELECT 1 FROM event_commands WHERE actor_member_id=$1', [guest])).rowCount).toBe(0)
           const result = await client.query<{ readonly receipt: string; readonly consumed: Date | null }>('SELECT i.receipt,b.consumed_at AS consumed FROM discord_interaction_inbox i JOIN discord_interaction_action_bindings b ON b.id=i.action_binding_id WHERE i.interaction_id=$1', [id(`${label}-click`)])
-          expect(result.rows[0]!.receipt).toContain('Discord 수신 준비가 필요해요.')
+          expect(result.rows[0]!.receipt).toContain('Discord 수신 준비가 필요합니다.')
           expect(result.rows[0]!.receipt).toContain('https://settings.fixture/settings')
           expect(result.rows[0]!.receipt).toContain('/약속 목록')
           expect(result.rows[0]!.consumed).not.toBeNull()
@@ -211,7 +211,7 @@ describe('Discord recruitment actions', () => {
         expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0)
         expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('readiness-create-fail')])
-        expect(receipt.rows[0]!.receipt).toContain('Discord 수신 준비가 필요해요.')
+        expect(receipt.rows[0]!.receipt).toContain('Discord 수신 준비가 필요합니다.')
         expect(receipt.rows[0]!.receipt).toContain('/약속 만들기')
         expect(receipt.rows[0]!.receipt).not.toContain('settings.fixture')
       })
@@ -335,7 +335,7 @@ describe('Discord recruitment actions', () => {
     const old = await db(async (client) => (await client.query<{ readonly key: string; readonly message: string }>("SELECT action_key AS key,message_id AS message FROM discord_interaction_action_bindings WHERE purpose='event.leave.v1'")).rows[0]!)
     await leaveEvent({ commandId: 'web-leave', eventId }, { actorMemberId: guest }); await joinEvent({ commandId: 'web-rejoin', eventId }, { actorMemberId: guest })
     await receive(component('stale-leave', 'guest', old.key, old.message)); await work()
-    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [eventId, guest])).rows).toEqual([{ count: '1' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('stale-leave')]); expect(receipt.rows[0]!.receipt).toContain('요청을 처리할 수 없어요.'); expect(receipt.rows[0]!.receipt).toContain('/약속 목록') })
+    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [eventId, guest])).rows).toEqual([{ count: '1' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('stale-leave')]); expect(receipt.rows[0]!.receipt).toContain('요청을 처리할 수 없습니다.'); expect(receipt.rows[0]!.receipt).toContain('/약속 목록') })
   })
 
   it('rolls back an expected create failure to its savepoint while keeping a failure receipt', async () => {
@@ -344,7 +344,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
       const inbox = await client.query<{ readonly receipt: string; readonly state: string }>('SELECT receipt,state FROM discord_interaction_inbox WHERE interaction_id=$1', [id('invalid-create')])
-      expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('요청을 처리할 수 없어요.')
+      expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('요청을 처리할 수 없습니다.')
     })
   })
 
