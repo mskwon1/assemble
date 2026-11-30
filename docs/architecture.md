@@ -156,7 +156,7 @@ T09의 세부 설계는 제안 기한을 현재 시각+24시간과 약속 시작
 
 Discord 단일 신원을 사용한다. 사용자명/표시명·이메일로 계정을 합치지 않고 `provider=discord + profile.id`와 앱 active member를 대응시킨다. Better Auth 1.7.16은 identify-only OAuth와 .invalid 호환 email/`emailVerified:false`, 이메일 인증·복구/다른 계정 연결 비활성화를 사용한다. 정확한 소스와 공식 근거는 [API-RESEARCH](notes/issue-20-discord-first-plan/API-RESEARCH.md)에 기록한다.
 
-1. 관리자가 발급한 7일 난수 초대는 DB에 hash만 저장한다. 초대 진입은 10분 opaque intent를 만들어 원문 token 없는 URL로 이동한다.
+1. 관리자가 발급한 7일 난수 초대는 DB에 hash만 저장한다. 초대를 열면 10분 동안 유효한 가입 요청 ID를 전용 HttpOnly 쿠키에 보관한다. 로그인 페이지에는 이 ID의 SHA-256 지문을 전달한다. 다른 탭에서 초대를 열어도 각 탭이 선택한 초대와 쿠키가 일치해야 가입을 시작할 수 있다.
 2. OAuth 서버 context에 유효 intent를 묶고 callback에서 인증 계정 대응·초대 소비·active member 활성화를 검증한다. 기존 active 회원은 새 초대 없이 재로그인하고 신규/pending은 유효 초대가 필요하다.
 3. 세션과 현재 active 회원은 보호 server function/route마다 검사한다. 최초 admin은 CLI에서 정확한 Discord subject를 명시하며 서버 관리자 역할이나 첫 방문자에게 자동 부여하지 않는다.
 4. 현재 Discord 회원이 웹에서 DM 수신 동의 → 테스트 DM → 로그인한 본인 확인을 마쳐야 모집 생성/참가할 수 있다. 별도 계정 연결/재연결은 없다. 동의 상태가 실제 바뀔 때 generation을 증가시키고 이전 확인/미소비 challenge를 무효화한다. 동일 상태 반복은 멱등이다.

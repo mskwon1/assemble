@@ -1,3 +1,5 @@
+import { enrollmentCookieName, enrollmentFlow } from '../src/modules/identity/enrollment-flow.server.js'
+import { enrollmentFlowHeader } from '../src/lib/enrollment.js'
 import { bindTestWorkspace } from './helpers/workspace-fixture.js'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -50,16 +52,17 @@ describe('invitation activation', () => {
     process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
     const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
+    const flow = enrollmentFlow(intent.intentId)
     const request = (cookie?: string) => new Request('http://localhost:3000/api/auth/sign-in/social', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+      headers: { 'content-type': 'application/json', ...(cookie ? { cookie, [enrollmentFlowHeader]: flow } : {}) },
       body: JSON.stringify({ provider: 'discord' }),
     })
     const noIntent = await getAuth().handler(request())
     expect(noIntent.status).toBe(200)
     expect((await noIntent.json() as { readonly url: string }).url).toContain('discord.com/api/oauth2/authorize')
     await resetAuthForTesting()
-    const response = await getAuth().handler(request(`enrollment_intent=${intent.intentId}`))
+    const response = await getAuth().handler(request(enrollmentCookieName(flow) + '=' + intent.intentId))
     expect(response.status).toBe(200)
     const payload = await response.json() as { readonly url: string }
     expect(payload.url).toContain('discord.com/api/oauth2/authorize')
@@ -77,7 +80,7 @@ describe('invitation activation', () => {
     }
     try {
       const callback = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=test-code&state=${encodeURIComponent(state!)}`, {
-        headers: { cookie: `${stateCookie}; enrollment_intent=${intent.intentId}` },
+        headers: { cookie: stateCookie! },
       }))
       expect(callback.status).toBeGreaterThanOrEqual(300)
       expect(callback.status).toBeLessThan(400)

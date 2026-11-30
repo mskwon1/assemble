@@ -5,11 +5,13 @@ import { Brand } from '../components/layout/brand'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
 import { safeReturnTo } from '../lib/safe-return-to'
+import { enrollmentFlowHeader } from '../lib/enrollment'
 import { getLoginAvailability } from '../server/identity.functions'
 
 type LoginStartResult = { readonly url: string }
 
 type LoginSearch = {
+  readonly flow?: string
   readonly enrollment?: string
   readonly error?: string
   readonly returnTo?: string
@@ -29,6 +31,7 @@ function searchValue(value: unknown): string | undefined {
 export const Route = createFileRoute('/login')({
   loader: () => getLoginAvailability(),
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    flow: searchValue(search.flow),
     enrollment: searchValue(search.enrollment),
     error: searchValue(search.error),
     returnTo: searchValue(search.returnTo),
@@ -38,7 +41,7 @@ export const Route = createFileRoute('/login')({
 
 function Login() {
   const { discordConfigured } = Route.useLoaderData()
-  const { enrollment, error: oauthError, returnTo } = Route.useSearch()
+  const { enrollment, error: oauthError, returnTo, flow } = Route.useSearch()
   const [error, setError] = useState<string>()
   const [isStarting, setIsStarting] = useState(false)
   const enrollmentInvalid = enrollment === 'invalid'
@@ -48,12 +51,20 @@ function Login() {
     setError(undefined)
     setIsStarting(true)
     try {
+      const retry = new URLSearchParams({ error: 'oauth', returnTo: safeReturnTo(returnTo) })
+      if (enrollment === 'recruitment') retry.set('enrollment', enrollment)
+      if (flow !== undefined) retry.set('flow', flow)
       const response = await fetch('/api/auth/sign-in/social', {
-        body: JSON.stringify({ callbackURL: safeReturnTo(returnTo), errorCallbackURL: `/login?error=oauth&returnTo=${encodeURIComponent(safeReturnTo(returnTo))}${enrollment === 'recruitment' ? '&enrollment=recruitment' : ''}`, provider: 'discord' }),
+        body: JSON.stringify({ callbackURL: safeReturnTo(returnTo), errorCallbackURL: '/login?' + retry, provider: 'discord' }),
         credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(flow === undefined ? {} : { [enrollmentFlowHeader]: flow }) },
         method: 'POST',
       })
+      if (response.status === 400 && flow !== undefined) {
+        setError('이 탭의 초대를 확인할 수 없습니다. 받은 초대 링크를 다시 여십시오.')
+        setIsStarting(false)
+        return
+      }
       const payload: unknown = await response.json().catch(() => undefined)
       const result = loginStartResult(payload)
       if (!response.ok || !result) throw new Error('Discord sign-in start failed')

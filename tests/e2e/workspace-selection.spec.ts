@@ -1,9 +1,56 @@
 import { expect, test } from '@playwright/test'
+import { createHash, randomBytes } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, seedBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
 
 test.beforeAll(prepareBrowserDatabase)
+
+test('starts each invitation with its own workspace and retries the correct tab after Discord cancellation', async ({ page, context }) => {
+  const db = new Client({ connectionString:testDatabaseUrl })
+  await db.connect()
+  const second = (await db.query<{ id: number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('600000000000000198','600000000000000199','초대 B') RETURNING id")).rows[0]!.id
+  const invites: string[] = []
+  try {
+    for (const workspace of [1,second]) {
+      const token = randomBytes(32).toString('base64url')
+      invites.push(token)
+      await db.query("INSERT INTO invitations(workspace_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')",[workspace,createHash('sha256').update(token).digest('hex')])
+    }
+    const b = await context.newPage()
+    await page.goto('/invite/' + invites[0])
+    await b.goto('/invite/' + invites[1])
+    const flows = [page,b].map(tab => new URL(tab.url()).searchParams.get('flow'))
+    expect(flows[0]).toMatch(/^[a-f0-9]{64}$/)
+    expect(flows[0]).not.toBe(flows[1])
+    await context.route('https://discord.com/**', route => route.fulfill({contentType:'text/html',body:'<main>Discord fixture</main>'}))
+    const states: string[] = []
+    for (const [index,tab] of [page,b].entries()) {
+      await tab.getByRole('button',{name:'Discord로 로그인'}).click()
+      await expect(tab).toHaveURL(/^https:\/\/discord\.com\//)
+      const state = new URL(tab.url()).searchParams.get('state')!
+      states.push(state)
+      const result = await db.query(`SELECT v.workspace_id FROM verification state JOIN enrollment_intents i
+        ON i.id::text=state.value::jsonb->'serverContext'->>'enrollmentIntentId'
+        JOIN invitations v ON v.id=i.invitation_id WHERE state.value::jsonb->>'oauthState'=$1`,[state])
+      expect(result.rows).toEqual([{workspace_id:index === 0 ? 1 : second}])
+    }
+    for (const [index,tab] of [page,b].entries()) {
+      const response = tab.waitForResponse(result => result.url().includes('/api/auth/callback/discord?'))
+      await tab.goto('/api/auth/callback/discord?error=access_denied&state=' + states[index])
+      expect(await (await response).headerValue('location')).toContain('error=access_denied')
+      const retry = new URL(tab.url())
+      expect(retry.searchParams.get('error')).toBe('oauth')
+      expect(retry.searchParams.get('flow')).toBe(flows[index])
+    }
+  } finally {
+    const hashes = invites.map(token => createHash('sha256').update(token).digest('hex'))
+    await db.query('DELETE FROM enrollment_intents WHERE invitation_id IN (SELECT id FROM invitations WHERE token_hash = ANY($1))',[hashes])
+    await db.query('DELETE FROM invitations WHERE token_hash = ANY($1)',[hashes])
+    await db.query('DELETE FROM guild_workspaces WHERE id=$1',[second])
+    await db.end()
+  }
+})
 
 test('keeps old-tab mutations in A and opens an A party link after switching to B', async ({ page, context }) => {
   const client = new Client({ connectionString: testDatabaseUrl })

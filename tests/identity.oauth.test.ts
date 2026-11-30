@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth.js'
 import { beginEnrollment, createInvitation, revokeInvitation } from '../src/modules/identity/service.js'
 import { getViewerForRequest } from '../src/server/identity.functions.js'
+import { enrollmentCookieName, enrollmentFlow } from '../src/modules/identity/enrollment-flow.server.js'
+import { enrollmentFlowHeader } from '../src/lib/enrollment.js'
 import { completeDiscordOAuth, completeDiscordOAuthConcurrently, configureOAuthEnvironment, connectionString, execute, installOAuthFixture, query, sessionCookie, startDiscordOAuth } from './helpers/oauth-fixture.js'
 
 configureOAuthEnvironment()
@@ -13,6 +15,62 @@ describe('Better Auth Discord enrollment boundary', () => {
     process.env.DATABASE_URL = connectionString
   })
   afterAll(resetAuthForTesting)
+
+  it('keeps two invitation tabs and their concurrent OAuth states independent in one browser cookie jar', async () => {
+    const workspaceB = (await query<{ id:number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES('600000000000000190','600000000000000191','B') RETURNING id"))[0]!.id
+    try {
+      const inviteA = await createInvitation({ workspaceId:1 })
+      const inviteB = await createInvitation({ workspaceId:workspaceB })
+      const intentA = (await beginEnrollment(inviteA.token)).intentId
+      const intentB = (await beginEnrollment(inviteB.token)).intentId
+      const cookieFor = (id:string) => enrollmentCookieName(enrollmentFlow(id)) + '=' + id
+      const invitations = [cookieFor(intentA),cookieFor(intentB)].join('; ')
+      const ordinary = await startDiscordOAuth(undefined, invitations)
+      await completeDiscordOAuth(ordinary,'100000000000000190')
+      await expectCounts({ accounts:0, members:0, sessions:0 })
+
+      const a = await startDiscordOAuth(intentA, invitations)
+      const b = await startDiscordOAuth(intentB, invitations)
+      for (const wrongCookie of [b.cookies, a.cookies.replace(/=.*/, '=invalid-signature')]) {
+        const denied = await completeDiscordOAuth({ ...a, cookies:wrongCookie }, '100000000000000191')
+        expect(denied.headers.get('location')).toContain('state_mismatch')
+      }
+      await expectCounts({ accounts:0, members:0, sessions:0 })
+      const cookies = [invitations,a.cookies,b.cookies].join('; ')
+      const callbackA = await completeDiscordOAuth({ ...a,cookies },'100000000000000191')
+      expect(sessionCookie(callbackA)).toContain('hanpanhaja_workspace=1')
+      expect((await query('SELECT workspace_id FROM members')).map(row => row.workspace_id)).toEqual([1])
+      expect((await query('SELECT consumed_at FROM invitations WHERE id=$1',[inviteB.id]))[0]?.consumed_at).toBeNull()
+      const callbackB = await completeDiscordOAuth({ ...b,cookies },'100000000000000191')
+      expect(sessionCookie(callbackB)).toContain('hanpanhaja_workspace=' + workspaceB)
+      expect((await query('SELECT workspace_id FROM members ORDER BY workspace_id')).map(row => row.workspace_id)).toEqual([1,workspaceB])
+      await expectCounts({ accounts:1, members:2, sessions:2 })
+    } finally {
+      await execute('DELETE FROM enrollment_intents WHERE invitation_id IN (SELECT id FROM invitations WHERE workspace_id=$1)', [workspaceB])
+      await execute('DELETE FROM invitations WHERE workspace_id=$1', [workspaceB])
+      await execute('DELETE FROM members WHERE workspace_id=$1', [workspaceB])
+      await execute('DELETE FROM guild_workspaces WHERE id=$1', [workspaceB])
+    }
+  })
+
+  it('rejects a missing, swapped, malformed or expired invitation binding before starting OAuth', async () => {
+    const invite = await createInvitation({ workspaceId:1 })
+    const a = (await beginEnrollment(invite.token)).intentId
+    const b = (await beginEnrollment(invite.token)).intentId
+    const flow = enrollmentFlow(a)
+    const name = enrollmentCookieName(flow)
+    const start = (selected:string, cookie:string) => getAuth().handler(new Request('http://localhost:3000/api/auth/sign-in/social', {
+      method:'POST',headers:{'content-type':'application/json',[enrollmentFlowHeader]:selected,cookie},
+      body:JSON.stringify({ provider:'discord',callbackURL:'/' }),
+    }))
+    for (const [selected,cookie] of [[flow,''],[flow,name+'='+b],['invalid',name+'='+a]]) {
+      expect((await start(selected!,cookie!)).status).toBe(400)
+    }
+    await execute("UPDATE enrollment_intents SET expires_at=now()-interval '1 second' WHERE id=$1",[a])
+    expect((await start(flow,name+'='+a)).status).toBe(400)
+    expect((await query('SELECT consumed_at FROM invitations WHERE id=$1',[invite.id]))[0]?.consumed_at).toBeNull()
+    await expectCounts({accounts:0,members:0,sessions:0})
+  })
 
   it('allows OAuth start without intent but rejects a new callback before member or session creation', async () => {
     const start = await startDiscordOAuth()

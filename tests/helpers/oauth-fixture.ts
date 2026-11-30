@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../../src/db/database-url.js'
 import { migrateDatabase } from '../../src/db/migrate.js'
 import { getAuth, resetAuthForTesting } from '../../src/modules/identity/auth.js'
+import { enrollmentCookieName, enrollmentFlow } from '../../src/modules/identity/enrollment-flow.server.js'
+import { enrollmentFlowHeader } from '../../src/lib/enrollment.js'
 
 export const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 
@@ -46,13 +48,16 @@ export function configureOAuthEnvironment(): void {
   process.env.DISCORD_CLIENT_SECRET = 'test-discord-client-secret'
 }
 
-export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OAuthStart> {
+export async function startDiscordOAuth(enrollmentIntentId?: string, browserCookies?: string): Promise<OAuthStart> {
   await resetAuthForTesting()
+  const flow = enrollmentIntentId && enrollmentFlow(enrollmentIntentId)
+  const cookie = browserCookies ?? (flow ? enrollmentCookieName(flow) + '=' + enrollmentIntentId : '')
   const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/sign-in/social', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(enrollmentIntentId ? { cookie: `enrollment_intent=${enrollmentIntentId}` } : {}),
+      ...(cookie ? { cookie } : {}),
+      ...(flow ? { [enrollmentFlowHeader]: flow } : {}),
     },
     body: JSON.stringify({ provider: 'discord', callbackURL: '/' }),
   }))
@@ -61,7 +66,7 @@ export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OA
   expect(new URL(body.url).searchParams.get('scope')).toBe('identify')
   const state = new URL(body.url).searchParams.get('state')
   expect(state).toBeTruthy()
-  return { state: state!, cookies: [cookiePairs(response), ...(enrollmentIntentId ? [`enrollment_intent=${enrollmentIntentId}`] : [])].filter(Boolean).join('; ') }
+  return { state: state!, cookies: cookiePairs(response) }
 }
 
 export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200): Promise<Response> {
