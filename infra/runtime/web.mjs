@@ -5,10 +5,10 @@ import { configureRuntime } from './config.mjs'
 const changes = channel('game-schedule.worker-commit')
 const sqs = new SQSClient({ maxAttempts: 1 })
 
-function deferredInteraction(result) {
-  if (result.statusCode !== 200) return false
+function interactionCallback(result) {
+  if (result.statusCode !== 200) return
   const body = result.isBase64Encoded ? Buffer.from(result.body, 'base64').toString('utf8') : result.body
-  try { return JSON.parse(body).type === 5 } catch { return false }
+  try { return JSON.parse(body) } catch { return }
 }
 
 // The SDK and Nitro may continue resolving after abort. Release the HTTP response and ignore their late result.
@@ -59,7 +59,15 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
   } finally { changes.unsubscribe(markCommit) }
   if (discord && Date.now() >= deadline) return unavailable
 
-  const wakeNeeded = discord ? deferredInteraction(result) : committed && event.requestContext.http.method === 'POST'
+  const callback = discord ? interactionCallback(result) : undefined
+  if (callback?.type === 7) {
+    const rows = Array.isArray(callback.data?.components) ? callback.data.components : []
+    const disabledButtons = rows.reduce((count, row) => count + (Array.isArray(row?.components)
+      ? row.components.filter(button => button?.type === 2 && button.disabled === true).length : 0), 0)
+    console.info(JSON.stringify({ event: 'discord_card_update_ack', callback_type: 7, disabled_buttons: disabledButtons }))
+    return result
+  }
+  const wakeNeeded = discord ? callback?.type === 5 : committed && event.requestContext.http.method === 'POST'
   if (!wakeNeeded || !process.env.WAKE_QUEUE_URL) return result
   // HTTP API timestamps include cold start. Hand Discord its ACK even if the queue is slow.
   const wait = discord ? Math.min(120, received + 2600 - Date.now()) : 250

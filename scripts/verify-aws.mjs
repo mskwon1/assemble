@@ -3,6 +3,7 @@ import { channel } from 'node:diagnostics_channel'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { mock as spy } from 'node:test'
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519')
 const config = {
@@ -82,6 +83,23 @@ try {
   await web.serve(mutation, context, async () => ({ statusCode: 200, body: '{"ok":false}' }), send)
   assert.equal(wakes, 1)
   const ack = { statusCode: 200, body: '{"type":5}' }
+  const card = { type: 7, data: { content: 'private fixture', components: [{ type: 1, components: [
+    { type: 2, custom_id: 'private fixture key', disabled: true }, { type: 2, disabled: false },
+  ] }] } }
+  const cardLog = spy.method(console, 'info', () => {})
+  try {
+    const body = Buffer.from(JSON.stringify(card)).toString('base64')
+    const update = { statusCode: 200, isBase64Encoded: true, body }
+    ping.requestContext.timeEpoch = Date.now()
+    assert.equal(await web.serve(ping, context, async () => update, send), update)
+    await web.serve(ping, context, async () => ({ ...update, statusCode: 503 }), send)
+    ping.requestContext.timeEpoch = Date.now() - 2700
+    assert.equal((await web.serve(ping, context, async () => update, send)).statusCode, 503)
+    assert.deepEqual(cardLog.mock.calls.map(call => call.arguments), [
+      [JSON.stringify({ event: 'discord_card_update_ack', callback_type: 7, disabled_buttons: 1 })],
+    ])
+    assert.equal(wakes, 1)
+  } finally { cardLog.mock.restore() }
   const slowQueue = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
   ping.requestContext.timeEpoch = Date.now()
   const started = performance.now()
