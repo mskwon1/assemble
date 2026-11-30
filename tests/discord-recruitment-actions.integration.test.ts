@@ -308,7 +308,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       const created = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-create')])
       expect(created.rows[0]!.receipt).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
-      expect(created.rows[0]!.receipt).toContain('https://store.steampowered.com/app/91/?cc=kr')
+      expect(created.rows[0]!.receipt).toContain('<https://store.steampowered.com/app/91/?cc=kr>')
       const listed = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-list')])
       expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
       expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('https://store.steampowered.com/app/91/?cc=kr')

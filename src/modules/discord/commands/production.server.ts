@@ -133,7 +133,14 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   }
   const link = canonicalEventUrl(result.eventId)
   const price = await priceForGame(command.client, gameAppId)
-  return { version: 1, content: content(['모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, steamStoreUrl(gameAppId), description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '', link ?? '웹 주소 설정이 필요합니다.']) }
+  // Discord can otherwise append a second Steam price from its own locale.
+  const storeLink = `<${steamStoreUrl(gameAppId)}>`
+  return { version: 1, content: content([
+    '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, storeLink,
+    description ? `설명: ${escapedDescription(description)}` : '',
+    period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',
+    link ?? '웹 주소 설정이 필요합니다.',
+  ]) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {
