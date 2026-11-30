@@ -3,6 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
+import { activateMember, assertEnrollmentIntent, beginEnrollment, redeemedRecruitmentForMember } from '../src/modules/identity/service.js'
+import { inviteGuildPerson, searchRecruitmentGuild } from '../src/modules/events/guild-invitations.server.js'
+import { syncRecruitmentCards } from '../src/modules/notifications/recruitment-cards.server.js'
+import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
 import { EventError, acceptFinalTime, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 import { submitAvailability, getAvailability } from '../src/modules/events/availability.js'
 import { proposeSchedule } from '../src/modules/events/proposals.js'
@@ -44,6 +48,116 @@ describe('recruitment invitations (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(reset)
   afterAll(reset)
+
+  it('binds guild enrollment to one Discord account and grants the party without joining or sending a DM', async () => {
+    const previousGuild = process.env.DISCORD_GUILD_ID
+    const previousSecret = process.env.BETTER_AUTH_SECRET
+    const previousBot = process.env.DISCORD_BOT_TOKEN
+    process.env.DISCORD_GUILD_ID = '123456789012345678'
+    process.env.BETTER_AUTH_SECRET = 'fixture-signing-secret'
+    process.env.DISCORD_BOT_TOKEN = 'fixture'
+    try {
+      const host = await member('guild-host')
+      const context = { actorMemberId: host.id }
+      const { eventId } = await createEvent({ commandId: randomUUID(), gameAppId: 730, period: { kind: 'undecided' }, minimum: 1, capacity: 2, durationMinutes: 60, recruitmentMode: 'invite' }, context)
+      const subject = '123456789012345679'
+      const person = { subject, displayName: '새 친구' }
+      expect(await searchRecruitmentGuild(eventId, '친구', context, async () => [person])).toEqual([person])
+      const issue = () => inviteGuildPerson({ eventId, commandId: randomUUID(), subject }, context, async () => person)
+      const first = await issue()
+      expect(await issue()).toEqual(first)
+      if (first.kind !== 'link') throw Error('Expected a targeted invitation')
+      const intent = await beginEnrollment(first.path.split('/').pop()!)
+      expect(intent.eventId).toBe(eventId)
+      await expect(assertEnrollmentIntent(intent.intentId, '999999999999999999')).rejects.toThrow('unavailable')
+      await assertEnrollmentIntent(intent.intentId, subject)
+      const authUserId = randomUUID()
+      await db(async client => {
+        await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [authUserId, person.displayName, authUserId+'@fixture.invalid'])
+        await client.query("INSERT INTO account(id,account_id,provider_id,user_id) VALUES ($1,$2,'discord',$3)", [randomUUID(),subject,authUserId])
+      })
+      const joined = await activateMember({ authUserId, discordSubject: subject, displayName: person.displayName, intentId: intent.intentId })
+      expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), joined.id)).toBe(eventId)
+      expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), host.id)).toBeUndefined()
+      expect(await getEventDetail(joined.id,eventId)).toMatchObject({ invitationRequired:false, joined:false, participantCount:1 })
+      await expect(joinEvent({ eventId,commandId:randomUUID() },{ actorMemberId:joined.id })).rejects.toThrow('readiness')
+      await db(async client => {
+        const count = await client.query("SELECT count(*)::int AS n FROM notification_outbox WHERE kind='recruitment-invitation.v1' AND semantic_key=$1", ['event:'+eventId])
+        expect(count.rows[0].n).toBe(0)
+      })
+    } finally {
+      for (const [name, value] of Object.entries({ DISCORD_GUILD_ID: previousGuild, BETTER_AUTH_SECRET: previousSecret, DISCORD_BOT_TOKEN: previousBot })) {
+        if (value === undefined) delete process.env[name]; else process.env[name]=value
+      }
+    }
+  })
+
+  it('keeps a shared invitation after the recipient enables DMs and suppresses duplicate delivery in both host controls', async () => {
+    const prior = process.env.DISCORD_GUILD_ID
+    const token = process.env.DISCORD_BOT_TOKEN
+    const secret = process.env.BETTER_AUTH_SECRET
+    process.env.DISCORD_GUILD_ID = '123456789012345678'
+    process.env.DISCORD_BOT_TOKEN = 'fixture'
+    process.env.BETTER_AUTH_SECRET = 'fixture-signing-secret'
+    try {
+      const host = await member('issuer')
+      const target = await member('existing', { ready: false })
+      const person = { subject: '123456789012345671', displayName: 'existing' }
+      await db(c => c.query('UPDATE members SET discord_subject=$1 WHERE id=$2', [person.subject, target.id]))
+      const { eventId } = await event(host)
+      const context = { actorMemberId: host.id }
+      const issue = () => inviteGuildPerson({ eventId, commandId: randomUUID(), subject: person.subject }, context, async () => person)
+      expect(await issue()).toEqual({ kind: 'link', path: '/parties/' + eventId })
+      await db(c => c.query('INSERT INTO discord_delivery_preferences(member_id,generation,consent_at,confirmed_at) VALUES($1,1,now(),now())', [target.id]))
+      expect(await issue()).toEqual({ kind: 'link', path: '/parties/' + eventId })
+      expect(await listRecruitmentInvites(eventId,context)).toMatchObject({ candidates: [], invitations: [{ state: 'link' }] })
+      await expect(inviteRecruitmentMember({ commandId:randomUUID(), eventId, targetMemberId:target.id }, context)).rejects.toThrow('already sent')
+      expect(await db(async c => (await c.query("SELECT 1 FROM notification_outbox WHERE kind='recruitment-invitation.v1'")).rowCount)).toBe(0)
+      const another = await event(host)
+      const retry = () => inviteGuildPerson({ eventId:another.eventId, commandId:randomUUID(), subject:person.subject },context,async()=>person)
+      expect(await retry()).toEqual({kind:'dm'})
+      await db(c => c.query('UPDATE discord_delivery_preferences SET consent_at=NULL,confirmed_at=NULL WHERE member_id=$1',[target.id]))
+      expect(await retry()).toEqual({kind:'dm'})
+      expect(await db(async c => (await c.query('SELECT 1 FROM guild_recruitment_invites WHERE event_id=$1',[another.eventId])).rowCount)).toBe(0)
+    } finally {
+      for (const [name, value] of Object.entries({ DISCORD_GUILD_ID: prior, DISCORD_BOT_TOKEN: token, BETTER_AUTH_SECRET: secret })) {
+        if (value === undefined) delete process.env[name]; else process.env[name]=value
+      }
+    }
+  })
+
+  it('edits the same delivered invite after close, reopen and cancellation and retries provider errors', async () => {
+    const host = await member('card host'); const friend = await member('card friend')
+    const context = { actorMemberId:host.id }; const {eventId}=await event(host)
+    const cmd=()=>({commandId:randomUUID(),eventId})
+    await inviteRecruitmentMember({...cmd(),targetMemberId:friend.id},context)
+    await db(client=>client.query("UPDATE notification_outbox SET state='delivered',final_channel_id='channel',final_message_id='message',sent_at=now() WHERE kind='recruitment-invitation.v1' AND semantic_key=$1",['event:'+eventId]))
+    const statuses: string[]=[]
+    const provider={...createDiscordClient(),updateInviteCard:async (input:{channelId:string;messageId:string;status:string})=>{
+      expect([input.channelId,input.messageId]).toEqual(['channel','message']); statuses.push(input.status);return {ok:true as const}
+    }}
+    await closeEvent(cmd(),context)
+    await db(client=>syncRecruitmentCards(client,{...provider,updateInviteCard:async()=>({ok:false,failure:{code:'network'}})}))
+    await db(client=>client.query("UPDATE notification_outbox SET recruitment_card_retry_at=now() WHERE semantic_key=$1",['event:'+eventId]))
+    expect(await db(client=>syncRecruitmentCards(client,provider))).toBe(1)
+    expect(await db(client=>syncRecruitmentCards(client,provider))).toBe(0)
+    await reopenRecruitment(cmd(),context)
+    await db(client=>syncRecruitmentCards(client,provider))
+    // Discord can apply the edit while the HTTP acknowledgement is lost.
+    await closeEvent(cmd(),context)
+    await db(client=>syncRecruitmentCards(client,{...provider,updateInviteCard:async()=>({ok:false,failure:{code:'timeout'}})}))
+    await reopenRecruitment(cmd(),context)
+    await db(client=>client.query("UPDATE notification_outbox SET recruitment_card_retry_at=now() WHERE semantic_key=$1",['event:'+eventId]))
+    expect(await db(client=>syncRecruitmentCards(client,provider))).toBe(1)
+    await closeEvent(cmd(),context)
+    await expect(db(client=>syncRecruitmentCards(client,{...provider,updateInviteCard:async()=>{ throw Error('worker stopped after patch') }}))).rejects.toThrow('worker stopped')
+    await reopenRecruitment(cmd(),context)
+    await db(client=>client.query("UPDATE notification_outbox SET recruitment_card_retry_at=now() WHERE semantic_key=$1",['event:'+eventId]))
+    expect(await db(client=>syncRecruitmentCards(client,provider))).toBe(1)
+    await cancelEvent(cmd(),context)
+    await db(client=>syncRecruitmentCards(client,provider))
+    expect(statuses).toEqual(['모집 마감 · 1/3명','모집 중 · 1/3명','모집 중 · 1/3명','모집 중 · 1/3명','모집 취소 · 1/3명'])
+  })
 
   it('shows invite recruitment to everyone and checks the invited account for both join paths', async () => {
     const host = await member('host')

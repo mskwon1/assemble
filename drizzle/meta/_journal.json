@@ -149,6 +149,7 @@
       "tag": "0020_game_interests",
       "breakpoints": true
     },
-    {"idx":21,"version":"7","when":1796030000000,"tag":"0021_recruitment_mode","breakpoints":true}
+    {"idx":21,"version":"7","when":1796030000000,"tag":"0021_recruitment_mode","breakpoints":true},
+    {"idx":22,"version":"7","when":1796030100000,"tag":"0022_guild_recruitment","breakpoints":true}
   ]
 }

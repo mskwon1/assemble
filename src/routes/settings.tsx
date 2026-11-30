@@ -61,6 +61,7 @@ function notificationFailureTime(occurredAt: string): string {
 }
 
 export const Route = createFileRoute('/settings')({
+  validateSearch: (search: Record<string, unknown>): { party?: string } => typeof search.party === 'string' && /^[0-9a-f-]{36}$/i.test(search.party) ? { party: search.party } : {},
   loader: async (): Promise<SettingsData> => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/settings' } })
@@ -72,6 +73,7 @@ export const Route = createFileRoute('/settings')({
 
 function Settings() {
   const initial = Route.useLoaderData()
+  const { party } = Route.useSearch()
   const [readiness, setReadiness] = useState(initial.readiness)
   const [message, setMessage] = useState<string>()
   const [error, setError] = useState<string>()
@@ -119,6 +121,7 @@ function Settings() {
           <p className="eyebrow">내 계정</p>
           <h1 className="page-title">내 설정</h1>
           <p className="support-text">친구들에게는 내 Discord 이름과 프로필 사진이 보여요.</p>
+          {party ? <Link className="button button-secondary" to="/parties/$eventId" params={{ eventId: party }}>초대받은 모집으로 돌아가기</Link> : null}
           <Link className="guide-link" to="/guide">이용 가이드</Link>
         </header>
         <Card className="stack-small">

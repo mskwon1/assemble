@@ -68,13 +68,23 @@ export async function revokeInvitation(invitationId: string): Promise<void> {
   })
 }
 
-export async function beginEnrollment(token: string): Promise<{ readonly intentId: string }> {
+export async function redeemedRecruitmentForMember(token: string, memberId: string): Promise<string | undefined> {
+  return withPool(async client => (await client.query<{ eventId: string }>(
+    `SELECT g.event_id AS "eventId" FROM invitations v JOIN guild_recruitment_invites g ON g.invitation_id=v.id
+      JOIN members m ON m.auth_user_id=v.consumed_by_user_id AND m.discord_subject=g.subject
+      WHERE v.token_hash=$1 AND m.id=$2 AND m.status='active' AND v.consumed_at IS NOT NULL
+        AND v.revoked_at IS NULL AND g.guild_id=$3`, [hashToken(token), memberId, process.env.DISCORD_GUILD_ID ?? ''])).rows[0]?.eventId)
+}
+
+export async function beginEnrollment(token: string): Promise<{ readonly intentId: string; readonly eventId?: string }> {
   return withPool(async (client) => {
     await client.query('BEGIN')
     try {
-      const invitation = await client.query<{ id: string }>(
-        'SELECT id FROM invitations WHERE token_hash = $1 AND revoked_at IS NULL AND consumed_at IS NULL AND expires_at > now() FOR UPDATE',
-        [hashToken(token)],
+      const invitation = await client.query<{ id: string; eventId: string | null }>(
+        `SELECT v.id,g.event_id AS "eventId" FROM invitations v LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id
+         WHERE v.token_hash=$1 AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
+           AND (NOT v.guild_recruitment_only OR (g.event_id IS NOT NULL AND g.guild_id=$2)) FOR UPDATE OF v`,
+        [hashToken(token), process.env.DISCORD_GUILD_ID ?? ''],
       )
       if (invitation.rowCount !== 1) throw new IdentityError('Invitation is unavailable.')
       const intent = await client.query<{ id: string }>(
@@ -82,7 +92,7 @@ export async function beginEnrollment(token: string): Promise<{ readonly intentI
         [invitation.rows[0]!.id, new Date(Date.now() + intentLifetimeMilliseconds)],
       )
       await client.query('COMMIT')
-      return { intentId: intent.rows[0]!.id }
+      return { intentId: intent.rows[0]!.id, ...(invitation.rows[0]!.eventId ? { eventId: invitation.rows[0]!.eventId } : {}) }
     } catch (error: unknown) {
       await client.query('ROLLBACK')
       throw error
@@ -100,11 +110,14 @@ export async function activateMember(input: {
   return withPool((client) => activateMemberWithClient(client, input))
 }
 
-export async function assertEnrollmentIntent(intentId: string): Promise<void> {
+export async function assertEnrollmentIntent(intentId: string, discordSubject?: string): Promise<void> {
   await withPool(async (client) => {
     const intent = await client.query(
-      'SELECT 1 FROM enrollment_intents i JOIN invitations v ON v.id = i.invitation_id WHERE i.id = $1 AND i.completed_at IS NULL AND i.expires_at > now() AND v.consumed_at IS NULL AND v.revoked_at IS NULL AND v.expires_at > now()',
-      [intentId],
+      `SELECT 1 FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id
+        LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id
+        WHERE i.id=$1 AND i.completed_at IS NULL AND i.expires_at>now() AND v.consumed_at IS NULL AND v.revoked_at IS NULL AND v.expires_at>now()
+          AND (NOT v.guild_recruitment_only OR (g.guild_id=$3 AND ($2::text IS NULL OR g.subject=$2)))`,
+      [intentId, discordSubject ?? null, process.env.DISCORD_GUILD_ID ?? ''],
     )
     if (intent.rowCount !== 1) throw new IdentityError('Enrollment intent is unavailable.')
   })
@@ -156,16 +169,28 @@ async function activateMemberWithClient(client: PoolClient, input: {
       [input.discordSubject, input.authUserId],
     )
     if (account.rowCount !== 1) throw new IdentityError('Discord account binding is unavailable.')
+    const scope = (await client.query<{ targeted: boolean; eventId: string | null; subject: string | null; guild: string | null }>(
+      `SELECT v.guild_recruitment_only AS targeted,g.event_id AS "eventId",g.subject,g.guild_id AS guild
+       FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id
+       WHERE i.id=$1`, [input.intentId])).rows[0]
+    if (scope?.targeted) {
+      if (!scope.eventId || scope.subject !== input.discordSubject || scope.guild !== process.env.DISCORD_GUILD_ID) throw new IdentityError('Invitation is unavailable.')
+      await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [scope.eventId])
+      const event = await client.query(`SELECT e.id FROM events e WHERE e.id=$1 AND e.recruitment_status='open'
+        AND (e.phase='uncoordinated' OR (e.phase='final' AND EXISTS (SELECT 1 FROM event_schedule_proposals p WHERE p.id=e.current_proposal_id AND p.status='final' AND p.starts_at>now())))
+        AND (SELECT count(*) FROM event_participations p WHERE p.event_id=e.id AND p.left_at IS NULL)<e.capacity`, [scope.eventId])
+      if (!event.rowCount) throw new IdentityError('Invitation is unavailable.')
+    }
     const existing = await client.query<ActiveMember>(
       "SELECT id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role FROM members WHERE auth_user_id = $1 AND discord_subject = $2 AND status = 'active' FOR UPDATE",
       [input.authUserId, input.discordSubject],
     )
-    if (existing.rowCount === 1) {
+    if (existing.rowCount === 1 && !scope?.targeted) {
       await client.query('COMMIT')
       return existing.rows[0]!
     }
     const inactive = await client.query('SELECT 1 FROM members WHERE auth_user_id = $1 OR discord_subject = $2 FOR UPDATE', [input.authUserId, input.discordSubject])
-    if (inactive.rowCount) throw new IdentityError('Inactive members cannot be enrolled again.')
+    if (inactive.rowCount && !existing.rowCount) throw new IdentityError('Inactive members cannot be enrolled again.')
     const intent = await client.query<{ invitationId: string }>(
       'SELECT id, invitation_id AS "invitationId" FROM enrollment_intents WHERE id = $1 AND completed_at IS NULL AND expires_at > now() FOR UPDATE',
       [input.intentId],
@@ -176,10 +201,11 @@ async function activateMemberWithClient(client: PoolClient, input: {
       [intent.rows[0]!.invitationId],
     )
     if (invitation.rowCount !== 1) throw new IdentityError('Invitation is unavailable.')
-    const created = await client.query<ActiveMember>(
+    const created = existing.rowCount ? existing : await client.query<ActiveMember>(
       "INSERT INTO members (auth_user_id, discord_subject, display_name, profile_image_url, status, role) VALUES ($1, $2, $3, $4, 'active', 'member') RETURNING id, auth_user_id AS \"authUserId\", discord_subject AS \"discordSubject\", display_name AS \"displayName\", profile_image_url AS \"profileImageUrl\", role",
       [input.authUserId, input.discordSubject, input.displayName, input.profileImageUrl ?? null],
     )
+    if (scope?.targeted) await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [scope.eventId, created.rows[0]!.id])
     await client.query('UPDATE invitations SET consumed_at = now(), consumed_by_user_id = $1 WHERE id = $2', [input.authUserId, invitation.rows[0]!.id])
     await client.query('UPDATE enrollment_intents SET completed_at = now() WHERE id = $1', [input.intentId])
     await client.query('COMMIT')

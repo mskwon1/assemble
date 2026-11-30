@@ -77,7 +77,7 @@ describe('Discord interaction ingress and worker', () => {
     await expect(handleDiscordInteraction({ request: request(command('bad-signature'), { signature: false }), configuration, allowedCommands })).resolves.toMatchObject({ status: 401 })
     await expect(handleDiscordInteraction({ request: request(command('wrong-channel', 'discord-user', { value: 'one' }, { channelId: 'other-channel' })), configuration, allowedCommands })).resolves.toMatchObject({ status: 403 })
     const memberGuidance = await handleDiscordInteraction({ request: request(command('unknown-member', 'not-enrolled')), configuration, allowedCommands })
-    expect(await memberGuidance.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('가입 초대') } })
+    expect(await memberGuidance.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('모집 방장이 보낸 내 계정 전용 링크') } })
     const accepted = await handleDiscordInteraction({ request: request(command('accepted')), configuration, allowedCommands })
     expect(accepted.status).toBe(200)
     expect(await accepted.json()).toEqual({ type: 5, data: { flags: 64 } })
