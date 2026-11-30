@@ -2,9 +2,9 @@
 
 2026-11-30 기준 자유·초대 모집의 최초 구현은 [PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)에, 이어진 서버 멤버 가입·모집 통합 초대와 Discord 카드 갱신은 [PR #110](https://github.com/mskwon1/game-schedule-arrange/pull/110)에 기록했다. 검증 근거와 이후 작업 상태는 [작업 색인](notes/INDEX.md)에서 확인한다.
 
-## AWS 시험 배포 준비
+## AWS 첫 배포
 
-AWS·Supabase 계정 연결 후 [서울 Lambda 배포 절차](../infra/aws/README.md)를 사용한다. 배포 전 로컬 검증과 실제 클라우드에서 확인할 항목은 [#117 작업 기록](notes/issue-117-serverless/VERIFICATION.md)에 있다.
+운영 주소는 https://hamyeonhaji.mskwon.in 이다. AWS 서울 Lambda와 Supabase 서울 DB로 첫 배포를 완료했다. [실제 배포 결과](notes/issue-117-serverless/FIRST-RELEASE.md) · [후속 배포 절차](../infra/aws/README.md)
 
 ## 11월 30일 결정과 구현
 
