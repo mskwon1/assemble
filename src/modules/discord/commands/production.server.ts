@@ -8,7 +8,7 @@ import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } fro
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 import { recruitmentModeLabel } from '../../events/recruitment-mode.js'
-import { undecidedPeriodText } from '../recruitment-card.js'
+import { pageNavigationHint, undecidedPeriodText } from '../recruitment-card.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const discordEmbedTextLimit = 6_000
@@ -94,7 +94,8 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     embeds.push({ title, description: takeText(`${prefix}${description}${suffix}`, maximumEventEmbedDescriptionLength) })
   }
   if (page.nextCursor) { const next = await pendingBinding(command.client, command, 'event.page.v1', { v: 1, mode, cursor: page.nextCursor }); bindingIds.push(next.id); rows.push({ type: 1, components: [{ type: 2, style: 2, label: '다음 목록', custom_id: next.actionKey }] }) }
-  return { version: 1, content: content([page.events.length ? '' : '표시할 모집이 없습니다.', webOrigin() ? '' : '웹 주소 설정이 필요합니다.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
+  const pageHint = page.nextCursor ? pageNavigationHint(mode) : ''
+  return { version: 1, content: content([pageHint, page.events.length ? '' : '표시할 모집이 없습니다.', webOrigin() ? '' : '웹 주소 설정이 필요합니다.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
 }
 
 async function slash(command: InteractionCommand): Promise<InteractionReceipt> {

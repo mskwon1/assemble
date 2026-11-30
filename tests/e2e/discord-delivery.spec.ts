@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { Client } from 'pg'
-import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedBrowserMember, seedBrowserSession } from './identity-fixtures'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedBrowserMember, seedBrowserSession, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
 
 const connectionString = testDatabaseUrl
@@ -24,6 +24,26 @@ test('member can save Discord DM consent and receives a clear missing-bot result
 
   await page.getByRole('button', { name: '테스트 DM 보내기' }).click()
   await expect(page.getByRole('alert')).toHaveText('Discord 봇 설정이 아직 완료되지 않았습니다. 운영자에게 알려 주십시오.')
+})
+
+test('returning from the guide shows consent revoked in another tab', async ({ page, context }) => {
+  const member = await seedReadyBrowserMember({ displayName: '알림 설정 친구', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/settings')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await expect(page.getByText('수신 준비 완료', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: '이용 가이드' }).click()
+  await expect(page).toHaveURL('/guide')
+
+  const editor = await context.newPage()
+  await editor.goto('/settings')
+  await expect(editor.locator('[data-app-ready="true"]')).toBeAttached()
+  await editor.getByRole('button', { name: '수신 동의 철회' }).click()
+  await expect(editor.getByText('수신 동의 필요', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: '내 설정', exact: true }).click()
+  await expect(page.getByText('수신 동의 필요', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'DM 수신에 동의' })).toBeVisible()
 })
 
 test('confirmation page only presents an explicit POST action', async ({ page }) => {

@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqu
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
-import { undecidedPeriodText } from './recruitment-card.js'
+import { pageNavigationHint, undecidedPeriodText } from './recruitment-card.js'
 
 export const maxInteractionBodyBytes = 64 * 1024
 const timestampWindowMilliseconds = 5 * 60 * 1000
@@ -258,7 +258,7 @@ async function interactionMember(client: PoolClient, interaction: ParsedInteract
 type CardUpdate = { readonly content: string; readonly components: readonly InteractionComponent[]; readonly embeds: readonly InteractionEmbed[]; readonly allowed_mentions: { readonly parse: readonly string[] } }
 
 async function refreshRecruitmentCard(client: PoolClient, source: string, clicked: string, at: Date): Promise<CardUpdate | undefined> {
-  const buttons = await client.query<{ key: string; purpose: string; expired: boolean; used: boolean; phase: string | null; closed: boolean; count: number; capacity: number | null; original: string | null }>(`SELECT b.action_key AS key,b.purpose,b.expires_at<=$2 AS expired,b.consumed_at IS NOT NULL AS used,
+  const buttons = await client.query<{ key: string; purpose: string; mode: string | null; expired: boolean; used: boolean; phase: string | null; closed: boolean; count: number; capacity: number | null; original: string | null }>(`SELECT b.action_key AS key,b.purpose,b.normalized_payload::jsonb->>'mode' AS mode,b.expires_at<=$2 AS expired,b.consumed_at IS NOT NULL AS used,
     e.phase,(e.recruitment_status='closed' OR (e.phase='final' AND proposal.starts_at<=$2)) AS closed,e.capacity,
     (SELECT count(*)::int FROM event_participations p WHERE p.event_id=e.id AND p.left_at IS NULL) AS count,i.receipt AS original
     FROM discord_interaction_action_bindings b JOIN discord_interaction_inbox i ON i.id=b.source_inbox_id
@@ -275,10 +275,12 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
   const original = current.original ? safeReceipt(current.original) : undefined
   const cardStatus = new Map<number, typeof current>()
   const cardsWithButtons = new Set<number>()
+  let pageHint: string | undefined
   const components = (original?.components ?? []).map(row => ({ ...row, components: row.components.map(button => {
     const number = button.label.match(/· (\d+)번/)
     if (number) cardsWithButtons.add(Number(number[1]))
     const state = button.custom_id && byKey.get(button.custom_id)
+    if (state && state.purpose === 'event.page.v1') pageHint = pageNavigationHint(state.mode)
     if (!state || (!ended(state) && !state.used && !state.expired)) return button
     if (number) cardStatus.set(Number(number[1]), state)
     return { ...button, disabled: true }
@@ -310,7 +312,7 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
     const detailLink = lines.reverse().find(line => /^https?:\/\/.+\/parties\//.test(line))
     return { ...embed, description: [status(state), detailLink].filter(Boolean).join('\n') }
   })
-  return { content: status(current) + ' · 최신 모집 목록은 /약속 목록에서 확인하십시오.', components, embeds, allowed_mentions: { parse: [] } }
+  return { content: status(current) + ' · ' + (pageHint ?? '최신 모집 목록은 /약속 목록에서 확인하십시오.'), components, embeds, allowed_mentions: { parse: [] } }
 }
 
 async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate> {

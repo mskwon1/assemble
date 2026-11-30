@@ -386,6 +386,47 @@ describe('Discord recruitment actions', () => {
     await expect(listEvents(host)).resolves.toHaveLength(5)
   })
 
+  it('shows the matching slash command when a list has a next button, including on a used card', async () => {
+    const host = await member('host')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (79,'Page fixture')"))
+    for (let i = 0; i < 5; i++) {
+      await createEvent({ commandId: 'page-' + i, gameAppId: 79, period: { kind: 'undecided' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    }
+    type Page = { content: string; components?: { components: { label: string; custom_id: string }[] }[] }
+    const receipt = (label: string) => db(async client => {
+      const result = await client.query<{ receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(label)])
+      return JSON.parse(result.rows[0]!.receipt) as Page
+    })
+    const nextButton = (page: Page) => page.components?.flatMap(row => row.components).find(button => button.label === '다음 목록')
+    for (const action of ['목록', '내일정', '마감']) {
+      const label = 'nav-' + action
+      const hint = `목록 이동은 15분 동안 사용할 수 있습니다. 만료되면 /약속 ${action} 명령으로 다시 여십시오.`
+      await receive(slash(label, 'host', { name: action, options: [] }))
+      await work()
+      const first = await receipt(label)
+      expect(first.content).toContain(hint)
+      const next = nextButton(first)!
+      expect(next).toBeDefined()
+      const message = '123456789012345678'
+      await receive(component(label + '-next', 'host', next.custom_id, message))
+      await work()
+      const last = await receipt(label + '-next')
+      expect(nextButton(last)).toBeUndefined()
+      expect(last.content).not.toContain('목록 이동')
+      // Old receipts had no recovery text. Their original page binding still identifies the list.
+      await db(client => client.query("UPDATE discord_interaction_inbox SET receipt=jsonb_set(receipt::jsonb,'{content}',to_jsonb(''::text))::text WHERE interaction_id=$1", [id(label)]))
+      const used = await handleDiscordInteraction({ request: request(component(label + '-used', 'host', next.custom_id, message)),
+        configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+      expect(await used.json()).toMatchObject({ type: 7, data: { content: '이미 사용한 버튼 · ' + hint } })
+      if (action === '내일정') {
+        await db(client => client.query("UPDATE discord_interaction_action_bindings SET normalized_payload=(normalized_payload::jsonb - 'mode')::text WHERE action_key=$1", [next.custom_id]))
+        const unknown = await handleDiscordInteraction({ request: request(component(label + '-unknown', 'host', next.custom_id, message)),
+          configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+        expect(await unknown.json()).toMatchObject({ type: 7, data: { content: '이미 사용한 버튼 · 목록을 처음 열 때 사용한 /약속 명령을 다시 실행하십시오.' } })
+      }
+    }
+  })
+
   it('shows Korean Steam prices and the store link in recruitment cards and creation receipts', async () => {
     await member('host')
     await db(async (client) => {

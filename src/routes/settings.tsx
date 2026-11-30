@@ -62,11 +62,14 @@ function notificationFailureTime(occurredAt: string): string {
 
 export const Route = createFileRoute('/settings')({
   validateSearch: (search: Record<string, unknown>): { party?: string } => typeof search.party === 'string' && /^[0-9a-f-]{36}$/i.test(search.party) ? { party: search.party } : {},
-  loader: async (): Promise<SettingsData> => {
-    const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/settings' } })
-    const [readiness, recentNotificationFailure] = await Promise.all([getDiscordReadiness(), getRecentNotificationFailure()])
-    return { readiness, recentNotificationFailure, viewer }
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async (): Promise<SettingsData> => {
+      const viewer = await getViewer()
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/settings' } })
+      const [readiness, recentNotificationFailure] = await Promise.all([getDiscordReadiness(), getRecentNotificationFailure()])
+      return { readiness, recentNotificationFailure, viewer }
+    },
   },
   component: Settings,
 })
