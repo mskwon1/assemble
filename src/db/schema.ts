@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const runtimeSchemaVersion = pgTable('runtime_schema_version', {
   id: integer().primaryKey(),
@@ -215,6 +215,7 @@ export const notificationOutbox = pgTable('notification_outbox', {
 
 export const events = pgTable('events', {
   id: uuid().defaultRandom().primaryKey(),
+  previousEventId: uuid('previous_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
   gameAppId: integer('game_app_id').notNull().references(() => steamGames.appId),
   hostMemberId: uuid('host_member_id').notNull().references(() => members.id),
   recruitmentMode: text('recruitment_mode').notNull().default('open'),
@@ -234,6 +235,7 @@ export const events = pgTable('events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  uniqueIndex('events_next_active_unique').on(table.previousEventId).where(sql`${table.previousEventId} IS NOT NULL AND ${table.phase} <> 'cancelled'`),
   check('events_recruitment_mode_check', sql`${table.recruitmentMode} IN ('open', 'invite')`),
   check('events_period_kind_check', sql`${table.periodKind} IN ('week', 'month', 'undecided')`),
   check('events_period_bounds_check', sql`(${table.periodKind} = 'undecided' AND ${table.periodStartsAt} IS NULL AND ${table.periodEndsAt} IS NULL AND ${table.phase} IN ('uncoordinated', 'cancelled') AND ${table.currentRoundId} IS NULL AND ${table.currentProposalId} IS NULL) OR (${table.periodKind} IN ('week', 'month') AND ${table.periodStartsAt} IS NOT NULL AND ${table.periodEndsAt} IS NOT NULL AND ${table.periodStartsAt} < ${table.periodEndsAt})`),

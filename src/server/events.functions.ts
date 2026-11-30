@@ -58,6 +58,8 @@ function publicError(error: unknown): string {
   if (error.message === 'Discord delivery readiness is required.') return '설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인해 주세요.'
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인해 주세요.'
   if (error.message === 'Event is full.') return '방금 정원이 찼어요. 최신 모집 상태를 확인해 주세요.'
+  if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있어요.'
+  if (error.message === 'A final schedule is required.') return '이전 일정이 최종 확정된 뒤에 다음 약속을 만들 수 있어요.'
   if (error.message === 'Event is closed.') return '이미 마감되었거나 시간 조율을 시작한 모집입니다.'
   if (error.message === 'Only the host can close the event.' || error.message === 'Only the host can cancel the event.') return '방장만 할 수 있는 작업입니다.'
   if (error.message === 'Host transfer is required before leaving.') return '방장은 다른 참가자에게 방장을 넘긴 뒤에만 불참할 수 있어요.'
@@ -157,6 +159,12 @@ export const createRecruitmentEvent = createServerFn({ method: 'POST' })
     const { createEvent } = await eventModule()
     return execute(() => createEvent(data, { actorMemberId: id }))
   })
+
+export const createFollowUp = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
+  const actorMemberId = await memberId()
+  const { createFollowUpEvent } = await eventModule()
+  return execute(() => createFollowUpEvent(data, { actorMemberId }))
+})
 
 export const joinRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
   const id = await memberId(); const { joinEvent } = await eventModule()

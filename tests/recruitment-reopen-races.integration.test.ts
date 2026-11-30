@@ -3,8 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
+import { submitAvailability } from '../src/modules/events/availability.js'
+import { answerProposal, proposeSchedule } from '../src/modules/events/proposals.js'
 import { listConfirmedSchedules } from '../src/modules/events/calendar.js'
-import { acceptFinalTime, cancelEvent, closeEvent, reopenRecruitment } from '../src/modules/events/service.js'
+import { acceptFinalTime, cancelEvent, closeEvent, createFollowUpEvent, getEventDetail, leaveEvent, reopenRecruitment, setEventPeriod } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
@@ -98,6 +100,122 @@ describe('recruitment reopen causal races (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(reset)
   afterAll(reset)
+
+  it('continues a confirmed invite-only party with an independent roster and new availability round', async () => {
+    const host = await person('host'), guest = await person('guest'), inactive = await person('inactive'), left = await person('left')
+    const { eventId, proposalId } = await finalFixture(host, 5)
+    await withClient(async client => {
+      await client.query("UPDATE events SET description='Campaign',recruitment_mode='invite' WHERE id=$1", [eventId])
+      await client.query('INSERT INTO event_participations(event_id,member_id) SELECT $1,unnest($2::uuid[])', [eventId,[guest.id,inactive.id,left.id]])
+      await client.query("UPDATE members SET status='inactive' WHERE id=$1", [inactive.id])
+      await client.query('UPDATE event_participations SET left_at=now() WHERE event_id=$1 AND member_id=$2', [eventId,left.id])
+      await client.query('UPDATE discord_delivery_preferences SET consent_at=NULL,confirmed_at=NULL WHERE member_id=$1', [guest.id])
+    })
+    const hostActor = { actorMemberId: host.id }
+    const sourceBefore = await activeState(eventId, proposalId)
+    await expect(createFollowUpEvent({ eventId, commandId:'outsider' }, {actorMemberId:guest.id})).rejects.toThrow('Only the host')
+    const input = { eventId, commandId:'next' }
+    const [first, same] = await Promise.all([createFollowUpEvent(input, hostActor), createFollowUpEvent({ ...input, commandId:'another-tab' }, hostActor)])
+    expect(same).toEqual(first)
+    expect(await createFollowUpEvent(input,hostActor)).toEqual(first)
+    const child = await getEventDetail(guest.id, first.eventId)
+    expect(child).toMatchObject({ previousEventId:eventId, description:'Campaign', recruitmentMode:'invite', participantCount:2, minimum:1, capacity:5, durationMinutes:60, recruitmentStatus:'closed', period:{kind:'undecided'}, phase:'uncoordinated', finalSchedule:null, currentRoundId:null, currentProposalId:null, joined:true, canLeave:true })
+    expect(child?.participants.map(p=>p.member.id).sort()).toEqual([host.id,guest.id].sort())
+    expect((await getEventDetail(host.id,eventId))?.nextEventId).toBe(first.eventId)
+    await withClient(async c => {
+      expect((await c.query('SELECT member_id FROM event_recruitment_invitations WHERE event_id=$1 ORDER BY member_id',[first.eventId])).rows.map(p=>p.member_id)).toEqual([host.id,guest.id].sort())
+      expect((await c.query("SELECT 1 FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NULL",[guest.id])).rowCount).toBe(1)
+    })
+    await setEventPeriod({ eventId:first.eventId, commandId:'period', period:{kind:'week',monday:'2099-01-12'} }, hostActor)
+    expect(await getEventDetail(guest.id,first.eventId)).toMatchObject({phase:'availability',finalSchedule:null,participantCount:2})
+    await leaveEvent({eventId:first.eventId,commandId:'leave-next'},{actorMemberId:guest.id})
+    expect(await getEventDetail(guest.id,first.eventId)).toMatchObject({joined:false,participantCount:1})
+    expect(await activeState(eventId,proposalId)).toEqual(sourceBefore)
+    expect(await getEventDetail(guest.id,eventId)).toMatchObject({joined:true,phase:'final',finalSchedule:{proposalId}})
+    await cancelEvent({eventId:first.eventId,commandId:'cancel-next'},hostActor)
+    expect(await createFollowUpEvent(input,hostActor)).toEqual(first)
+    const replacement = await createFollowUpEvent({...input,commandId:'replacement'},hostActor)
+    expect(replacement.eventId).not.toBe(first.eventId)
+    expect(await getEventDetail(host.id,eventId)).toMatchObject({nextEventId:replacement.eventId})
+  })
+
+  it('rolls back the next party if the host becomes inactive while the roster is being copied', async () => {
+    const host = await person('host')
+    const { eventId } = await finalFixture(host)
+    const accountChange = await transactionClient()
+    const creation = await transactionClient()
+    let failure: Promise<unknown> | undefined
+    try {
+      await accountChange.client.query('SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE', [host.id])
+      failure = createFollowUpEvent({ eventId, commandId: 'deactivating-host' }, {
+        actorMemberId: host.id, client: creation.client,
+      }).then(() => null, (error: unknown) => error)
+      await waitForEventLock(creation, accountChange)
+      await accountChange.client.query("UPDATE members SET status='inactive' WHERE id=$1", [host.id])
+      await accountChange.client.query('COMMIT')
+      expect(await failure).toMatchObject({ message: 'An active member is required.' })
+    } finally {
+      await release(accountChange, false)
+      await failure
+      await release(creation, false)
+    }
+    await withClient(async client => {
+      expect((await client.query('SELECT id FROM events WHERE previous_event_id=$1', [eventId])).rowCount).toBe(0)
+      expect((await client.query('SELECT 1 FROM event_commands WHERE actor_member_id=$1 AND command_id=$2', [host.id, 'deactivating-host'])).rowCount).toBe(0)
+    })
+  })
+
+  it('requires fresh consent for the next date and can continue the confirmed second session', async () => {
+    const host = await person('host')
+    const guest = await person('guest')
+    const hostActor = { actorMemberId: host.id }
+    const first = await finalFixture(host)
+    await reopenRecruitment({ eventId: first.eventId, commandId: 'open-first' }, hostActor)
+    await acceptFinalTime({ ...first, commandId: 'agree-to-first-date' }, { actorMemberId: guest.id })
+    const sourceBefore = await activeState(first.eventId, first.proposalId)
+    const { eventId } = await createFollowUpEvent({ eventId: first.eventId, commandId: 'second-session' }, hostActor)
+    await setEventPeriod({ eventId, commandId: 'second-period', period: { kind: 'week', monday: '2099-01-12' } }, hostActor)
+    const roundId = (await getEventDetail(host.id, eventId))!.currentRoundId!
+    const startAt = '2099-01-13T10:00:00.000Z'
+    const ranges = [{ startAt, endAt: '2099-01-13T12:00:00.000Z' }]
+    for (const member of [host, guest]) {
+      const participationId = await activeParticipation(eventId, member.id)
+      await submitAvailability({ eventId, roundId, participationId, ranges, commandId: 'my-availability' }, { actorMemberId: member.id })
+    }
+    const proposed = await proposeSchedule({ eventId, roundId, startAt, commandId: 'next-time' }, hostActor)
+    expect(proposed.phase).toBe('proposed')
+    const proposalId = (await getEventDetail(guest.id, eventId))!.currentProposalId!
+    expect(proposalId).not.toBe(first.proposalId)
+    const participationId = await activeParticipation(eventId, guest.id)
+    await answerProposal({ eventId, proposalId, participationId, answer: 'agree', commandId: 'agree-to-next-date' }, { actorMemberId: guest.id })
+    const calendar = await listConfirmedSchedules(guest.id, { startsAt: '2099-01-01T00:00:00.000Z', endsAt: '2099-01-20T00:00:00.000Z' })
+    expect(calendar.map(entry => entry.eventId)).toEqual([first.eventId, eventId])
+    expect(calendar[1]).toMatchObject({ startsAt: startAt, viewerJoined: true, activeParticipantCount: 2 })
+    const third = await createFollowUpEvent({ eventId, commandId: 'third-session' }, hostActor)
+    expect(await getEventDetail(guest.id, third.eventId)).toMatchObject({
+      previousEventId: eventId, joined: true, participantCount: 2, currentRoundId: null, currentProposalId: null,
+    })
+    expect(await activeState(first.eventId, first.proposalId)).toEqual(sourceBefore)
+  })
+
+  it('allows a finished game but requires a current final proposal and an active host ready to create', async () => {
+    const host = await person('host')
+    const {eventId,proposalId} = await finalFixture(host)
+    const next = () => createFollowUpEvent({eventId,commandId:randomUUID()},{actorMemberId:host.id})
+    await withClient(async c => {
+      await c.query("UPDATE event_schedule_proposals SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',deadline_at=now()-interval '4 hours' WHERE id=$1",[proposalId])
+      await c.query('UPDATE discord_delivery_preferences SET confirmed_at=NULL WHERE member_id=$1',[host.id])
+    })
+    await expect(next()).rejects.toThrow('readiness')
+    await withClient(c=>c.query('UPDATE discord_delivery_preferences SET confirmed_at=now() WHERE member_id=$1',[host.id]))
+    const child = await next()
+    await expect(createFollowUpEvent({eventId:child.eventId,commandId:'too-soon'},{actorMemberId:host.id})).rejects.toThrow('final schedule')
+    await withClient(c=>c.query("UPDATE event_schedule_proposals SET status='cancelled' WHERE id=$1",[proposalId]))
+    await expect(next()).rejects.toThrow('final schedule')
+    await cancelEvent({eventId,commandId:'cancel-parent'},{actorMemberId:host.id})
+    await expect(next()).rejects.toThrow('final schedule')
+    expect(await getEventDetail(host.id,child.eventId)).toMatchObject({phase:'uncoordinated',participantCount:1})
+  })
 
   it('allows exactly one separately connected last-slot accept and persists one matching roster, vote, and receipt', async () => {
     const host = await person('host'); const first = await person('first'); const second = await person('second')
