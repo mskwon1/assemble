@@ -12,13 +12,16 @@ import type { DiscordEventAction, PublicationBinding, PublicationSettings } from
 type AdminData = { readonly settings: PublicationSettings; readonly viewer: Viewer }
 
 export const Route = createFileRoute('/admin/discord-events')({
-  loader: async (): Promise<AdminData> => {
-    const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/admin/discord-events' } })
-    if (viewer.role !== 'admin') throw redirect({ to: '/' })
-    const result = await getPublicationSettings()
-    if (!result.ok) throw new Error(result.message)
-    return { settings: result.value, viewer }
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async (): Promise<AdminData> => {
+      const viewer = await getViewer()
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/admin/discord-events' } })
+      if (viewer.role !== 'admin') throw redirect({ to: '/' })
+      const result = await getPublicationSettings()
+      if (!result.ok) throw new Error(result.message)
+      return { settings: result.value, viewer }
+    },
   },
   component: DiscordEventAdmin,
 })

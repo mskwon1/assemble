@@ -29,8 +29,54 @@ test('administrator acknowledges the server-wide event visibility before enablin
   await expect(page).toHaveURL(/\/settings$/)
   await page.getByRole('link', { name: 'Discord 이벤트' }).click()
   await expect(page).toHaveURL(/\/admin\/discord-events$/)
-  await expect(page.getByRole('heading', { name: 'Discord 예약 이벤트' })).toBeVisible()
+  await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
   expect(clientErrors).toEqual([])
+})
+
+test('returning to event administration reads the current guild and its new event jobs', async ({ page }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '두 서버 이벤트 관리자', role: 'admin' })
+  if (!admin.member.id) throw new Error('Administrator is required.')
+  const db = new Client({ connectionString })
+  await db.connect()
+  const second = (await db.query<{ id: number }>(
+    "INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('600000000000000161','600000000000000162','다른 게시 서버') RETURNING id")).rows[0]!.id
+  try {
+    await db.query(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status,role)
+      SELECT $2,auth_user_id,discord_subject,display_name,'active','admin' FROM members WHERE id=$1`, [admin.member.id, second])
+    await applySessionCookie({ cookie: admin.cookie, page })
+    await page.goto('/admin/discord-events')
+    await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+    await page.getByLabel('서버 전체 공개 범위를 확인했습니다.').check()
+    await page.getByRole('button', { name: '게시 켜기' }).click()
+    await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: '채널 응답 현황 관리' }).click()
+    await expect(page.getByRole('heading', { name: 'Discord 채널 응답 현황' })).toBeVisible()
+    await seedPublishedFinalEvent(admin.member.id)
+    await page.getByRole('link', { name: 'Discord 예약 이벤트 관리' }).click()
+    await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Discord 이벤트 E2E 게임' })).toBeVisible()
+
+    await page.getByLabel('현재 Discord 서버').selectOption(String(second))
+    await expect(page.getByLabel('현재 Discord 서버')).toHaveValue(String(second))
+    await page.getByRole('link', { name: 'Discord 이벤트', exact: true }).click()
+    await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+    await expect(page.getByText('아직 Discord 예약 이벤트 작업이 없습니다.')).toBeVisible()
+    await page.getByRole('link', { name: '채널 응답 현황 관리' }).click()
+    await expect(page.getByText('600000000000000162', { exact: true })).toBeVisible()
+    await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+
+    await page.getByLabel('현재 Discord 서버').selectOption('1')
+    await expect(page.getByLabel('현재 Discord 서버')).toHaveValue('1')
+    await page.getByRole('link', { name: 'Discord 이벤트', exact: true }).click()
+    await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Discord 이벤트 E2E 게임' })).toBeVisible()
+  } finally {
+    await db.query('DELETE FROM discord_event_publication_settings WHERE id=$1', [second])
+    await db.query('DELETE FROM discord_channel_status_settings WHERE id=$1', [second])
+    await db.query('DELETE FROM members WHERE workspace_id=$1', [second])
+    await db.query('DELETE FROM guild_workspaces WHERE id=$1', [second])
+    await db.end()
+  }
 })
 
 test('a stale administrator setting preserves the exposure acknowledgement and explains how to recover', async ({ page }) => {

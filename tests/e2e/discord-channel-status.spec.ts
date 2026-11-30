@@ -33,6 +33,24 @@ test('administrator can review the disabled channel response-status scope withou
   await expect(page).toHaveURL(/\/admin\/discord-events$/)
 })
 
+test('returning to channel administration reads its current setting and message', async ({ page }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '채널 재방문 관리자', role: 'admin' })
+  if (!admin.member.id) throw new Error('Administrator is required.')
+  await enableChannelStatus()
+  await applySessionCookie({ cookie: admin.cookie, page })
+  await page.goto('/admin/discord-channel-status')
+  await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
+  await seedUnknownBinding(admin.member.id)
+  await page.getByRole('button', { name: '게시 끄기' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Discord 채널 현황 게시 끄기' }).click()
+  await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Discord 예약 이벤트 관리' }).click()
+  await expect(page.getByRole('heading', { name: 'Discord 예약 이벤트' })).toBeVisible()
+  await page.getByRole('link', { name: '채널 응답 현황 관리' }).click()
+  await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '상태판 복구 게임' })).toBeVisible()
+})
+
 test('ordinary members are redirected away from channel response-status administration', async ({ page }) => {
   const member = await seedReadyBrowserMember({ displayName: '일반 회원', role: 'member' })
   await applySessionCookie({ cookie: member.cookie, page })

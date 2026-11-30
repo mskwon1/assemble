@@ -12,13 +12,16 @@ import type { ChannelStatusAction, ChannelStatusBinding, ChannelStatusSettings }
 type AdminData = { readonly settings: ChannelStatusSettings; readonly viewer: Viewer }
 
 export const Route = createFileRoute('/admin/discord-channel-status')({
-  loader: async (): Promise<AdminData> => {
-    const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/admin/discord-channel-status' } })
-    if (viewer.role !== 'admin') throw redirect({ to: '/' })
-    const result = await getChannelStatusSettings()
-    if (!result.ok) throw new Error(result.message)
-    return { settings: result.value, viewer }
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async (): Promise<AdminData> => {
+      const viewer = await getViewer()
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/admin/discord-channel-status' } })
+      if (viewer.role !== 'admin') throw redirect({ to: '/' })
+      const result = await getChannelStatusSettings()
+      if (!result.ok) throw new Error(result.message)
+      return { settings: result.value, viewer }
+    },
   },
   component: DiscordChannelStatusAdmin,
 })
