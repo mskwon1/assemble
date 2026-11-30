@@ -189,6 +189,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .badge-error { background: var(--destructive-soft); color: var(--destructive); }
 .avatar { display: inline-grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: var(--radius-full); background: var(--selection); color: var(--selection-foreground); font-weight: 800; object-fit: cover; }
 .state-panel { display: grid; gap: var(--space-small); border-left: 4px solid var(--border); }
+.state-panel:not(.card) { padding: var(--space-medium) var(--space-compact); word-break: keep-all; overflow-wrap: anywhere; }
+.state-panel .proposal-summary dd { text-wrap: balance; }
 .state-panel-error { border-color: var(--destructive); background: var(--destructive-soft); }
 .state-panel-loading { border-color: var(--primary); }
 .skeleton { height: 18px; border-radius: var(--radius-full); background: var(--surface-muted); animation: pulse 1.4s ease-in-out infinite alternate; }
@@ -225,7 +227,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .availability-calendar .fc-timegrid-event { display: block; overflow: hidden; border-radius: 4px; padding: 2px 4px; font-size: var(--type-label-font-size); }
 .availability-calendar .fc-day-today { background: color-mix(in srgb, var(--selection) 54%, transparent); }
 .availability-calendar .fc-event, .availability-calendar__mine { border-color: var(--selection-foreground); background: var(--selection); color: var(--selection-foreground); }
-.availability-calendar__common { z-index: 2; border: 2px solid var(--success) !important; background: color-mix(in srgb, var(--success-soft) 72%, transparent) !important; box-shadow: inset 4px 0 0 var(--success); color: var(--success) !important; font-weight: 700; opacity: 1 !important; pointer-events: none; }
+.availability-calendar__common { z-index: 2; border: 2px solid var(--success) !important; background: var(--success-soft) !important; box-shadow: inset 4px 0 0 var(--success); color: var(--success) !important; font-weight: 700; opacity: 1 !important; pointer-events: none; }
+.availability-calendar .availability-calendar__common { padding-inline-start: var(--space-unit); }
 .availability-calendar__mine { z-index: 1; }
 .availability-calendar__mine *, .availability-calendar__common * { color: inherit !important; }
 .availability-legend { display: flex; flex-wrap: wrap; gap: var(--space-small); margin: var(--space-small) 0 0; padding: 0; list-style: none; color: var(--muted-foreground); font-size: var(--type-support-font-size); }

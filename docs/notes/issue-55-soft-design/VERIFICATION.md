@@ -56,3 +56,22 @@ verifier dark_impl_verify: PASS. staged diff/문서/캡처/대비와 전체 로�
 
 ## 병합 및 실행 반영
 구현 커밋49acd66, PR #56 GitHub CI verify PASS 후 main merge 828f2646. 로컬3000 웹만 새 production 빌드로 교체했고 실제 로그인 공개 화면에서 dark background/theme-color 및 client hydration/dialog 확인 PASS. 기존 DB·알림 작업자·OAuth 설정은 변경하지 않았다. 원본 작업 폴더의 이전 CSS 초안은 Git stash(메시지 Preserve pre-dark CSS draft before issue 55 sync)에 보존했다.
+
+## 2026-11-30 상태 패널의 강조선 여백
+
+[후속 결함 #115](https://github.com/mskwon1/game-schedule-arrange/issues/115). 기존 캡처에서 확인한 확정 일정 상세를 격리 DB의 실제 모집으로 재현했다. 일반 문단과 섹션에 쓰인 상태 패널 아홉 곳에는 왼쪽 강조선 안쪽 여백이 없었다. 같은 클래스를 쓰는 독립 카드는 모바일 20px, 데스크톱 24px의 여백을 갖고 있었다.
+
+| 확인 대상 | 브라우저에서 관찰한 결과 |
+| --- | --- |
+| 확정 일정, 모집 취소, 방장 양도, 시간 입력 제출 안내 | 강조선 안쪽부터 첫 글자까지 0px에서 16px로 늘었다. 위아래 여백은 12px다. 확정 일정 링크도 날짜와 같은 시작선에 정렬된다. |
+| 기간 지정 대기, 시간 조율 중, 제안 동의 요청, 초대 조회 오류, 방장 양도 응답 대기 | 동일한 공통 패널 규칙을 사용하는 것을 코드에서 확인했다. |
+| 날짜와 확정 일정 버튼 | 360·390·430·767·768·1280px에서 가로 넘침 없이 표시됐다. 360px에서는 날짜와 시각·시간대가 두 줄로 나뉘고 768px부터 시작과 종료가 두 열에 배치된다. |
+| 카드와 공통 시간 표시 | 독립 카드의 여백은 모바일 20px, 데스크톱 24px다. 공통 시간 후보 목록에는 기존 안쪽 여백 8px가 있었다. 주간 시간표의 ‘전원 공통’ 표시에서는 테두리 안쪽과 글자 사이 간격을 2px에서 6px로 조정했다. 공통 시간의 배경을 불투명하게 하여 겹쳐진 내 가능 시간의 글자가 비치지 않는다. 주간 칸은 24시간제 시작 시각을 표시하고, 전체 구간은 시간 목록에서 확인한다. |
+
+[회원 화면 회귀 테스트](../../../tests/e2e/web-acceptance.spec.ts)와 [시간표 회귀 테스트](../../../tests/e2e/availability-calendar.spec.ts)에 여백 검증을 추가했다. 공개 HTTPS에서 응답한 앱 스타일시트에도 수정 규칙이 포함된 것을 확인했다.
+
+| 실제 화면 | 수정 전 | 수정 후 |
+| --- | --- | --- |
+| 확정 약속 · 360px | [모바일 원본](panel-spacing/schedule-360-before.png) | [모바일 수정](panel-spacing/schedule-360-after.png) |
+| 확정 약속 · 1280px | [데스크톱 원본](panel-spacing/schedule-1280-before.png) | [데스크톱 수정](panel-spacing/schedule-1280-after.png) |
+| 주간 공통 시간 | [시간표 원본](panel-spacing/common-time-before.png) | [시간표 수정](panel-spacing/common-time-after.png) |

@@ -25,7 +25,9 @@ for (const width of viewports) {
 
     await page.goto('/me/parties')
     await expect(page.getByRole('heading', { name: '내 약속' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: '아직 참가한 약속이 없어요' })).toBeVisible()
+    const emptyParties = page.locator('.card').filter({ has: page.getByRole('heading', { name: '아직 참가한 약속이 없어요' }) })
+    await expect(emptyParties).toBeVisible()
+    await expect(emptyParties).toHaveCSS('padding-inline-start', width >= 768 ? '24px' : '20px')
     await assertPageFitsViewport(page)
 
     await page.goto('/games')
@@ -128,7 +130,9 @@ for (const width of viewports) {
     await capturePreview(page, `calendar-${width}.png`)
 
     await page.goto(`/parties/${finalEventId}`)
-    await expect(page.getByText('시간이 정해졌어요.')).toBeVisible()
+    const schedulePanel = page.locator('.state-panel').filter({ hasText: '시간이 정해졌어요.' })
+    await expect(schedulePanel).toBeVisible()
+    await expect(schedulePanel).toHaveCSS('padding-inline-start', '16px')
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('button', { name: '빈자리 모집 열기' }), page.getByRole('button', { name: '확정 시간 변경' })])
 
