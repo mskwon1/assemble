@@ -63,7 +63,7 @@ function ScheduleFlow() {
       <li>
         <ul className="guide-flow-outcomes" aria-label="제안에 대한 응답" role="list">
           <li><span>전원 동의</span><strong>일정 확정</strong></li>
-          <li><span>한 명이라도 거절</span><a href="#guide-availability">가능한 시간 다시 제출</a></li>
+          <li><span>한 명이라도 거절</span><Link to="/guide" hash="guide-availability" preload={false}>가능한 시간 다시 제출</Link></li>
         </ul>
       </li>
     </ol>

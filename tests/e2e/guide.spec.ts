@@ -8,6 +8,47 @@ async function expectViewportFit(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
+test('the first guide fragment survives hydration, keyboard navigation and browser history', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '가이드 첫 이동', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.setViewportSize({ width: 360, height: 900 })
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => { resume = resolve })
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await gate
+    await route.continue()
+  })
+  await page.goto('/guide', { waitUntil: 'commit' })
+  const shell = page.locator('.app-shell')
+  const link = page.getByRole('link', { name: '가능한 시간 다시 제출' })
+  const target = page.locator('#guide-availability')
+  try {
+    await expect(shell).toHaveAttribute('data-app-ready', 'false')
+    await link.click()
+    await expect(page).toHaveURL(/#guide-availability$/)
+  } finally {
+    resume()
+  }
+  await expect(shell).toHaveAttribute('data-app-ready', 'true')
+  await expect(page).toHaveURL(/#guide-availability$/)
+  await expect(target).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide$/)
+  await page.goForward()
+  await expect(page).toHaveURL(/#guide-availability$/)
+  await expect(target).toBeInViewport()
+  await page.goBack()
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#guide-availability$/)
+  await expect(target).toBeInViewport()
+  await page.goto('/guide#guide-availability')
+  await page.reload()
+  await expect(shell).toHaveAttribute('data-app-ready', 'true')
+  await expect(page).toHaveURL(/#guide-availability$/)
+  await expect(target).toBeInViewport()
+})
+
 test('guide is member-only and a restored session returns to the guide', async ({ page }) => {
   await page.goto('/guide')
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fguide$/)
