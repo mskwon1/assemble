@@ -2,8 +2,8 @@
 
 - **상태**: 완료
 - **갱신일**: 2026-11-04
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `main` (base `main`) · **커밋**: [7d01cdc](https://github.com/mskwon1/game-schedule-arrange/commit/7d01cdc71e9c2110d10775a2878b4bad8e615b14) · **PR**: —
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `main` (base `main`) · **커밋**: [7d01cdc](https://github.com/mskwon1/assemble/commit/7d01cdc71e9c2110d10775a2878b4bad8e615b14) · **PR**: —
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

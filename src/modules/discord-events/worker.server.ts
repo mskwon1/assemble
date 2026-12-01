@@ -72,7 +72,7 @@ function safeText(value: string): string {
 }
 
 function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined {
-  const marker = `[game-schedule:${payload.marker}]`
+  const marker = `[assemble:${payload.marker}]`
   const fullLocation = payload.location.trim()
   if (!fullLocation || marker.length > 1000) return undefined
   const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인하십시오.'

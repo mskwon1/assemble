@@ -2,10 +2,6 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
 
 export const setupCommandName = '어셈블설정'
-const setupCommandNames = new Set([setupCommandName, '팟모집설정', '하면하지설정'])
-export function isSetupCommandName(name: string | undefined): boolean {
-  return name !== undefined && setupCommandNames.has(name)
-}
 export const setupChannelOptionName = '채널'
 
 type SetupRequest = {

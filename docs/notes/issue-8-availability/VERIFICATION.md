@@ -96,7 +96,7 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 
 ## T08b PR 병합
 
-[PR #35](https://github.com/mskwon1/game-schedule-arrange/pull/35)의 head `72f1aa36c3f32058f5f1bbe2be3fe5c19ae8db2d`에서 [CI 41955433815](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41955433815)가 SUCCESS다. CI의 Chromium 49개도 모두 통과했다. 2026-11-05 02:34:52 UTC에 main `0a4c4bba1a67c975bc9e1691583d70960c71b1c7`로 squash 병합됐다. 서버 PR #34와 웹 PR #35가 전체 T08 수용기준을 충족해 완료 처리한다.
+[PR #35](https://github.com/mskwon1/assemble/pull/35)의 head `72f1aa36c3f32058f5f1bbe2be3fe5c19ae8db2d`에서 [CI 41955433815](https://github.com/mskwon1/assemble/actions/runs/41955433815)가 SUCCESS다. CI의 Chromium 49개도 모두 통과했다. 2026-11-05 02:34:52 UTC에 main `0a4c4bba1a67c975bc9e1691583d70960c71b1c7`로 squash 병합됐다. 서버 PR #34와 웹 PR #35가 전체 T08 수용기준을 충족해 완료 처리한다.
 
 ## 2026-11-14 제출 길이 계획 R1
 
@@ -122,4 +122,4 @@ T07의 실제 schema·receipt에 맞춰 ADR-0002와 TDD/TASKS를 구체화했다
 
 ## PR 병합 — 2026-11-14
 
-PR [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.
+PR [#53](https://github.com/mskwon1/assemble/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/assemble/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.

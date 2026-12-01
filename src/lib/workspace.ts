@@ -1,5 +1,5 @@
-export const workspaceHeader = 'x-hanpanhaja-workspace'
-export const workspaceCookie = 'hanpanhaja_workspace'
+export const workspaceHeader = 'x-assemble-workspace'
+export const workspaceCookie = 'assemble_workspace'
 
 export function workspaceNumber(value: string | undefined | null): number | undefined {
   if (!value || !/^[1-9]\d{0,9}$/.test(value)) return undefined

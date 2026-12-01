@@ -2,7 +2,7 @@ import { channel } from 'node:diagnostics_channel'
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs'
 import { configureRuntime } from './config.mjs'
 
-const changes = channel('game-schedule.worker-commit')
+const changes = channel('assemble.worker-commit')
 const sqs = new SQSClient({ maxAttempts: 1 })
 
 function interactionCallback(result) {

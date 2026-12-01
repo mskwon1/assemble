@@ -15,7 +15,7 @@
 
 근거는 [현재 제품 요구사항](../../requirements.md), [이전 초대 기능](../issue-90-party-invites/README.md), [참가·충원·조회 서비스](../../../src/modules/events/service.ts), [초대 서비스](../../../src/modules/events/invitations.server.ts), [Discord 명령](../../../src/modules/discord/commands/production.server.ts), [설계](TDD.md)와 [태스크](TASKS.md)다.
 
-[PR #105](https://github.com/mskwon1/game-schedule-arrange/pull/105)의 [GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/46280639013)가 통과한 뒤 `main`의 `372cb06`으로 병합했다. 기능 이슈 #95, 연동 결함 #96–104, 취소 후 탐색 #106의 종료 상태를 각각 확인했다.
+[PR #105](https://github.com/mskwon1/assemble/pull/105)의 [GitHub CI](https://github.com/mskwon1/assemble/actions/runs/46280639013)가 통과한 뒤 `main`의 `372cb06`으로 병합했다. 기능 이슈 #95, 연동 결함 #96–104, 취소 후 탐색 #106의 종료 상태를 각각 확인했다.
 
 ## 웹·Discord·Steam 실연동 재검증
 
@@ -23,16 +23,16 @@
 
 | 이슈 | 사용자 흐름 | 수정 후 관측 |
 | --- | --- | --- |
-| [#95](https://github.com/mskwon1/game-schedule-arrange/issues/95) | 자유 모집·초대 모집 | 실제 Discord 명령으로 초대 모집을 만들었다. 초대 전에는 회원이 상세를 읽을 수 있고 서버가 참가를 거절했다. 같은 계정이 초대 DM을 받은 뒤 공개 HTTPS 웹에서 참가해 2/2로 마감됐다. 자유 모집 기본값과 확정 후 충원 권한은 PostgreSQL 및 브라우저 시험에서도 통과했다. |
-| [#96](https://github.com/mskwon1/game-schedule-arrange/issues/96) | 재조율 후 새 예약 게시 | 시간을 바꾼 뒤 테스트 서버에 이전 예약이 사라지고 새 ID의 예약 한 건만 정확한 시각에 올라왔다. |
-| [#97](https://github.com/mskwon1/game-schedule-arrange/issues/97) | 삭제된 Discord 예약 복구 | 실제 예약을 삭제한 뒤 앱이 누락으로 표시했고, 관리자의 재생성으로 새로운 Discord 예약 ID를 받았다. |
-| [#98](https://github.com/mskwon1/game-schedule-arrange/issues/98) | 취소 후 남던 정리 작업 | 이전 점검에서 남은 여섯 건을 복구했다. 신규 두 건을 포함한 여덟 건이 모두 성공으로 끝났고 테스트 서버 예약은 0건이었다. 생성 응답이 늦은 경합은 PostgreSQL에서 재현해 실 ID 정리와 최종 상태를 검사했다. |
-| [#99](https://github.com/mskwon1/game-schedule-arrange/issues/99) | Discord 명령 옵션 동기화 | Windows에서 명령 등록 도구를 실행한 뒤 서버의 /약속 만들기 정의와 앱 정의가 일치했다. 기간 미정·설명·자유 모집·초대 모집 옵션을 확인했다. |
-| [#100](https://github.com/mskwon1/game-schedule-arrange/issues/100) | Steam 카탈로그 마지막 페이지 | Steam이 마지막 페이지에서 빈 응답을 반환한 뒤 실제 워커가 동기화를 완료하고 다음 실행을 24시간 뒤로 예약했다. 첫 페이지의 잘못된 응답은 회귀 테스트에서 계속 오류로 처리했다. |
-| [#101](https://github.com/mskwon1/game-schedule-arrange/issues/101) | 게임 자동완성 첫 요청 | 수정 후 Discord에서 처음 입력한 ‘스타듀’에 Stardew Valley가 표시됐다. 개발 DB에서 빈 검색·한 글자·한국어·영어 검색이 19~234ms에 끝났다. 최초 실패의 단일 원인은 특정되지 않았다. |
-| [#102](https://github.com/mskwon1/game-schedule-arrange/issues/102) | 초대 DM의 방장 이름 | 실제 수신자 DM에서 Discord가 멘션을 ‘알수없는-사용자’로 표시한 경우에도, 그 아래 별도 줄에 정확한 방장 이름이 보였다. 원래 멘션과 모집 링크도 유지했다. |
-| [#103](https://github.com/mskwon1/game-schedule-arrange/issues/103) | 미가입자의 명령 안내 | 기존 테스트 계정으로 지정 채널에서 /약속 목록을 실행했다. 회원이 없는 격리 DB를 연결한 실제 앱이 가입 초대·웹 로그인 안내를 본인 전용 메시지로 응답했다. 이후 회원·수신함·모집이 각각 0건임을 확인하고 원래 개발 DB로 복귀했다. |
-| [#104](https://github.com/mskwon1/game-schedule-arrange/issues/104) | 만료된 모집 카드 | 이전 점검에서 실패했던 실제 개인용 모집 카드의 버튼을 다시 눌렀다. Discord가 /약속 목록을 다시 실행하라는 본인 전용 안내를 표시했고, 모집 상태는 유지됐다. |
+| [#95](https://github.com/mskwon1/assemble/issues/95) | 자유 모집·초대 모집 | 실제 Discord 명령으로 초대 모집을 만들었다. 초대 전에는 회원이 상세를 읽을 수 있고 서버가 참가를 거절했다. 같은 계정이 초대 DM을 받은 뒤 공개 HTTPS 웹에서 참가해 2/2로 마감됐다. 자유 모집 기본값과 확정 후 충원 권한은 PostgreSQL 및 브라우저 시험에서도 통과했다. |
+| [#96](https://github.com/mskwon1/assemble/issues/96) | 재조율 후 새 예약 게시 | 시간을 바꾼 뒤 테스트 서버에 이전 예약이 사라지고 새 ID의 예약 한 건만 정확한 시각에 올라왔다. |
+| [#97](https://github.com/mskwon1/assemble/issues/97) | 삭제된 Discord 예약 복구 | 실제 예약을 삭제한 뒤 앱이 누락으로 표시했고, 관리자의 재생성으로 새로운 Discord 예약 ID를 받았다. |
+| [#98](https://github.com/mskwon1/assemble/issues/98) | 취소 후 남던 정리 작업 | 이전 점검에서 남은 여섯 건을 복구했다. 신규 두 건을 포함한 여덟 건이 모두 성공으로 끝났고 테스트 서버 예약은 0건이었다. 생성 응답이 늦은 경합은 PostgreSQL에서 재현해 실 ID 정리와 최종 상태를 검사했다. |
+| [#99](https://github.com/mskwon1/assemble/issues/99) | Discord 명령 옵션 동기화 | Windows에서 명령 등록 도구를 실행한 뒤 서버의 /약속 만들기 정의와 앱 정의가 일치했다. 기간 미정·설명·자유 모집·초대 모집 옵션을 확인했다. |
+| [#100](https://github.com/mskwon1/assemble/issues/100) | Steam 카탈로그 마지막 페이지 | Steam이 마지막 페이지에서 빈 응답을 반환한 뒤 실제 워커가 동기화를 완료하고 다음 실행을 24시간 뒤로 예약했다. 첫 페이지의 잘못된 응답은 회귀 테스트에서 계속 오류로 처리했다. |
+| [#101](https://github.com/mskwon1/assemble/issues/101) | 게임 자동완성 첫 요청 | 수정 후 Discord에서 처음 입력한 ‘스타듀’에 Stardew Valley가 표시됐다. 개발 DB에서 빈 검색·한 글자·한국어·영어 검색이 19~234ms에 끝났다. 최초 실패의 단일 원인은 특정되지 않았다. |
+| [#102](https://github.com/mskwon1/assemble/issues/102) | 초대 DM의 방장 이름 | 실제 수신자 DM에서 Discord가 멘션을 ‘알수없는-사용자’로 표시한 경우에도, 그 아래 별도 줄에 정확한 방장 이름이 보였다. 원래 멘션과 모집 링크도 유지했다. |
+| [#103](https://github.com/mskwon1/assemble/issues/103) | 미가입자의 명령 안내 | 기존 테스트 계정으로 지정 채널에서 /약속 목록을 실행했다. 회원이 없는 격리 DB를 연결한 실제 앱이 가입 초대·웹 로그인 안내를 본인 전용 메시지로 응답했다. 이후 회원·수신함·모집이 각각 0건임을 확인하고 원래 개발 DB로 복귀했다. |
+| [#104](https://github.com/mskwon1/assemble/issues/104) | 만료된 모집 카드 | 이전 점검에서 실패했던 실제 개인용 모집 카드의 버튼을 다시 눌렀다. Discord가 /약속 목록을 다시 실행하라는 본인 전용 안내를 표시했고, 모집 상태는 유지됐다. |
 
 ### 수용 기준과 화면 증거
 
@@ -47,7 +47,7 @@ PostgreSQL을 사용하는 Vitest 62개 파일 491개, 개발 브라우저 154�
 
 ## 취소 직후 웹 탐색 재검증
 
-독립 브라우저 검토에서 추가 발견한 [#106](https://github.com/mskwon1/game-schedule-arrange/issues/106)은 모집을 취소한 직후 ‘내 약속’을 눌러도 상세 화면에 머무는 현상이다. 취소 자체는 정상적으로 저장됐다. 전체 문서를 다시 불러오던 모집 명령은 성공 후 현재 라우트의 데이터를 새로 읽도록 바꿨다. 서버 재시도에 쓰는 명령 ID는 성공 확인까지 유지한다. 브라우저 회귀는 취소가 표시된 뒤에도 같은 문서에서 ‘내 약속’으로 바로 이동하여 종료 목록을 확인한다.
+독립 브라우저 검토에서 추가 발견한 [#106](https://github.com/mskwon1/assemble/issues/106)은 모집을 취소한 직후 ‘내 약속’을 눌러도 상세 화면에 머무는 현상이다. 취소 자체는 정상적으로 저장됐다. 전체 문서를 다시 불러오던 모집 명령은 성공 후 현재 라우트의 데이터를 새로 읽도록 바꿨다. 서버 재시도에 쓰는 명령 ID는 성공 확인까지 유지한다. 브라우저 회귀는 취소가 표시된 뒤에도 같은 문서에서 ‘내 약속’으로 바로 이동하여 종료 목록을 확인한다.
 
 공개 HTTPS에서 방장 계정으로 별도 자유 모집을 취소한 뒤 ‘내 약속’을 눌렀다. [종료 목록 화면](findings/cancelled.png)에 해당 모집의 제목과 전체 취소 상태가 표시됐고 개발 DB에서도 취소가 저장됐다.
 
@@ -67,6 +67,6 @@ PostgreSQL을 사용하는 Vitest 62개 파일 491개, 개발 브라우저 154�
 
 독립 검증 중 기존 경합 테스트를 확장했을 때 원격 취소 후에도 `cleanup:unknown`이 영구 차단되는 현상을 재현했다. 보완의 첫 실행에서는 INSERT의 revision 타입 추론이 PostgreSQL 오류를 일으켰다. 두 문제를 수정한 소스에서 경합 테스트와 서버 전체를 다시 실행한 결과가 위 표에 반영되어 있다.
 
-[#106](https://github.com/mskwon1/game-schedule-arrange/issues/106)은 앞선 브라우저 묶음 두 번에서 전체 취소 저장 뒤 ‘내 약속’ 이동이 시간 초과된 사례다. 모집 명령 성공 후 같은 문서에서 데이터를 새로 읽게 변경한 뒤, 문서의 timeOrigin 보존과 ‘종료된 약속’ 도달을 기존 테스트에서 확인했다.
+[#106](https://github.com/mskwon1/assemble/issues/106)은 앞선 브라우저 묶음 두 번에서 전체 취소 저장 뒤 ‘내 약속’ 이동이 시간 초과된 사례다. 모집 명령 성공 후 같은 문서에서 데이터를 새로 읽게 변경한 뒤, 문서의 timeOrigin 보존과 ‘종료된 약속’ 도달을 기존 테스트에서 확인했다.
 
 재실행할 때는 Node 22.18.0과 로컬 테스트 DB를 사용해 `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm verify:production`을 실행한다. 웹 회귀 파일은 `tests/e2e/recruitment.spec.ts`, `recruitment-invites.spec.ts`, `recruitment-reopen.spec.ts`이며, 배포 canary는 `production-canary.spec.ts`다.

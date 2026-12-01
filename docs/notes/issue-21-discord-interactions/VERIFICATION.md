@@ -30,4 +30,4 @@
 
 [최종 판정](findings/implementation-verification-r2.md). 새 verifier가 대상 5파일 40개, 전체 38파일 293개를 직접 통과했다. 최종 대상 출력에는 uncaught/Unhandled/Connection terminated/Fatal/FAIL이 없었다. Migration·타입·린트·build·production·diff 검사도 통과했다. D01a의 로컬 기준만 완료하고 D01b는 미완료로 유지한다.
 
-- 검증된 구현 커밋 `a79aa44`를 [PR #46](https://github.com/mskwon1/game-schedule-arrange/pull/46)으로 제출했다. 최신 head CI 통과 후 병합한다.
+- 검증된 구현 커밋 `a79aa44`를 [PR #46](https://github.com/mskwon1/assemble/pull/46)으로 제출했다. 최신 head CI 통과 후 병합한다.

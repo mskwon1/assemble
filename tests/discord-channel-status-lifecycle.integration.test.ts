@@ -39,7 +39,7 @@ async function fixture(input: { readonly workspace?: { id: number; guildId: stri
     const participation = await client.query<{ readonly id: string }>('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2) RETURNING id', [event.rows[0]!.id, memberId])
     const round = await client.query<{ readonly id: string }>("INSERT INTO availability_rounds (event_id,deadline_at,created_at) VALUES ($1,'2099-01-02T00:00:00Z',$2) RETURNING id", [event.rows[0]!.id, input.roundCreatedAt ?? '2098-01-02T00:00:00Z'])
     await client.query('UPDATE events SET current_round_id=$2 WHERE id=$1', [event.rows[0]!.id, round.rows[0]!.id])
-    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES ($4,true,1,$1,$2,'https://game-schedule.example',$3)", [input.workspace?.guildId ?? guildId, input.workspace?.channelId ?? channelId, input.enabledAt ?? '2098-01-01T00:00:00Z', input.workspace?.id ?? 1])
+    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES ($4,true,1,$1,$2,'https://assemble.example',$3)", [input.workspace?.guildId ?? guildId, input.workspace?.channelId ?? channelId, input.enabledAt ?? '2098-01-01T00:00:00Z', input.workspace?.id ?? 1])
     return { eventId: event.rows[0]!.id, participationId: participation.rows[0]!.id, memberId, roundId: round.rows[0]!.id }
   })
 }
@@ -63,7 +63,7 @@ function remote(input: { readonly create?: 'ok' | 'network'; readonly edit?: 'ok
 beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
 beforeEach(async () => {
   await db(client => client.query('UPDATE guild_workspaces SET guild_id=$1,channel_id=$2 WHERE id=1', [guildId, channelId]))
-  process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'
+  process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://assemble.example'
   await reset()
 })
 afterAll(async () => {
@@ -285,7 +285,7 @@ describe('Discord channel status lifecycle', () => {
       await runDiscordChannelStatusBatch({ client, discord: remote({ create: 'network' }).client })
       await setChannelStatusEnabled({ expectedRevision: 1, enabled: false, exposureAcknowledged: false }, { actorMemberId: item.memberId, client })
       await runDiscordChannelStatusBatch({ client, discord: remote().client })
-      process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://new-game-schedule.example'
+      process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://new-assemble.example'
       await expect(setChannelStatusEnabled({ expectedRevision: 2, enabled: true, exposureAcknowledged: true, discord: remote().client }, { actorMemberId: item.memberId, client })).rejects.toThrow('stopped before changing the channel')
       await expect(client.query('SELECT error_code FROM discord_channel_status_bindings')).resolves.toMatchObject({ rows: [{ error_code: 'create_outcome_unknown' }] })
     } finally { client.release() }

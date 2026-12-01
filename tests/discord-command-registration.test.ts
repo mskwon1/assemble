@@ -19,8 +19,8 @@ describe('Discord command registration', () => {
     expect(setupCommand).toMatchObject({ default_member_permissions: '32', options: [{ type: 7, name: '채널', required: true, channel_types: [0] }] })
   })
 
-  it.each(['하면하지설정', '팟모집설정'])('renames /%s in place and reuses its ID on retry', async (previousName) => {
-    let registeredName = previousName
+  it('keeps the registered setup command ID on retry', async () => {
+    let registeredName: string = setupCommand.name
     const fetcher: typeof fetch = async (url, init) => {
       if (!init?.method) return Response.json([existing, { ...existing, id: 'setup-id', name: registeredName }])
       if (String(url) !== endpoint + '/managed-id') {
@@ -34,18 +34,6 @@ describe('Discord command registration', () => {
       expect(plan).toContainEqual({ name: '어셈블설정', id: 'setup-id' })
       expect(registeredName).toBe('어셈블설정')
     }
-  })
-
-  it.each([
-    ['하면하지설정', '어셈블설정'],
-    ['팟모집설정', '어셈블설정'],
-    ['하면하지설정', '팟모집설정'],
-  ])('stops before writing if /%s and /%s both exist', async (first, second) => {
-    const fetcher: typeof fetch = async (_url, init) => {
-      expect(init?.method).toBeUndefined()
-      return Response.json([existing, { ...other, id: 'first', name: first }, { ...other, id: 'second', name: second }])
-    }
-    await expect(applyCommandRegistration({ configuration, fetcher })).rejects.toThrow('Multiple setup command names exist')
   })
 
   it('repairs a partial global registration on retry without touching unrelated commands', async () => {

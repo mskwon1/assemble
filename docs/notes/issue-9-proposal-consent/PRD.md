@@ -2,7 +2,7 @@
 
 - **작업**: issue-9-proposal-consent
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-9-proposal-consent` · 커밋 — · PR — · Dooray 업무 — · [GitHub #9](https://github.com/mskwon1/game-schedule-arrange/issues/9)
+- **관련**: 브랜치 `feature/issue-9-proposal-consent` · 커밋 — · PR — · Dooray 업무 — · [GitHub #9](https://github.com/mskwon1/assemble/issues/9)
 
 ## 1. 문제 (Problem)
 

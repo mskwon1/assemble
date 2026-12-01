@@ -82,7 +82,7 @@ main의 staged diff 검사에서 Discord `retry_after=2.5`를 정수 DB 열에 �
 
 ### PR 병합
 
-[PR #28](https://github.com/mskwon1/game-schedule-arrange/pull/28)은 정확한 head `318154e3a72e8f9da833ff4005896424bf198e7e`의 [CI 41858388641](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41858388641) 성공 후 squash `d8f6e823b9f5331f57f5088f86fb66215e09cfc5`로 main에 병합됐다. T04a 코드와 검증 기록이 반영됐으며 남은 실제 예외 흐름 때문에 전체 이슈는 열어 둔다.
+[PR #28](https://github.com/mskwon1/assemble/pull/28)은 정확한 head `318154e3a72e8f9da833ff4005896424bf198e7e`의 [CI 41858388641](https://github.com/mskwon1/assemble/actions/runs/41858388641) 성공 후 squash `d8f6e823b9f5331f57f5088f86fb66215e09cfc5`로 main에 병합됐다. T04a 코드와 검증 기록이 반영됐으며 남은 실제 예외 흐름 때문에 전체 이슈는 열어 둔다.
 
 ### 재동의 실제 응답과 저장 대조
 

@@ -1,6 +1,6 @@
 # 하면하지 첫 배포 검증
 
-2026-11-30 서울 리전에서 배포 커밋 `75baa88`을 가동했다. [공개 서비스](https://hamyeonhaji.mskwon.in) · [배포 커밋 CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/46418450449)
+2026-11-30 서울 리전에서 배포 커밋 `75baa88`을 가동했다. [공개 서비스](https://hamyeonhaji.mskwon.in) · [배포 커밋 CI](https://github.com/mskwon1/assemble/actions/runs/46418450449)
 
 | 항목 | 확인 결과 |
 | --- | --- |

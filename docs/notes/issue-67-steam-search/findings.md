@@ -40,7 +40,7 @@
 ## 최종 완료 근거
 - 실제 Steam 초기 수집 **64/64 성공**. 측정 시각2026-11-17 23:32:38–23:37:54 KST, `Steam popularity refresh: 64 game(s); idle.` 확인. 모집/회원 데이터나 Discord 작업은 변경하지 않았다.
 - 최종 실제 검색 EXPLAIN ANALYZE: 스타듀188.738ms, 배그164.196ms, 몬헌163.488ms, counter166.307ms, 빈 검색8.45ms.200,598개 catalog·64개 metadata에서 측정한 단일 실행이며 SLA나 p95 측정은 아니다. 몬헌은 측정 count 순으로 와일즈→월드→라이즈, 빈 검색은 인기순20개를 반환했다. 원본 로그 `/private/tmp/issue67-live-search-final.log`.
-- [CI44104752909](https://github.com/mskwon1/game-schedule-arrange/actions/runs/44104752909) SUCCESS: 서버445개, Chromium142개 모두 통과(브라우저6.1분, flaky 표시 없음). 타입/린트/build/production smoke 포함.
-- PR [#68](https://github.com/mskwon1/game-schedule-arrange/pull/68), head `e62a3fbcdf9550bd8448c544db3a539d7358da5f`를 검증 후 squash merge. main `f73390b5cc59a5089c541e5b74bfd425ceb56da5`, merged2026-11-17T14:45:33Z.
+- [CI44104752909](https://github.com/mskwon1/assemble/actions/runs/44104752909) SUCCESS: 서버445개, Chromium142개 모두 통과(브라우저6.1분, flaky 표시 없음). 타입/린트/build/production smoke 포함.
+- PR [#68](https://github.com/mskwon1/assemble/pull/68), head `e62a3fbcdf9550bd8448c544db3a539d7358da5f`를 검증 후 squash merge. main `f73390b5cc59a5089c541e5b74bfd425ceb56da5`, merged2026-11-17T14:45:33Z.
 - canonical checkout을 clean 상태에서 fast-forward했고 localhost3000/status HTTP200을 확인했다. env·기존 stash·다른 작업 사본은 보존했다.
 - 정기 갱신은 worker가 실행되어야 동작한다. 초기 수집을 위해 전체 worker나 중단된 Discord 실제 검증을 시작하지 않았다.

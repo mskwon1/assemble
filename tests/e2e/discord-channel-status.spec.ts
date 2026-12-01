@@ -146,7 +146,7 @@ async function resetChannelStatus(): Promise<void> {
 
 async function enableChannelStatus(): Promise<void> {
   await withClient((client) => client.query(`INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at)
-    VALUES (1,true,1,'browser-test-guild','browser-test-channel','https://game-schedule.example',now())`))
+    VALUES (1,true,1,'browser-test-guild','browser-test-channel','https://assemble.example',now())`))
 }
 
 async function incrementChannelStatusRevision(): Promise<void> {
@@ -163,7 +163,7 @@ async function seedUnknownBinding(memberId: string): Promise<string> {
   await withClient(async (client) => {
     await client.query("INSERT INTO steam_games (app_id,name) VALUES (932100,'상태판 복구 게임') ON CONFLICT (app_id) DO UPDATE SET name=EXCLUDED.name")
     await client.query("INSERT INTO events (id,game_app_id,host_member_id,minimum,capacity,duration_minutes,period_kind,period_starts_at,period_ends_at,recruitment_status,phase) VALUES ($1,932100,$2,1,1,60,'week','2099-01-05T00:00:00Z','2099-01-12T00:00:00Z','closed','availability')", [eventId, memberId])
-    await client.query("INSERT INTO discord_channel_status_bindings (id,event_id,guild_id,channel_id,public_origin,settings_revision,sync_state,error_code,create_nonce,create_started_at,create_unknown_at) VALUES ($1,$2,'browser-test-guild','browser-test-channel','https://game-schedule.example',1,'needs_attention','create_outcome_unknown','fixture-nonce',now(),now())", [bindingId, eventId])
+    await client.query("INSERT INTO discord_channel_status_bindings (id,event_id,guild_id,channel_id,public_origin,settings_revision,sync_state,error_code,create_nonce,create_started_at,create_unknown_at) VALUES ($1,$2,'browser-test-guild','browser-test-channel','https://assemble.example',1,'needs_attention','create_outcome_unknown','fixture-nonce',now(),now())", [bindingId, eventId])
   })
   return bindingId
 }

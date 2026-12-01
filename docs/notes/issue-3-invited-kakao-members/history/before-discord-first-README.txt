@@ -2,8 +2,8 @@
 
 - **상태**: 보류(실제 카카오 설정 대기)
 - **갱신일**: 2026-11-04
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-3-invited-kakao-members` (base `main`) · **커밋**: [2125710](https://github.com/mskwon1/game-schedule-arrange/commit/2125710124292352a29ae8d95653d648d2bdc3db) · **PR**: [#19](https://github.com/mskwon1/game-schedule-arrange/pull/19)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-3-invited-kakao-members` (base `main`) · **커밋**: [2125710](https://github.com/mskwon1/assemble/commit/2125710124292352a29ae8d95653d648d2bdc3db) · **PR**: [#19](https://github.com/mskwon1/assemble/pull/19)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -27,7 +27,7 @@
 ## 진행 / 다음 할 일
 
 - T03a는 PR #19로 main에 병합했다. 정확한 PR head의 CI도 통과했다. T03b 실제 카카오 앱 검증만 남아 이슈 #3을 열어 둔다.
-- [GitHub #3](https://github.com/mskwon1/game-schedule-arrange/issues/3) · T03 · 선행 이슈 #1, #2.
+- [GitHub #3](https://github.com/mskwon1/assemble/issues/3) · T03 · 선행 이슈 #1, #2.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - T03a는 로컬 구현/검증 PR, T03b는 개인 설정 준비 후 실제 제공자 검증이다. a 병합 후에도 b가 남으면 전체 이슈는 미완료다.
 

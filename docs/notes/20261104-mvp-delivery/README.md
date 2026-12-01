@@ -2,8 +2,8 @@
 
 - **상태**: 구현중
 - **갱신일**: 2026-11-06
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841) · **PR**: [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-36-discord-events` (base main `5380985`) · **커밋**: [a71ca79](https://github.com/mskwon1/assemble/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841) · **PR**: [#44](https://github.com/mskwon1/assemble/pull/44)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

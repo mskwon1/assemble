@@ -2,8 +2,8 @@
 
 - **상태**: 완료
 - **갱신일**: 2026-11-04
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `docs/discord-first-plan` (base `main`) · **커밋**: `439297925fc0f3b4033732e5c99909551f769632` (merge) · **PR**: [#25](https://github.com/mskwon1/game-schedule-arrange/pull/25)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `docs/discord-first-plan` (base `main`) · **커밋**: `439297925fc0f3b4033732e5c99909551f769632` (merge) · **PR**: [#25](https://github.com/mskwon1/assemble/pull/25)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -26,7 +26,7 @@ Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹�
 
 ## 진행 / 다음 할 일
 
-- [GitHub #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)의 범위는 계획 문서와 이슈 갱신이다. 앱 구현의 일시정지는 해제하지 않는다.
+- [GitHub #20](https://github.com/mskwon1/assemble/issues/20)의 범위는 계획 문서와 이슈 갱신이다. 앱 구현의 일시정지는 해제하지 않는다.
 - T01/T02와 과거 T03a의 병합 이력은 보존한다. 현재 Discord 로그인 목표의 T03 완료 근거로 과거 Kakao 시험을 사용하지 않는다.
 - 새 verifier의 2라운드 문서 PASS, 이슈 15개 동기화와 정확한 PR 커밋의 CI 성공을 확인하고 문서 전용 PR을 병합했다. 후속 구현은 사용자의 재개 요청 후 진행한다.
 

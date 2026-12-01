@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `진행` [어셈블 단일 이름 전환](assemble-cutover/README.md) — 운영·개발 환경을 새 이름으로 전환한다.
+
 - `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — 어셈블은 Discord 서버마다 운영 채널을 설정하고 회원·모집·일정·발송을 분리한다. · 2026-12-01
 
 - `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30

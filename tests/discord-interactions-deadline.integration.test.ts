@@ -175,7 +175,7 @@ describe('Discord interaction acknowledgement deadline', () => {
 
   it('returns before the acknowledgement deadline when database connection fails', async () => {
     const originalDatabaseUrl = process.env.DATABASE_URL
-    process.env.DATABASE_URL = 'postgresql://game_schedule:game_schedule_test@[::1]:1/game_schedule_test'
+    process.env.DATABASE_URL = 'postgresql://assemble:assemble_test@[::1]:1/assemble_test'
     try {
       const started = performance.now()
       const response = await handleDiscordInteraction({ request: signedRequest(command(interactionId(), 'connection-failure')), configuration, allowedCommands, acknowledgementTimeoutMilliseconds: acknowledgementBudgetMilliseconds })

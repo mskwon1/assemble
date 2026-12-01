@@ -86,7 +86,7 @@ test('administrator acknowledges the server-wide event visibility before enablin
   await page.getByRole('button', { name: '게시 켜기' }).click()
   await expect(page.getByText('Discord 예약 이벤트 게시를 켰습니다.')).toBeVisible()
   await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
-  await expect(publicationSettings()).resolves.toMatchObject({ enabled: true, guildId: 'browser-test-guild', publicOrigin: 'https://game-schedule.example' })
+  await expect(publicationSettings()).resolves.toMatchObject({ enabled: true, guildId: 'browser-test-guild', publicOrigin: 'https://assemble.example' })
   await page.getByRole('link', { name: '내 설정' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await page.getByRole('link', { name: 'Discord 이벤트' }).click()
@@ -302,7 +302,7 @@ async function enablePublication(memberId: string): Promise<void> {
   await client.connect()
   try {
     await client.query(`INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin,exposure_acknowledged_by_member_id,exposure_acknowledged_at,enabled_at)
-      VALUES (1,true,1,'browser-test-guild','https://game-schedule.example',$1,now(),now())`, [memberId])
+      VALUES (1,true,1,'browser-test-guild','https://assemble.example',$1,now(),now())`, [memberId])
   } finally {
     await client.end()
   }

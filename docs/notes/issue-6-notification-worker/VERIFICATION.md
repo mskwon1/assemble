@@ -54,6 +54,6 @@
 ## PR #31 병합
 
 - 공개 전 T06 커밋을 T05 squash main 위로 옮겼고 전후 tree `648c9bb5971e6f1caa5f4cae824d83236b879a4a`가 같아 검증된 소스를 보존했다.
-- 정확한 head `50fb73d6ae253bc23f18f4f97026ee01a3a8b947`의 [CI 41876171452](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41876171452)가 성공했다. PR #31은 squash `ab4e2f5d3c38c650039d2857e7fe8e0ebb3f90c2`로 main에 병합됐다. T06 로컬 수용기준과 병합을 완료했으며 제품별 실제 알림은 다음 업무에서 연결한다.
+- 정확한 head `50fb73d6ae253bc23f18f4f97026ee01a3a8b947`의 [CI 41876171452](https://github.com/mskwon1/assemble/actions/runs/41876171452)가 성공했다. PR #31은 squash `ab4e2f5d3c38c650039d2857e7fe8e0ebb3f90c2`로 main에 병합됐다. T06 로컬 수용기준과 병합을 완료했으며 제품별 실제 알림은 다음 업무에서 연결한다.
 
 - 병합된 검증 build를 별도 localhost snapshot으로 반영하고 개발 DB에 추가 migration 0005만 적용했다. `/status` 200과 비로그인 `/settings` 로그인 이동을 확인했다. 실제 발송 worker는 시작하지 않았고 기존 회원/세션/동의 자료는 유지했다.

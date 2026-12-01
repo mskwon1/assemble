@@ -38,11 +38,11 @@ describe('Better Auth Discord enrollment boundary', () => {
       await expectCounts({ accounts:0, members:0, sessions:0 })
       const cookies = [invitations,a.cookies,b.cookies].join('; ')
       const callbackA = await completeDiscordOAuth({ ...a,cookies },'100000000000000191')
-      expect(sessionCookie(callbackA)).toContain('hanpanhaja_workspace=1')
+      expect(sessionCookie(callbackA)).toContain('assemble_workspace=1')
       expect((await query('SELECT workspace_id FROM members')).map(row => row.workspace_id)).toEqual([1])
       expect((await query('SELECT consumed_at FROM invitations WHERE id=$1',[inviteB.id]))[0]?.consumed_at).toBeNull()
       const callbackB = await completeDiscordOAuth({ ...b,cookies },'100000000000000191')
-      expect(sessionCookie(callbackB)).toContain('hanpanhaja_workspace=' + workspaceB)
+      expect(sessionCookie(callbackB)).toContain('assemble_workspace=' + workspaceB)
       expect((await query('SELECT workspace_id FROM members ORDER BY workspace_id')).map(row => row.workspace_id)).toEqual([1,workspaceB])
       await expectCounts({ accounts:1, members:2, sessions:2 })
     } finally {
@@ -136,9 +136,9 @@ describe('Better Auth Discord enrollment boundary', () => {
       await execute("UPDATE members SET role='admin' WHERE workspace_id=1 AND discord_subject=$1", [subject])
       const b = await join(workspaceB)
       const cookie = sessionCookie(b)
-      expect(cookie).toContain('hanpanhaja_workspace=' + workspaceB)
+      expect(cookie).toContain('assemble_workspace=' + workspaceB)
       const viewer = (method: string, scope?: string) => getViewerForRequest(new Request('http://localhost:3000/', {
-        method, headers: { cookie, ...(scope ? { 'x-hanpanhaja-workspace': scope } : {}) },
+        method, headers: { cookie, ...(scope ? { 'x-assemble-workspace': scope } : {}) },
       }))
       await expect(viewer('GET')).resolves.toMatchObject({ workspaceId: workspaceB, role: 'member' })
       await expect(viewer('POST', '1')).resolves.toMatchObject({ workspaceId: 1, role: 'admin' })

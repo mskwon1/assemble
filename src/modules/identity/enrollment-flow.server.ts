@@ -5,7 +5,7 @@ export function enrollmentFlow(intentId: string): string {
 }
 
 export function enrollmentCookieName(flow: string): string {
-  return 'hanpanhaja_enrollment_' + flow
+  return 'assemble_enrollment_' + flow
 }
 
 export function boundEnrollmentIntent(flow: string, cookieHeader: string | null): string | undefined {

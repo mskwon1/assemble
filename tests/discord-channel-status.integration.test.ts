@@ -22,7 +22,7 @@ async function fixture(): Promise<{ readonly eventId: string; readonly participa
     const participation = await client.query<{ readonly id: string }>('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2) RETURNING id', [event.rows[0]!.id, memberId])
     const round = await client.query<{ readonly id: string }>("INSERT INTO availability_rounds (event_id,deadline_at,created_at) VALUES ($1,'2099-01-02T00:00:00Z','2098-01-01T00:00:00Z') RETURNING id", [event.rows[0]!.id])
     await client.query('UPDATE events SET current_round_id=$2 WHERE id=$1', [event.rows[0]!.id, round.rows[0]!.id])
-    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES (1,true,1,'987654321098765432','876543210987654321','https://game-schedule.example','2098-01-01T00:00:00Z')")
+    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES (1,true,1,'987654321098765432','876543210987654321','https://assemble.example','2098-01-01T00:00:00Z')")
     return { eventId: event.rows[0]!.id, participationId: participation.rows[0]!.id }
   })
 }

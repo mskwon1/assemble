@@ -48,6 +48,6 @@
 
 ## 최종 CI / main 반영
 
-- 보완 커밋 `bd06a37`의 [최종 CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/44019758112): PASS, 10분 19초. 서버 49파일 403/403, Chromium 136/136(7.1분), flaky/retry 없음.
-- [PR #62](https://github.com/mskwon1/game-schedule-arrange/pull/62): 2026-11-17 병합, main `556fe4b9102c0d5c74a80a195f4193a1473715ac`.
+- 보완 커밋 `bd06a37`의 [최종 CI](https://github.com/mskwon1/assemble/actions/runs/44019758112): PASS, 10분 19초. 서버 49파일 403/403, Chromium 136/136(7.1분), flaky/retry 없음.
+- [PR #62](https://github.com/mskwon1/assemble/pull/62): 2026-11-17 병합, main `556fe4b9102c0d5c74a80a195f4193a1473715ac`.
 - 구현은 main에 반영됐으므로 README/INDEX 상태를 완료, TASKS를 5/5로 갱신했다. 실제 Discord 검증 중단은 유지한다.

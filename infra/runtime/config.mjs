@@ -15,7 +15,7 @@ export async function configureRuntime(signal) {
   try { input = JSON.parse(response.Parameter.Value) } catch { throw new Error('Invalid runtime configuration JSON') }
   const { DATABASE_CA_PEM, ...values } = runtimeSettings(input)
   if (DATABASE_CA_PEM) {
-    const ca = join(tmpdir(), 'hamyeonhaji-postgres-ca.pem')
+    const ca = join(tmpdir(), 'assemble-postgres-ca.pem')
     await writeFile(ca, DATABASE_CA_PEM, { mode: 0o600 })
     const url = new URL(values.DATABASE_URL)
     url.searchParams.set('sslrootcert', ca)

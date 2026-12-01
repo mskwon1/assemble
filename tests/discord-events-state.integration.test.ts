@@ -35,7 +35,7 @@ async function fixture(workspaceId = 1): Promise<{ readonly eventId: string; rea
 async function enableSettings(memberId: string): Promise<void> {
   await db(async (client) => {
     await client.query("UPDATE members SET role='admin' WHERE id=$1", [memberId])
-    await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,3,'fixture-guild','https://game-schedule.example') ON CONFLICT (id) DO UPDATE SET enabled=true,revision=3,guild_id='fixture-guild',public_origin='https://game-schedule.example'")
+    await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,3,'fixture-guild','https://assemble.example') ON CONFLICT (id) DO UPDATE SET enabled=true,revision=3,guild_id='fixture-guild',public_origin='https://assemble.example'")
   })
 }
 
@@ -47,7 +47,7 @@ async function publishedBinding(value: { readonly eventId: string; readonly prop
       value.proposalId,
       randomUUID(),
       input.providerId ?? '123456789012345678',
-      JSON.stringify({ gameName: 'Published game', startsAt: '2099-01-06T01:00:00.000Z', endsAt: '2099-01-06T02:00:00.000Z', location: `https://game-schedule.example/parties/${value.eventId}`, marker: 'fixture' }),
+      JSON.stringify({ gameName: 'Published game', startsAt: '2099-01-06T01:00:00.000Z', endsAt: '2099-01-06T02:00:00.000Z', location: `https://assemble.example/parties/${value.eventId}`, marker: 'fixture' }),
       input.observedState ?? 'scheduled',
     ])
     return binding.rows[0]!.id
@@ -122,7 +122,7 @@ async function actualFinalFixture(): Promise<ActualFinalFixture> {
 }
 
 describe('Discord event publication state (real PostgreSQL)', () => {
-  beforeAll(async () => { process.env.DISCORD_GUILD_ID = 'fixture-guild'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'; await migrateDatabase({ purpose: 'test' }) })
+  beforeAll(async () => { process.env.DISCORD_GUILD_ID = 'fixture-guild'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://assemble.example'; await migrateDatabase({ purpose: 'test' }) })
   beforeEach(async () => {
     await reset()
     await db(client => client.query("UPDATE guild_workspaces SET guild_id='fixture-guild',channel_id='fixture-channel' WHERE id=1"))
@@ -131,7 +131,7 @@ describe('Discord event publication state (real PostgreSQL)', () => {
 
   it('writes exactly one create intent and fences it with cleanup in the same transaction boundary', async () => {
     const value = await fixture()
-    await db(async (client) => { await client.query('BEGIN'); try { await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,3,'fixture-guild','https://game-schedule.example')"); await recordFinalPublicationIntent(client, value); await recordFinalPublicationIntent(client, value); await recordPublicationCleanupIntent(client, { eventId: value.eventId, reason: 'event_cancelled' }); await client.query('COMMIT') } catch (error) { await client.query('ROLLBACK'); throw error } })
+    await db(async (client) => { await client.query('BEGIN'); try { await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,3,'fixture-guild','https://assemble.example')"); await recordFinalPublicationIntent(client, value); await recordFinalPublicationIntent(client, value); await recordPublicationCleanupIntent(client, { eventId: value.eventId, reason: 'event_cancelled' }); await client.query('COMMIT') } catch (error) { await client.query('ROLLBACK'); throw error } })
     const row = await db(async (client) => (await client.query<{ readonly desired: string; readonly jobs: string }>("SELECT (SELECT desired_state FROM discord_event_bindings WHERE event_id=$1) AS desired,(SELECT count(*)::text FROM discord_event_sync_jobs j JOIN discord_event_bindings b ON b.id=j.binding_id WHERE b.event_id=$1) AS jobs", [value.eventId])).rows[0]!)
     expect(row).toEqual({ desired: 'absent', jobs: '2' })
   })
@@ -163,7 +163,7 @@ describe('Discord event publication state (real PostgreSQL)', () => {
 
   it('rolls back binding and jobs with the caller transaction', async () => {
     const value = await fixture()
-    await db(async (client) => { await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,1,'fixture-guild','https://game-schedule.example')"); await client.query('BEGIN'); await recordFinalPublicationIntent(client, value); await client.query('ROLLBACK') })
+    await db(async (client) => { await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,1,'fixture-guild','https://assemble.example')"); await client.query('BEGIN'); await recordFinalPublicationIntent(client, value); await client.query('ROLLBACK') })
     await expect(db(async (client) => Number((await client.query('SELECT count(*) FROM discord_event_bindings WHERE event_id=$1', [value.eventId])).rows[0]!.count))).resolves.toBe(0)
   })
 

@@ -2,8 +2,8 @@
 
 - **상태**: 구현중
 - **갱신일**: 2026-11-14
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `6094a99` · **PR**: [#49](https://github.com/mskwon1/game-schedule-arrange/pull/49)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-22-recruitment-v2` (base `main` `b9c38e0`) · **커밋**: `6094a99` · **PR**: [#49](https://github.com/mskwon1/assemble/pull/49)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -29,7 +29,7 @@
 
 ## 진행 / 다음 할 일
 
-- [GitHub #22](https://github.com/mskwon1/game-schedule-arrange/issues/22) · 선행 D01, T07, T11. D01a는 PR #46으로 병합됐고, 사용자 재개 요청 뒤 v2 계약 검토 PASS를 받아 모집 명령·버튼·등록 CLI를 구현했다. 최신 W01 main 위에서 전체 회귀와 독립 구현 검토를 진행한다.
+- [GitHub #22](https://github.com/mskwon1/assemble/issues/22) · 선행 D01, T07, T11. D01a는 PR #46으로 병합됐고, 사용자 재개 요청 뒤 v2 계약 검토 PASS를 받아 모집 명령·버튼·등록 CLI를 구현했다. 최신 W01 main 위에서 전체 회귀와 독립 구현 검토를 진행한다.
 - a의 로컬 구현/자동 검증과 b의 실제 제공자 검증을 구분한다. b 전에는 이슈를 닫지 않는다.
 
 ## 부속 산출물 (선택)

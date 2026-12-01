@@ -34,6 +34,6 @@ GitHub Actions 원격 결과와 병합 근거는 아래 절에 기록했다. Nit
 
 ## PR·원격 CI·병합
 
-- [PR #17](https://github.com/mskwon1/game-schedule-arrange/pull/17), main 병합 `c5465fdfe018ae55adc874f3db005aa9b8e7ad05`.
-- [GitHub Actions run 41780813170](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41780813170): completed / success.
+- [PR #17](https://github.com/mskwon1/assemble/pull/17), main 병합 `c5465fdfe018ae55adc874f3db005aa9b8e7ad05`.
+- [GitHub Actions run 41780813170](https://github.com/mskwon1/assemble/actions/runs/41780813170): completed / success.
 - `origin/main`으로 fetch한 병합 커밋을 기반으로 T02 브랜치를 시작했다.

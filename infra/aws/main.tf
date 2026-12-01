@@ -42,7 +42,7 @@ variable "config_version" {
 }
 
 locals {
-  app           = "hamyeonhaji"
+  app           = "assemble"
   parameter     = "/${local.app}/prod/runtime"
   artifacts     = "${path.module}/../../.artifacts/aws"
   origin        = var.site_domain == null ? "https://${aws_cloudfront_distribution.app.domain_name}" : "https://${var.site_domain.hostname}"

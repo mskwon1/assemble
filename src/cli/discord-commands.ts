@@ -1,4 +1,4 @@
-import { isSetupCommandName, setupCommandName, setupChannelOptionName } from '../modules/discord/workspace-setup.server.js'
+import { setupCommandName, setupChannelOptionName } from '../modules/discord/workspace-setup.server.js'
 import { fileURLToPath } from 'node:url'
 
 type Fetch = typeof fetch
@@ -37,11 +37,10 @@ const managed = [managedCommand, setupCommand] as const
 
 export async function previewCommandRegistration(input: Input): Promise<Registration[]> {
   const current = await listCommands(input)
-  const setupCommands = current.filter(row => isSetupCommandName(row.name))
-  if (setupCommands.length > 1) throw new Error('Multiple setup command names exist. Check their IDs before registration.')
+  const setup = current.find(row => row.name === setupCommandName)
   return [
     { name: managedCommand.name, id: current.find(row => row.name === managedCommand.name)?.id },
-    { name: setupCommandName, id: setupCommands[0]?.id },
+    { name: setupCommandName, id: setup?.id },
   ]
 }
 

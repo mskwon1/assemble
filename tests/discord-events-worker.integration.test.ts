@@ -23,11 +23,11 @@ async function reset(): Promise<void> {
   })
 }
 
-const remote = (id = 'remote-1'): DiscordScheduledEvent => ({ id, guildId: 'guild-1', creatorId: 'bot-1', name: 'Fixture game', description: '[game-schedule:marker-1]', scheduledStartAt: '2099-01-02T10:00:00.000Z', scheduledEndAt: '2099-01-02T11:00:00.000Z', status: 'SCHEDULED', location: 'https://game-schedule.example/parties/event-1', url: `https://discord.com/events/guild-1/${id}` })
+const remote = (id = 'remote-1'): DiscordScheduledEvent => ({ id, guildId: 'guild-1', creatorId: 'bot-1', name: 'Fixture game', description: '[assemble:marker-1]', scheduledStartAt: '2099-01-02T10:00:00.000Z', scheduledEndAt: '2099-01-02T11:00:00.000Z', status: 'SCHEDULED', location: 'https://assemble.example/parties/event-1', url: `https://discord.com/events/guild-1/${id}` })
 
 function matchingRemote(item: { readonly eventId: string }, id: string): DiscordScheduledEvent {
-  const location = `https://game-schedule.example/parties/${item.eventId}`
-  return { ...remote(id), description: `Fixture game\n${location}\n\n[game-schedule:marker-1]`, location }
+  const location = `https://assemble.example/parties/${item.eventId}`
+  return { ...remote(id), description: `Fixture game\n${location}\n\n[assemble:marker-1]`, location }
 }
 
 function client(input: Partial<DiscordScheduledEventClient>): DiscordScheduledEventClient {
@@ -59,8 +59,8 @@ async function fixture(workspace = { id: 1, guildId: 'guild-1' }): Promise<{ rea
     await db.query("INSERT INTO availability_rounds (id,event_id,deadline_at) VALUES ($1,$2,'2099-01-01T00:00:00Z')", [roundId, eventId])
     await db.query('INSERT INTO event_participations (id,event_id,member_id) VALUES ($1,$2,$3)', [participationId, eventId, memberId])
     await db.query("INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status) VALUES ($1,$2,$3,$4,'2099-01-02T10:00:00Z','2099-01-02T11:00:00Z','2099-01-01T00:00:00Z','final')", [proposalId, eventId, roundId, participationId])
-    await db.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES ($1,true,1,$2,'https://game-schedule.example') ON CONFLICT (id) DO UPDATE SET enabled=EXCLUDED.enabled,revision=EXCLUDED.revision,guild_id=EXCLUDED.guild_id,public_origin=EXCLUDED.public_origin,rate_limited_until=NULL", [workspace.id,workspace.guildId])
-    const binding = await db.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,$4,1,'marker-1',$3) RETURNING id", [eventId, proposalId, JSON.stringify({ gameName: 'Fixture game', startsAt: '2099-01-02T10:00:00.000Z', endsAt: '2099-01-02T11:00:00.000Z', location: `https://game-schedule.example/parties/${eventId}`, marker: 'marker-1' }), workspace.guildId])
+    await db.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES ($1,true,1,$2,'https://assemble.example') ON CONFLICT (id) DO UPDATE SET enabled=EXCLUDED.enabled,revision=EXCLUDED.revision,guild_id=EXCLUDED.guild_id,public_origin=EXCLUDED.public_origin,rate_limited_until=NULL", [workspace.id,workspace.guildId])
+    const binding = await db.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,$4,1,'marker-1',$3) RETURNING id", [eventId, proposalId, JSON.stringify({ gameName: 'Fixture game', startsAt: '2099-01-02T10:00:00.000Z', endsAt: '2099-01-02T11:00:00.000Z', location: `https://assemble.example/parties/${eventId}`, marker: 'marker-1' }), workspace.guildId])
     const job = await db.query<{ readonly id: string }>("INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key) VALUES ($1,1,'create','create') RETURNING id", [binding.rows[0]!.id])
     return { bindingId: binding.rows[0]!.id, jobId: job.rows[0]!.id, remoteId, eventId, proposalId, memberId }
   })
@@ -97,7 +97,7 @@ async function jobState(bindingId: string, operation: string): Promise<{ readonl
 describe('Discord event worker', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(async () => {
-    process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'
+    process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://assemble.example'
     await reset()
     await withClient(client => client.query("UPDATE guild_workspaces SET guild_id='guild-1',channel_id='worker-channel' WHERE id=1"))
   })
@@ -115,8 +115,8 @@ describe('Discord event worker', () => {
         return { ok: true, event: { ...remote(guildId === secondGuild ? b.remoteId : a.remoteId), guildId } }
       },
     }) }))
-    expect(posted.get('guild-1')).toBe(`https://game-schedule.example/parties/${a.eventId}`)
-    expect(posted.get(secondGuild)).toBe(`https://game-schedule.example/parties/${b.eventId}`)
+    expect(posted.get('guild-1')).toBe(`https://assemble.example/parties/${a.eventId}`)
+    expect(posted.get(secondGuild)).toBe(`https://assemble.example/parties/${b.eventId}`)
     await withClient(db => db.query("UPDATE discord_event_bindings SET guild_id=$2,desired_state='absent' WHERE id=$1", [a.bindingId, secondGuild]))
     await enqueue(a, 'cleanup')
     let calls = 0

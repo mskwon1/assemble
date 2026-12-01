@@ -2,8 +2,8 @@
 
 - **상태**: 완료
 - **갱신일**: 2026-11-04
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: [b96e8fa](https://github.com/mskwon1/game-schedule-arrange/commit/b96e8facc56f89242ffdd4df588426699c0f80d2) · **PR**: [#18](https://github.com/mskwon1/game-schedule-arrange/pull/18)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-2-shared-ui` (base `main`) · **커밋**: [b96e8fa](https://github.com/mskwon1/assemble/commit/b96e8facc56f89242ffdd4df588426699c0f80d2) · **PR**: [#18](https://github.com/mskwon1/assemble/pull/18)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -29,7 +29,7 @@
 ## 진행 / 다음 할 일
 
 - PR #18 병합과 원격 CI 성공을 확인했다. 다음 구현은 T03a 초대·카카오 로그인이다.
-- [GitHub #2](https://github.com/mskwon1/game-schedule-arrange/issues/2) · T02 · 선행 이슈 #1.
+- [GitHub #2](https://github.com/mskwon1/assemble/issues/2) · T02 · 선행 이슈 #1.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 
 ## 부속 산출물 (선택)

@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-23
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `fix/issue-77-main-review` · **커밋**: 구현 `23546a5`, main `7328378` · **PR**: [#78](https://github.com/mskwon1/game-schedule-arrange/pull/78)
+- **브랜치**: `fix/issue-77-main-review` · **커밋**: 구현 `23546a5`, main `7328378` · **PR**: [#78](https://github.com/mskwon1/assemble/pull/78)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#77](https://github.com/mskwon1/game-schedule-arrange/issues/77)
+- **기획 업무**: [#77](https://github.com/mskwon1/assemble/issues/77)
 
 ## 한 줄 요약
 

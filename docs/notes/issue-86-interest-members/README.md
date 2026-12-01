@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-24
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-86-interest-members` · **커밋**: `b2b4f27` · **PR**: [#87](https://github.com/mskwon1/game-schedule-arrange/pull/87)
+- **브랜치**: `feature/issue-86-interest-members` · **커밋**: `b2b4f27` · **PR**: [#87](https://github.com/mskwon1/assemble/pull/87)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#86](https://github.com/mskwon1/game-schedule-arrange/issues/86)
+- **기획 업무**: [#86](https://github.com/mskwon1/assemble/issues/86)
 
 ## 한 줄 요약
 

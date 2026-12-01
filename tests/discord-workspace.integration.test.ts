@@ -51,7 +51,7 @@ afterEach(async () => { vi.unstubAllEnvs(); await clearFixtures() })
 afterAll(() => db.end())
 
 describe('Discord workspace setup and routing', () => {
-  it.each([setupCommandName, '팟모집설정', '하면하지설정'])('checks server management, bot permissions and the current text channel for /%s', async (commandName) => {
+  it('checks server management, bot permissions and the current text channel for setup', async () => {
     const managers = setup()
     managers.member.permissions = '0'
     const bot = setup()
@@ -61,7 +61,6 @@ describe('Discord workspace setup and routing', () => {
     const thread = setup()
     thread.data.resolved.channels[channels[0]]!.type = 11
     for (const request of [managers,bot,otherChannel,thread]) {
-      request.data.name = commandName
       const response = await receive(request)
       expect(await response.json()).toMatchObject({ type:4,data:{ flags:64,content:expect.not.stringContaining('/invite/') } })
     }

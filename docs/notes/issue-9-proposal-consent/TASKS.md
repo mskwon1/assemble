@@ -9,7 +9,7 @@
 
 2026-11-05 사용자 재개 요청을 받아 검토된 계약 그대로 구현한다. 원 작업 공간과 다른 작업의 미완성 변경은 보존한다.
 
-[GitHub #9](https://github.com/mskwon1/game-schedule-arrange/issues/9) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #8. 계획의 수용기준을 줄이지 않는다.
+[GitHub #9](https://github.com/mskwon1/assemble/issues/9) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #8. 계획의 수용기준을 줄이지 않는다.
 
 ## 태스크
 

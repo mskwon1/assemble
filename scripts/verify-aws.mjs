@@ -47,13 +47,13 @@ try {
   }
 
   // The first invocation uses a fresh package without the Nitro renderer or a cached SSM read.
-  const isolated = await mkdtemp(join(tmpdir(), 'hamyeonhaji-discord-'))
+  const isolated = await mkdtemp(join(tmpdir(), 'assemble-discord-'))
   const ping = event('POST', '/api/discord/interactions')
   const raw = ' \n' + JSON.stringify({ type: 1, application_id: config.DISCORD_APPLICATION_ID, id: '1', token: '한글 fixture' }) + '\n'
   const timestamp = String(Math.floor(Date.now() / 1000))
   Object.assign(ping.headers, { 'content-type': 'application/json', 'x-signature-timestamp': timestamp,
     'x-signature-ed25519': sign(null, Buffer.from(timestamp + raw), privateKey).toString('hex'),
-    'X-Hamyeonhaji-Ack-Deadline': '1' })
+    'X-Assemble-Ack-Deadline': '1' })
   ping.body = Buffer.from(raw).toString('base64')
   ping.isBase64Encoded = true
   try {
@@ -101,7 +101,7 @@ try {
   const success = { statusCode: 200, cookies: ['session=a; Secure', 'state=b; Secure'] }
   const reply = await web.serve(mutation, context, async request => {
     assert.equal(request.headers.host, 'fixture.invalid')
-    channel('game-schedule.worker-commit').publish(undefined)
+    channel('assemble.worker-commit').publish(undefined)
     return success
   }, send)
   assert.deepEqual(reply.cookies, success.cookies)

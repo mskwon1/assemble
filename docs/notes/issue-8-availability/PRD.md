@@ -2,7 +2,7 @@
 
 - **작업**: issue-8-availability
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-8-availability` · 커밋 — · PR — · Dooray 업무 — · [GitHub #8](https://github.com/mskwon1/game-schedule-arrange/issues/8)
+- **관련**: 브랜치 `feature/issue-8-availability` · 커밋 — · PR — · Dooray 업무 — · [GitHub #8](https://github.com/mskwon1/assemble/issues/8)
 
 ## 1. 문제 (Problem)
 

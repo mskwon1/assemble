@@ -2,7 +2,7 @@
 
 - **작업**: issue-20-discord-first-plan
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `docs/discord-first-plan` · 커밋 — · PR — · Dooray 업무 — · [GitHub #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)
+- **관련**: 브랜치 `docs/discord-first-plan` · 커밋 — · PR — · Dooray 업무 — · [GitHub #20](https://github.com/mskwon1/assemble/issues/20)
 
 ## 1. 문제 (Problem)
 
