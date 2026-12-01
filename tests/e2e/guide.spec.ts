@@ -8,16 +8,51 @@ async function expectViewportFit(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
-test('the first guide fragment survives hydration, keyboard navigation and browser history', async ({ page }) => {
-  const member = await seedBrowserMember({ displayName: '가이드 첫 이동', role: 'member' })
-  await applySessionCookie({ cookie: member.cookie, page })
-  await page.setViewportSize({ width: 360, height: 900 })
+async function holdClientScripts(page: Page): Promise<() => void> {
   let resume!: () => void
   const gate = new Promise<void>((resolve) => { resume = resolve })
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() === 'script') await gate
     await route.continue()
   })
+  return resume
+}
+
+test('hydration keeps the first guide link under a pressed pointer', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '가이드 스크롤', role: 'admin' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.setViewportSize({ width: 360, height: 900 })
+  const resume = await holdClientScripts(page)
+  await page.goto('/guide', { waitUntil: 'commit' })
+  const link = page.getByRole('link', { name: '가능한 시간 다시 제출' })
+  const shell = page.locator('.app-shell')
+  try {
+    await expect(shell).toHaveAttribute('data-app-ready', 'false')
+    await expect(link).toHaveCSS('font-weight', '600')
+    await link.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await link.click({ trial: true })
+    const point = await link.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    expect(await link.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true)
+    await page.mouse.move(point.x, point.y)
+    await page.mouse.down()
+  } finally {
+    resume()
+  }
+  await expect(shell).toHaveAttribute('data-app-ready', 'true')
+  await page.mouse.up()
+  await expect(page).toHaveURL(/#guide-availability$/)
+  await expect(page.locator('#guide-availability')).toBeInViewport()
+})
+
+test('the first guide fragment survives hydration, keyboard navigation and browser history', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '가이드 첫 이동', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.setViewportSize({ width: 360, height: 900 })
+  const resume = await holdClientScripts(page)
   await page.goto('/guide', { waitUntil: 'commit' })
   const shell = page.locator('.app-shell')
   const link = page.getByRole('link', { name: '가능한 시간 다시 제출' })
