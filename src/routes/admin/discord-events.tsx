@@ -98,7 +98,7 @@ function DiscordEventAdmin() {
       <Card aria-labelledby="discord-publication-settings-title" className="stack-small">
         <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-publication-settings-title">게시 설정</h2><Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? '게시 켜짐' : '게시 꺼짐'}</Badge></div><p className="support-text">활성화하면 게시 요청을 허용합니다. 게시할 때 봇 연결과 권한을 확인합니다.</p></CardHeader>
         <dl className="proposal-summary"><div><dt>Discord 서버</dt><dd>{settings.guildId ?? settings.configuration.guildId ?? '아직 설정하지 않음'}</dd></div><div><dt>공개 주소</dt><dd>{settings.publicOrigin ?? settings.configuration.publicOrigin ?? '아직 설정하지 않음'}</dd></div><div><dt>봇 계정 확인</dt><dd>{settings.verifiedBotUserId ? '확인됨' : '확인 전'}</dd></div></dl>
-        {settings.rateLimitedUntil ? <p className="support-text">Discord 요청 제한이 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(settings.rateLimitedUntil))}까지 적용됩니다.</p> : null}
+        {settings.rateLimitedUntil ? <RateLimitNotice key={settings.rateLimitedUntil} until={settings.rateLimitedUntil} /> : null}
         {!enabled ? <label className="field discord-exposure-check"><span><input checked={exposureAcknowledged} disabled={busy} onChange={(event) => setExposureAcknowledged(event.target.checked)} type="checkbox" /> 서버 전체 공개 범위를 확인했습니다.</span><span className="field-help">게임명, 확정 시각, 이 약속의 웹 링크가 Discord 서버의 이벤트에 보입니다. 앱 초대 가입 여부와 별개로 서버 멤버가 볼 수 있습니다.</span></label> : <p className="support-text">게시를 끄면 새 약속은 게시하지 않고, 기존 봇 이벤트의 정리를 요청합니다.</p>}
         {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
         {message ? <p aria-live="polite" className="support-text">{message}</p> : null}
@@ -110,8 +110,25 @@ function DiscordEventAdmin() {
   </AppShell>
 }
 
+function RateLimitNotice({ until }: { readonly until: string }) {
+  const [expired, setExpired] = useState(false)
+  useEffect(() => {
+    let timer: number | undefined
+    const deadline = Date.parse(until)
+    function checkDeadline() {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) setExpired(true)
+      else timer = window.setTimeout(checkDeadline, Math.min(remaining, 2_147_483_647))
+    }
+    checkDeadline()
+    return () => window.clearTimeout(timer)
+  }, [until])
+  return expired ? null : <p className="support-text">Discord 요청 제한이 {bindingDate(until)}까지 적용됩니다.</p>
+}
+
 function publicationStatus(binding: PublicationBinding): { readonly label: string; readonly tone: 'error' | 'neutral' | 'success' | 'warning' } {
-  if (binding.syncState === 'needs_attention') return { label: '관리자 확인 필요', tone: 'error' }
+  if (binding.cleanupState === 'complete') return { label: '정리 완료', tone: 'success' }
+  if (binding.syncState === 'needs_attention' || binding.cleanupState === 'blocked') return { label: '관리자 확인 필요', tone: 'error' }
   if (binding.syncState === 'failed') return { label: '실패', tone: 'error' }
   if (binding.desiredState === 'absent') return { label: '정리 중', tone: 'warning' }
   if (binding.providerEventId && binding.observedState === 'scheduled') return { label: '게시됨', tone: 'success' }
@@ -121,13 +138,15 @@ function publicationStatus(binding: PublicationBinding): { readonly label: strin
 }
 
 function publicationReason(binding: PublicationBinding): string {
-  if (binding.errorCode === 'publication_disabled') return '게시 설정이 꺼져 기존 이벤트를 정리하고 있습니다.'
+  if (binding.cleanupState === 'complete') return '예약 이벤트 정리가 끝났습니다.'
+  if (binding.cleanupState === 'blocked') return '완료하지 못한 정리 작업이 있습니다. Discord 상태를 확인하십시오.'
   if (binding.errorCode === 'configuration_changed') return 'Discord 서버 또는 공개 주소가 바뀌어 관리자의 재확인이 필요합니다.'
   if (binding.syncState === 'needs_attention') return 'Discord의 이전 요청 결과를 안전하게 판정하지 못했습니다.'
   if (binding.syncState === 'failed') return 'Discord 요청이 완료되지 않았습니다. 확인 후 다시 요청할 수 있습니다.'
+  if (binding.errorCode === 'publication_disabled') return '게시 설정이 꺼져 기존 이벤트를 정리하고 있습니다.'
+  if (binding.desiredState === 'absent') return '이전 예약 이벤트를 정리하는 중입니다.'
   if (binding.observedState === 'deleted') return 'Discord에서 이전 이벤트를 찾지 못했습니다.'
   if (binding.observedState === 'mismatch') return 'Discord 이벤트의 게임·시간·링크가 웹의 약속과 다릅니다.'
-  if (binding.desiredState === 'absent') return '이전 예약 이벤트를 정리하는 중입니다.'
   if (binding.providerEventId && binding.observedState === 'scheduled') return 'Discord 예약 이벤트가 게시되어 있습니다.'
   return 'Discord 이벤트 상태를 확인하는 중입니다.'
 }

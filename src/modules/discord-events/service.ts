@@ -30,7 +30,8 @@ function remoteEventId(url: string | undefined, guildId: string): string | undef
 function settingsDto(workspace: PublicationWorkspace, row: { readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }, bindings: readonly PublicationBinding[] = []): PublicationSettings {
   let configuration: PublicationSettings['configuration']
   try { const current = publicationConfiguration(workspace.guildId); configuration = current ? { ...current, errorCode: null } : { guildId: null, publicOrigin: null, errorCode: 'configuration_missing' } } catch { configuration = { guildId: null, publicOrigin: null, errorCode: 'configuration_invalid' } }
-  return { revision: row.revision, enabled: row.enabled, guildId: row.guildId, publicOrigin: row.publicOrigin, verifiedBotUserId: row.verifiedBotUserId, exposureAcknowledgedAt: row.exposureAcknowledgedAt?.toISOString() ?? null, rateLimitedUntil: row.rateLimitedUntil?.toISOString() ?? null, configuration, bindings }
+  const rateLimitedUntil = row.rateLimitedUntil && row.rateLimitedUntil > new Date() ? row.rateLimitedUntil.toISOString() : null
+  return { revision: row.revision, enabled: row.enabled, guildId: row.guildId, publicOrigin: row.publicOrigin, verifiedBotUserId: row.verifiedBotUserId, exposureAcknowledgedAt: row.exposureAcknowledgedAt?.toISOString() ?? null, rateLimitedUntil, configuration, bindings }
 }
 
 export async function getPublicationSettings(context: Context): Promise<PublicationSettings> {
@@ -38,8 +39,28 @@ export async function getPublicationSettings(context: Context): Promise<Publicat
     const workspace = await adminWorkspace(client, context.actorMemberId)
     await ensurePublicationSettings(client, workspace.id)
     const row = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin",verified_bot_user_id AS "verifiedBotUserId",exposure_acknowledged_at AS "exposureAcknowledgedAt",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=$1', [workspace.id])
-    const bindings = await client.query<PublicationBinding & { readonly startsAt: Date; readonly endsAt: Date }>(`SELECT b.id,b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.observed_state AS "observedState",b.sync_state AS "syncState",b.desired_revision AS "desiredRevision",b.error_code AS "errorCode",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt" FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id WHERE e.workspace_id=$1 AND b.guild_id=$2 ORDER BY b.updated_at DESC`, [workspace.id, workspace.guildId])
-    return settingsDto(workspace, row.rows[0]!, bindings.rows.map((binding) => ({ ...binding, startsAt: binding.startsAt.toISOString(), endsAt: binding.endsAt.toISOString(), allowedActions: binding.desiredState === 'absent' ? ['inspect', 'retry', 'cleanup', 'adopt'] : binding.observedState === 'mismatch' && binding.startsAt > new Date() ? ['inspect', 'restore', 'cleanup', 'adopt'] : (binding.observedState === 'deleted' || binding.observedState === 'completed' || binding.observedState === 'cancelled') && binding.startsAt > new Date() ? ['inspect', 'cleanup', 'recreate'] : binding.syncState === 'needs_attention' ? ['inspect', 'cleanup', 'adopt', 'recreate'] : ['inspect', 'retry', 'cleanup'] })))
+    const bindings = await client.query<PublicationBinding & { readonly startsAt: Date; readonly endsAt: Date }>(`SELECT b.id,b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.observed_state AS "observedState",b.sync_state AS "syncState",b.desired_revision AS "desiredRevision",b.error_code AS "errorCode",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt",
+      CASE WHEN b.desired_state='absent' THEN
+        CASE WHEN jobs.blocked THEN 'blocked'
+          WHEN NOT jobs.unfinished AND b.sync_state='succeeded' AND b.observed_state IN ('cancelled','completed','deleted') THEN 'complete'
+          ELSE 'pending' END
+      END AS "cleanupState"
+      FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id
+      LEFT JOIN LATERAL (
+        SELECT count(*)>0 AS unfinished, count(*) FILTER (WHERE j.state='blocked')>0 AS blocked
+        FROM discord_event_sync_jobs j WHERE j.binding_id=b.id AND j.operation='cleanup' AND j.state IN ('pending','leased','retry','blocked')
+      ) jobs ON b.desired_state='absent'
+      WHERE e.workspace_id=$1 AND b.guild_id=$2 ORDER BY b.updated_at DESC`, [workspace.id, workspace.guildId])
+    return settingsDto(workspace, row.rows[0]!, bindings.rows.map((binding) => {
+      let allowedActions: PublicationBinding['allowedActions']
+      if (binding.cleanupState === 'complete') allowedActions = []
+      else if (binding.desiredState === 'absent') allowedActions = ['inspect', 'retry', 'cleanup', 'adopt']
+      else if (binding.observedState === 'mismatch' && binding.startsAt > new Date()) allowedActions = ['inspect', 'restore', 'cleanup', 'adopt']
+      else if (['deleted', 'completed', 'cancelled'].includes(binding.observedState) && binding.startsAt > new Date()) allowedActions = ['inspect', 'cleanup', 'recreate']
+      else if (binding.syncState === 'needs_attention') allowedActions = ['inspect', 'cleanup', 'adopt', 'recreate']
+      else allowedActions = ['inspect', 'retry', 'cleanup']
+      return { ...binding, startsAt: binding.startsAt.toISOString(), endsAt: binding.endsAt.toISOString(), allowedActions }
+    }))
   })
 }
 

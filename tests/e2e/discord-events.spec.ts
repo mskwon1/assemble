@@ -9,6 +9,68 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
+test('completed cleanups are distinguished from pending, blocked and failed work', async ({ page }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '정리 관리자', role: 'admin' })
+  if (!admin.member.id) throw new Error('Administrator is required.')
+  await enablePublication(admin.member.id)
+  const eventId = await seedPublishedFinalEvent(admin.member.id)
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await applySessionCookie({ cookie: admin.cookie, page })
+    for (const observed of ['cancelled', 'completed', 'deleted']) {
+      await client.query(`UPDATE discord_event_bindings SET desired_state='absent',sync_state='succeeded',observed_state=$2,
+        provider_event_id=CASE WHEN $2='deleted' THEN NULL ELSE provider_event_id END WHERE event_id=$1`, [eventId, observed])
+      await page.goto('/admin/discord-events')
+      await expect(page.getByText('정리 완료', { exact: true })).toBeVisible()
+      await expect(page.getByText('예약 이벤트 정리가 끝났습니다.')).toBeVisible()
+      await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: '상태 확인 요청' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: '최신 상태 확인' })).toBeVisible()
+    }
+    await client.query(`INSERT INTO discord_event_sync_jobs(binding_id,revision,operation,operation_key,remote_target_id)
+      SELECT id,desired_revision,'cleanup','cleanup:other','other' FROM discord_event_bindings WHERE event_id=$1`, [eventId])
+    const refresh = page.getByRole('button', { name: '최신 상태 확인' })
+    await refresh.click()
+    await expect(page.getByText('정리 중', { exact: true })).toBeVisible()
+    await expect(page.getByText('이전 예약 이벤트를 정리하는 중입니다.')).toBeVisible()
+    await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible()
+    await client.query("UPDATE discord_event_sync_jobs SET state='blocked' WHERE binding_id=(SELECT id FROM discord_event_bindings WHERE event_id=$1)", [eventId])
+    await refresh.click()
+    await expect(page.getByText('관리자 확인 필요', { exact: true })).toBeVisible()
+    await client.query("UPDATE discord_event_sync_jobs SET state='obsolete' WHERE binding_id=(SELECT id FROM discord_event_bindings WHERE event_id=$1)", [eventId])
+    await client.query("UPDATE discord_event_bindings SET sync_state='failed' WHERE event_id=$1", [eventId])
+    await refresh.click()
+    await expect(page.getByText('실패', { exact: true })).toBeVisible()
+  } finally {
+    await client.end()
+  }
+})
+
+test('expired publication rate limits disappear on load and while the console is open', async ({ page }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '요청 제한 관리자', role: 'admin' })
+  if (!admin.member.id) throw new Error('Administrator is required.')
+  await enablePublication(admin.member.id)
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query("UPDATE discord_event_publication_settings SET rate_limited_until=now()-interval '2 hours' WHERE id=1")
+    await applySessionCookie({ cookie: admin.cookie, page })
+    await page.goto('/admin/discord-events')
+    await expect(page.getByRole('heading', { name: '게시 설정' })).toBeVisible()
+    const notice = page.getByText('Discord 요청 제한이', { exact: false })
+    await expect(notice).toHaveCount(0)
+    await page.clock.install()
+    await client.query("UPDATE discord_event_publication_settings SET rate_limited_until=now()+interval '10 minutes' WHERE id=1")
+    await page.getByRole('button', { name: '최신 상태 확인' }).click()
+    await expect(notice).toBeVisible()
+    await page.clock.fastForward('11:00')
+    await expect(notice).toHaveCount(0)
+  } finally {
+    await client.end()
+  }
+})
+
 test('administrator acknowledges the server-wide event visibility before enabling future publication', async ({ page }) => {
   const clientErrors: string[] = []
   page.on('pageerror', (error) => clientErrors.push(error.message))
