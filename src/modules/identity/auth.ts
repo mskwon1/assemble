@@ -1,14 +1,17 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
-import { addOAuthServerContext, getOAuthState } from 'better-auth/api'
+import { APIError, addOAuthServerContext, getOAuthState } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import * as schema from '../../db/schema.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, findMemberByIdentity, IdentityError } from './service.js'
+import { workspaceCookie } from '../../lib/workspace.js'
+import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../../lib/enrollment.js'
+import { boundEnrollmentIntent } from './enrollment-flow.server.js'
+import { handleOAuthCookies } from './oauth-cookies.server.js'
+import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
 
-const enrollmentCookie = 'enrollment_intent'
 type Auth = {
   readonly api: {
     readonly getSession: (context: {
@@ -21,11 +24,6 @@ type Auth = {
 
 let authInstance: Auth | undefined
 let authPool: Pool | undefined
-
-function cookieValue(header: string | null): string | undefined {
-  if (!header) return undefined
-  return header.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${enrollmentCookie}=`))?.slice(enrollmentCookie.length + 1)
-}
 
 function discordSubject(source: unknown): string | undefined {
   if (!source || typeof source !== 'object') return undefined
@@ -55,7 +53,7 @@ export function getAuth(): Auth {
   const pool = new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) })
   const database = drizzle({ client: pool, schema })
 
-  authInstance = betterAuth({
+  const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     secret,
     onAPIError: { errorURL: '/login?error=oauth' },
@@ -86,14 +84,17 @@ export function getAuth(): Auth {
         if (!context.request) return
         const requestURL = new URL(context.request.url)
         if (!requestURL.pathname.endsWith('/sign-in/social')) return
-        const intentId = cookieValue(context.request.headers.get('cookie'))
-        if (!intentId) return
+        const flow = context.request.headers.get(enrollmentFlowHeader)
+        if (flow === null) return
+        const intentId = boundEnrollmentIntent(flow, context.request.headers.get('cookie'))
+        if (!intentId) throw new APIError('BAD_REQUEST', { message: 'Invitation is unavailable for this login.' })
         try {
           await assertEnrollmentIntent(intentId)
-          await addOAuthServerContext({ enrollmentIntentId: intentId })
         } catch (error: unknown) {
           if (!(error instanceof IdentityError)) throw error
+          throw new APIError('BAD_REQUEST', { message: 'Invitation is unavailable for this login.' })
         }
+        await addOAuthServerContext({ enrollmentIntentId: intentId })
       },
     },
     user: {
@@ -107,18 +108,23 @@ export function getAuth(): Auth {
         const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
         const intentValue = state?.serverContext?.enrollmentIntentId
         const intentId = typeof intentValue === 'string' ? intentValue : undefined
-        if (action === 'create-user') {
-          if (!intentId) return { error: 'An invitation is required.' }
-          await assertEnrollmentIntent(intentId, subject)
-          return
+        try {
+          if (action === 'create-user') {
+            if (!intentId) return { error: 'An invitation is required.' }
+            await verifyEnrollmentGuild(intentId, subject)
+            return
+          }
+          if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
+          await assertDiscordAccountBinding(authUserId, subject)
+          if (!intentId) {
+            if ((await membershipsForAuthUser(authUserId)).length) return
+            return { error: 'An active membership or invitation is required.' }
+          }
+          await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
+        } catch (error) {
+          if (error instanceof DiscordMembershipRequired) return { error: discordMembershipRequiredCode }
+          throw error
         }
-        if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
-        await assertDiscordAccountBinding(authUserId, subject)
-        const member = await findMemberByIdentity(authUserId, subject)
-        if (member?.status === 'active' && !intentId) return
-        if (member && member.status !== 'active') return { error: 'This member is inactive.' }
-        if (!intentId) return { error: 'An invitation is required.' }
-        await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
       },
     },
     databaseHooks: {
@@ -145,17 +151,28 @@ export function getAuth(): Auth {
             if (!userId) return false
             const client = await pool.connect()
             try {
-              const member = await client.query("SELECT 1 FROM members WHERE auth_user_id = $1 AND status = 'active'", [userId])
-              return member.rowCount === 1
+              const member = await client.query("SELECT 1 FROM members WHERE auth_user_id = $1 AND status = 'active' LIMIT 1", [userId])
+              return Boolean(member.rowCount)
             } finally {
               client.release()
             }
+          },
+          after: async (session, context) => {
+            if (!context) return
+            const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
+            const intent = state?.serverContext?.enrollmentIntentId
+            if (typeof intent !== 'string') return
+            const workspaceId = await enrollmentWorkspaceForUser(intent, session.userId)
+            if (workspaceId) context.setCookie(workspaceCookie, String(workspaceId), {
+              path: '/', httpOnly: true, sameSite: 'lax', secure: process.env.BETTER_AUTH_URL?.startsWith('https:') ?? false,
+            })
           },
         },
       },
     },
     plugins: [tanstackStartCookies()],
   })
+  authInstance = { api: auth.api, handler: request => handleOAuthCookies(request, auth.handler) }
   authPool = pool
   return authInstance
 }

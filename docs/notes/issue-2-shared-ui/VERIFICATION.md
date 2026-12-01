@@ -32,7 +32,7 @@
 
 ### 원격 CI — 브라우저 서버 준비 실패
 
-- [PR #18](https://github.com/mskwon1/game-schedule-arrange/pull/18)의 [첫 CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41785486648)는 마지막 `pnpm test:e2e` 단계에서 실패했다. 앞선 타입·린트·DB·빌드·프로덕션 실행 검사는 통과했다.
+- [PR #18](https://github.com/mskwon1/assemble/pull/18)의 [첫 CI](https://github.com/mskwon1/assemble/actions/runs/41785486648)는 마지막 `pnpm test:e2e` 단계에서 실패했다. 앞선 타입·린트·DB·빌드·프로덕션 실행 검사는 통과했다.
 - 로그는 `Timed out waiting 120000ms from config.webServer`다. 브라우저 테스트 본문이 실행되기 전 준비 확인이 실패했다. 기존 로컬 PASS만으로 원격 성공을 주장하지 않으며, 기존 서버를 재사용하지 않는 조건에서 수정·재검증한다.
 - 로컬에서 같은 실패를 재현했다. 기본 Vite는 `[::1]:3000`에만 바인딩했고 Playwright의 `127.0.0.1:3000/status` 요청은 연결을 거부당했다. E2E 전용 명령에 `--host 127.0.0.1 --port 3100 --strictPort`를 지정하고 접속·준비 확인 주소도 일치시켰다. 일반 개발 포트와 분리했다.
 - executor의 `CI=true DEBUG=pw:webserver pnpm test:e2e`는 새 서버 시작 → 준비 확인 HTTP 200 → 9/9 통과를 확인했다. 이 수정은 서버 실행 설정에 한정하며 앱 소스와 기존 테스트 행동은 변경하지 않았다.
@@ -40,6 +40,6 @@
 
 ## PR 병합과 원격 검증
 
-- [PR #18](https://github.com/mskwon1/game-schedule-arrange/pull/18) 병합 완료. main 병합 커밋은 `b96e8facc56f89242ffdd4df588426699c0f80d2`다.
-- 수정된 head `cf4c8ff0d6fa66f4649b1773182619b64e442636`의 [GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41786461228)가 전체 성공했다. 앞선 실패와 원인을 위에 보존했다.
+- [PR #18](https://github.com/mskwon1/assemble/pull/18) 병합 완료. main 병합 커밋은 `b96e8facc56f89242ffdd4df588426699c0f80d2`다.
+- 수정된 head `cf4c8ff0d6fa66f4649b1773182619b64e442636`의 [GitHub CI](https://github.com/mskwon1/assemble/actions/runs/41786461228)가 전체 성공했다. 앞선 실패와 원인을 위에 보존했다.
 - 원래 이슈 #2의 모든 수용기준과 코드 PR을 완료했다. 인증·모집 기능을 완료했다는 뜻은 아니다.

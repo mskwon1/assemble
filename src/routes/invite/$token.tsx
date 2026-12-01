@@ -16,7 +16,16 @@ export async function handleInvitationRequest(request: Request, token: string): 
   try {
     const intent = await beginEnrollmentOnServer(token)
     const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
-    return new Response(null, { status: 302, headers: { Location: intent.eventId ? '/login?enrollment=recruitment&returnTo=' + encodeURIComponent('/parties/' + intent.eventId) : '/login', 'Set-Cookie': `enrollment_intent=${intent.intentId}; HttpOnly; Path=/; SameSite=Lax; Max-Age=600${secure}` } })
+    const search = new URLSearchParams({ flow: intent.flow })
+    if (intent.eventId) {
+      search.set('enrollment', 'recruitment')
+      search.set('returnTo', '/parties/' + intent.eventId)
+    }
+    return new Response(null, { status: 302, headers: {
+      Location: '/login?' + search,
+      'Set-Cookie': `${intent.cookieName}=${intent.intentId}; HttpOnly; Path=/api/auth/sign-in/social; SameSite=Lax; Max-Age=600${secure}`,
+      'Cache-Control': 'no-store',
+    } })
   } catch (error: unknown) {
     if (await isIdentityErrorOnServer(error)) {
       const party = await previousRecruitmentOnServer(request, token)
@@ -29,7 +38,10 @@ export async function handleInvitationRequest(request: Request, token: string): 
 
 const beginEnrollmentOnServer = createServerOnlyFn(async (token: string) => {
   const { beginEnrollment } = await import('../../modules/identity/service.js')
-  return beginEnrollment(token)
+  const { enrollmentFlow, enrollmentCookieName } = await import('../../modules/identity/enrollment-flow.server.js')
+  const intent = await beginEnrollment(token)
+  const flow = enrollmentFlow(intent.intentId)
+  return { ...intent, flow, cookieName: enrollmentCookieName(flow) }
 })
 
 const previousRecruitmentOnServer = createServerOnlyFn(async (request: Request, token: string) => {
@@ -47,5 +59,5 @@ const isIdentityErrorOnServer = createServerOnlyFn(async (error: unknown) => {
 })
 
 function Invite() {
-  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있어요</h1><Link className="button" to="/login">Discord 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
+  return <AppShell><main className="page stack"><Card><CardHeader><h1 className="page-title">초대를 확인하고 있습니다</h1><Link className="button" to="/login">Discord 로그인으로 계속</Link></CardHeader></Card></main></AppShell>
 }

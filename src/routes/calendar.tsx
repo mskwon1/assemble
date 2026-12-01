@@ -80,7 +80,7 @@ function CalendarPage() {
       const result = await listConfirmedCalendar({ data: next })
       if (request === latestRequest.current) setItems(result)
     } catch {
-      if (request === latestRequest.current) setError('캘린더를 불러오지 못했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.')
+      if (request === latestRequest.current) setError('캘린더를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도하십시오.')
     } finally {
       if (request === latestRequest.current) setLoading(false)
     }
@@ -197,24 +197,24 @@ function CalendarPage() {
             plugins={[dayGridPlugin, timeGridPlugin, listPlugin, classicTheme]}
             ref={calendar}
             timeZone="Asia/Seoul"
-          /> : <p className="confirmed-calendar-loading" role="status">캘린더를 준비하고 있어요.</p>}
+          /> : <p className="confirmed-calendar-loading" role="status">캘린더를 준비하고 있습니다.</p>}
         </section>
         {loading ? (
           <Card aria-live="polite" className="state-panel state-panel-loading" data-testid="calendar-loading">
-            <p>확정 일정을 불러오는 중이에요.</p>
+            <p>확정 일정을 불러오는 중입니다.</p>
             <span className="skeleton" />
           </Card>
         ) : null}
         {error ? (
           <Card className="state-panel state-panel-error" role="alert">
-            <h2 className="section-title">일정을 불러오지 못했어요</h2>
+            <h2 className="section-title">일정을 불러오지 못했습니다</h2>
             <p className="support-text">{error}</p>
             <Button disabled={!range} onClick={retryCurrentRange}>다시 시도</Button>
           </Card>
         ) : null}
         {!loading && !error && range && items.length === 0 ? (
           <Card className="state-panel" data-testid="calendar-empty">
-            <h2 className="section-title">확정된 일정이 없어요</h2>
+            <h2 className="section-title">확정된 일정이 없습니다</h2>
             <p className="support-text">전원 동의로 확정된 게임 약속만 이곳에 표시됩니다.</p>
             <Link className="button button-secondary" to="/">모집 보러 가기</Link>
           </Card>

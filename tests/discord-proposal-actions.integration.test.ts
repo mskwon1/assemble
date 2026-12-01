@@ -1,10 +1,11 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { productionComponentPurposes, productionInteractionCommands, productionInteractionRegistry, productionInteractionStatusRegistry, productionStatusComponentPurposes } from '../src/modules/discord/commands/production.server.js'
-import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch } from '../src/modules/discord/interactions.server.js'
 import { submitAvailability } from '../src/modules/events/availability.js'
 import { answerProposal, proposeSchedule } from '../src/modules/events/proposals.js'
 import { cancelEvent, createEvent, joinEvent, leaveEvent } from '../src/modules/events/service.js'
@@ -12,7 +13,7 @@ import { productionNotificationRegistry, runNotificationBatch } from '../src/mod
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const keys = generateKeyPairSync('ed25519')
-const config: InteractionConfiguration = { applicationId: 'proposal-actions-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'proposal-actions-guild', commandChannelId: 'proposal-actions-channel', encryptionKey: randomBytes(32).toString('base64') }
+const config: GuildFixtureConfiguration = { applicationId: 'proposal-actions-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'proposal-actions-guild', commandChannelId: 'proposal-actions-channel', encryptionKey: randomBytes(32).toString('base64') }
 const epoch = 1_420_070_400_000; const issuedAt = Date.now()
 const range = [{ startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T03:00:00+00:00' }]
 function id(label: string): string { let hash = 0; for (const character of label) hash = (hash * 31 + character.charCodeAt(0)) & 0x3fffff; return ((BigInt(issuedAt - epoch) << 22n) | BigInt(hash)).toString() }
@@ -38,7 +39,7 @@ type Binding = { readonly purpose: string; readonly actionKey: string; readonly 
 async function deliver(expectedSends = 1): Promise<readonly Binding[]> {
   const sent: Array<{ readonly content: string; readonly components?: unknown }> = []
   await db((client) => runNotificationBatch({ client, registry: productionNotificationRegistry, discord: { sendTestMessage: async () => ({ ok: true }), sendMessage: async (input) => { sent.push({ content: input.content, components: (input as { readonly components?: unknown }).components }); return { ok: true as const, channelId: '800000000000000001', messageId: '900000000000000001' } } } }))
-  expect(sent).toHaveLength(expectedSends); expect(sent[0]!.content).toContain('DM proposal fixture'); expect(sent[0]!.content).toContain('2099년 1월 6일 화요일'); expect(sent[0]!.content).toContain('오전 10:00'); expect(sent[0]!.content).toContain('오전 11:00'); expect(sent[0]!.content).toContain('(60분)'); expect(sent[0]!.content).toContain('일정(한국 시간):'); expect(sent[0]!.content).toContain('응답 기한(한국 시간):'); expect(sent[0]!.content).toContain('https://proposal-actions.example.test/parties/'); expect(sent[0]!.components).toEqual([expect.objectContaining({ type: 1, components: expect.arrayContaining([expect.objectContaining({ label: '동의', style: 1 }), expect.objectContaining({ label: '어려워요', style: 4 })]) })])
+  expect(sent).toHaveLength(expectedSends); expect(sent[0]!.content).toContain('DM proposal fixture'); expect(sent[0]!.content).toContain('2099년 1월 6일 화요일'); expect(sent[0]!.content).toContain('오전 10:00'); expect(sent[0]!.content).toContain('오전 11:00'); expect(sent[0]!.content).toContain('(60분)'); expect(sent[0]!.content).toContain('일정(한국 시간):'); expect(sent[0]!.content).toContain('응답 기한(한국 시간):'); expect(sent[0]!.content).toContain('https://proposal-actions.example.test/parties/'); expect(sent[0]!.components).toEqual([expect.objectContaining({ type: 1, components: expect.arrayContaining([expect.objectContaining({ label: '동의', style: 1 }), expect.objectContaining({ label: '거절', style: 4 })]) })])
   const bindings = await db(async (client) => (await client.query<Binding>(`SELECT purpose,action_key AS "actionKey",member_id AS "memberId",channel_id AS "channelId",message_id AS "messageId",activated_at IS NOT NULL AS active,source_outbox_id AS "outboxId" FROM discord_interaction_action_bindings WHERE source_kind='dm_component' ORDER BY purpose`, [])).rows)
   expect(bindings).toHaveLength(expectedSends * 2); expect(bindings).toEqual(expect.arrayContaining([expect.objectContaining({ purpose: 'proposal.agree.v1', active: true, channelId: '800000000000000001', messageId: '900000000000000001' }), expect.objectContaining({ purpose: 'proposal.reject.v1', active: true, channelId: '800000000000000001', messageId: '900000000000000001' })])); expect(bindings.every((binding) => binding.outboxId !== null)).toBe(true)
   return bindings
@@ -46,7 +47,7 @@ async function deliver(expectedSends = 1): Promise<readonly Binding[]> {
 function action(bindings: readonly Binding[], purpose: string, memberId?: string): Binding { const value = bindings.find((binding) => binding.purpose === purpose && (memberId === undefined || binding.memberId === memberId)); if (!value) throw new Error(`missing ${purpose}`); return value }
 async function domainSnapshot() { return db(async (client) => (await client.query<{ readonly commands: string; readonly responses: string; readonly rounds: string; readonly outbox: string; readonly event: string }>(`SELECT (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id), '[]'::jsonb)::text FROM event_commands c) AS commands,(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]'::jsonb)::text FROM proposal_responses r) AS responses,(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id), '[]'::jsonb)::text FROM availability_rounds a) AS rounds,(SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n.id), '[]'::jsonb)::text FROM notification_outbox n) AS outbox,(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id), '[]'::jsonb)::text FROM events e) AS event`)).rows[0]!) }
 
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; process.env.DISCORD_BOT_TOKEN = 'proposal-actions-fixture-token'; process.env.BETTER_AUTH_URL = 'https://proposal-actions.example.test'; await migrateDatabase({ purpose: 'test' }) })
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; process.env.DISCORD_BOT_TOKEN = 'proposal-actions-fixture-token'; process.env.BETTER_AUTH_URL = 'https://proposal-actions.example.test'; await migrateDatabase({ purpose: 'test' }); return bindTestDiscordWorkspace(config) })
 beforeEach(reset)
 afterAll(async () => { await reset(); delete process.env.DISCORD_BOT_TOKEN; delete process.env.BETTER_AUTH_URL })
 
@@ -79,7 +80,7 @@ describe('Discord proposal DM actions (real PostgreSQL)', () => {
     const value = await fixture(); const agree = action(await deliver(), 'proposal.agree.v1')
     await db((client) => client.query('UPDATE discord_delivery_preferences SET generation=generation+1 WHERE member_id=$1', [value.guests[0]!.id]))
     await expect(receive(dm('generation-changed', value.guests[0]!.subject, agree.actionKey, agree.messageId, agree.channelId))).resolves.toMatchObject({ status: 200 }); await work()
-    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM proposal_responses WHERE proposal_id=$1', [value.proposalId])).rows).toEqual([{ count: '1' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('generation-changed')]); expect(receipt.rows[0]!.receipt).toContain('요청을 처리할 수 없어요.') })
+    await db(async (client) => { expect((await client.query<{ readonly count: string }>('SELECT count(*)::text AS count FROM proposal_responses WHERE proposal_id=$1', [value.proposalId])).rows).toEqual([{ count: '1' }]); const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('generation-changed')]); expect(receipt.rows[0]!.receipt).toContain('요청을 처리할 수 없습니다.') })
   })
 
   it('does not apply a delivered DM answer after its participation leaves', async () => {

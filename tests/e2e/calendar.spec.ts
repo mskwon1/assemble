@@ -129,7 +129,7 @@ test('an aborted real calendar request exposes retry and a delayed earlier respo
   }
   await page.route('**/*', abortCalendarFetch)
   await page.goto('/calendar')
-  await expect(page.getByRole('alert')).toContainText('캘린더를 불러오지 못했어요')
+  await expect(page.getByRole('alert')).toContainText('캘린더를 불러오지 못했습니다')
   await page.unroute('**/*', abortCalendarFetch)
   await page.getByRole('button', { name: '다시 시도' }).click()
   await expect(page.getByText('현재 달 일정').first()).toBeVisible()

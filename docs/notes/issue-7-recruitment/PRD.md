@@ -2,7 +2,7 @@
 
 - **작업**: issue-7-recruitment
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-7-recruitment` · 커밋 — · PR — · Dooray 업무 — · [GitHub #7](https://github.com/mskwon1/game-schedule-arrange/issues/7)
+- **관련**: 브랜치 `feature/issue-7-recruitment` · 커밋 — · PR — · Dooray 업무 — · [GitHub #7](https://github.com/mskwon1/assemble/issues/7)
 
 ## 1. 문제 (Problem)
 

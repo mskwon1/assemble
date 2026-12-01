@@ -58,7 +58,7 @@ function InvitationAdmin() {
       setInvitations((current) => [{ consumedAt: null, expiresAt: invitation.expiresAt, id: invitation.id, revokedAt: null }, ...current])
       setMessage('새 초대를 발급했습니다. 아래 링크는 지금 한 번만 표시됩니다.')
     } catch {
-      setError('초대를 발급하지 못했습니다. 권한과 연결 상태를 확인한 뒤 다시 시도해 주세요.')
+      setError('초대를 발급하지 못했습니다. 권한과 연결 상태를 확인한 뒤 다시 시도하십시오.')
     } finally {
       setIsIssuing(false)
     }
@@ -68,9 +68,9 @@ function InvitationAdmin() {
     if (!issuedUrl) return
     try {
       await navigator.clipboard.writeText(issuedUrl)
-      setMessage('초대 링크를 복사했습니다. 안전한 개인 메시지로만 공유해 주세요.')
+      setMessage('초대 링크를 복사했습니다. 안전한 개인 메시지로만 공유하십시오.')
     } catch {
-      setError('자동으로 복사하지 못했습니다. 링크를 선택해 직접 복사해 주세요.')
+      setError('자동으로 복사하지 못했습니다. 링크를 선택해 직접 복사하십시오.')
     }
   }
 
@@ -100,7 +100,7 @@ function InvitationAdmin() {
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
           {issuedUrl ? <div className="issued-invitation"><label className="field" htmlFor="issued-invitation-url"><span className="field-label">방금 발급한 초대 링크</span><input className="field-input" id="issued-invitation-url" readOnly value={issuedUrl} /></label><Button onClick={copyIssuedUrl} variant="secondary">링크 복사</Button><p className="support-text">복사가 되지 않으면 위 링크를 직접 선택해 복사할 수 있습니다. 이 화면을 벗어나면 다시 볼 수 없습니다.</p></div> : null}
         </Card>
-        <section aria-labelledby="invitation-list-title" className="stack-small"><h2 className="section-title" id="invitation-list-title">발급한 초대</h2>{invitations.length === 0 ? <Card className="state-panel"><p>아직 발급한 초대가 없어요.</p></Card> : <div className="invitation-list">{invitations.map((invitation) => { const status = invitationStatus(invitation); const canRevoke = !invitation.consumedAt && !invitation.revokedAt && new Date(invitation.expiresAt).getTime() > Date.now(); return <Card className="invitation-row" key={invitation.id}><div className="stack-small"><Badge tone={status.tone}>{status.label}</Badge><p>만료: {dateTime(invitation.expiresAt)}</p></div>{canRevoke ? <Button compact disabled={revokingId === invitation.id} onClick={() => revoke(invitation.id)} variant="destructive">{revokingId === invitation.id ? '회수 중' : '회수'}</Button> : null}</Card> })}</div>}</section>
+        <section aria-labelledby="invitation-list-title" className="stack-small"><h2 className="section-title" id="invitation-list-title">발급한 초대</h2>{invitations.length === 0 ? <Card className="state-panel"><p>아직 발급한 초대가 없습니다.</p></Card> : <div className="invitation-list">{invitations.map((invitation) => { const status = invitationStatus(invitation); const canRevoke = !invitation.consumedAt && !invitation.revokedAt && new Date(invitation.expiresAt).getTime() > Date.now(); return <Card className="invitation-row" key={invitation.id}><div className="stack-small"><Badge tone={status.tone}>{status.label}</Badge><p>만료: {dateTime(invitation.expiresAt)}</p></div>{canRevoke ? <Button compact disabled={revokingId === invitation.id} onClick={() => revoke(invitation.id)} variant="destructive">{revokingId === invitation.id ? '회수 중' : '회수'}</Button> : null}</Card> })}</div>}</section>
       </main>
     </AppShell>
   )

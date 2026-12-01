@@ -1,4 +1,4 @@
-import { Link, createFileRoute, notFound, redirect, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { SteamPriceLink } from '../../components/games/steam-price'
@@ -34,7 +34,7 @@ type DetailParty = Party & {
 }
 
 type PartyDetailData = {
-  readonly viewer: Viewer
+  readonly viewer?: Viewer
   readonly defaults: ReturnType<typeof kstPeriodDefaults>
   readonly party?: DetailParty
   readonly error?: string
@@ -46,23 +46,29 @@ type PartyDetailData = {
 
 export const Route = createFileRoute('/parties/$eventId')({
   loader: async ({ params }): Promise<PartyDetailData> => {
-    const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
-    if (!uuidPattern.test(params.eventId)) throw notFound()
-    const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
     const defaults = kstPeriodDefaults(new Date())
-    if (!result.ok) return { viewer, defaults, error: result.message }
-    if (!result.value) throw notFound()
-    const publication = await getEventPublication({ data: { eventId: params.eventId } })
-    const invites = result.value.host.id === viewer.id
-      ? await listRecruitmentInvites({ data: { eventId: params.eventId } })
-      : undefined
-    return {
-      viewer,
-      defaults,
-      party: result.value,
-      ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
-      ...(invites?.ok ? { invites: invites.value } : invites ? { invitesError: invites.message } : {}),
+    let viewer: Viewer | null = null
+    try {
+      viewer = await getViewer()
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
+      if (!uuidPattern.test(params.eventId)) throw notFound()
+      const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
+      if (!result.ok) return { viewer, defaults, error: result.message }
+      if (!result.value) throw notFound()
+      const publication = await getEventPublication({ data: { eventId: params.eventId } })
+      const invites = result.value.host.id === viewer.id
+        ? await listRecruitmentInvites({ data: { eventId: params.eventId } })
+        : undefined
+      return {
+        viewer,
+        defaults,
+        party: result.value,
+        ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
+        ...(invites?.ok ? { invites: invites.value } : invites ? { invitesError: invites.message } : {}),
+      }
+    } catch (error) {
+      if (isRedirect(error) || isNotFound(error)) throw error
+      return { viewer: viewer ?? undefined, defaults, error: '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.' }
     }
   },
   component: PartyDetail,
@@ -72,7 +78,7 @@ export const Route = createFileRoute('/parties/$eventId')({
 function PartyDetail() {
   const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
-  if (error || !party) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했어요</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
+  if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
   return <PartyDetailBody key={party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
@@ -106,7 +112,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       await router.invalidate({ sync: true })
       delete command.current[kind]
       return true
-    } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
+    } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
   }
   async function followUp(): Promise<boolean> {
     setPending('follow-up'); setMessage(undefined)
@@ -116,7 +122,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       await router.invalidate({ sync: true })
       await router.navigate({ to: '/parties/$eventId', params: { eventId: response.value.eventId } })
       return true
-    } catch { setMessage('다음 약속을 열지 못했어요. 같은 버튼으로 다시 시도해 주세요.'); return false }
+    } catch { setMessage('다음 약속을 열지 못했습니다. 같은 버튼으로 다시 시도하십시오.'); return false }
     finally { setPending(undefined) }
   }
   async function acceptFinal(): Promise<boolean> {
@@ -126,7 +132,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       const response = await acceptRecruitmentFinalTime({ data: { commandId: id('accept-final'), eventId: party.id, proposalId: schedule.proposalId } })
       if (!response.ok) { setMessage(response.message); return false }
       window.location.reload(); return true
-    } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
+    } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
   }
   async function requestTransfer(targetParticipationId: string, commandId: string): Promise<true | string> {
     setPending('host-transfer'); setMessage(undefined)
@@ -134,7 +140,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       const response = await requestHostTransfer({ data: { commandId, eventId: party.id, targetParticipationId } })
       if (!response.ok) { setMessage(response.message); return response.message }
       window.location.reload(); return true
-    } catch { const error = '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도해 주세요.'; setMessage(error); return error } finally { setPending(undefined) }
+    } catch { const error = '네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.'; setMessage(error); return error } finally { setPending(undefined) }
   }
 
   return (
@@ -163,31 +169,31 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
           </nav> : null}
           <ScheduleStatus party={party} schedule={schedule} scheduleText={scheduleText} canUseProposalPage={canUseProposalPage} />
           {party.phase === 'final' && publication ? <DiscordEventPublication publication={publication} onRefresh={() => window.location.reload()} pending={!hydrated} /> : null}
-          {party.phase === 'final' && publicationError ? <Card aria-labelledby="discord-event-publication-error" className="state-panel state-panel-error"><h2 className="section-title" id="discord-event-publication-error">Discord 예약 이벤트 상태를 불러오지 못했어요</h2><p className="support-text">{publicationError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></Card> : null}
-          {party.phase === 'cancelled' ? <p className="state-panel state-panel-error">이 모집은 전체 취소되었어요. 새 참가나 시간 입력은 할 수 없습니다.</p> : null}
+          {party.phase === 'final' && publicationError ? <Card aria-labelledby="discord-event-publication-error" className="state-panel state-panel-error"><h2 className="section-title" id="discord-event-publication-error">Discord 예약 이벤트 상태를 불러오지 못했습니다</h2><p className="support-text">{publicationError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></Card> : null}
+          {party.phase === 'cancelled' ? <p className="state-panel state-panel-error">이 모집은 전체 취소되었습니다. 새 참가나 시간 입력은 할 수 없습니다.</p> : null}
           {message ? <p className="field-error" role="alert">{message} {message.includes('Discord 알림 수신') ? <Link to="/settings" search={{ party: party.id }}>Discord 수신 설정 열기</Link> : null} <a href={`/parties/${party.id}`}>최신 상태 새로고침</a></p> : null}
           <section className="stack-small">
             <h2 className="section-title">참가자</h2>
             <ParticipantStack hostId={party.host.id} participants={party.participants} />
           </section>
           {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites openForInvites={party.recruitmentStatus === 'open'} disabled={busy} eventId={party.id} invites={invites} /> : null}
-          {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했어요</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}
+          {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했습니다</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}
           <section aria-label="모집 행동" className="party-actions">
             {party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-primary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">가능한 시간 입력</Link> : null}
             {party.canJoin ? <Button disabled={busy} onClick={() => void perform('join')}>{pending === 'join' ? '참가 처리 중' : '참가하기'}</Button> : null}
-            {party.canAcceptFinalTime && schedule ? <ConfirmAction action={acceptFinal} description={`${scheduleText}에 참가하고 일정 동의를 기록합니다. 현재 참여 인원은 ${party.participantCount}/${party.capacity}명입니다. 이미 확정한 시간은 바뀌지 않아요.`} disabled={busy} error={message} title="이 시간에 동의하고 참가">이 시간에 동의하고 참가</ConfirmAction> : null}
-            {party.canLeave ? <ConfirmAction action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않아요." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
-            {party.canClose ? <ConfirmAction action={() => perform('close')} description={party.phase === 'final' ? '추가 모집만 마감합니다. 이미 확정한 시간과 기존 참가자의 동의는 그대로 유지돼요.' : party.period.kind === 'undecided' ? '모집만 마감해요. 기간을 정할 때까지 시간 입력 요청은 보내지 않아요.' : '현재 참가자 전원에게 가능한 시간 입력을 요청합니다. 최소 희망 인원보다 적어도 마감할 수 있어요.'} disabled={busy} error={message} title="모집 마감">모집 마감</ConfirmAction> : null}
-            {party.canReopen ? <ConfirmAction action={() => perform('reopen')} description={party.phase === 'final' ? `${scheduleText}은 유지됩니다. 새 참가자만 이 시간에 동의하고 참가해요.` : party.period.kind === 'undecided' ? '빈자리를 모집해요. 다시 마감해도 방장이 기간을 정할 때까지 시간 입력 요청은 보내지 않아요.' : '모집을 다시 열고 이전 시간 요청을 닫아요. 모집이 마감되면 전원이 가능한 시간을 다시 제출해야 해요. 기존 입력은 초안으로 남아요.'} disabled={busy} error={message} title="빈자리 모집 열기">빈자리 모집 열기</ConfirmAction> : null}
+            {party.canAcceptFinalTime && schedule ? <ConfirmAction action={acceptFinal} description={`${scheduleText}에 참가하고 일정 동의를 기록합니다. 현재 참여 인원은 ${party.participantCount}/${party.capacity}명입니다. 이미 확정한 시간은 바뀌지 않습니다.`} disabled={busy} error={message} title="이 시간에 동의하고 참가">이 시간에 동의하고 참가</ConfirmAction> : null}
+            {party.canLeave ? <ConfirmAction action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않습니다." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
+            {party.canClose ? <ConfirmAction action={() => perform('close')} description={party.phase === 'final' ? '추가 모집만 마감합니다. 이미 확정한 시간과 기존 참가자의 동의는 그대로 유지됩니다.' : party.period.kind === 'undecided' ? '모집만 마감합니다. 기간을 정할 때까지 시간 입력 요청은 보내지 않습니다.' : '현재 참가자 전원에게 가능한 시간 입력을 요청합니다. 최소 희망 인원보다 적어도 마감할 수 있습니다.'} disabled={busy} error={message} title="모집 마감">모집 마감</ConfirmAction> : null}
+            {party.canReopen ? <ConfirmAction action={() => perform('reopen')} description={party.phase === 'final' ? `${scheduleText}은 유지됩니다. 새 참가자만 이 시간에 동의하고 참가합니다.` : party.period.kind === 'undecided' ? '빈자리를 모집합니다. 다시 마감해도 방장이 기간을 정할 때까지 시간 입력 요청은 보내지 않습니다.' : '모집을 다시 열고 이전 시간 요청을 닫습니다. 모집이 마감되면 전원이 가능한 시간을 다시 제출해야 합니다. 기존 입력은 초안으로 남습니다.'} disabled={busy} error={message} title="빈자리 모집 열기">빈자리 모집 열기</ConfirmAction> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && !party.nextEventId ? <ConfirmAction
               title="같은 멤버로 다음 약속 만들기" disabled={busy} error={message} action={followUp}
-              description="같은 게임과 플레이 시간으로 새 약속을 만들어요. 현재 참가 중인 활성 멤버는 모두 참가한 상태로 시작하고, 이번에 쉬는 사람은 새 약속에서 불참할 수 있어요. 다음 화면에서 기간을 정하면 시간 조율을 시작해요."
+              description="같은 게임과 플레이 시간으로 새 약속을 만듭니다. 현재 참가 중인 활성 멤버는 모두 참가한 상태로 시작하고, 이번에 쉬는 사람은 새 약속에서 불참할 수 있습니다. 다음 화면에서 기간을 정하면 시간 조율을 시작합니다."
             >같은 멤버로 다음 약속 만들기</ConfirmAction> : null}
             {party.canSetPeriod ? <SetPeriodDialog closed={party.recruitmentStatus === 'closed'} defaults={defaults} disabled={busy} eventId={party.id} /> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && party.period.kind !== 'undecided' ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
             {party.host.id === viewer.id ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
-            {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없어요." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
-            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">{party.invitationRequired && party.recruitmentStatus === 'open' ? '방장이 초대한 회원만 참가할 수 있어요.' : '지금 할 수 있는 모집 작업이 없어요. 최신 상태를 확인해 주세요.'}</p> : null}
+            {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없습니다." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
+            {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">{party.invitationRequired && party.recruitmentStatus === 'open' ? '방장이 초대한 회원만 참가할 수 있습니다.' : '지금 할 수 있는 모집 작업이 없습니다. 최신 상태를 확인하십시오.'}</p> : null}
           </section>
         </Card>
       </main>
@@ -196,11 +202,11 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
 }
 
 function ScheduleStatus({ party, schedule, scheduleText, canUseProposalPage }: { readonly party: DetailParty; readonly schedule: Party['finalSchedule']; readonly scheduleText: string | undefined; readonly canUseProposalPage: boolean }) {
-  if (party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated') return <p className="state-panel state-panel-loading">모집이 마감됐어요. 방장이 시간 입력 기간을 정하면 조율을 시작해요.</p>
-  if (party.phase === 'availability') return <p className="state-panel state-panel-loading">모집이 마감됐어요. 현재 일정은 시간 조율 중입니다.</p>
-  if (party.phase === 'proposed' && party.currentProposalId) return <section className="state-panel state-panel-loading"><p>현재 제안에 동의해 주세요.</p>{canUseProposalPage ? <Link className="button button-primary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 보기</Link> : <p className="support-text">참가한 뒤 현재 제안에 응답할 수 있어요.</p>}</section>
-  if (party.phase === 'final' && scheduleText && schedule) return <section className="state-panel state-panel-loading"><p>시간이 정해졌어요.</p><dl className="proposal-summary"><ScheduleTimeFacts durationMinutes={party.durationMinutes} endsAt={schedule.endsAt} startsAt={schedule.startsAt} /></dl>{canUseProposalPage && party.currentProposalId ? <Link className="button button-secondary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">확정 일정 보기</Link> : null}</section>
+  if (party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated') return <p className="state-panel state-panel-loading">모집이 마감되었습니다. 방장이 시간 입력 기간을 정하면 조율을 시작합니다.</p>
+  if (party.phase === 'availability') return <p className="state-panel state-panel-loading">모집이 마감되었습니다. 현재 일정은 시간 조율 중입니다.</p>
+  if (party.phase === 'proposed' && party.currentProposalId) return <section className="state-panel state-panel-loading"><p>현재 제안에 동의하십시오.</p>{canUseProposalPage ? <Link className="button button-primary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 보기</Link> : <p className="support-text">참가한 뒤 현재 제안에 응답할 수 있습니다.</p>}</section>
+  if (party.phase === 'final' && scheduleText && schedule) return <section className="state-panel state-panel-loading"><p>시간이 정해졌습니다.</p><dl className="proposal-summary"><ScheduleTimeFacts durationMinutes={party.durationMinutes} endsAt={schedule.endsAt} startsAt={schedule.startsAt} /></dl>{canUseProposalPage && party.currentProposalId ? <Link className="button button-secondary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">확정 일정 보기</Link> : null}</section>
   return null
 }
 
-function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없어요</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><Link className="button button-secondary" to="/">모집 목록으로</Link></Card></main> }
+function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><Link className="button button-secondary" to="/">모집 목록으로</Link></Card></main> }

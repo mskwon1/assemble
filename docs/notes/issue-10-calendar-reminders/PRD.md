@@ -2,7 +2,7 @@
 
 - **작업**: issue-10-calendar-reminders
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-10-calendar-reminders` · 커밋 — · PR — · Dooray 업무 — · [GitHub #10](https://github.com/mskwon1/game-schedule-arrange/issues/10)
+- **관련**: 브랜치 `feature/issue-10-calendar-reminders` · 커밋 — · PR — · Dooray 업무 — · [GitHub #10](https://github.com/mskwon1/assemble/issues/10)
 
 ## 1. 문제 (Problem)
 

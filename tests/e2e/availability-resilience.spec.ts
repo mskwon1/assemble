@@ -18,7 +18,7 @@ test('an initial empty response requires confirmation and is recorded as a submi
 
   await expect(page.getByRole('button', { name: '제출하기' })).toBeEnabled()
   await page.getByRole('button', { name: '제출하기' }).click()
-  await expect(page.getByRole('heading', { name: '가능한 시간 없음으로 제출할까요?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '가능한 시간 없음으로 제출하시겠습니까?' })).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).click()
   await expect(page.getByText('제출함')).toBeVisible()
   await expect(submittedAt(event.roundId)).resolves.not.toBeNull()
@@ -32,7 +32,7 @@ test('cancellation has a confirmation boundary before the destructive request', 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
 
   await page.getByRole('button', { name: '모집 취소' }).click()
-  await expect(page.getByRole('heading', { name: '모집을 취소할까요?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모집을 취소하시겠습니까?' })).toBeVisible()
   await expect(eventPhase(event.eventId)).resolves.toBe('availability')
   await page.getByRole('dialog').getByRole('button', { name: '모집 취소' }).click()
   await expect.poll(() => eventPhase(event.eventId)).toBe('cancelled')

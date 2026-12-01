@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg'
+import { commitWorkerChanges } from '../../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../../db/database-url.js'
 
 const commandIdPattern = /^[A-Za-z0-9_:-]{1,128}$/
@@ -9,8 +10,22 @@ export type EventCommandContext = { readonly actorMemberId: string; readonly cli
 export function requireCommandId(commandId: string): void { if (!commandIdPattern.test(commandId)) throw new EventError('Command ID is invalid.') }
 function appPool(): Pool { return new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) }) }
 async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> { const pool = appPool(); const client = await pool.connect(); try { return await operation(client) } finally { client.release(); await pool.end() } }
-async function transaction<T>(client: PoolClient, operation: () => Promise<T>): Promise<T> { await client.query('BEGIN'); try { const result = await operation(); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error } }
-export async function withEventTransaction<T>(context: EventCommandContext, operation: (client: PoolClient) => Promise<T>): Promise<T> { return context.client ? operation(context.client) : withPool((client) => transaction(client, () => operation(client))) }
+async function transaction<T>(client: PoolClient, operation: () => Promise<T>, notify: boolean): Promise<T> {
+  await client.query('BEGIN')
+  try {
+    const result = await operation()
+    if (notify) await commitWorkerChanges(client)
+    else await client.query('COMMIT')
+    return result
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  }
+}
+export async function withEventTransaction<T>(context: EventCommandContext, operation: (client: PoolClient) => Promise<T>): Promise<T> { return context.client ? operation(context.client) : withPool((client) => transaction(client, () => operation(client), true)) }
+export async function withEventRead<T>(context: EventCommandContext, operation: (client: PoolClient) => Promise<T>): Promise<T> {
+  return context.client ? operation(context.client) : withPool(client => transaction(client, () => operation(client), false))
+}
 export async function activeMember(client: PoolClient, memberId: string): Promise<void> { const row = await client.query("SELECT 1 FROM members WHERE id=$1 AND status='active' FOR KEY SHARE", [memberId]); if (row.rowCount !== 1) throw new EventError('An active member is required.') }
 export function stablePayload(value: Record<string, unknown>): string { return JSON.stringify(value) }
 export async function existingCommand<TResult>(client: PoolClient, context: EventCommandContext, commandId: string, kind: string, payload: string): Promise<TResult | undefined> {

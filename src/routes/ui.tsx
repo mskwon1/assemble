@@ -38,7 +38,7 @@ function UiReview() {
               aria-describedby="review-extra-description"
               aria-invalid={false}
               className="review-input"
-              error="형식을 다시 확인해 주세요."
+              error="형식을 다시 확인하십시오."
               id="review-error"
               label="오류 상태"
               readOnly
@@ -69,7 +69,7 @@ function UiReview() {
           </Card>
           <Card className="state-panel state-panel-error" role="alert">
             <Badge tone="error">오류</Badge>
-            <p>정보를 가져오지 못했습니다. 다시 시도해 주세요.</p>
+            <p>정보를 가져오지 못했습니다. 다시 시도하십시오.</p>
             <Button compact variant="secondary">다시 시도</Button>
           </Card>
         </div>
@@ -109,7 +109,7 @@ function UiReview() {
           open={dialogOpen}
         >
           <DialogContent>
-            <DialogTitle className="section-title">일정을 확인할까요?</DialogTitle>
+            <DialogTitle className="section-title">일정을 확인하시겠습니까?</DialogTitle>
             <DialogDescription className="support-text">확인 전에는 일정이 변경되지 않습니다.</DialogDescription>
             <div className="dialog-actions">
               <DialogClose className="button button-secondary">닫기</DialogClose>

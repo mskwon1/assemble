@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-111-follow-up` · **커밋**: `23fc69a` · **PR**: [#113](https://github.com/mskwon1/game-schedule-arrange/pull/113)
+- **브랜치**: `feature/issue-111-follow-up` · **커밋**: `23fc69a` · **PR**: [#113](https://github.com/mskwon1/assemble/pull/113)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [후속 약속 #111](https://github.com/mskwon1/game-schedule-arrange/issues/111) · [방장 비활성화 경합 #112](https://github.com/mskwon1/game-schedule-arrange/issues/112)
+- **기획 업무**: [후속 약속 #111](https://github.com/mskwon1/assemble/issues/111) · [방장 비활성화 경합 #112](https://github.com/mskwon1/assemble/issues/112)
 
 ## 한 줄 요약
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-공개 HTTPS의 방장·참가자 브라우저와 두 Discord DM에서 생성, 새로운 시간 요청, 해당 회차 불참과 원본 확정 기록 보존을 검증했다. 기본 브랜치 반영은 [병합 커밋](https://github.com/mskwon1/game-schedule-arrange/commit/debd093f4b6cf1b9a1a072ea6809e238ac905257)에서 확인했다. [실연동 기록](LIVE.md) · [CI 결과](https://github.com/mskwon1/game-schedule-arrange/actions/runs/46336294379).
+공개 HTTPS의 방장·참가자 브라우저와 두 Discord DM에서 생성, 새로운 시간 요청, 해당 회차 불참과 원본 확정 기록 보존을 검증했다. 기본 브랜치 반영은 [병합 커밋](https://github.com/mskwon1/assemble/commit/debd093f4b6cf1b9a1a072ea6809e238ac905257)에서 확인했다. [실연동 기록](LIVE.md) · [CI 결과](https://github.com/mskwon1/assemble/actions/runs/46336294379).

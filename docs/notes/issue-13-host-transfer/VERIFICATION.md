@@ -71,7 +71,7 @@ T12 PR #42는 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI 42013
 
 ## PR 제출
 
-검증한 소스를 개인 작성자 정보로 `084f685473b7b303466bbf8ca03c8e5791642c27`에 커밋하고 [PR #43](https://github.com/mskwon1/game-schedule-arrange/pull/43)을 생성했다. 기록 메타 갱신 뒤 최종 head의 CI 결과를 확인하고 병합한다. 아직 main 완료로 표시하지 않는다.
+검증한 소스를 개인 작성자 정보로 `084f685473b7b303466bbf8ca03c8e5791642c27`에 커밋하고 [PR #43](https://github.com/mskwon1/assemble/pull/43)을 생성했다. 기록 메타 갱신 뒤 최종 head의 CI 결과를 확인하고 병합한다. 아직 main 완료로 표시하지 않는다.
 
 ## 병합 완료
 

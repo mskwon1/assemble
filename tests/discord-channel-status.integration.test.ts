@@ -11,7 +11,7 @@ const pool = new Pool({ connectionString })
 process.env.DATABASE_URL = connectionString
 
 async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> { const client = await pool.connect(); try { return await operation(client) } finally { client.release() } }
-async function reset(): Promise<void> { await db(async (client) => { await client.query('TRUNCATE events,steam_games,members,account,session,verification,"user" CASCADE'); await client.query('DELETE FROM discord_channel_status_settings') }) }
+async function reset(): Promise<void> { await db(async (client) => { await client.query('TRUNCATE events,steam_games,members,notification_provider_controls,account,session,verification,"user" CASCADE'); await client.query('DELETE FROM discord_channel_status_settings') }) }
 async function fixture(): Promise<{ readonly eventId: string; readonly participationId: string }> {
   return db(async (client) => {
     const userId = randomUUID(); const memberId = randomUUID()
@@ -22,7 +22,7 @@ async function fixture(): Promise<{ readonly eventId: string; readonly participa
     const participation = await client.query<{ readonly id: string }>('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2) RETURNING id', [event.rows[0]!.id, memberId])
     const round = await client.query<{ readonly id: string }>("INSERT INTO availability_rounds (event_id,deadline_at,created_at) VALUES ($1,'2099-01-02T00:00:00Z','2098-01-01T00:00:00Z') RETURNING id", [event.rows[0]!.id])
     await client.query('UPDATE events SET current_round_id=$2 WHERE id=$1', [event.rows[0]!.id, round.rows[0]!.id])
-    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES (1,true,1,'987654321098765432','876543210987654321','https://game-schedule.example','2098-01-01T00:00:00Z')")
+    await client.query("INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at) VALUES (1,true,1,'987654321098765432','876543210987654321','https://assemble.example','2098-01-01T00:00:00Z')")
     return { eventId: event.rows[0]!.id, participationId: participation.rows[0]!.id }
   })
 }
@@ -35,7 +35,10 @@ function fake(input: { readonly create?: 'ok' | 'network' } = {}): { readonly cl
   } }
 }
 beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
-beforeEach(reset)
+beforeEach(async () => {
+  await reset()
+  await pool.query("UPDATE guild_workspaces SET guild_id='987654321098765432',channel_id='876543210987654321' WHERE id=1")
+})
 afterAll(async () => { await pool.end() })
 
 describe('Discord channel status worker', () => {

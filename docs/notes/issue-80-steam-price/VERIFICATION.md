@@ -18,4 +18,4 @@
 
 ## 독립 구현 검토와 병합 — PASS
 
-독립 verifier가 공통 표시와 Discord 렌더 시험 12개, 격리 PostgreSQL에서 마이그레이션·가격·모집·Discord 통합 시험 62개를 다시 실행했다. A1–A4, 타입 검사, 린트, 디자인 동기화, diff 검사를 통과했다. GitHub CI도 통과했고 기능은 main의 `947bdad`에 반영됐다. [기능 PR #81](https://github.com/mskwon1/game-schedule-arrange/pull/81) · [CI 결과](https://github.com/mskwon1/game-schedule-arrange/actions/runs/45156335531)
+독립 verifier가 공통 표시와 Discord 렌더 시험 12개, 격리 PostgreSQL에서 마이그레이션·가격·모집·Discord 통합 시험 62개를 다시 실행했다. A1–A4, 타입 검사, 린트, 디자인 동기화, diff 검사를 통과했다. GitHub CI도 통과했고 기능은 main의 `947bdad`에 반영됐다. [기능 PR #81](https://github.com/mskwon1/assemble/pull/81) · [CI 결과](https://github.com/mskwon1/assemble/actions/runs/45156335531)

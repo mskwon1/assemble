@@ -5,6 +5,8 @@ import { createDiscordScheduledEventClient, type DiscordScheduledEventClient, ty
 import { publicationConfiguration } from './config.server.js'
 
 type ClaimedJob = {
+  readonly workspaceId: number
+  readonly workspaceGuildId: string | null
   readonly id: string
   readonly bindingId: string
   readonly revision: number
@@ -32,13 +34,13 @@ type CanonicalPayload = { readonly name: string; readonly description: string; r
 const leaseSeconds = 60
 const retryMilliseconds = 15_000
 
-async function recordEventRateLimit(client: PoolClient, failure: DiscordScheduledEventFailure): Promise<Date | undefined> {
+async function recordEventRateLimit(client: PoolClient, workspaceId: number, failure: DiscordScheduledEventFailure): Promise<Date | undefined> {
   const providerFailure = asProviderFailure(failure)
   if (providerFailure) await recordDiscordProviderFailure(client, providerFailure)
   if (failure.code !== 'rate-limited') return undefined
   if (failure.global) return new Date(Date.now() + Math.ceil((failure.retryAfterSeconds ?? 1) * 1000))
   const until = new Date(Date.now() + Math.ceil((failure.retryAfterSeconds ?? 1) * 1000))
-  await client.query('UPDATE discord_event_publication_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=1', [until])
+  await client.query('UPDATE discord_event_publication_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=$2', [until, workspaceId])
   return until
 }
 
@@ -70,10 +72,10 @@ function safeText(value: string): string {
 }
 
 function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined {
-  const marker = `[game-schedule:${payload.marker}]`
+  const marker = `[assemble:${payload.marker}]`
   const fullLocation = payload.location.trim()
   if (!fullLocation || marker.length > 1000) return undefined
-  const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인해 주세요.'
+  const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인하십시오.'
   const name = safeText(payload.gameName).slice(0, 100) || 'Steam 게임'
   const suffix = `\n${fullLocation}\n\n${marker}`
   if (suffix.length > 1000) return undefined
@@ -135,9 +137,9 @@ async function claim(client: PoolClient, id: string): Promise<ClaimedJob | undef
         OR (j.state='leased' AND j.lease_expires_at <= now()) OR (${readyBlockedCleanup}) OR (j.state='blocked' AND j.operation='create' AND EXISTS (SELECT 1 FROM discord_event_bindings b WHERE b.id=j.binding_id AND b.desired_state='scheduled' AND b.desired_revision=j.revision AND b.error_code='predecessor_cleanup_pending')))
       FOR UPDATE SKIP LOCKED
     ) UPDATE discord_event_sync_jobs j SET state='leased',lease_token=gen_random_uuid(),lease_expires_at=now()+make_interval(secs => $2),updated_at=now()
-      FROM candidates c, discord_event_bindings b
+      FROM candidates c, discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN guild_workspaces w ON w.id=e.workspace_id
       WHERE j.id=c.id AND b.id=j.binding_id
-      RETURNING j.id,j.binding_id AS "bindingId",j.revision,j.operation,j.lease_token AS "leaseToken",j.remote_target_id AS "remoteTargetId",j.attempt_count AS "attemptCount",j.requested_by_member_id AS "requestedByMemberId",j.remote_ownership_acknowledged_at AS "remoteOwnershipAcknowledgedAt",j.duplicate_risk_acknowledged_at AS "duplicateRiskAcknowledgedAt",b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.marker,b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.desired_revision AS "desiredRevision",b.desired_payload AS "desiredPayload"`, [id, leaseSeconds])
+      RETURNING w.guild_id AS "workspaceGuildId",w.id AS "workspaceId",j.id,j.binding_id AS "bindingId",j.revision,j.operation,j.lease_token AS "leaseToken",j.remote_target_id AS "remoteTargetId",j.attempt_count AS "attemptCount",j.requested_by_member_id AS "requestedByMemberId",j.remote_ownership_acknowledged_at AS "remoteOwnershipAcknowledgedAt",j.duplicate_risk_acknowledged_at AS "duplicateRiskAcknowledgedAt",b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.marker,b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.desired_revision AS "desiredRevision",b.desired_payload AS "desiredPayload"`, [id, leaseSeconds])
     return rows.rows[0]
   })
 }
@@ -164,7 +166,7 @@ async function recordAttempt(client: PoolClient, attemptId: string, input: { rea
 
 async function lockCurrentBindingForReceipt(client: PoolClient, job: ClaimedJob): Promise<boolean> {
   await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [job.eventId])
-  await client.query('SELECT id FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+  await client.query('SELECT id FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [job.workspaceId])
   await client.query('SELECT id FROM discord_event_bindings WHERE id=$1 FOR UPDATE', [job.bindingId])
   const current = await client.query('SELECT id FROM discord_event_sync_jobs WHERE id=$1 AND lease_token=$2 AND state=\'leased\' FOR UPDATE', [job.id, job.leaseToken])
   if (!current.rowCount) return false
@@ -184,7 +186,7 @@ async function applyCreateResult(client: PoolClient, job: ClaimedJob, attemptId:
   await transaction(client, async () => {
     if (!result.ok && isUnknownFailure(result.failure)) { await queueReconcile(client, job, attemptId); return }
     if (!result.ok) {
-      const localRateLimit = await recordEventRateLimit(client, result.failure)
+      const localRateLimit = await recordEventRateLimit(client, job.workspaceId, result.failure)
       if (localRateLimit) {
         const until = localRateLimit
         await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: until })
@@ -192,7 +194,7 @@ async function applyCreateResult(client: PoolClient, job: ClaimedJob, attemptId:
       return
     }
     await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [job.eventId])
-    await client.query('SELECT id FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+    await client.query('SELECT id FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [job.workspaceId])
     const current = await client.query<{ readonly desiredState: 'scheduled' | 'absent'; readonly desiredRevision: number }>('SELECT desired_state AS "desiredState",desired_revision AS "desiredRevision" FROM discord_event_bindings WHERE id=$1 FOR UPDATE', [job.bindingId])
     const binding = current.rows[0]
     if (!binding || binding.desiredState !== 'scheduled' || binding.desiredRevision !== job.desiredRevision) {
@@ -221,7 +223,7 @@ async function runCreate(client: PoolClient, job: ClaimedJob, discord: DiscordSc
   if (!payload || !canonical || payload.marker !== job.marker || new Date(payload.startsAt) <= new Date()) { await finish(client, job, { state: 'blocked', errorCode: 'invalid_or_past_payload' }); return }
   const attemptId = await transaction(client, async () => {
     const event = await client.query<{ readonly proposalId: string | null; readonly phase: string }>('SELECT current_proposal_id AS "proposalId",phase FROM events WHERE id=$1 FOR UPDATE', [job.eventId])
-    const setting = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null }>('SELECT enabled,revision,guild_id AS "guildId" FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+    const setting = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null }>('SELECT enabled,revision,guild_id AS "guildId" FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [job.workspaceId])
     const binding = await client.query<{ readonly desiredState: string; readonly desiredRevision: number }>('SELECT desired_state AS "desiredState",desired_revision AS "desiredRevision" FROM discord_event_bindings WHERE id=$1 FOR UPDATE', [job.bindingId])
     const lease = await client.query('SELECT id FROM discord_event_sync_jobs WHERE id=$1 AND lease_token=$2 AND state=\'leased\' AND lease_expires_at > now() FOR UPDATE', [job.id, job.leaseToken])
     const unresolved = await client.query("SELECT 1 FROM discord_event_sync_attempts WHERE binding_id=$1 AND operation='create' AND operator_released_at IS NULL AND (outcome IS NULL OR outcome IN ('network','timeout','server','malformed-response')) LIMIT 1 FOR UPDATE", [job.bindingId])
@@ -272,7 +274,7 @@ async function runCleanup(client: PoolClient, job: ClaimedJob, discord: DiscordS
   if (!remote.ok) {
     await transaction(client, async () => {
       await recordAttempt(client, attemptId, { outcome: remote.failure.code })
-      const localRateLimit = await recordEventRateLimit(client, remote.failure)
+      const localRateLimit = await recordEventRateLimit(client, job.workspaceId, remote.failure)
       if (localRateLimit) {
         const until = localRateLimit
         await finish(client, job, { state: 'retry', errorCode: remote.failure.code, nextAttemptAt: until })
@@ -280,17 +282,17 @@ async function runCleanup(client: PoolClient, job: ClaimedJob, discord: DiscordS
     })
     return
   }
-  const settings = await client.query<{ readonly botUserId: string | null }>('SELECT verified_bot_user_id AS "botUserId" FROM discord_event_publication_settings WHERE id=1')
+  const settings = await client.query<{ readonly botUserId: string | null }>('SELECT verified_bot_user_id AS "botUserId" FROM discord_event_publication_settings WHERE id=$1', [job.workspaceId])
   if (!settings.rows[0]?.botUserId || remote.event.creatorId !== settings.rows[0].botUserId) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'ownership_mismatch' }); await finish(client, job, { state: 'blocked', errorCode: 'ownership_mismatch' }) }); return }
   const status = statusForCleanup(remote.event.status)
   if (!status) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'already_terminal' }); if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, observedStatus(remote.event.status), eventId]); await finish(client, job, { state: 'succeeded' }) }); return }
-  const rate = await client.query<{ readonly until: Date | null }>('SELECT rate_limited_until AS "until" FROM discord_event_publication_settings WHERE id=1')
+  const rate = await client.query<{ readonly until: Date | null }>('SELECT rate_limited_until AS "until" FROM discord_event_publication_settings WHERE id=$1', [job.workspaceId])
   if (rate.rows[0]?.until && rate.rows[0]!.until > new Date()) { await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: 'rate_limited' }); await finish(client, job, { state: 'retry', errorCode: 'rate_limited', nextAttemptAt: rate.rows[0]!.until! }) }); return }
   const result = await discord.updateStatus({ guildId: job.guildId, eventId, status, signal })
   await transaction(client, async () => {
     await recordAttempt(client, attemptId, { outcome: result.ok ? 'cleaned' : result.failure.code, ...(result.ok ? { candidateProviderEventId: result.event.id } : {}) })
     if (result.ok || (!result.ok && result.failure.code === 'not-found')) { if (!await lockCurrentBindingForReceipt(client, job)) return; await client.query('UPDATE discord_event_bindings SET observed_state=$2,sync_state=\'succeeded\',error_code=NULL,updated_at=now() WHERE id=$1 AND provider_event_id=$3', [job.bindingId, result.ok ? observedStatus(result.event.status) : 'deleted', eventId]); await finish(client, job, { state: 'succeeded' }) }
-    else { const localRateLimit = await recordEventRateLimit(client, result.failure); await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: localRateLimit ?? new Date(Date.now() + retryMilliseconds) }) }
+    else { const localRateLimit = await recordEventRateLimit(client, job.workspaceId, result.failure); await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: localRateLimit ?? new Date(Date.now() + retryMilliseconds) }) }
   })
 }
 
@@ -304,7 +306,7 @@ async function runReconcile(client: PoolClient, job: ClaimedJob, discord: Discor
     if (!listed.ok) {
       await recordAttempt(client, attemptId, { outcome: listed.failure.code })
       if (isUnknownFailure(listed.failure)) await finish(client, job, { state: 'retry', errorCode: listed.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
-      else { const localRateLimit = await recordEventRateLimit(client, listed.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: listed.failure.code, nextAttemptAt: localRateLimit }) }
+      else { const localRateLimit = await recordEventRateLimit(client, job.workspaceId, listed.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: listed.failure.code, nextAttemptAt: localRateLimit }) }
       return
     }
     const matches = listed.events.filter((event) => event.creatorId === botUserId && matchesDesiredEvent(event, canonical, payload))
@@ -352,7 +354,7 @@ async function runInspect(client: PoolClient, job: ClaimedJob, discord: DiscordS
         await client.query("UPDATE discord_event_bindings SET observed_state='deleted',sync_state='needs_attention',error_code='remote_deleted',updated_at=now() WHERE id=$1", [job.bindingId])
         await finish(client, job, { state: 'succeeded' })
       } else if (isUnknownFailure(result.failure)) await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
-      else { const localRateLimit = await recordEventRateLimit(client, result.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: result.failure.code, nextAttemptAt: localRateLimit }) }
+      else { const localRateLimit = await recordEventRateLimit(client, job.workspaceId, result.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: result.failure.code, nextAttemptAt: localRateLimit }) }
       return
     }
     if (!await lockCurrentBindingForReceipt(client, job)) return
@@ -368,11 +370,11 @@ async function runRestore(client: PoolClient, job: ClaimedJob, discord: DiscordS
   if (!eventId || !payload || !canonical || new Date(payload.startsAt) <= new Date()) { await finish(client, job, { state: 'blocked', errorCode: 'restore_not_available' }); return }
   const prepareRestore = async (createAttempt: boolean): Promise<string | true | undefined> => transaction(client, async () => {
     const event = await client.query<{ readonly proposalId: string | null; readonly phase: string }>('SELECT current_proposal_id AS "proposalId",phase FROM events WHERE id=$1 FOR UPDATE', [job.eventId])
-    const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+    const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [job.workspaceId])
     const binding = await client.query<{ readonly desiredState: string; readonly desiredRevision: number; readonly providerEventId: string | null }>('SELECT desired_state AS "desiredState",desired_revision AS "desiredRevision",provider_event_id AS "providerEventId" FROM discord_event_bindings WHERE id=$1 FOR UPDATE', [job.bindingId])
     const live = await client.query('SELECT id FROM discord_event_sync_jobs WHERE id=$1 AND lease_token=$2 AND state=\'leased\' AND lease_expires_at > now() FOR UPDATE', [job.id, job.leaseToken])
     let configuration: ReturnType<typeof publicationConfiguration>
-    try { configuration = publicationConfiguration() } catch { configuration = undefined }
+    try { configuration = publicationConfiguration(job.workspaceGuildId) } catch { configuration = undefined }
     const current = event.rows[0]
     const setting = settings.rows[0]
     const currentBinding = binding.rows[0]
@@ -384,7 +386,7 @@ async function runRestore(client: PoolClient, job: ClaimedJob, discord: DiscordS
   const attemptId = prepared
   const current = await discord.get({ guildId: job.guildId, eventId, signal })
   if (!current.ok || current.event.creatorId !== botUserId || current.event.status !== 'SCHEDULED') {
-    await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: !current.ok ? current.failure.code : 'restore_not_available' }); const localRateLimit = !current.ok ? await recordEventRateLimit(client, current.failure) : undefined; await finish(client, job, { state: localRateLimit || (!current.ok && isUnknownFailure(current.failure)) ? 'retry' : 'blocked', errorCode: !current.ok ? current.failure.code : 'restore_not_available', nextAttemptAt: localRateLimit ?? (!current.ok && isUnknownFailure(current.failure) ? new Date(Date.now() + retryMilliseconds) : undefined) }) })
+    await transaction(client, async () => { await recordAttempt(client, attemptId, { outcome: !current.ok ? current.failure.code : 'restore_not_available' }); const localRateLimit = !current.ok ? await recordEventRateLimit(client, job.workspaceId, current.failure) : undefined; await finish(client, job, { state: localRateLimit || (!current.ok && isUnknownFailure(current.failure)) ? 'retry' : 'blocked', errorCode: !current.ok ? current.failure.code : 'restore_not_available', nextAttemptAt: localRateLimit ?? (!current.ok && isUnknownFailure(current.failure) ? new Date(Date.now() + retryMilliseconds) : undefined) }) })
     return
   }
   if (!await prepareRestore(false)) return
@@ -394,7 +396,7 @@ async function runRestore(client: PoolClient, job: ClaimedJob, discord: DiscordS
     if (!await lockCurrentBindingForReceipt(client, job)) return
     if (restored.ok) { await client.query("UPDATE discord_event_bindings SET observed_state='scheduled',sync_state='succeeded',error_code=NULL,updated_at=now() WHERE id=$1", [job.bindingId]); await finish(client, job, { state: 'succeeded' }) }
     else if (isUnknownFailure(restored.failure)) await queueReconcile(client, job, attemptId)
-    else { const localRateLimit = await recordEventRateLimit(client, restored.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: restored.failure.code, nextAttemptAt: localRateLimit }) }
+    else { const localRateLimit = await recordEventRateLimit(client, job.workspaceId, restored.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: restored.failure.code, nextAttemptAt: localRateLimit }) }
   })
 }
 
@@ -410,7 +412,7 @@ async function runAdopt(client: PoolClient, job: ClaimedJob, discord: DiscordSch
     if (!await lockCurrentBindingForReceipt(client, job)) return
     if (!found.ok || found.event.creatorId !== botUserId || !matchesDesiredEvent(found.event, canonical, payload)) {
       if (found.ok) await recordAttempt(client, attemptId, { outcome: 'adopt_validation_failed', candidateProviderEventId: found.event.id })
-      const localRateLimit = !found.ok ? await recordEventRateLimit(client, found.failure) : undefined
+      const localRateLimit = !found.ok ? await recordEventRateLimit(client, job.workspaceId, found.failure) : undefined
       await finish(client, job, { state: localRateLimit || (!found.ok && isUnknownFailure(found.failure)) ? 'retry' : 'blocked', errorCode: !found.ok ? found.failure.code : 'adopt_validation_failed', nextAttemptAt: localRateLimit ?? (!found.ok && isUnknownFailure(found.failure) ? new Date(Date.now() + retryMilliseconds) : undefined) })
       return
     }
@@ -435,14 +437,15 @@ async function consumeIdentityFailureBudget(client: PoolClient, job: ClaimedJob)
 }
 
 async function runJob(client: PoolClient, job: ClaimedJob, discord: DiscordScheduledEventClient, signal?: AbortSignal): Promise<void> {
+  if (job.guildId !== job.workspaceGuildId) { await finish(client, job, { state: 'blocked', errorCode: 'guild_scope_changed' }); return }
   if (job.attemptCount >= 6) { await finish(client, job, { state: 'blocked', errorCode: 'retry_limit' }); return }
-  const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null; readonly rateLimitedUntil: Date | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=1')
+  const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null; readonly rateLimitedUntil: Date | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=$1', [job.workspaceId])
   const setting = settings.rows[0]
   if (!setting) { await finish(client, job, { state: 'blocked', errorCode: 'not_configured' }); return }
   if (setting.rateLimitedUntil && setting.rateLimitedUntil > new Date()) { await finish(client, job, { state: 'retry', errorCode: 'rate_limited', nextAttemptAt: setting.rateLimitedUntil }); return }
   if (job.operation === 'create') {
     let currentConfiguration: ReturnType<typeof publicationConfiguration>
-    try { currentConfiguration = publicationConfiguration() } catch { currentConfiguration = undefined }
+    try { currentConfiguration = publicationConfiguration(job.workspaceGuildId) } catch { currentConfiguration = undefined }
     if (!setting.enabled || setting.revision !== job.settingsRevision || setting.guildId !== job.guildId || !currentConfiguration || currentConfiguration.guildId !== setting.guildId || currentConfiguration.publicOrigin !== setting.publicOrigin) { await finish(client, job, { state: 'obsolete', errorCode: 'configuration_changed' }); return }
   }
   const blocked = await discordProviderBlocked(client)
@@ -456,14 +459,14 @@ async function runJob(client: PoolClient, job: ClaimedJob, discord: DiscordSched
     if (providerFailure) await recordDiscordProviderFailure(client, providerFailure)
     if (identity.failure.code === 'rate-limited' && !identity.failure.global) {
       const until = new Date(Date.now() + Math.ceil((identity.failure.retryAfterSeconds ?? 1) * 1000))
-      await client.query('UPDATE discord_event_publication_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=1', [until])
+      await client.query('UPDATE discord_event_publication_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=$2', [until, job.workspaceId])
       await finish(client, job, { state: 'retry', errorCode: identity.failure.code, nextAttemptAt: until })
     } else await finish(client, job, { state: identity.failure.code === 'unauthorized' ? 'blocked' : 'retry', errorCode: identity.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
     return
   }
-  const verified = await client.query<{ readonly botUserId: string | null }>('SELECT verified_bot_user_id AS "botUserId" FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+  const verified = await client.query<{ readonly botUserId: string | null }>('SELECT verified_bot_user_id AS "botUserId" FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [job.workspaceId])
   if (verified.rows[0]?.botUserId && verified.rows[0]!.botUserId !== identity.userId) { await finish(client, job, { state: 'blocked', errorCode: 'bot_identity_changed' }); return }
-  await client.query('UPDATE discord_event_publication_settings SET verified_bot_user_id=COALESCE(verified_bot_user_id,$1),updated_at=now() WHERE id=1', [identity.userId])
+  await client.query('UPDATE discord_event_publication_settings SET verified_bot_user_id=COALESCE(verified_bot_user_id,$1),updated_at=now() WHERE id=$2', [identity.userId, job.workspaceId])
   if (job.operation === 'create') return runCreate(client, job, discord, signal)
   if (job.operation === 'cleanup') return runCleanup(client, job, discord, signal)
   if (job.operation === 'reconcile') return runReconcile(client, job, discord, identity.userId, signal)

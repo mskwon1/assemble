@@ -14,6 +14,9 @@ test.beforeEach(async () => {
 
 test('administrator can review the disabled channel response-status scope without a configured channel', async ({ page }, testInfo: TestInfo) => {
   const admin = await seedReadyBrowserMember({ displayName: '채널 현황 관리자', role: 'admin' })
+  const client = new Client({ connectionString })
+  await client.connect()
+  try { await client.query('UPDATE guild_workspaces SET guild_id=NULL,channel_id=NULL WHERE id=1') } finally { await client.end() }
   await applySessionCookie({ cookie: admin.cookie, page })
 
   await page.goto('/admin/discord-channel-status')
@@ -28,6 +31,24 @@ test('administrator can review the disabled channel response-status scope withou
   await page.screenshot({ path: testInfo.outputPath('channel-status-admin-mobile.png'), fullPage: true })
   await page.getByRole('link', { name: 'Discord 예약 이벤트 관리' }).click()
   await expect(page).toHaveURL(/\/admin\/discord-events$/)
+})
+
+test('returning to channel administration reads its current setting and message', async ({ page }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '채널 재방문 관리자', role: 'admin' })
+  if (!admin.member.id) throw new Error('Administrator is required.')
+  await enableChannelStatus()
+  await applySessionCookie({ cookie: admin.cookie, page })
+  await page.goto('/admin/discord-channel-status')
+  await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
+  await seedUnknownBinding(admin.member.id)
+  await page.getByRole('button', { name: '게시 끄기' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Discord 채널 현황 게시 끄기' }).click()
+  await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Discord 예약 이벤트 관리' }).click()
+  await expect(page.getByRole('heading', { name: 'Discord 예약 이벤트' })).toBeVisible()
+  await page.getByRole('link', { name: '채널 응답 현황 관리' }).click()
+  await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '상태판 복구 게임' })).toBeVisible()
 })
 
 test('ordinary members are redirected away from channel response-status administration', async ({ page }) => {
@@ -50,7 +71,7 @@ test('administrator can stop publication and recover from a stale setting revisi
   await incrementChannelStatusRevision()
   await page.getByRole('button', { name: '게시 끄기' }).click()
   await page.getByRole('dialog', { name: 'Discord 채널 현황 게시 끄기' }).getByRole('button', { name: 'Discord 채널 현황 게시 끄기' }).click()
-  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 바꿨어요.')
+  await expect(page.getByRole('alert')).toContainText('다른 관리자가 설정을 변경했습니다.')
   await page.getByRole('button', { name: '최신 상태 확인' }).click()
   await expect(page.getByRole('alert')).toBeHidden()
 
@@ -107,7 +128,7 @@ test('channel status action RPC rejects anonymous and ordinary members', async (
     const ordinaryPage = await ordinary.newPage()
     await applySessionCookie({ cookie: member.cookie, page: ordinaryPage })
     const response = await ordinary.request.fetch(request.url(), { data: body, headers, method: 'POST' })
-    await expect(response.text()).resolves.toContain('관리자만 Discord 채널 현황을 관리할 수 있어요.')
+    await expect(response.text()).resolves.toContain('관리자만 Discord 채널 현황을 관리할 수 있습니다.')
   } finally {
     await ordinary.close()
   }
@@ -125,7 +146,7 @@ async function resetChannelStatus(): Promise<void> {
 
 async function enableChannelStatus(): Promise<void> {
   await withClient((client) => client.query(`INSERT INTO discord_channel_status_settings (id,enabled,revision,guild_id,channel_id,public_origin,enabled_at)
-    VALUES (1,true,1,'browser-test-guild','browser-test-channel','https://game-schedule.example',now())`))
+    VALUES (1,true,1,'browser-test-guild','browser-test-channel','https://assemble.example',now())`))
 }
 
 async function incrementChannelStatusRevision(): Promise<void> {
@@ -142,7 +163,7 @@ async function seedUnknownBinding(memberId: string): Promise<string> {
   await withClient(async (client) => {
     await client.query("INSERT INTO steam_games (app_id,name) VALUES (932100,'상태판 복구 게임') ON CONFLICT (app_id) DO UPDATE SET name=EXCLUDED.name")
     await client.query("INSERT INTO events (id,game_app_id,host_member_id,minimum,capacity,duration_minutes,period_kind,period_starts_at,period_ends_at,recruitment_status,phase) VALUES ($1,932100,$2,1,1,60,'week','2099-01-05T00:00:00Z','2099-01-12T00:00:00Z','closed','availability')", [eventId, memberId])
-    await client.query("INSERT INTO discord_channel_status_bindings (id,event_id,guild_id,channel_id,public_origin,settings_revision,sync_state,error_code,create_nonce,create_started_at,create_unknown_at) VALUES ($1,$2,'browser-test-guild','browser-test-channel','https://game-schedule.example',1,'needs_attention','create_outcome_unknown','fixture-nonce',now(),now())", [bindingId, eventId])
+    await client.query("INSERT INTO discord_channel_status_bindings (id,event_id,guild_id,channel_id,public_origin,settings_revision,sync_state,error_code,create_nonce,create_started_at,create_unknown_at) VALUES ($1,$2,'browser-test-guild','browser-test-channel','https://assemble.example',1,'needs_attention','create_outcome_unknown','fixture-nonce',now(),now())", [bindingId, eventId])
   })
   return bindingId
 }

@@ -2,9 +2,9 @@ import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 
 function queryValue(value: unknown): string {
-  if (typeof value !== 'string') throw new Error('검색어를 입력해 주세요.')
+  if (typeof value !== 'string') throw new Error('검색어를 입력하십시오.')
   const query = value.trim()
-  if (query.length > 80) throw new Error('검색어는 80자 이하로 입력해 주세요.')
+  if (query.length > 80) throw new Error('검색어는 80자 이하로 입력하십시오.')
   return query
 }
 

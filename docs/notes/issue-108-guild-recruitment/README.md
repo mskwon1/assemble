@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-108-guild-recruitment` · **커밋**: `d0eabfa` · **PR**: [#110](https://github.com/mskwon1/game-schedule-arrange/pull/110)
+- **브랜치**: `feature/issue-108-guild-recruitment` · **커밋**: `d0eabfa` · **PR**: [#110](https://github.com/mskwon1/assemble/pull/110)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#108](https://github.com/mskwon1/game-schedule-arrange/issues/108) · [#109](https://github.com/mskwon1/game-schedule-arrange/issues/109)
+- **기획 업무**: [#108](https://github.com/mskwon1/assemble/issues/108) · [#109](https://github.com/mskwon1/assemble/issues/109)
 
 ## 한 줄 요약
 

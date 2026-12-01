@@ -2,7 +2,7 @@
 
 - **작업**: issue-22-discord-recruitment-actions
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-22-discord-recruitment-actions` · 커밋 — · PR — · Dooray 업무 — · [GitHub #22](https://github.com/mskwon1/game-schedule-arrange/issues/22)
+- **관련**: 브랜치 `feature/issue-22-discord-recruitment-actions` · 커밋 — · PR — · Dooray 업무 — · [GitHub #22](https://github.com/mskwon1/assemble/issues/22)
 
 ## 1. 문제 (Problem)
 

@@ -14,7 +14,7 @@
 
 ## PR #45 CI 실패 — 보완 중
 
-[run 43338404975](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43338404975)의 `0fbccab` 검증은 타입·린트·backend·build·production 통과, 브라우저 90 passed/1 failed/1 flaky였다. `availability-calendar.spec.ts:12` 공통 시간 표시가 실패했다. deep-link 시험 timeout과 SSR/client 제목 공백 불일치도 관찰됐다. PR은 병합하지 않았으며 재현·최소 수정과 후속 독립 검증이 필요하다. 상세 근거는 `findings/calendar-ci-repair.md`에 후속 기록한다.
+[run 43338404975](https://github.com/mskwon1/assemble/actions/runs/43338404975)의 `0fbccab` 검증은 타입·린트·backend·build·production 통과, 브라우저 90 passed/1 failed/1 flaky였다. `availability-calendar.spec.ts:12` 공통 시간 표시가 실패했다. deep-link 시험 timeout과 SSR/client 제목 공백 불일치도 관찰됐다. PR은 병합하지 않았으며 재현·최소 수정과 후속 독립 검증이 필요하다. 상세 근거는 `findings/calendar-ci-repair.md`에 후속 기록한다.
 
 ## CI 보완의 독립 구현 검증
 
@@ -28,7 +28,7 @@
 
 ## PR #45 병합 근거
 
-[CI run 43343673756](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43343673756)의 head `1392161`에서 서버253/253·브라우저96/96이 통과했다(실패·flaky 보고 없음). PR #45를 main `039c6c762b9be57e3583aec51175beadc75a535e`에 병합했다. W01 전체 수용 검증은 후속이다.
+[CI run 43343673756](https://github.com/mskwon1/assemble/actions/runs/43343673756)의 head `1392161`에서 서버253/253·브라우저96/96이 통과했다(실패·flaky 보고 없음). PR #45를 main `039c6c762b9be57e3583aec51175beadc75a535e`에 병합했다. W01 전체 수용 검증은 후속이다.
 
 ## W01 전체 검사에서 확인한 추가 결함
 

@@ -116,7 +116,7 @@ async function runSmokeCheck(baseUrl: string): Promise<void> {
 
   if (
     !loginResponse.ok
-    || !document.includes('Discord 로그인을 아직 사용할 수 없어요')
+    || !document.includes('Discord 로그인을 아직 사용할 수 없습니다')
     || !document.includes('운영자가 Discord 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.')
     || document.includes('응답 요청 없음')
     || document.includes('초대 관리')

@@ -44,16 +44,16 @@ Discord 인증 오류로 전체 발송이 보류되면 로컬 환경의 봇 설�
 
 ```sh
 pnpm notifications reset-provider
-pnpm notifications requeue <notification-id>
+pnpm notifications requeue <workspace-id> <notification-id>
 ```
 
 재큐잉은 등록된 종류/버전, 현재 사건·수신 준비, 유효 기한과 발송 한도를 통과한 작업에만 적용한다. T06에는 제품용 알림 종류가 아직 등록되지 않았으며 T07부터 해당 업무와 함께 추가한다. 확인용 DM은 기존처럼 즉시 발송하고 원문 확인 토큰을 outbox에 저장하지 않는다. nonce는 짧은 시간의 중복을 줄이며 정확히 한 번 도착을 보장하지 않는다.
 
-개발 DB는 `127.0.0.1:55432/game_schedule`, 테스트 DB는 `127.0.0.1:55433/game_schedule_test`로 고정한다. 두 포트는 loopback에만 바인딩한다. 테스트 명령은 `TEST_DATABASE_URL`이 loopback의 테스트 DB 이름과 포트를 정확히 가리키지 않으면 실행하지 않는다. `docker compose down`은 컨테이너만 내리고 개발 DB 볼륨을 보존한다. 테스트 DB는 tmpfs라 컨테이너 종료 때 사라진다.
+개발 DB는 `127.0.0.1:55432/assemble`, 테스트 DB는 `127.0.0.1:55433/assemble_test`로 고정한다. 두 포트는 loopback에만 바인딩한다. 테스트 명령은 `TEST_DATABASE_URL`이 loopback의 테스트 DB 이름과 포트를 정확히 가리키지 않으면 실행하지 않는다. `docker compose down`은 컨테이너만 내리고 개발 DB 볼륨을 보존한다. 테스트 DB는 tmpfs라 컨테이너 종료 때 사라진다.
 
 ```sh
 pnpm db:migrate:test
-TEST_DATABASE_URL=postgresql://game_schedule:game_schedule_test@localhost:55433/game_schedule_test pnpm test
+TEST_DATABASE_URL=postgresql://assemble:assemble_test@localhost:55433/assemble_test pnpm test
 ```
 
 시험 URL은 실행할 전용 DB를 명시한다. 같은 기기에서 IPv4와 IPv6 시험 DB를 분리한 경우 `[::1]:55433`을 명시하면 브라우저 fixture와 앱 시험 서버도 같은 DB를 사용한다. 마이그레이션 시험은 시험용 스키마·데이터를 초기화하므로 실제 사용할 개발 데이터와 분리된 DB에서 실행한다. 동시에 여러 담당이 같은 시험 DB나 브라우저 포트 3100을 초기화하지 않도록 순서대로 검증한다.

@@ -2,11 +2,6 @@ import { EventError } from '../events/internal/command.server.js'
 
 function configuredOrigin(): string | undefined { return process.env.DISCORD_EVENTS_PUBLIC_ORIGIN ?? process.env.BETTER_AUTH_URL }
 
-export function discordGuildId(): string | undefined {
-  const value = process.env.DISCORD_GUILD_ID?.trim()
-  return value || undefined
-}
-
 export function discordEventsPublicOrigin(): string | undefined {
   const value = configuredOrigin()?.trim()
   if (!value) return undefined
@@ -17,8 +12,7 @@ export function discordEventsPublicOrigin(): string | undefined {
   return parsed.origin
 }
 
-export function publicationConfiguration(): { readonly guildId: string; readonly publicOrigin: string } | undefined {
-  const guildId = discordGuildId()
+export function publicationConfiguration(guildId: string | null): { readonly guildId: string; readonly publicOrigin: string } | undefined {
   const publicOrigin = discordEventsPublicOrigin()
   return guildId && publicOrigin ? { guildId, publicOrigin } : undefined
 }

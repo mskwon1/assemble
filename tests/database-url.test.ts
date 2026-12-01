@@ -5,16 +5,16 @@ describe('parseDatabaseUrl', () => {
   it('accepts the isolated test database endpoint', () => {
     const url = parseDatabaseUrl({
       purpose: 'test',
-      value: 'postgresql://game_schedule:secret@localhost:55433/game_schedule_test',
+      value: 'postgresql://assemble:secret@localhost:55433/assemble_test',
     })
 
-    expect(url.pathname).toBe('/game_schedule_test')
+    expect(url.pathname).toBe('/assemble_test')
   })
 
   it('accepts the IPv6 loopback test database endpoint', () => {
     const url = parseDatabaseUrl({
       purpose: 'test',
-      value: 'postgresql://game_schedule:secret@[::1]:55433/game_schedule_test',
+      value: 'postgresql://assemble:secret@[::1]:55433/assemble_test',
     })
 
     expect(url.hostname).toBe('[::1]')
@@ -24,9 +24,9 @@ describe('parseDatabaseUrl', () => {
     expect(() =>
       parseDatabaseUrl({
         purpose: 'test',
-        value: 'postgresql://game_schedule:secret@localhost:55432/game_schedule',
+        value: 'postgresql://assemble:secret@localhost:55432/assemble',
       }),
-    ).toThrow('TEST_DATABASE_URL must target local game_schedule_test on port 55433.')
+    ).toThrow('TEST_DATABASE_URL must target local assemble_test on port 55433.')
   })
 
   it('rejects a dedicated name when a query could change connection behavior', () => {
@@ -34,8 +34,8 @@ describe('parseDatabaseUrl', () => {
       parseDatabaseUrl({
         purpose: 'test',
         value:
-          'postgresql://game_schedule:secret@localhost:55433/game_schedule_test?application_name=test',
+          'postgresql://assemble:secret@localhost:55433/assemble_test?application_name=test',
       }),
-    ).toThrow('TEST_DATABASE_URL must target local game_schedule_test on port 55433.')
+    ).toThrow('TEST_DATABASE_URL must target local assemble_test on port 55433.')
   })
 })

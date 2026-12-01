@@ -56,10 +56,12 @@ async function claim(client: PoolClient, attemptedIds: readonly string[]): Promi
   })
 }
 
-async function target(client: PoolClient, memberId: string): Promise<Target | undefined> {
-  const result = await client.query<Target>(`SELECT m.discord_subject AS "discordSubject", p.generation, p.confirmed_at AS "confirmedAt"
+async function target(client: PoolClient, memberId: string, originalMemberId: string | null): Promise<(Target & { workspaceName: string }) | undefined> {
+  const result = await client.query<Target & { workspaceName: string }>(`SELECT m.discord_subject AS "discordSubject", p.generation, p.confirmed_at AS "confirmedAt", w.name AS "workspaceName"
     FROM members m JOIN discord_delivery_preferences p ON p.member_id = m.id
-    WHERE m.id = $1 AND m.status = 'active' AND p.consent_at IS NOT NULL`, [memberId])
+    JOIN guild_workspaces w ON w.id=m.workspace_id
+    JOIN members original ON original.id=$2 AND original.workspace_id=m.workspace_id
+    WHERE m.id = $1 AND m.status = 'active' AND p.consent_at IS NOT NULL`, [memberId, originalMemberId])
   return result.rows[0]
 }
 
@@ -87,7 +89,7 @@ async function prepare(client: PoolClient, job: Job, registry: NotificationRegis
     const resolved = await handler.resolve({ client, payload, recipientKey: job.recipientKey })
     if (resolved.status === 'cancel') { await finish(client, job, { state: 'cancelled', failureCode: resolved.reason }); return undefined }
     if (resolved.status === 'defer') { await finish(client, job, { state: 'retry_wait', nextAttemptAt: new Date(Date.now() + retryMilliseconds), failureCode: resolved.reason }); return undefined }
-    const recipient = await target(client, resolved.recipientMemberId)
+    const recipient = await target(client, resolved.recipientMemberId, job.resolvedRecipientMemberId)
     if (!recipient?.confirmedAt) { await finish(client, job, { state: 'paused_readiness', failureCode: 'not_ready' }); return undefined }
     if (isLateSameMemberReconfirmation(job, resolved.recipientMemberId, recipient)) { await finish(client, job, { state: 'cancelled', failureCode: 'missed_after_reconfirmation' }); return undefined }
     if (job.deliveryCycleCount >= maxCycles) { await finish(client, job, { state: 'failed_terminal', failureCode: 'cycle_limit' }); return undefined }
@@ -98,7 +100,7 @@ async function prepare(client: PoolClient, job: Job, registry: NotificationRegis
     const increment = await client.query(`UPDATE notification_outbox SET resolved_recipient_member_id=$3, resolved_delivery_generation=$4, delivery_cycle_count=delivery_cycle_count+1,
       first_attempted_at=COALESCE(first_attempted_at,now()), last_attempted_at=now(), updated_at=now() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now()`, [job.id, job.leaseToken, resolved.recipientMemberId, recipient.generation])
     if (increment.rowCount !== 1) return undefined
-    return { memberId: resolved.recipientMemberId, generation: recipient.generation, recipientId: recipient.discordSubject, content: resolved.content, actions: preparedActions }
+    return { memberId: resolved.recipientMemberId, generation: recipient.generation, recipientId: recipient.discordSubject, content: `[${recipient.workspaceName}]\n${resolved.content}`, actions: preparedActions }
   })
 }
 
@@ -183,7 +185,7 @@ export async function reevaluateReadiness(client: PoolClient, registry: Notifica
       const resolved = await handler.resolve({ client, payload, recipientKey: job.recipientKey })
       if (resolved.status === 'cancel') { await client.query("UPDATE notification_outbox SET state='cancelled', failure_code=$2, updated_at=now() WHERE id=$1", [job.id, resolved.reason]); continue }
       if (resolved.status === 'defer') { await client.query("UPDATE notification_outbox SET state='retry_wait', next_attempt_at=LEAST(expires_at, GREATEST(scheduled_at, now() + interval '15 seconds')), failure_code=$2, updated_at=now() WHERE id=$1", [job.id, resolved.reason]); continue }
-      const recipient = await target(client, resolved.recipientMemberId)
+      const recipient = await target(client, resolved.recipientMemberId, job.resolvedRecipientMemberId)
       if (!recipient?.confirmedAt) { await client.query("UPDATE notification_outbox SET state='paused_readiness', failure_code='not_ready', updated_at=now() WHERE id=$1", [job.id]); continue }
       if (isLateSameMemberReconfirmation(job, resolved.recipientMemberId, recipient)) { await client.query("UPDATE notification_outbox SET state='cancelled', failure_code='missed_after_reconfirmation', updated_at=now() WHERE id=$1", [job.id]); continue }
       const targetChanged = job.resolvedRecipientMemberId !== resolved.recipientMemberId || job.resolvedDeliveryGeneration !== recipient.generation
@@ -216,16 +218,20 @@ export async function resetDiscordProviderControl(client: PoolClient): Promise<v
   await client.query("UPDATE notification_provider_controls SET credential_blocked_at=NULL, block_reason=NULL, updated_at=now() WHERE provider='discord'")
 }
 
-export async function requeueBlockedNotification(client: PoolClient, id: string, registry: NotificationRegistry = productionNotificationRegistry): Promise<boolean> {
+export async function requeueBlockedNotification(client: PoolClient, workspaceId: number, id: string, registry: NotificationRegistry = productionNotificationRegistry): Promise<boolean> {
   return transaction(client, async () => {
-    const result = await client.query<Job>('SELECT id, kind, payload_version AS "payloadVersion", expires_at AS "expiresAt", payload, recipient_key AS "recipientKey", resolved_recipient_member_id AS "resolvedRecipientMemberId", resolved_delivery_generation AS "resolvedDeliveryGeneration", state, scheduled_at AS "scheduledAt", next_attempt_at AS "nextAttemptAt", lease_token AS "leaseToken", delivery_cycle_count AS "deliveryCycleCount" FROM notification_outbox WHERE id=$1 FOR UPDATE', [id])
+    const result = await client.query<Job>(`SELECT n.id, n.kind, n.payload_version AS "payloadVersion", n.expires_at AS "expiresAt", n.payload,
+      n.recipient_key AS "recipientKey", n.resolved_recipient_member_id AS "resolvedRecipientMemberId", n.resolved_delivery_generation AS "resolvedDeliveryGeneration",
+      n.state, n.scheduled_at AS "scheduledAt", n.next_attempt_at AS "nextAttemptAt", n.lease_token AS "leaseToken", n.delivery_cycle_count AS "deliveryCycleCount"
+      FROM notification_outbox n JOIN members owner ON owner.id=n.resolved_recipient_member_id
+      WHERE n.id=$1 AND owner.workspace_id=$2 FOR UPDATE OF n`, [id, workspaceId])
     const job = result.rows[0]
     if (!job || job.expiresAt <= new Date() || job.deliveryCycleCount >= maxCycles || !registry.has(`${job.kind}:${job.payloadVersion}`)) return false
     let payload: unknown
     try { payload = JSON.parse(job.payload) } catch { return false }
     const resolved = await registry.get(`${job.kind}:${job.payloadVersion}`)!.resolve({ client, payload, recipientKey: job.recipientKey })
     if (resolved.status !== 'send') return false
-    const recipient = await target(client, resolved.recipientMemberId)
+    const recipient = await target(client, resolved.recipientMemberId, job.resolvedRecipientMemberId)
     if (!recipient?.confirmedAt) return false
     if (isLateSameMemberReconfirmation(job, resolved.recipientMemberId, recipient)) return false
     const updated = await client.query("UPDATE notification_outbox SET resolved_recipient_member_id=$2, resolved_delivery_generation=$3, state='retry_wait', next_attempt_at=now(), failure_code=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=now() WHERE id=$1 AND state IN ('blocked_unsupported_kind','paused_provider')", [id, resolved.recipientMemberId, recipient.generation])

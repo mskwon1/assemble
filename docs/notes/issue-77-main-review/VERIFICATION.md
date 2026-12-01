@@ -31,4 +31,4 @@ Steam 요청과 폴링 로그 회귀 3건이 변경 전 실패했다. 수정 후
 
 개발 서버 브라우저 시험 147개가 통과했다. 독립 verifier는 구현 커밋 `23546a5`에서 핵심 시험 90개를 다시 실행하고 타입 검사·린트·빌드·익명 스모크와 빌드된 Nitro의 회원 브라우저 시험을 재검증했다. 실제 Discord 메시지 전송이나 운영 배포는 이번 시험에 포함하지 않았다.
 
-[GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/45096569419/job/137437567099)가 통과했고 [PR #78](https://github.com/mskwon1/game-schedule-arrange/pull/78)이 2026-11-23 main의 `7328378`에 반영됐다.
+[GitHub CI](https://github.com/mskwon1/assemble/actions/runs/45096569419/job/137437567099)가 통과했고 [PR #78](https://github.com/mskwon1/assemble/pull/78)이 2026-11-23 main의 `7328378`에 반영됐다.

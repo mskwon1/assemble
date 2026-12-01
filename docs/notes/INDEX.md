@@ -1,5 +1,11 @@
 # 작업 기록
 
+- `완료` [어셈블 단일 이름 전환](assemble-cutover/README.md) — 운영·개발 환경을 어셈블로 전환하고 이전 AWS 스택과 로컬 폴더를 정리했다. · 2026-12-01
+
+- `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — 어셈블은 Discord 서버마다 운영 채널을 설정하고 회원·모집·일정·발송을 분리한다. · 2026-12-01
+
+- `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
+
 - `완료` [issue-111-follow-up](issue-111-follow-up/README.md) — 최종 확정된 약속의 방장이 같은 멤버로 다음 회차를 만들고 새 시간을 조율한다. · 2026-11-30
 
 - `완료` [issue-108-guild-recruitment](issue-108-guild-recruitment/README.md) — 방장이 서버 멤버에게 가입과 모집을 함께 초대하고, Discord 카드에서 현재 모집 상태를 확인한다. · 2026-11-30
@@ -16,7 +22,7 @@
 
 - `완료` [issue-77-main-review](issue-77-main-review/README.md) — Discord 워커가 처리할 작업만 선점하고 배포 빌드에서 회원의 화면 이동과 변경 요청을 검증한다. · 2026-11-23
 
-- `완료` [issue-73-guide](issue-73-guide/README.md) — 회원이 모집 홈과 내 설정에서 이용 가이드를 열어 모집부터 일정 확정까지 다음 행동을 찾는다. · 2026-11-19
+- `완료` [issue-73-guide](issue-73-guide/README.md) — 회원이 실제 화면을 보며 DM 수신 준비부터 모집, 시간 제출, 일정 확정까지 다음 행동을 찾는다. · 2026-11-30
 
 - `완료` [issue-70-korean-copy](issue-70-korean-copy/README.md) — 웹과 Discord에서 겹치는 안내를 덜고 다음 행동을 쉽게 알아볼 수 있도록 문구를 다듬는다. · 2026-11-19
 

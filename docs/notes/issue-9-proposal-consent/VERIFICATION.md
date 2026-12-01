@@ -46,6 +46,6 @@ T08 서버와 웹이 PR #34/#35로 main `0a4c4bb`에 병합됐고 별도 구현 
 
 ## PR / CI
 
-- 구현 커밋 `1d59ca7`, 봇 비교 기록 `025849e`, [PR #38](https://github.com/mskwon1/game-schedule-arrange/pull/38). 정확한 최신 head의 GitHub CI를 확인한 뒤 병합한다.
+- 구현 커밋 `1d59ca7`, 봇 비교 기록 `025849e`, [PR #38](https://github.com/mskwon1/assemble/pull/38). 정확한 최신 head의 GitHub CI를 확인한 뒤 병합한다.
 
-- 최종 CI [41982974605](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41982974605) SUCCESS는 정확한 head `6a7587105764f0856e40f8c0c2e02e9aa5fd8d37`이다. PR #38은 2026-11-05T06:53:38Z에 main `16af3b4f5f89baa0445a2de6244fdcfac0dcbafc`로 병합됐고 이슈 #9가 닫혔다.
+- 최종 CI [41982974605](https://github.com/mskwon1/assemble/actions/runs/41982974605) SUCCESS는 정확한 head `6a7587105764f0856e40f8c0c2e02e9aa5fd8d37`이다. PR #38은 2026-11-05T06:53:38Z에 main `16af3b4f5f89baa0445a2de6244fdcfac0dcbafc`로 병합됐고 이슈 #9가 닫혔다.

@@ -39,18 +39,18 @@ function deadlineLabel(deadlineAt: string): string {
 }
 
 function terminalLabel(snapshot: StatusSnapshot): string {
-  if (snapshot.phase === 'proposed') return '방장이 약속 시간을 제안했어요.'
-  if (snapshot.phase === 'final') return '약속 시간이 확정됐어요.'
-  if (snapshot.phase === 'cancelled') return '모집이 취소됐어요.'
-  if (snapshot.recruitmentStatus === 'open') return '모집을 다시 받고 있어요.'
-  return '시간 조율 단계가 바뀌었어요.'
+  if (snapshot.phase === 'proposed') return '방장이 약속 시간을 제안했습니다.'
+  if (snapshot.phase === 'final') return '약속 시간이 확정되었습니다.'
+  if (snapshot.phase === 'cancelled') return '모집이 취소되었습니다.'
+  if (snapshot.recruitmentStatus === 'open') return '모집을 다시 받고 있습니다.'
+  return '시간 조율 단계가 변경되었습니다.'
 }
 
 function noMentions(): ChannelStatusMessage['allowed_mentions'] { return { parse: [] } }
 
 export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonly publicOrigin: string; readonly now?: Date; readonly notify?: boolean }): RenderResult {
   if (!snapshot.enabled) {
-    return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했어요.', components: [], allowed_mentions: noMentions() } }
+    return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했습니다.', components: [], allowed_mentions: noMentions() } }
   }
   const origin = safeOrigin(options.publicOrigin)
   if (!origin) return { ok: false, code: 'invalid_public_origin' }
@@ -67,14 +67,14 @@ export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonl
   const pending = pendingIds.map((discordId) => `<@${discordId}>`)
   const responseDetails = [
     '응답 완료',
-    completed.length ? `✅ ${completed.join(' ')}` : '아직 없어요.',
+    completed.length ? `✅ ${completed.join(' ')}` : '아직 없습니다.',
     '',
     '아직 응답하지 않음',
-    pending.length ? `⏳ ${pending.join(' ')}` : '모두 응답했어요.',
+    pending.length ? `⏳ ${pending.join(' ')}` : '모두 응답했습니다.',
   ]
   if (!liveAvailability) {
     const content = isAvailability
-      ? [`🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)}`, `시간 입력 기한이 지났어요. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
+      ? [`🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)}`, `시간 입력 기한이 지났습니다. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
       : `🎮 ${gameTitle(snapshot.gameName)} · ${formatSteamPrice(snapshot.price)}\n${terminalLabel(snapshot)}`
     return content.length <= maxContentLength
       ? { ok: true, message: { content, components: [{ type: 1, components: [partyLink(origin, snapshot, false), storeLink(snapshot)] }], allowed_mentions: noMentions() } }

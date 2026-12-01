@@ -5,5 +5,5 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  plugins: [tanstackStart(), nitro(), react(), tailwindcss()],
+  plugins: [tanstackStart(), nitro(process.env.NITRO_PRESET === 'aws-lambda' ? { output: { dir: '.artifacts/aws/nitro' } } : {}), react(), tailwindcss()],
 })

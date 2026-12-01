@@ -1,3 +1,4 @@
+import { bindTestWorkspace } from './helpers/workspace-fixture.js'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
@@ -53,7 +54,8 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     const previousGuild = process.env.DISCORD_GUILD_ID
     const previousSecret = process.env.BETTER_AUTH_SECRET
     const previousBot = process.env.DISCORD_BOT_TOKEN
-    process.env.DISCORD_GUILD_ID = '123456789012345678'
+    const restoreWorkspace = await bindTestWorkspace('600000000000000122')
+    process.env.DISCORD_GUILD_ID = '600000000000000122'
     process.env.BETTER_AUTH_SECRET = 'fixture-signing-secret'
     process.env.DISCORD_BOT_TOKEN = 'fixture'
     try {
@@ -76,7 +78,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
         await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [authUserId, person.displayName, authUserId+'@fixture.invalid'])
         await client.query("INSERT INTO account(id,account_id,provider_id,user_id) VALUES ($1,$2,'discord',$3)", [randomUUID(),subject,authUserId])
       })
-      const joined = await activateMember({ authUserId, discordSubject: subject, displayName: person.displayName, intentId: intent.intentId })
+      const joined = await activateMember({ authUserId, discordSubject: subject, displayName: person.displayName, intentId: intent.intentId }, async () => person)
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), joined.id)).toBe(eventId)
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), host.id)).toBeUndefined()
       expect(await getEventDetail(joined.id,eventId)).toMatchObject({ invitationRequired:false, joined:false, participantCount:1 })
@@ -86,6 +88,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
         expect(count.rows[0].n).toBe(0)
       })
     } finally {
+      await restoreWorkspace()
       for (const [name, value] of Object.entries({ DISCORD_GUILD_ID: previousGuild, BETTER_AUTH_SECRET: previousSecret, DISCORD_BOT_TOKEN: previousBot })) {
         if (value === undefined) delete process.env[name]; else process.env[name]=value
       }
@@ -96,7 +99,8 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     const prior = process.env.DISCORD_GUILD_ID
     const token = process.env.DISCORD_BOT_TOKEN
     const secret = process.env.BETTER_AUTH_SECRET
-    process.env.DISCORD_GUILD_ID = '123456789012345678'
+    const restoreWorkspace = await bindTestWorkspace('600000000000000122')
+    process.env.DISCORD_GUILD_ID = '600000000000000122'
     process.env.DISCORD_BOT_TOKEN = 'fixture'
     process.env.BETTER_AUTH_SECRET = 'fixture-signing-secret'
     try {
@@ -120,6 +124,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       expect(await retry()).toEqual({kind:'dm'})
       expect(await db(async c => (await c.query('SELECT 1 FROM guild_recruitment_invites WHERE event_id=$1',[another.eventId])).rowCount)).toBe(0)
     } finally {
+      await restoreWorkspace()
       for (const [name, value] of Object.entries({ DISCORD_GUILD_ID: prior, DISCORD_BOT_TOKEN: token, BETTER_AUTH_SECRET: secret })) {
         if (value === undefined) delete process.env[name]; else process.env[name]=value
       }

@@ -2,13 +2,16 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar } from '../ui/avatar'
 import { Button } from '../ui/button'
-import { Icon } from '../ui/icon'
+import { selectWorkspace } from '../../server/identity.functions.js'
+import { Brand } from './brand'
 
 export type Viewer = {
   readonly displayName: string
   readonly id: string
   readonly profileImageUrl: string | null
   readonly role: 'admin' | 'member'
+  readonly workspaceId?: number
+  readonly workspaces?: readonly { id: number; name: string }[]
 }
 
 const navigation = [
@@ -26,6 +29,20 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
 
   useEffect(() => setHydrated(true), [])
 
+  const [isSwitching, setIsSwitching] = useState(false)
+  const [scopeError, setScopeError] = useState<string>()
+  async function changeWorkspace(id: number) {
+    setIsSwitching(true)
+    setScopeError(undefined)
+    try {
+      await selectWorkspace({ data: id })
+      window.location.assign('/')
+    } catch {
+      setScopeError('서버를 전환할 수 없습니다. 소속을 다시 확인하십시오.')
+      setIsSwitching(false)
+    }
+  }
+
   async function signOut() {
     setIsSigningOut(true)
     setLogoutError(undefined)
@@ -39,18 +56,17 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
       if (!response.ok) throw new Error('sign-out failed')
       window.location.assign('/login')
     } catch {
-      setLogoutError('로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+      setLogoutError('로그아웃하지 못했습니다. 잠시 후 다시 시도하십시오.')
       setIsSigningOut(false)
     }
   }
 
   return (
-    <div className="app-shell" data-app-ready={hydrated ? 'true' : 'false'}>
+    <div className="app-shell" data-workspace-id={viewer?.workspaceId} data-app-ready={hydrated ? 'true' : 'false'}>
       {viewer || showNavigation ? <header className="shell-header">
         <div className="shell-header-inner">
-          {showNavigation ? <Link aria-label="게임 약속 모집" className="app-brand" to="/">
-            <span className="app-brand-mark"><Icon name="gamepad" size={20} /></span>
-            <span className="app-brand-name">게임 약속</span>
+          {showNavigation ? <Link aria-label="어셈블 모집" className="app-brand" to="/">
+            <Brand />
           </Link> : null}
           {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
             <div className="bottom-nav-inner">
@@ -62,7 +78,11 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
               <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
               <div className="viewer-account-copy">
                 <strong>{viewer.displayName}</strong>
-                <p className="support-text">Discord 계정</p>
+                {viewer.workspaces && viewer.workspaces.length > 1
+                  ? <select aria-label="현재 Discord 서버" className="workspace-picker" value={viewer.workspaceId} disabled={!hydrated || isSwitching} onChange={event => void changeWorkspace(Number(event.target.value))}>
+                      {viewer.workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                    </select>
+                  : <p className="support-text">{viewer.workspaces?.[0]?.name || 'Discord 계정'}</p>}
               </div>
             </div>
             <div className="viewer-actions">
@@ -70,6 +90,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
               {viewer.role === 'admin' ? <><Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link><Link className="button button-secondary button-compact" to="/admin/discord-events">Discord 이벤트</Link></> : null}
               <Button compact disabled={!hydrated || isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
             </div>
+            {scopeError ? <p className="field-error viewer-error" role="alert">{scopeError}</p> : null}
             {logoutError ? <p aria-live="polite" className="field-error viewer-error" role="alert">{logoutError}</p> : null}
           </div> : null}
         </div>

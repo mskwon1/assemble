@@ -61,6 +61,7 @@ describe('recruitment invitation notifications (real PostgreSQL worker)', () => 
 
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(async () => {
+    await db(client => client.query("UPDATE guild_workspaces SET name='초대 서버' WHERE id=1").then(() => undefined))
     process.env.DISCORD_BOT_TOKEN = 'fixture-token'
     process.env.BETTER_AUTH_URL = 'https://invite.example.test'
     await db(async (client) => {
@@ -81,7 +82,7 @@ describe('recruitment invitation notifications (real PostgreSQL worker)', () => 
     expect(requests[0]).toMatchObject({ url: 'https://discord.com/api/v10/users/@me/channels', body: { recipient_id: value.target.subject } })
     expect(requests[1]?.body).toMatchObject({
       allowed_mentions: { parse: [] },
-      content: `<@${value.host.subject}>님이 ＜@\u200b12345678901234567＞ 게임 모집에 초대했어요.\n방장: 민수\n예정 기간: 2099년 1월 5일~11일\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
+      content: `[초대 서버]\n<@${value.host.subject}>님이 ＜@\u200b12345678901234567＞ 게임 모집에 초대했습니다.\n방장: 민수\n예정 기간: 2099년 1월 5일~11일\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
     })
     expect((await db((client) => client.query<{ readonly state: string }>("SELECT state FROM notification_outbox WHERE kind='recruitment-invitation.v1'"))).rows).toEqual([{ state: 'delivered' }])
   })
@@ -94,7 +95,7 @@ describe('recruitment invitation notifications (real PostgreSQL worker)', () => 
   it('omits the schedule line for an undecided invitation', async () => {
     const value = await fixture({ capacity: 4, period: { kind: 'undecided' } })
     expect((await deliver()).requests[1]?.body.content).toBe(
-      `<@${value.host.subject}>님이 초대 게임 모집에 초대했어요.\n방장: 민수\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
+      `[초대 서버]\n<@${value.host.subject}>님이 초대 게임 모집에 초대했습니다.\n방장: 민수\n모집 인원: 최소 2명 · 최대 4명\n모집 보기: https://invite.example.test/parties/${value.eventId}`,
     )
   })
 

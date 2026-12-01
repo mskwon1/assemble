@@ -1,50 +1,69 @@
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
-
-type ActiveMember = {
-  readonly authUserId: string
-  readonly displayName: string
-  readonly id: string
-  readonly discordSubject: string
-  readonly profileImageUrl: string | null
-  readonly role: 'admin' | 'member'
-}
+import { workspaceNumber, workspaceHeader, workspaceCookie } from '../lib/workspace.js'
+import { getRequest, setCookie } from '@tanstack/react-start/server'
 
 export type Viewer = {
   readonly displayName: string
   readonly id: string
   readonly profileImageUrl: string | null
   readonly role: 'admin' | 'member'
+  readonly workspaceId: number
+  readonly workspaces: readonly { id: number; name: string }[]
 }
 
-async function activeMemberForRequest(request: Request): Promise<ActiveMember | null> {
-  const [{ getAuth }, { memberForAuthUser }] = await identityModules()
+async function currentMemberships(request: Request) {
+  const [{ getAuth }, { membershipsForAuthUser }] = await identityModules()
   let auth: ReturnType<typeof getAuth>
-  try {
-    auth = getAuth()
-  } catch (error: unknown) {
-    if (error instanceof Error && error.message === 'BETTER_AUTH_SECRET is required.') return null
+  try { auth = getAuth() } catch (error) {
+    if (error instanceof Error && error.message === 'BETTER_AUTH_SECRET is required.') return []
     throw error
   }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true, disableRefresh: true },
-  })
-  if (!session) return null
-
-  return (await memberForAuthUser(session.user.id)) ?? null
+  const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true, disableRefresh: true } })
+  return session ? membershipsForAuthUser(session.user.id) : []
 }
 
 export async function getViewerForRequest(request: Request): Promise<Viewer | null> {
-  const member = await activeMemberForRequest(request)
-  if (!member) return null
-  return {
-    id: member.id,
-    displayName: member.displayName,
-    profileImageUrl: member.profileImageUrl ?? null,
-    role: member.role,
+  const members = await currentMemberships(request)
+  const first = members[0]
+  if (!first) return null
+  const bound = request.headers.get(workspaceHeader)
+  let id = workspaceNumber(bound)
+  if (bound !== null && !id) return null
+  if (!id && request.method === 'GET') {
+    const url = new URL(request.url)
+    const party = /^\/parties\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?:\/|$)/i.exec(url.pathname)
+    const token = url.pathname === '/notifications/confirm' ? url.searchParams.get('token') : null
+    if (party || token) {
+      const [, service] = await identityModules()
+      if (party) id = await service.workspaceForParty(first.authUserId, party[1]!)
+      else if (token && /^[A-Za-z0-9_-]{32,128}$/.test(token)) id = await service.workspaceForConfirmation(first.authUserId, token)
+    }
   }
+  // A POST without a page binding is unambiguous only for a single active membership.
+  if (!id && request.method !== 'GET' && members.length > 1) return null
+  if (!id) {
+    const raw = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith(workspaceCookie + '='))?.slice(workspaceCookie.length + 1)
+    const preferred = workspaceNumber(raw)
+    id = members.some(member => member.workspaceId === preferred) ? preferred : first.workspaceId
+  }
+  const member = members.find(item => item.workspaceId === id)
+  return member ? {
+    id: member.id, displayName: member.displayName, profileImageUrl: member.profileImageUrl, role: member.role, workspaceId: member.workspaceId,
+    workspaces: members.map(item => ({ id: item.workspaceId, name: item.workspaceName })),
+  } : null
 }
+
+export const selectWorkspace = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (typeof value !== 'number' || !workspaceNumber(String(value))) throw new Error('서버를 다시 선택하십시오.')
+    return value
+  })
+  .handler(async ({ data }) => {
+    const request = getRequest()
+    if (!(await currentMemberships(request)).some(member => member.workspaceId === data)) throw new Error('서버를 선택할 수 없습니다.')
+    setCookie(workspaceCookie, String(data), { httpOnly: true, sameSite: 'lax', path: '/', secure: new URL(request.url).protocol === 'https:' })
+    return { selected: true as const }
+  })
 
 async function requireAdministrator(request: Request): Promise<Viewer> {
   const viewer = await getViewerForRequest(request)
@@ -61,16 +80,16 @@ export const getViewer = createServerFn({ method: 'GET' }).handler(async () => g
 export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(() => ({ discordConfigured: configured() }))
 
 export const listInvitations = createServerFn({ method: 'GET' }).handler(async () => {
-  await requireAdministrator(getRequest())
+  const viewer = await requireAdministrator(getRequest())
   const [, { listInvitations: readInvitations }] = await identityModules()
-  return readInvitations()
+  return readInvitations(viewer.workspaceId)
 })
 
 export const issueInvitation = createServerFn({ method: 'POST' }).handler(async () => {
   const request = getRequest()
-  await requireAdministrator(request)
+  const viewer = await requireAdministrator(request)
   const [, { createInvitation }] = await identityModules()
-  const invitation = await createInvitation()
+  const invitation = await createInvitation({ workspaceId: viewer.workspaceId })
   const url = new URL(`/invite/${invitation.token}`, request.url).toString()
   return { id: invitation.id, url, expiresAt: invitation.expiresAt }
 })
@@ -89,9 +108,9 @@ export const revokeInvitation = createServerFn({ method: 'POST' })
     return { invitationId: data.invitationId }
   })
   .handler(async ({ data }) => {
-    await requireAdministrator(getRequest())
+    const viewer = await requireAdministrator(getRequest())
     const [, { revokeInvitation: revoke }] = await identityModules()
-    await revoke(data.invitationId)
+    await revoke(data.invitationId, viewer.workspaceId)
     return { revoked: true as const }
   })
 

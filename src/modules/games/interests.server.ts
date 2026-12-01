@@ -48,6 +48,7 @@ async function queryInterestGames(client: PoolClient, viewerId: string, gameId?:
                 ORDER BY m.display_name, m.id) AS profiles
     FROM game_interests AS i
     JOIN members AS m ON m.id = i.member_id AND m.status = 'active'
+    JOIN members AS viewer ON viewer.id = $1 AND viewer.workspace_id = m.workspace_id AND viewer.status = 'active'
     ${singleGame ? 'WHERE i.app_id = $2' : ''}
     GROUP BY i.app_id
   )

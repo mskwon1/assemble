@@ -30,7 +30,7 @@ test('host reopens a pre-final vacancy, then re-closes without sending requests 
     await expect(hostPage.getByRole('button', { name: '빈자리 모집 열기' })).toBeVisible()
     await hostPage.getByRole('button', { name: '빈자리 모집 열기' }).click()
     const reopen = hostPage.getByRole('dialog', { name: '빈자리 모집 열기' })
-    await expect(reopen).toContainText('기존 입력은 초안으로 남아요.')
+    await expect(reopen).toContainText('기존 입력은 초안으로 남습니다.')
     await reopen.getByRole('button', { name: '빈자리 모집 열기', exact: true }).click()
     await expect(hostPage.getByText('모집 중')).toBeVisible()
     await expect(availabilityRequests(event.eventId)).resolves.toBe(2)
@@ -78,7 +78,7 @@ test('only one of two stale final vacancy pages can accept the last place', asyn
     const winnerPage = winnerMemberId === first.member.id ? firstPage : secondPage
     const loserDialog = winnerMemberId === first.member.id ? secondDialog : firstDialog
     await expect(winnerPage.getByText('2/2명 · 최소 1명')).toBeVisible()
-    await expect(loserDialog.getByRole('alert')).toContainText('최신 상태를 확인한 뒤 다시 시도해 주세요.')
+    await expect(loserDialog.getByRole('alert')).toContainText('최신 상태를 확인한 뒤 다시 시도하십시오.')
   } finally {
     await firstContext.close()
     await secondContext.close()
@@ -115,7 +115,7 @@ test('a lost final acceptance response retains the displayed proposal and retrie
     await expect(dialog.getByRole('button', { name: '처리 중' })).toBeDisabled()
     expect(bodies).toHaveLength(1)
     releaseLostResponse?.()
-    await expect(dialog.getByRole('alert')).toContainText('네트워크 연결을 확인한 뒤 다시 시도해 주세요.')
+    await expect(dialog.getByRole('alert')).toContainText('네트워크 연결을 확인한 뒤 다시 시도하십시오.')
     await expect(dialog).toBeVisible()
     await expect(activeParticipantCount(event.eventId)).resolves.toBe(2)
     await dialog.getByRole('button', { name: '이 시간에 동의하고 참가', exact: true }).click()
@@ -194,7 +194,7 @@ test('final vacancy detail survives direct SSR access and reload, then returns t
     await expect(page.getByRole('heading', { name: '확정 충원 브라우저 게임' })).toBeVisible()
     await expect(page.getByRole('button', { name: '이 시간에 동의하고 참가' })).toBeVisible()
     await page.reload()
-    await expect(page.getByText('시간이 정해졌어요.')).toBeVisible()
+    await expect(page.getByText('시간이 정해졌습니다.')).toBeVisible()
     await page.getByRole('link', { name: '모집 목록으로' }).click()
     await expect(page).toHaveURL('/')
     await page.getByRole('link', { name: '확정 충원 브라우저 게임' }).click()

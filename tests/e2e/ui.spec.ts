@@ -13,7 +13,7 @@ for (const width of viewports) {
   test(`모집 홈은 ${width}px에서 가로 넘침 없이 탐색을 표시한다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: '게임 약속', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '어셈블', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: '주요 탐색' })).toBeVisible()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   })
@@ -26,7 +26,7 @@ test('검토 화면에서 Dialog는 Escape로 닫히고 trigger에 포커스가 
   await trigger.focus()
   await trigger.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('일정을 확인할까요?')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('일정을 확인하시겠습니까?')
   await expect(page.getByRole('dialog')).toHaveAccessibleDescription('확인 전에는 일정이 변경되지 않습니다.')
   const close = page.getByRole('button', { name: '닫기' })
   const confirm = page.getByRole('button', { name: '확인', exact: true })
@@ -80,7 +80,7 @@ test('검토 입력은 키보드 입력과 오류 설명을 연결한다', async
 
 test('홈은 실제 모집 만들기와 빈 모집 상태를 제공한다', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '열린 모집이 없어요' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '열린 모집이 없습니다' })).toBeVisible()
   const create = page.getByRole('link', { name: '모집 만들기' }).first()
   await expect(create).toHaveAttribute('href', '/parties/new')
   await create.click()

@@ -17,6 +17,7 @@ test('common submitted windows remain visible but do not intercept the availabil
   await seedSubmittedCommonWindow(event)
   await applySessionCookie({ cookie: host.cookie, page })
   const hydrationErrors: string[] = []
+  page.on('pageerror', (error) => hydrationErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes('Hydration failed')) hydrationErrors.push(message.text())
   })
@@ -136,7 +137,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   const mine = calendar.locator('.availability-calendar__mine')
   await expect(mine).toHaveCount(1)
   await page.getByRole('button', { name: '초안 저장' }).click()
-  await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
+  await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
   await expect.poll(() => savedDraftCount(event.roundId)).toBe(1)
   await expect.poll(() => savedDraftsAreHalfHours(event.roundId)).toBe(true)
 
@@ -152,7 +153,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await page.mouse.move(moveX, moveY - 72, { steps: 6 })
   await page.mouse.up()
   await page.getByRole('button', { name: '초안 저장' }).click()
-  await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
+  await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
   await expect.poll(() => draftRange(event.roundId)).not.toEqual(beforeMove)
   await expect.poll(() => draftRange(event.roundId)).not.toBeNull()
   const afterMove = await draftRange(event.roundId)
@@ -168,7 +169,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await page.mouse.move(resizeX, resizeY + 72, { steps: 6 })
   await page.mouse.up()
   await page.getByRole('button', { name: '초안 저장' }).click()
-  await expect(page.getByRole('alert')).toContainText('초안을 저장했어요.')
+  await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
   await expect.poll(() => savedDraftsAreHalfHours(event.roundId)).toBe(true)
   const afterResize = await draftRange(event.roundId)
   expect(afterResize?.startAt).toEqual(afterMove.startAt)

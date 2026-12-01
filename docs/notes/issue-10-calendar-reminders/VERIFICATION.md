@@ -73,9 +73,9 @@ T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agre
 
 ## 커밋 · PR
 
-- 개인 계정 작성자와 staged diff를 확인하고 구현 커밋 `031d488`을 만들었다. [PR #39](https://github.com/mskwon1/game-schedule-arrange/pull/39), `Refs #10`.
+- 개인 계정 작성자와 staged diff를 확인하고 구현 커밋 `031d488`을 만들었다. [PR #39](https://github.com/mskwon1/assemble/pull/39), `Refs #10`.
 - 마지막 기록 커밋까지 포함한 PR head의 GitHub CI를 확인한 뒤 병합한다. 실제 제공자 조건이 남아 전체 #10은 열어 둔다.
 
 ## T10a 병합 확인
 
-2026-11-05T08:31:26Z PR #39를 `1dfd7a523b1451001491314f1bf83c3d9b4433f2`로 병합했다. 정확한 최종 head `2c688846443f5b5347ad74d727a1b73fbbfe8ed5`에서 [CI 41993799307](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41993799307) SUCCESS를 확인한 뒤 병합했다. T10a는 완료이며 T10b 실제 예약 DM 수신 검증이 남아 이슈 #10과 전체 작업 상태는 열어 둔다.
+2026-11-05T08:31:26Z PR #39를 `1dfd7a523b1451001491314f1bf83c3d9b4433f2`로 병합했다. 정확한 최종 head `2c688846443f5b5347ad74d727a1b73fbbfe8ed5`에서 [CI 41993799307](https://github.com/mskwon1/assemble/actions/runs/41993799307) SUCCESS를 확인한 뒤 병합했다. T10a는 완료이며 T10b 실제 예약 DM 수신 검증이 남아 이슈 #10과 전체 작업 상태는 열어 둔다.

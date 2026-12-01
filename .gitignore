@@ -5,6 +5,14 @@
 node_modules/
 dist/
 .output/
+.artifacts/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.auto.tfvars
+terraform.tfvars
+crash.log
 .tanstack/
 coverage/
 playwright-report/

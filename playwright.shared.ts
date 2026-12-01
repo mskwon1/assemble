@@ -29,7 +29,7 @@ export function browserConfig(mode: 'production' | 'development') {
         DISCORD_BOT_TOKEN: '',
         DISCORD_CLIENT_ID: 'browser-test-discord-client',
         DISCORD_CLIENT_SECRET: 'browser-test-discord-secret',
-        DISCORD_EVENTS_PUBLIC_ORIGIN: 'https://game-schedule.example',
+        DISCORD_EVENTS_PUBLIC_ORIGIN: 'https://assemble.example',
         DISCORD_GUILD_ID: 'browser-test-guild',
         HOST: '127.0.0.1',
         PORT: String(port),

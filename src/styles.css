@@ -12,12 +12,14 @@ p, h1, h2, h3, dl { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--selection-foreground); outline-offset: 3px; }
 
+.workspace-picker { max-width: min(38vw, 14rem); min-height: 28px; font: inherit; font-size: .875rem; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
 .app-shell { min-height: 100dvh; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .shell-header { border-bottom: 1px solid var(--border); background: var(--surface); }
 .shell-header-inner { width: min(var(--size-content-max), calc(100% - (var(--space-gutter-mobile) * 2))); margin: 0 auto; }
 .shell-header-inner { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--space-medium); padding-block: var(--space-compact); }
 .app-brand { display: inline-flex; align-items: center; gap: var(--space-small); min-width: 0; color: var(--foreground); font-weight: 800; text-decoration: none; }
-.app-brand-mark { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--selection); color: var(--selection-foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 16%, transparent); }
+.app-brand-mark { display: block; width: 40px; height: 40px; flex: 0 0 auto; }
+.login-brand .app-brand-mark { width: 56px; height: 56px; }
 .app-brand-name { white-space: nowrap; }
 .viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-medium); min-width: 0; }
 .viewer-profile, .viewer-account, .viewer-actions, .settings-title-row, .settings-actions, .party-card-top, .party-card-heading, .party-host, .party-status-pair, .party-actions, .party-detail-header, .share-party { display: flex; align-items: center; gap: var(--space-small); }
@@ -47,6 +49,27 @@ a { color: inherit; }
 .guide-steps h2 { display: flex; align-items: baseline; gap: var(--space-medium); }
 .guide-steps h2::before { content: counter(list-item, decimal-leading-zero); color: var(--selection-foreground); font-size: var(--type-support-font-size); font-variant-numeric: tabular-nums; }
 .guide-steps p, .guide-faq p { margin: 0; color: var(--muted-foreground); line-height: 1.65; overflow-wrap: anywhere; }
+.guide-flow { display: grid; gap: var(--space-card); }
+.guide-flow-track, .guide-flow-outcomes { padding: 0; margin: 0; list-style: none; display: grid; }
+.guide-flow-track { gap: 1.75rem; align-items: center; }
+.guide-flow-node, .guide-flow-outcomes li { display: grid; gap: .125rem; min-width: 0; padding: var(--space-small) var(--space-medium); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.guide-flow-node { position: relative; background: var(--surface-muted); }
+.guide-flow-node::after { content: ''; position: absolute; width: .55rem; height: .55rem; left: calc(50% - .275rem); bottom: -1.05rem; border: solid var(--muted-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.guide-flow-track span { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.guide-flow-outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-small); }
+.guide-flow-outcomes li:first-child { background: var(--selection); }
+.guide-flow-outcomes a { color: var(--selection-foreground); font-weight: 600; text-underline-offset: .2em; }
+#guide-availability { scroll-margin-top: var(--space-card); }
+@media (min-width: 830px) {
+  .guide-flow-track { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); }
+  .guide-flow-node::after { left: auto; bottom: auto; right: -1.08rem; top: calc(50% - .275rem); transform: rotate(-45deg); }
+  .guide-flow-outcomes { grid-template-columns: 1fr; }
+}
+.guide-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); align-items: start; gap: var(--space-card); }
+.guide-example { display: grid; min-width: 0; margin: 0; gap: var(--space-small); }
+.guide-example figcaption { color: var(--foreground); font-size: var(--type-support-font-size); font-weight: 600; }
+.guide-example a { display: block; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-control); cursor: zoom-in; }
+.guide-example img { display: block; width: 100%; height: auto; }
 .guide-links { display: flex; flex-wrap: wrap; gap: var(--space-compact); }
 .guide-link { display: inline-flex; width: fit-content; align-items: center; min-height: var(--size-touch-min); color: var(--selection-foreground); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .guide-faq h2 { margin-bottom: var(--space-medium); }
@@ -126,14 +149,21 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .date-picker-input:focus-within { border-color: var(--selection-foreground); outline: 2px solid var(--selection-foreground); outline-offset: 2px; }
 .date-picker-segments { display: flex; flex: 1; min-width: 0; padding: 0 var(--space-medium); }
 .date-picker-segment { padding: 2px; border-radius: 4px; }
+.period-picker .date-picker-input { width: min(100%, 21rem); }
+.date-picker-segment[data-type='literal'] { padding-inline: 0; }
 .date-picker-segment[data-focused] { background: var(--selection); color: var(--selection-foreground); outline: none; }
-.date-picker-trigger { align-self: stretch; min-width: var(--size-touch-min); border: 0; border-left: 1px solid var(--border); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--surface-muted); color: var(--foreground); }
+.date-picker-trigger, .time-picker__trigger { display: grid; place-items: center; align-self: stretch; flex: 0 0 var(--size-touch-min); min-height: var(--size-touch-min); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted-foreground); }
+.date-picker-trigger:hover:not(:disabled), .time-picker__trigger:hover:not(:disabled) { background: var(--selection); color: var(--foreground); }
+.date-picker-trigger[aria-expanded="true"] svg, .time-picker__trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .date-picker-popover { z-index: 20; width: min(336px, calc(100vw - 16px)); border: 1px solid var(--control-border); border-radius: var(--radius-overlay); background: var(--surface); color: var(--foreground); padding: var(--space-small); box-shadow: 0 12px 32px #00000066; }
 .date-picker-calendar { display: grid; gap: var(--space-small); }
 .date-picker-calendar__header { display: grid; grid-template-columns: var(--size-touch-min) 1fr var(--size-touch-min); align-items: center; text-align: center; }
-.date-picker-calendar__header button { min-width: var(--size-touch-min); min-height: var(--size-touch-min); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--foreground); }
+.date-picker-calendar__header button { display: grid; place-items: center; padding: 0; min-width: var(--size-touch-min); min-height: var(--size-touch-min); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--foreground); }
 .date-picker-calendar__header button:hover { background: var(--selection); color: var(--selection-foreground); }
 .date-picker-calendar table { width: 100%; border-collapse: collapse; text-align: center; }
+.date-picker-calendar[data-week] tr:has([data-selected]) td { background: var(--selection); }
+.date-picker-calendar[data-week] tr:has([data-selected]) td:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.date-picker-calendar[data-week] tr:has([data-selected]) td:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .date-picker-calendar th { color: var(--muted-foreground); font-size: var(--type-label-font-size); font-weight: 600; }
 .date-picker-calendar__cell { display: grid; width: 44px; height: 44px; place-items: center; border-radius: var(--radius-full); color: var(--foreground); }
 .date-picker-calendar__cell[data-selected] { background: var(--primary); color: var(--primary-foreground); }
@@ -143,7 +173,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .time-picker > label { font-size: var(--type-support-font-size); font-weight: 700; }
 .time-picker__input { display: flex; }
 .time-picker__input .field-input { border-radius: var(--radius-control) 0 0 var(--radius-control); }
-.time-picker__trigger { min-width: var(--size-touch-min); border: 1px solid var(--control-border); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; background: var(--surface-muted); color: var(--foreground); }
+.time-picker__trigger { border: 1px solid var(--control-border); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .time-picker-popover { z-index: 20; max-height: 264px; overflow: auto; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); box-shadow: 0 12px 32px #00000066; }
 .time-picker-options { display: grid; margin: 0; padding: var(--space-small); outline: none; }
 .time-picker-options [role='option'] { min-height: var(--size-touch-min); padding: var(--space-small) var(--space-medium); border-radius: var(--radius-control); }
@@ -266,7 +296,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
   .page { padding-top: var(--space-xlarge); }
   .card { padding: var(--space-card); }
   .bottom-nav { position: static; justify-self: end; padding: 0; border: 0; }
-  .app-shell { display: flex; flex-direction: column; padding-bottom: 0; }
+  .workspace-picker { max-width: min(38vw, 14rem); min-height: 28px; font: inherit; font-size: .875rem; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.app-shell { display: flex; flex-direction: column; padding-bottom: 0; }
   .bottom-nav-inner { width: auto; grid-template-columns: repeat(4, max-content); justify-content: start; gap: var(--space-small); }
   .nav-link { min-width: 110px; }
   .game-search-form { grid-template-columns: minmax(0, 1fr) auto; }

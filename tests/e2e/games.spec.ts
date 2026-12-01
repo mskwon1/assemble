@@ -50,7 +50,7 @@ test('focus shows measured Steam popular games and a Korean query selects its bi
   await search.focus()
   await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
   await expect(page.getByText('최근 집계 · Steam 73,028명')).toBeVisible()
-  await expect(page.getByText('주요 게임은 최근 Steam 동시접속자 순으로 보여줘요.')).toBeVisible()
+  await expect(page.getByText('주요 게임은 최근 Steam 동시접속자 순으로 표시합니다.')).toBeVisible()
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
     await page.setViewportSize({ height: 844, width: 360 })
     await page.screenshot({ fullPage: true, path: 'docs/notes/issue-67-steam-search/screenshots/t3-games-korean-popular-360.png' })
@@ -103,7 +103,7 @@ test('active member sees a clear local-catalog empty result', async ({ page }) =
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await page.getByLabel('게임 이름').fill('not-in-catalog')
   await page.getByRole('button', { name: '검색' }).click()
-  await expect(page.getByRole('status')).toHaveText('저장된 게임 목록에서 찾지 못했어요. 다른 이름으로 검색해 보세요.')
+  await expect(page.getByRole('status')).toHaveText('저장된 게임 목록에서 찾지 못했습니다. 다른 이름으로 검색하십시오.')
 })
 
 test('search error keeps the query and allows a successful retry', async ({ page }) => {
@@ -116,7 +116,7 @@ test('search error keeps the query and allows a successful retry', async ({ page
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await page.getByLabel('게임 이름').fill(invalidQuery)
   await page.getByRole('button', { name: '검색' }).click()
-  await expect(page.getByRole('alert')).toHaveText('게임을 찾지 못했습니다. 잠시 후 다시 검색해 주세요.')
+  await expect(page.getByRole('alert')).toHaveText('게임을 찾지 못했습니다. 잠시 후 다시 검색하십시오.')
   await expect(page.getByLabel('게임 이름')).toHaveValue(invalidQuery)
 
   await page.getByLabel('게임 이름').fill('Division')
@@ -345,7 +345,7 @@ test('members discover a tagged game, see which friends are interested, and star
     const staticPage = await beforeHydration.newPage()
     await applySessionCookie({ cookie: second.cookie, page: staticPage })
     await staticPage.goto('/games')
-    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 있어요' })).toBeDisabled()
+    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 있습니다' })).toBeDisabled()
   } finally { await beforeHydration.close() }
 
   const other = await browser.newContext()

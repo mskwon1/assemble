@@ -14,6 +14,6 @@
 | 취소된 개인 모집 카드 | 실제 Discord 화면에서 오래된 버튼을 누르자 원본이 ‘모집 취소’로 바뀌고 버튼이 비활성화됐다. 모집 상세 링크는 유지됐다. |
 | 열린 모집의 버튼 만료 | 이번 테스트로 발급한 버튼 한 개의 DB 만료 시각만 앞당겼다. 실제 Discord에서 클릭하자 원본에 ‘버튼 만료’와 ‘모집 중’이 함께 표시됐다. 모집 DB도 열린 상태를 유지했다. |
 
-OAuth 검증에는 기존 로그인된 Discord 계정과 정식으로 등록된 localhost 콜백을 사용했다. 전용 테스트 DB와 루프백 웹 서버를 분리해 기존 개발 회원을 삭제하거나 재가입시키지 않았다. DM은 기존 개발 환경의 두 승인 계정 범위에서 발송했다. 실연동 확인을 위해 만든 개발 모집은 취소했다. 최종 워커에서도 두 계정의 발신·수신 역할을 바꾼 뒤, 수신자의 실제 Discord 화면에서 마감 상태와 방장 이름 및 상세 링크를 확인했다. Discord가 멘션을 아직 해석하지 않은 경우에도 방장 이름이 별도 줄에 표시됐다. [기존 표시 이슈](https://github.com/mskwon1/game-schedule-arrange/issues/102)
+OAuth 검증에는 기존 로그인된 Discord 계정과 정식으로 등록된 localhost 콜백을 사용했다. 전용 테스트 DB와 루프백 웹 서버를 분리해 기존 개발 회원을 삭제하거나 재가입시키지 않았다. DM은 기존 개발 환경의 두 승인 계정 범위에서 발송했다. 실연동 확인을 위해 만든 개발 모집은 취소했다. 최종 워커에서도 두 계정의 발신·수신 역할을 바꾼 뒤, 수신자의 실제 Discord 화면에서 마감 상태와 방장 이름 및 상세 링크를 확인했다. Discord가 멘션을 아직 해석하지 않은 경우에도 방장 이름이 별도 줄에 표시됐다. [기존 표시 이슈](https://github.com/mskwon1/assemble/issues/102)
 
 [Discord 서버 멤버 API](https://docs.discord.com/developers/resources/guild#search-guild-members) · [Discord 상호작용 응답](https://docs.discord.com/developers/interactions/receiving-and-responding) · [DM 수신 동의 정책](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy)

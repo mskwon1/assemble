@@ -10,7 +10,8 @@ async function resetTestDatabase(): Promise<void> {
   const client = new Client({ connectionString: testConnectionString })
   await client.connect()
   try {
-    await client.query('DROP TABLE IF EXISTS guild_recruitment_invites, event_recruitment_invitations, discord_channel_status_bindings, discord_channel_status_settings, discord_interaction_inbox, discord_interaction_action_bindings, discord_event_sync_attempts, discord_event_sync_jobs, discord_event_bindings, discord_event_publication_settings, event_host_transfers, proposal_responses, event_schedule_proposals, availability_ranges, availability_responses, event_cancellation_recipients, event_cancellations, availability_rounds, event_participations, event_commands, events, notification_outbox, notification_provider_controls, game_interests, steam_game_search_metadata, steam_popularity_control, steam_price_control, steam_games, steam_catalog_sync, discord_delivery_challenges, discord_delivery_preferences, discord_link_intents, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+    await client.query('DROP TABLE IF EXISTS discord_workspace_setup_receipts, guild_workspaces, guild_recruitment_invites, event_recruitment_invitations, discord_channel_status_bindings, discord_channel_status_settings, discord_interaction_inbox, discord_interaction_action_bindings, discord_event_sync_attempts, discord_event_sync_jobs, discord_event_bindings, discord_event_publication_settings, event_host_transfers, proposal_responses, event_schedule_proposals, availability_ranges, availability_responses, event_cancellation_recipients, event_cancellations, availability_rounds, event_participations, event_commands, events, notification_outbox, notification_provider_controls, game_interests, steam_game_search_metadata, steam_popularity_control, steam_price_control, steam_games, steam_catalog_sync, discord_delivery_challenges, discord_delivery_preferences, discord_link_intents, enrollment_intents, invitations, members, account, session, verification, "user", runtime_schema_version CASCADE')
+    await client.query('DROP FUNCTION IF EXISTS enforce_event_workspace(), assert_same_event_member_workspace(), assert_recruitment_invite_workspace(), prevent_workspace_move()')
     await client.query('DELETE FROM drizzle."__drizzle_migrations"')
   } catch (error: unknown) {
     const code =
@@ -58,7 +59,7 @@ describe('runtime migration', () => {
   it('creates the runtime table and official journal once without losing data on rerun', async () => {
     await expect(migrateDatabase({ purpose: 'test' })).resolves.toBeUndefined()
     const firstState = await inspectMigrationState()
-    expect(firstState.journal).toHaveLength(24)
+    expect(firstState.journal).toHaveLength(25)
     expect(firstState.runtimeRows).toEqual([])
     expect(firstState.tableNames.map((table) => table.table_name)).toEqual([
       'account',
@@ -75,6 +76,7 @@ describe('runtime migration', () => {
       'discord_event_sync_jobs',
       'discord_interaction_action_bindings',
       'discord_interaction_inbox',
+      'discord_workspace_setup_receipts',
       'enrollment_intents',
       'event_cancellation_recipients',
       'event_cancellations',
@@ -86,6 +88,7 @@ describe('runtime migration', () => {
       'events',
       'game_interests',
       'guild_recruitment_invites',
+      'guild_workspaces',
       'invitations',
       'members',
       'notification_outbox',

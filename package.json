@@ -1,5 +1,5 @@
 {
-  "name": "game-schedule-arrange",
+  "name": "assemble",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build && tsc --project tsconfig.worker.json",
+    "build:aws": "node scripts/build-aws.mjs",
+    "verify:aws": "node scripts/verify-aws.mjs",
     "start": "node --env-file-if-exists=.env.local .output/server/index.mjs",
     "worker": "node --env-file-if-exists=.env.local dist/worker/index.js",
     "worker:dev": "tsx --env-file=.env.local src/worker/index.ts",
@@ -30,6 +32,8 @@
     "verify:production": "tsx scripts/verify-production.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "3.1180.0",
+    "@aws-sdk/client-ssm": "3.1180.0",
     "@better-auth/drizzle-adapter": "1.7.16",
     "@fullcalendar/react": "7.1.4",
     "@internationalized/date": "3.12.4",
@@ -53,6 +57,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "drizzle-kit": "0.31.10",
+    "esbuild": "0.27.7",
     "oxlint": "1.51.0",
     "tailwindcss": "4.3.4",
     "tsx": "4.21.0",

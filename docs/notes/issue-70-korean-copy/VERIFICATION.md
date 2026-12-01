@@ -70,4 +70,4 @@
 
 ## 병합 확인
 
-PR [#71](https://github.com/mskwon1/game-schedule-arrange/pull/71)의 GitHub CI가 통과했고 main `af1afdb`에 반영됐다. E2E가 생성한 기존 이슈의 캡처 6개는 격리 작업 폴더에서 원복했다.
+PR [#71](https://github.com/mskwon1/assemble/pull/71)의 GitHub CI가 통과했고 main `af1afdb`에 반영됐다. E2E가 생성한 기존 이슈의 캡처 6개는 격리 작업 폴더에서 원복했다.

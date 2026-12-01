@@ -47,4 +47,4 @@ T09는 구현 독립 2라운드 PASS(서버 138·브라우저 59), 정확한 hea
 
 ## D04a 로컬 구현·검증 — 2026-11-06
 
-D04a 소스 [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841)을 [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)로 제출했다. 독립 구현 R1에서 AC03 실명령 보존 근거 공백을 확인해 시험을 보강했고 R2 PASS를 받았다. PostgreSQL 253/253, 브라우저 92/92, 타입·린트·빌드·프로덕션·디자인 검사를 통과했다. R2에서 새로 실행한 항목과 변경 없는 소스에 대한 R1 근거는 [D04 검증 기록](../issue-36-discord-scheduled-events/VERIFICATION.md)에 구분했다. D04는 1/2이며 실제 Discord 시험(D04b)과 전체 20개 작업 중 남은 실제 제공자 조건은 완료로 세지 않는다. PR 최종 head의 CI와 병합 상태를 따른다.
+D04a 소스 [a71ca79](https://github.com/mskwon1/assemble/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841)을 [#44](https://github.com/mskwon1/assemble/pull/44)로 제출했다. 독립 구현 R1에서 AC03 실명령 보존 근거 공백을 확인해 시험을 보강했고 R2 PASS를 받았다. PostgreSQL 253/253, 브라우저 92/92, 타입·린트·빌드·프로덕션·디자인 검사를 통과했다. R2에서 새로 실행한 항목과 변경 없는 소스에 대한 R1 근거는 [D04 검증 기록](../issue-36-discord-scheduled-events/VERIFICATION.md)에 구분했다. D04는 1/2이며 실제 Discord 시험(D04b)과 전체 20개 작업 중 남은 실제 제공자 조건은 완료로 세지 않는다. PR 최종 head의 CI와 병합 상태를 따른다.

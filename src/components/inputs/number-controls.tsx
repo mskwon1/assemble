@@ -38,6 +38,6 @@ export function DurationPicker({ disabled = false, error, label = '필요한 플
       {[60, 90, 120, 180].map((minutes) => <Button aria-pressed={value === minutes} compact disabled={disabled} key={minutes} onClick={() => onChange(minutes)} variant={value === minutes ? 'primary' : 'secondary'}>{minutes < 60 ? `${minutes}분` : minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`}</Button>)}
     </div>
     <label className="field" htmlFor={id}><span className="field-label">직접 입력 (분)</span><input aria-describedby={errorId} aria-invalid={Boolean(error)} className="field-input" disabled={disabled} id={id} min="30" name={name} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} step="30" type="number" value={value} /></label>
-    {error ? <p className="field-error" id={errorId}>{error}</p> : <p className="field-help">30분 단위로 입력해 주세요.</p>}
+    {error ? <p className="field-error" id={errorId}>{error}</p> : <p className="field-help">30분 단위로 입력하십시오.</p>}
   </fieldset>
 }

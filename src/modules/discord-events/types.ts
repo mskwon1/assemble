@@ -30,6 +30,7 @@ export type PublicationBinding = {
   readonly settingsRevision: number
   readonly providerEventId: string | null
   readonly desiredState: 'scheduled' | 'absent'
+  readonly cleanupState: 'pending' | 'blocked' | 'complete' | null
   readonly observedState: 'unknown' | 'scheduled' | 'active' | 'completed' | 'cancelled' | 'deleted' | 'mismatch'
   readonly syncState: 'pending' | 'syncing' | 'succeeded' | 'failed' | 'needs_attention'
   readonly desiredRevision: number

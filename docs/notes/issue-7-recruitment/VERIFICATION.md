@@ -57,7 +57,7 @@
 ## T07a PR #32 병합
 
 - 공개 전 기존 T06의 squash main 위로 T07a 커밋 하나를 옮겼고 전후 tree `3fb8bd1fe9d141fafb0cb7aa0696cf1fa6acef16`이 같음을 확인했다.
-- 정확한 head `b453119d67a76fcd94217a4e849ed612125d2f29`의 [CI 41882915922](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41882915922)가 성공했다. PR #32는 main `9b0079aa061af73f5c9929aeff319df4845a4745`로 병합됐다.
+- 정확한 head `b453119d67a76fcd94217a4e849ed612125d2f29`의 [CI 41882915922](https://github.com/mskwon1/assemble/actions/runs/41882915922)가 성공했다. PR #32는 main `9b0079aa061af73f5c9929aeff319df4845a4745`로 병합됐다.
 - 웹 AC6은 T07b에서 구현 중이며 전체 #7 이슈는 닫지 않는다. 원본 저장소의 기존 미커밋 작업과 실제 localhost 인증 환경은 유지했다.
 
 ## T07b 웹 구현과 초기 점검
@@ -86,7 +86,7 @@
 ## T07b PR #33 병합
 
 - 공개 전 T07b 커밋 하나를 T07a squash main 위로 옮겼으며 전후 tree `12b83fe710484a9ce90f65926ea7c15cd44e7c41`이 같음을 확인했다.
-- head `98d5758beba5e68548f9cb7519e5171750db6b9c`의 [CI 41890934647](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41890934647)가 성공했다. PR #33은 main `3b074b4a0ec0771b1e6828006f55af90fae5d340`로 병합됐고 이슈 #7의 CLOSED도 API로 확인했다.
+- head `98d5758beba5e68548f9cb7519e5171750db6b9c`의 [CI 41890934647](https://github.com/mskwon1/assemble/actions/runs/41890934647)가 성공했다. PR #33은 main `3b074b4a0ec0771b1e6828006f55af90fae5d340`로 병합됐고 이슈 #7의 CLOSED도 API로 확인했다.
 - T07의 서버·웹 범위를 완료했다. 다음 시간 입력 작업의 검토된 계획을 이 main 위로 옮겼으며 색인 충돌은 최신 T07 상태와 T08 계획 항목을 모두 보존해 해결했다. 실제 제공자 b 조건은 완료로 바꾸지 않는다.
 
 ## 병합본 로컬 미리보기

@@ -236,7 +236,7 @@ AppShell은 같은 실제 탐색/계정 조작을 유지하면서 브랜드·탐
 | DatePicker | ko-KR Gregorian 날짜 세그먼트·달력, 비어 있음/부분 입력/오류/disabled, 포커스 복귀 |
 | TimePicker | 30분 목록과 직접 HH:mm 입력, 키보드 선택, 후보가 없어도 오류를 숨기지 않음 |
 | DateTimePicker | KST 날짜+시각 조합, 브라우저 시간대에 의존하지 않는 문자열 |
-| PeriodPicker | 이번/다음 주·달, 임의 날짜의 월요일 정규화, 연도 이동+월 격자 |
+| PeriodPicker | 이번/다음 주·달, 임의 날짜의 월요일 정규화, 월요일부터 일요일까지 선택 주 강조 및 기간 안내, 연도 이동+월 격자 |
 | TimeRangePicker | 하나의 시작 날짜와 시작/종료, 당일/다음 날/다른 종료 날짜, 넓은 범위 보존 |
 | ParticipantCountField | ±1과 직접 숫자 입력, 최소·최대 오류 연결 |
 | DurationPicker | 60/90/120/180분 프리셋과30분 단위 직접 입력 |

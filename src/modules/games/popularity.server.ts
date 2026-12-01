@@ -37,12 +37,12 @@ export async function requestCurrentPlayers({ appId, fetcher = fetch, signal }: 
 }
 
 export async function claimPopularityRefresh(client: QueryClient, now = new Date()): Promise<PopularityClaim> {
-  await seedGameSearchMetadata(client)
   await client.query('BEGIN')
   try {
     const control = await client.query<{ readonly nextRequestAt: Date }>('SELECT next_request_at AS "nextRequestAt" FROM steam_popularity_control WHERE id=1 FOR UPDATE')
     const nextRequestAt = control.rows[0]?.nextRequestAt
     if (!nextRequestAt) throw new Error('Steam popularity control is unavailable.')
+    await seedGameSearchMetadata(client)
     if (nextRequestAt > now) { await client.query('COMMIT'); return { kind: 'wait', waitMilliseconds: nextRequestAt.getTime() - now.getTime() } }
     const token = randomUUID()
     const claimed = await client.query<{ readonly appId: number }>(`WITH due AS (SELECT app_id FROM steam_game_search_metadata WHERE next_check_at <= $1 AND (lease_expires_at IS NULL OR lease_expires_at <= $1) ORDER BY next_check_at, app_id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE steam_game_search_metadata metadata SET lease_token=$2, lease_expires_at=$1 + $3 * interval '1 millisecond' FROM due WHERE metadata.app_id=due.app_id RETURNING metadata.app_id AS "appId"`, [now, token, leaseMilliseconds])

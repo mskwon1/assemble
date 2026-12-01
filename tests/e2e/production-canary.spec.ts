@@ -18,8 +18,8 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
 
   const response = await page.goto('/')
   expect(response).not.toBeNull()
-  expect(await response!.text()).toMatch(/<h1\b[^>]*>게임 약속<\/h1>/)
-  await expect(page.getByRole('heading', { name: '게임 약속' })).toBeVisible()
+  expect(await response!.text()).toMatch(/<h1\b[^>]*>어셈블<\/h1>/)
+  await expect(page.getByRole('heading', { name: '어셈블' })).toBeVisible()
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   expect(documentNavigations).toBe(1)
 
@@ -33,7 +33,7 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
   expect(documentNavigations).toBe(1)
 
   await page.getByRole('button', { name: 'DM 수신에 동의' }).click()
-  await expect(page.getByText('Discord 알림 수신에 동의했습니다. 이제 테스트 DM을 보낼 수 있어요.')).toBeVisible()
+  await expect(page.getByText('Discord 알림 수신에 동의했습니다. 이제 테스트 DM을 보낼 수 있습니다.')).toBeVisible()
 
   const client = new Client({ connectionString: testDatabaseUrl })
   await client.connect()

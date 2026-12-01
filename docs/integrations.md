@@ -8,7 +8,7 @@
 
 ## Discord 로그인·DM 봇·명령
 
-1. [Discord Developer Portal](https://discord.com/developers/applications)에서 개인 Application을 만든다.
+1. [Discord Developer Portal](https://discord.com/developers/applications)에서 개인 Application을 만든다. General Information의 Name과 Bot의 Username은 모두 `어셈블`로 설정한다.
 2. OAuth2에 `http://localhost:3000/api/auth/callback/discord`를 Redirect URI로 등록한다. 웹 로그인은 `identify`만 요청하며 이메일 권한을 요구하지 않는다.
 3. Client ID/Secret을 `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`으로 보관한다. 봇 토큰은 별도 `DISCORD_BOT_TOKEN`이다. 비밀값을 대화·이슈에 붙이지 않는다.
 4. Application → Installation에서 Guild Install을 활성화한다. 설치 scope는 `bot`, `applications.commands`, 봇 권한은 `0`으로 시작한다. 아래 설치 링크에서 `YOUR_APPLICATION_ID`만 본인의 공개 가능한 Application/Client ID로 바꿔 서버를 선택하고 승인한다. 설치자는 해당 서버의 서버 관리(Manage Server) 권한이 있어야 한다. Administrator 권한·MESSAGE_CONTENT intent는 필요하지 않다.
@@ -107,7 +107,7 @@ D01은 `/api/discord/interactions`에서 원문 서명과 호출 위치를 검�
 
 웹과 worker에 같은 설정을 전달한다. 키를 바꾸면 이전 키로 저장한 짧은 수명의 응답 토큰은 복호화되지 않으므로, 진행 중 작업이 없는 시점에 교체한다. 토큰·서명 요청 원문은 대화나 이슈에 올리지 않는다.
 
-D02 production 연결은 `/약속 목록`, `/약속 내일정`, `/약속 만들기`, `/약속 마감`을 제공한다. 실제 명령 등록·사용과 D03 제안 DM 버튼, D01b–D03b의 실제 HTTPS 검증은 별도다. 로컬 시험은 생성한 시험 서명과 격리 DB를 사용하며 실제 Discord 계정으로 메시지를 보내지 않는다.
+지정 채널에서 `/약속 도움말`을 입력하면 회원 본인에게 `/약속 목록`, `/약속 내일정`, `/약속 만들기`, `/약속 마감`의 사용법과 웹 가이드 링크를 표시한다. 로컬 시험은 생성한 시험 서명과 격리 DB를 사용한다.
 
 ## D02 모집 명령 등록과 시험
 

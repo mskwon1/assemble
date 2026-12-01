@@ -44,7 +44,7 @@ function InterestCard({ ready, changing, error, game, onToggle }: { readonly rea
       </ul>}
       <TagList tags={game.tags} />
       <div className="interest-game__actions">
-        <Button aria-pressed={game.interested} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있어요'}</Button>
+        <Button aria-pressed={game.interested} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있습니다'}</Button>
         <Link className="button button-ghost" search={{ gameAppId: game.appId }} to="/parties/new">이 게임으로 모집 만들기</Link>
       </div>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
@@ -88,7 +88,7 @@ function Games() {
         ...updated, tags: current.get(game.appId)?.tags ?? updated.tags,
       }))
     } catch {
-      setInterestErrors((current) => new Map(current).set(game.appId, '관심 표시를 저장하지 못했어요. 다시 시도해 주세요.'))
+      setInterestErrors((current) => new Map(current).set(game.appId, '관심 표시를 저장하지 못했습니다. 다시 시도하십시오.'))
     } finally {
       setSaving((current) => {
         const next = new Set(current)
@@ -107,7 +107,7 @@ function Games() {
       const found = await getInterestGame({ data: { appId: game.appId } })
       if (sequence !== selectionRequest.current) return
       if (!found) {
-        setSelectionError('게임 정보를 찾을 수 없어요. 다른 게임을 선택해 주세요.')
+        setSelectionError('게임 정보를 찾을 수 없습니다. 다른 게임을 선택하십시오.')
         return
       }
       setById((current) => {
@@ -123,13 +123,13 @@ function Games() {
         return entry ? new Map(current).set(game.appId, { ...entry, tags }) : current
       })
     } catch {
-      if (sequence === selectionRequest.current) setSelectionError('게임 정보를 불러오지 못했어요. 다시 선택해 주세요.')
+      if (sequence === selectionRequest.current) setSelectionError('게임 정보를 불러오지 못했습니다. 다시 선택하십시오.')
     }
   }
   return <AppShell viewer={viewer}><main className="page stack">
     <header className="stack-small">
       <h1 className="page-title">게임 찾기</h1>
-      <p className="support-text">함께 해보고 싶은 게임에 관심을 표시하면 초대된 친구들이 내 이름과 프로필 사진을 볼 수 있어요.</p>
+      <p className="support-text">함께 해보고 싶은 게임에 관심을 표시하면 초대된 친구들이 내 이름과 프로필 사진을 볼 수 있습니다.</p>
     </header>
     <Card className="stack-small">
       <GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={(game) => { void select(game) }} />
@@ -140,8 +140,8 @@ function Games() {
       </section> : null}
     </Card>
     <section aria-labelledby="interest-games-title" className="stack">
-      <header className="stack-small"><h2 className="section-title" id="interest-games-title">친구들의 관심 게임</h2><p className="support-text">관심을 표시한 친구가 많은 순서예요.</p></header>
-      {games.length ? <ul className="interest-game-list">{games.map((game) => <InterestCard ready={ready} changing={saving.has(game.appId)} error={interestErrors.get(game.appId)} game={game} key={game.appId} onToggle={(game) => { void toggleInterest(game) }} />)}</ul> : <Card><p className="support-text">아직 관심을 남긴 게임이 없어요. 위에서 게임을 찾아 첫 관심을 남겨 보세요.</p></Card>}
+      <header className="stack-small"><h2 className="section-title" id="interest-games-title">친구들의 관심 게임</h2><p className="support-text">관심을 표시한 친구가 많은 순서입니다.</p></header>
+      {games.length ? <ul className="interest-game-list">{games.map((game) => <InterestCard ready={ready} changing={saving.has(game.appId)} error={interestErrors.get(game.appId)} game={game} key={game.appId} onToggle={(game) => { void toggleInterest(game) }} />)}</ul> : <Card><p className="support-text">아직 관심을 남긴 게임이 없습니다. 위에서 게임을 찾아 첫 관심을 남기십시오.</p></Card>}
     </section>
   </main></AppShell>
 }

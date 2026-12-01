@@ -48,8 +48,8 @@ async function fixture(input: { readonly oldAbsent?: boolean } = {}): Promise<Fi
     await client.query("INSERT INTO availability_rounds (id,event_id,deadline_at) VALUES ($1,$2,'2099-02-01T00:00:00Z')", [roundId, eventId])
     await client.query('INSERT INTO event_participations (id,event_id,member_id) VALUES ($1,$2,$3)', [participationId, eventId, hostId])
     await client.query("INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status) VALUES ($1,$2,$3,$4,'2099-02-02T10:00:00Z','2099-02-02T11:00:00Z','2099-02-01T00:00:00Z','final')", [proposalId, eventId, roundId, participationId])
-    await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,1,'guild-race','https://game-schedule.example') ON CONFLICT (id) DO UPDATE SET enabled=true,revision=1,guild_id='guild-race',public_origin='https://game-schedule.example',verified_bot_user_id=NULL")
-    const binding = await client.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_state,desired_payload) VALUES ($1,$2,'guild-race',1,$3,$4,$5) RETURNING id", [eventId, proposalId, marker, input.oldAbsent ? 'absent' : 'scheduled', JSON.stringify({ gameName: 'Race game', startsAt: '2099-02-02T10:00:00.000Z', endsAt: '2099-02-02T11:00:00.000Z', location: `https://game-schedule.example/parties/${eventId}`, marker })])
+    await client.query("INSERT INTO discord_event_publication_settings (id,enabled,revision,guild_id,public_origin) VALUES (1,true,1,'guild-race','https://assemble.example') ON CONFLICT (id) DO UPDATE SET enabled=true,revision=1,guild_id='guild-race',public_origin='https://assemble.example',verified_bot_user_id=NULL")
+    const binding = await client.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_state,desired_payload) VALUES ($1,$2,'guild-race',1,$3,$4,$5) RETURNING id", [eventId, proposalId, marker, input.oldAbsent ? 'absent' : 'scheduled', JSON.stringify({ gameName: 'Race game', startsAt: '2099-02-02T10:00:00.000Z', endsAt: '2099-02-02T11:00:00.000Z', location: `https://assemble.example/parties/${eventId}`, marker })])
     const job = await client.query<{ readonly id: string }>("INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,state) VALUES ($1,1,'create','create',$2) RETURNING id", [binding.rows[0]!.id, input.oldAbsent ? 'obsolete' : 'pending'])
     return { bindingId: binding.rows[0]!.id, eventId, hostId, jobId: job.rows[0]!.id, proposalId, marker }
   })
@@ -73,8 +73,8 @@ async function proposedFixture(): Promise<Fixture & { readonly guestId: string; 
 }
 
 function remote(value: Fixture, id: string): DiscordScheduledEvent {
-  const location = `https://game-schedule.example/parties/${value.eventId}`
-  return { id, guildId: 'guild-race', creatorId: 'bot-race', name: 'Race game', description: `Race game\n${location}\n\n[game-schedule:${value.marker}]`, scheduledStartAt: '2099-02-02T10:00:00.000Z', scheduledEndAt: '2099-02-02T11:00:00.000Z', status: 'SCHEDULED', location, url: `https://discord.com/events/guild-race/${id}` }
+  const location = `https://assemble.example/parties/${value.eventId}`
+  return { id, guildId: 'guild-race', creatorId: 'bot-race', name: 'Race game', description: `Race game\n${location}\n\n[assemble:${value.marker}]`, scheduledStartAt: '2099-02-02T10:00:00.000Z', scheduledEndAt: '2099-02-02T11:00:00.000Z', status: 'SCHEDULED', location, url: `https://discord.com/events/guild-race/${id}` }
 }
 
 function provider(input: Partial<DiscordScheduledEventClient>): DiscordScheduledEventClient {
@@ -87,8 +87,11 @@ function provider(input: Partial<DiscordScheduledEventClient>): DiscordScheduled
 }
 
 describe('Discord event synchronization races (real PostgreSQL)', () => {
-  beforeAll(async () => { process.env.DISCORD_GUILD_ID = 'guild-race'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://game-schedule.example'; await migrateDatabase({ purpose: 'test' }) })
-  beforeEach(reset)
+  beforeAll(async () => { process.env.DISCORD_GUILD_ID = 'guild-race'; process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = 'https://assemble.example'; await migrateDatabase({ purpose: 'test' }) })
+  beforeEach(async () => {
+    await reset()
+    await db(client => client.query("UPDATE guild_workspaces SET guild_id='guild-race',channel_id='race-channel' WHERE id=1"))
+  })
   afterAll(() => { delete process.env.DISCORD_GUILD_ID; delete process.env.DISCORD_EVENTS_PUBLIC_ORIGIN })
 
   it('queues cleanup for a late POST result when cancellation commits while creation is in flight', async () => {
@@ -115,7 +118,7 @@ describe('Discord event synchronization races (real PostgreSQL)', () => {
       await client.query("INSERT INTO event_schedule_proposals (id,event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status) SELECT $1,event_id,source_round_id,proposer_participation_id,'2099-02-03T10:00:00Z','2099-02-03T11:00:00Z','2099-02-01T00:00:00Z','final' FROM event_schedule_proposals WHERE id=$2", [proposalId, old.proposalId])
       await client.query('UPDATE events SET current_proposal_id=$2 WHERE id=$1', [old.eventId, proposalId])
       const marker = randomUUID()
-      const binding = await client.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,'guild-race',1,$3,$4) RETURNING id", [old.eventId, proposalId, marker, JSON.stringify({ gameName: 'Race game', startsAt: '2099-02-03T10:00:00.000Z', endsAt: '2099-02-03T11:00:00.000Z', location: `https://game-schedule.example/parties/${old.eventId}`, marker })])
+      const binding = await client.query<{ readonly id: string }>("INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload) VALUES ($1,$2,'guild-race',1,$3,$4) RETURNING id", [old.eventId, proposalId, marker, JSON.stringify({ gameName: 'Race game', startsAt: '2099-02-03T10:00:00.000Z', endsAt: '2099-02-03T11:00:00.000Z', location: `https://assemble.example/parties/${old.eventId}`, marker })])
       await client.query("INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key) VALUES ($1,1,'create','create')", [binding.rows[0]!.id])
     })
     let creates = 0

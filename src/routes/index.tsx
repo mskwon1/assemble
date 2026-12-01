@@ -103,14 +103,14 @@ function Home() {
         setRequestsError(undefined)
       } else setRequestsError(result.message)
     } catch {
-      setRequestsError('시간 입력 요청을 다시 불러오지 못했어요.')
+      setRequestsError('시간 입력 요청을 다시 불러오지 못했습니다.')
     } finally {
       setRetryingRequests(false)
     }
   }
   const retryProposalRequests = async () => {
     setRetryingProposalRequests(true)
-    try { const result = await listProposalRequests(); if (result.ok) { setProposalRequests(result.value); setProposalRequestsError(undefined) } else setProposalRequestsError(result.message) } catch { setProposalRequestsError('일정 동의 요청을 다시 불러오지 못했어요.') } finally { setRetryingProposalRequests(false) }
+    try { const result = await listProposalRequests(); if (result.ok) { setProposalRequests(result.value); setProposalRequestsError(undefined) } else setProposalRequestsError(result.message) } catch { setProposalRequestsError('일정 동의 요청을 다시 불러오지 못했습니다.') } finally { setRetryingProposalRequests(false) }
   }
   const retryHostTransferRequests = async () => {
     setRetryingHostTransferRequests(true)
@@ -121,7 +121,7 @@ function Home() {
         setHostTransferRequestsError(undefined)
       } else setHostTransferRequestsError(result.message)
     } catch {
-      setHostTransferRequestsError('방장 요청을 다시 불러오지 못했어요.')
+      setHostTransferRequestsError('방장 요청을 다시 불러오지 못했습니다.')
     } finally {
       setRetryingHostTransferRequests(false)
     }
@@ -131,7 +131,7 @@ function Home() {
       <main className="page stack">
         <header className="app-header home-hero">
           <div className="home-hero-copy">
-            <h1 className="page-title">게임 약속</h1>
+            <h1 className="page-title">어셈블</h1>
             <Link className="guide-link" to="/guide">이용 가이드</Link>
           </div>
           <Link className="button button-primary home-create-action" to="/parties/new">
@@ -140,7 +140,7 @@ function Home() {
         </header>
         {error ? (
           <Card className="state-panel state-panel-error">
-            <h2 className="section-title">모집을 불러오지 못했어요</h2>
+            <h2 className="section-title">모집을 불러오지 못했습니다</h2>
             <p className="support-text">{error}</p>
             <Link className="button button-secondary" to="/">
               다시 시도
@@ -151,7 +151,7 @@ function Home() {
           <section aria-label="시간 입력 요청" className="stack-small">
             <Card className="state-panel state-panel-error">
               <h2 className="section-title">
-                시간 입력 요청을 불러오지 못했어요
+                시간 입력 요청을 불러오지 못했습니다
               </h2>
               <p className="support-text">{requestsError}</p>
               <Button
@@ -164,17 +164,17 @@ function Home() {
             </Card>
           </section>
         ) : null}
-        {proposalRequestsError ? <section aria-label="일정 동의 요청" className="stack-small"><Card className="state-panel state-panel-error"><h2 className="section-title">일정 동의 요청을 불러오지 못했어요</h2><p className="support-text">{proposalRequestsError}</p><Button disabled={!hydrated || retryingProposalRequests} onClick={retryProposalRequests} variant="secondary">{retryingProposalRequests ? '다시 불러오는 중' : '다시 시도'}</Button></Card></section> : null}
-        {hostTransferRequestsError ? <section aria-label="방장 요청" className="stack-small"><Card className="state-panel state-panel-error"><h2 className="section-title">방장 요청을 불러오지 못했어요</h2><p className="support-text">{hostTransferRequestsError}</p><Button disabled={!hydrated || retryingHostTransferRequests} onClick={retryHostTransferRequests} variant="secondary">{retryingHostTransferRequests ? '다시 불러오는 중' : '다시 시도'}</Button></Card></section> : null}
+        {proposalRequestsError ? <section aria-label="일정 동의 요청" className="stack-small"><Card className="state-panel state-panel-error"><h2 className="section-title">일정 동의 요청을 불러오지 못했습니다</h2><p className="support-text">{proposalRequestsError}</p><Button disabled={!hydrated || retryingProposalRequests} onClick={retryProposalRequests} variant="secondary">{retryingProposalRequests ? '다시 불러오는 중' : '다시 시도'}</Button></Card></section> : null}
+        {hostTransferRequestsError ? <section aria-label="방장 요청" className="stack-small"><Card className="state-panel state-panel-error"><h2 className="section-title">방장 요청을 불러오지 못했습니다</h2><p className="support-text">{hostTransferRequestsError}</p><Button disabled={!hydrated || retryingHostTransferRequests} onClick={retryHostTransferRequests} variant="secondary">{retryingHostTransferRequests ? '다시 불러오는 중' : '다시 시도'}</Button></Card></section> : null}
         {requests.length ? (
           <section aria-label="시간 입력 요청" className="request-list stack-small">
             <div className="home-section-header">
-              <div className="home-section-copy"><p className="eyebrow">응답이 필요해요</p><h2 className="section-title">내 시간 입력 요청</h2></div>
+              <div className="home-section-copy"><p className="eyebrow">응답이 필요합니다</p><h2 className="section-title">내 시간 입력 요청</h2></div>
             </div>
             {requests.map((request) => <Card className="request-card" key={request.roundId}>
               <span className="request-card-icon"><Icon name="calendar" size={24} /></span>
               <div className="request-card-copy">
-                <strong>가능한 시간을 알려 주세요</strong>
+                <strong>가능한 시간을 알려 주십시오</strong>
                 <p className="support-text request-card-deadline">기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p>
               </div>
               <Link
@@ -188,13 +188,13 @@ function Home() {
             </Card>)}
           </section>
         ) : null}
-        {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인을 기다려요</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>제안된 시간을 확인해 주세요</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}
-        {hostTransferRequests.length ? <section aria-label="방장 요청" className="stack-small"><h2 className="section-title">내 방장 요청</h2>{hostTransferRequests.map((request) => <Card className="party-card" key={request.transferId}><div className="stack-small"><h3 className="section-title">{request.gameName ?? '게임 약속'}</h3><p className="support-text">{request.fromDisplayName}님이 방장을 맡아 달라고 요청했어요.</p><p className="support-text">요청 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.createdAt))}</p></div><Link className="button button-primary" params={{ eventId: request.eventId, transferId: request.transferId }} to="/parties/$eventId/transfers/$transferId">방장 요청 보기</Link></Card>)}</section> : null}
+        {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인 대기 중</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>제안된 시간을 확인하십시오</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}
+        {hostTransferRequests.length ? <section aria-label="방장 요청" className="stack-small"><h2 className="section-title">내 방장 요청</h2>{hostTransferRequests.map((request) => <Card className="party-card" key={request.transferId}><div className="stack-small"><h3 className="section-title">{request.gameName ?? '게임 약속'}</h3><p className="support-text">{request.fromDisplayName}님이 방장을 맡아 달라고 요청했습니다.</p><p className="support-text">요청 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.createdAt))}</p></div><Link className="button button-primary" params={{ eventId: request.eventId, transferId: request.transferId }} to="/parties/$eventId/transfers/$transferId">방장 요청 보기</Link></Card>)}</section> : null}
         {!error && parties.length === 0 ? (
           <Card className="state-panel">
-            <h2 className="section-title">열린 모집이 없어요</h2>
+            <h2 className="section-title">열린 모집이 없습니다</h2>
             <p className="support-text">
-              첫 약속을 만들고 친구에게 링크를 보내 보세요.
+              첫 약속을 만들고 친구에게 링크를 보내십시오.
             </p>
             <Link className="button button-secondary" to="/parties/new">
               모집 만들기

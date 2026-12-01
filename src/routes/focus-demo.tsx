@@ -23,7 +23,7 @@ function FocusDemo() {
       <main className="page stack">
         <div>
           <p className="eyebrow">집중 입력 화면</p>
-          <h1 className="page-title">가능한 시간을 알려주세요</h1>
+          <h1 className="page-title">가능한 시간을 알려 주십시오</h1>
         </div>
         <p className="support-text">이 화면은 하단 행동 영역만 사용하며 주요 탐색 탭을 함께 표시하지 않습니다.</p>
         <Field hint="30분 단위로 입력합니다." id="availability-time" label="가능한 시간" placeholder="예: 토요일 19:00" />

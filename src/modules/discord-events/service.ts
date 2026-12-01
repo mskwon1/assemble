@@ -1,6 +1,8 @@
 import { Pool, type PoolClient } from 'pg'
+import { commitWorkerChanges } from '../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { EventError, activeMember } from '../events/internal/command.server.js'
+import { adminWorkspace, type PublicationWorkspace } from './workspace.server.js'
+import { EventError } from '../events/internal/command.server.js'
 import { publicationConfiguration } from './config.server.js'
 import { ensurePublicationSettings } from './storage.server.js'
 import type { DiscordEventAction, EventPublication, PublicationBinding, PublicationSettings } from './types.js'
@@ -15,11 +17,7 @@ async function withClient<T>(context: Context, operation: (client: PoolClient) =
 }
 async function transaction<T>(context: Context, operation: (client: PoolClient) => Promise<T>): Promise<T> {
   if (context.client) return operation(context.client)
-  return withClient(context, async (client) => { await client.query('BEGIN'); try { const value = await operation(client); await client.query('COMMIT'); return value } catch (error) { await client.query('ROLLBACK'); throw error } })
-}
-async function requireAdmin(client: PoolClient, memberId: string): Promise<void> {
-  const row = await client.query("SELECT 1 FROM members WHERE id=$1 AND status='active' AND role='admin' FOR KEY SHARE", [memberId])
-  if (row.rowCount !== 1) throw new EventError('An active administrator is required.')
+  return withClient(context, async (client) => { await client.query('BEGIN'); try { const value = await operation(client); await commitWorkerChanges(client); return value } catch (error) { await client.query('ROLLBACK'); throw error } })
 }
 function remoteEventId(url: string | undefined, guildId: string): string | undefined {
   if (!url) return undefined
@@ -29,43 +27,66 @@ function remoteEventId(url: string | undefined, guildId: string): string | undef
   if (parsed.origin !== 'https://discord.com' || parts.length !== 3 || parts[0] !== 'events' || parts[1] !== guildId || !/^[0-9]+$/.test(parts[2]!)) throw new EventError('Discord event link is unavailable.')
   return parts[2]
 }
-function settingsDto(row: { readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }, bindings: readonly PublicationBinding[] = []): PublicationSettings {
+function settingsDto(workspace: PublicationWorkspace, row: { readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }, bindings: readonly PublicationBinding[] = []): PublicationSettings {
   let configuration: PublicationSettings['configuration']
-  try { const current = publicationConfiguration(); configuration = current ? { ...current, errorCode: null } : { guildId: null, publicOrigin: null, errorCode: 'configuration_missing' } } catch { configuration = { guildId: null, publicOrigin: null, errorCode: 'configuration_invalid' } }
-  return { revision: row.revision, enabled: row.enabled, guildId: row.guildId, publicOrigin: row.publicOrigin, verifiedBotUserId: row.verifiedBotUserId, exposureAcknowledgedAt: row.exposureAcknowledgedAt?.toISOString() ?? null, rateLimitedUntil: row.rateLimitedUntil?.toISOString() ?? null, configuration, bindings }
+  try { const current = publicationConfiguration(workspace.guildId); configuration = current ? { ...current, errorCode: null } : { guildId: null, publicOrigin: null, errorCode: 'configuration_missing' } } catch { configuration = { guildId: null, publicOrigin: null, errorCode: 'configuration_invalid' } }
+  const rateLimitedUntil = row.rateLimitedUntil && row.rateLimitedUntil > new Date() ? row.rateLimitedUntil.toISOString() : null
+  return { revision: row.revision, enabled: row.enabled, guildId: row.guildId, publicOrigin: row.publicOrigin, verifiedBotUserId: row.verifiedBotUserId, exposureAcknowledgedAt: row.exposureAcknowledgedAt?.toISOString() ?? null, rateLimitedUntil, configuration, bindings }
 }
 
 export async function getPublicationSettings(context: Context): Promise<PublicationSettings> {
   return withClient(context, async (client) => {
-    await requireAdmin(client, context.actorMemberId); await ensurePublicationSettings(client)
-    const row = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin",verified_bot_user_id AS "verifiedBotUserId",exposure_acknowledged_at AS "exposureAcknowledgedAt",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=1')
-    const bindings = await client.query<PublicationBinding & { readonly startsAt: Date; readonly endsAt: Date }>(`SELECT b.id,b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.observed_state AS "observedState",b.sync_state AS "syncState",b.desired_revision AS "desiredRevision",b.error_code AS "errorCode",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt" FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id ORDER BY b.updated_at DESC`)
-    return settingsDto(row.rows[0]!, bindings.rows.map((binding) => ({ ...binding, startsAt: binding.startsAt.toISOString(), endsAt: binding.endsAt.toISOString(), allowedActions: binding.desiredState === 'absent' ? ['inspect', 'retry', 'cleanup', 'adopt'] : binding.observedState === 'mismatch' && binding.startsAt > new Date() ? ['inspect', 'restore', 'cleanup', 'adopt'] : (binding.observedState === 'deleted' || binding.observedState === 'completed' || binding.observedState === 'cancelled') && binding.startsAt > new Date() ? ['inspect', 'cleanup', 'recreate'] : binding.syncState === 'needs_attention' ? ['inspect', 'cleanup', 'adopt', 'recreate'] : ['inspect', 'retry', 'cleanup'] })))
+    const workspace = await adminWorkspace(client, context.actorMemberId)
+    await ensurePublicationSettings(client, workspace.id)
+    const row = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin",verified_bot_user_id AS "verifiedBotUserId",exposure_acknowledged_at AS "exposureAcknowledgedAt",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=$1', [workspace.id])
+    const bindings = await client.query<PublicationBinding & { readonly startsAt: Date; readonly endsAt: Date }>(`SELECT b.id,b.event_id AS "eventId",b.proposal_id AS "proposalId",b.guild_id AS "guildId",b.settings_revision AS "settingsRevision",b.provider_event_id AS "providerEventId",b.desired_state AS "desiredState",b.observed_state AS "observedState",b.sync_state AS "syncState",b.desired_revision AS "desiredRevision",b.error_code AS "errorCode",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt",
+      CASE WHEN b.desired_state='absent' THEN
+        CASE WHEN jobs.blocked THEN 'blocked'
+          WHEN NOT jobs.unfinished AND b.sync_state='succeeded' AND b.observed_state IN ('cancelled','completed','deleted') THEN 'complete'
+          ELSE 'pending' END
+      END AS "cleanupState"
+      FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id
+      LEFT JOIN LATERAL (
+        SELECT count(*)>0 AS unfinished, count(*) FILTER (WHERE j.state='blocked')>0 AS blocked
+        FROM discord_event_sync_jobs j WHERE j.binding_id=b.id AND j.operation='cleanup' AND j.state IN ('pending','leased','retry','blocked')
+      ) jobs ON b.desired_state='absent'
+      WHERE e.workspace_id=$1 AND b.guild_id=$2 ORDER BY b.updated_at DESC`, [workspace.id, workspace.guildId])
+    return settingsDto(workspace, row.rows[0]!, bindings.rows.map((binding) => {
+      let allowedActions: PublicationBinding['allowedActions']
+      if (binding.cleanupState === 'complete') allowedActions = []
+      else if (binding.desiredState === 'absent') allowedActions = ['inspect', 'retry', 'cleanup', 'adopt']
+      else if (binding.observedState === 'mismatch' && binding.startsAt > new Date()) allowedActions = ['inspect', 'restore', 'cleanup', 'adopt']
+      else if (['deleted', 'completed', 'cancelled'].includes(binding.observedState) && binding.startsAt > new Date()) allowedActions = ['inspect', 'cleanup', 'recreate']
+      else if (binding.syncState === 'needs_attention') allowedActions = ['inspect', 'cleanup', 'adopt', 'recreate']
+      else allowedActions = ['inspect', 'retry', 'cleanup']
+      return { ...binding, startsAt: binding.startsAt.toISOString(), endsAt: binding.endsAt.toISOString(), allowedActions }
+    }))
   })
 }
 
 export async function setPublicationEnabled(input: { readonly expectedRevision: number; readonly enabled: boolean; readonly exposureAcknowledged: boolean }, context: Context): Promise<PublicationSettings> {
   return transaction(context, async (client) => {
-    await requireAdmin(client, context.actorMemberId); await ensurePublicationSettings(client)
-    const current = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=1 FOR UPDATE')
+    const workspace = await adminWorkspace(client, context.actorMemberId)
+    await ensurePublicationSettings(client, workspace.id)
+    const current = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=$1 FOR UPDATE', [workspace.id])
     if (current.rows[0]!.revision !== input.expectedRevision) throw new EventError('Discord publication settings changed. Refresh and try again.')
-    const configuration = input.enabled ? publicationConfiguration() : undefined
+    const configuration = input.enabled ? publicationConfiguration(workspace.guildId) : undefined
     if (input.enabled && (!input.exposureAcknowledged || !configuration)) throw new EventError('Discord publication configuration or exposure acknowledgement is required.')
     if (!input.enabled) {
-      const pending = await client.query<{ readonly id: string }>("SELECT id FROM discord_event_bindings WHERE desired_state='scheduled' FOR UPDATE")
-      await client.query(`UPDATE discord_event_publication_settings SET enabled=false,revision=revision+1,disabled_at=now(),updated_at=now() WHERE id=1`)
-      if (pending.rowCount) await client.query(`UPDATE discord_event_bindings SET desired_state='absent',desired_revision=desired_revision+1,sync_state='pending',error_code='publication_disabled',updated_at=now() WHERE desired_state='scheduled'`)
-      await client.query("UPDATE discord_event_sync_jobs SET state='obsolete',lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE state IN ('pending','retry','leased','blocked') AND operation <> 'cleanup'")
+      const pending = await client.query<{ readonly id: string }>("SELECT id FROM discord_event_bindings WHERE desired_state='scheduled' AND event_id IN (SELECT id FROM events WHERE workspace_id=$1) FOR UPDATE", [workspace.id])
+      await client.query(`UPDATE discord_event_publication_settings SET enabled=false,revision=revision+1,disabled_at=now(),updated_at=now() WHERE id=$1`, [workspace.id])
+      if (pending.rowCount) await client.query(`UPDATE discord_event_bindings SET desired_state='absent',desired_revision=desired_revision+1,sync_state='pending',error_code='publication_disabled',updated_at=now() WHERE desired_state='scheduled' AND event_id IN (SELECT id FROM events WHERE workspace_id=$1)`, [workspace.id])
+      await client.query("UPDATE discord_event_sync_jobs SET state='obsolete',lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE state IN ('pending','retry','leased','blocked') AND operation <> 'cleanup' AND binding_id IN (SELECT b.id FROM discord_event_bindings b JOIN events e ON e.id=b.event_id WHERE e.workspace_id=$1)", [workspace.id])
       await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key,remote_target_id)
-        SELECT id,desired_revision,'cleanup','cleanup:' || COALESCE(provider_event_id,'unknown'),provider_event_id FROM discord_event_bindings WHERE desired_state='absent'
-        ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`)
+        SELECT id,desired_revision,'cleanup','cleanup:' || COALESCE(provider_event_id,'unknown'),provider_event_id FROM discord_event_bindings WHERE desired_state='absent' AND event_id IN (SELECT id FROM events WHERE workspace_id=$1)
+        ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [workspace.id])
     } else {
-      const unresolved = await client.query<{ readonly id: string }>("SELECT b.id FROM discord_event_bindings b WHERE b.desired_state='absent' AND (EXISTS (SELECT 1 FROM discord_event_sync_jobs j WHERE j.binding_id=b.id AND j.operation='cleanup' AND j.state NOT IN ('succeeded','obsolete')) OR EXISTS (SELECT 1 FROM discord_event_sync_attempts a WHERE a.binding_id=b.id AND a.operation='create' AND a.operator_released_at IS NULL AND (a.outcome IS NULL OR a.outcome IN ('network','timeout','server','malformed-response')))) FOR UPDATE")
+      const unresolved = await client.query<{ readonly id: string }>("SELECT b.id FROM discord_event_bindings b WHERE b.event_id IN (SELECT id FROM events WHERE workspace_id=$1) AND b.desired_state='absent' AND (EXISTS (SELECT 1 FROM discord_event_sync_jobs j WHERE j.binding_id=b.id AND j.operation='cleanup' AND j.state NOT IN ('succeeded','obsolete')) OR EXISTS (SELECT 1 FROM discord_event_sync_attempts a WHERE a.binding_id=b.id AND a.operation='create' AND a.operator_released_at IS NULL AND (a.outcome IS NULL OR a.outcome IN ('network','timeout','server','malformed-response')))) FOR UPDATE", [workspace.id])
       if (unresolved.rowCount) throw new EventError('Existing Discord event cleanup must finish before publishing again.')
       if (current.rows[0]!.enabled && current.rows[0]!.guildId === configuration!.guildId && current.rows[0]!.publicOrigin === configuration!.publicOrigin) return getPublicationSettings({ actorMemberId: context.actorMemberId, client })
-      const changedScope = await client.query<{ readonly id: string }>('SELECT id FROM discord_event_bindings WHERE (guild_id <> $1 OR desired_payload NOT LIKE $2) AND desired_state <> \'absent\' FOR UPDATE', [configuration!.guildId, `%${configuration!.publicOrigin}%`])
+      const changedScope = await client.query<{ readonly id: string }>('SELECT id FROM discord_event_bindings WHERE (guild_id <> $1 OR desired_payload NOT LIKE $2) AND desired_state <> \'absent\' AND event_id IN (SELECT id FROM events WHERE workspace_id=$3) FOR UPDATE', [configuration!.guildId, `%${configuration!.publicOrigin}%`, workspace.id])
       if (changedScope.rowCount) throw new EventError('Existing Discord event cleanup must finish before changing the server.')
-      await client.query(`UPDATE discord_event_publication_settings SET enabled=true,revision=revision+1,guild_id=$1,public_origin=$2,exposure_acknowledged_by_member_id=$3,exposure_acknowledged_at=now(),enabled_at=now(),updated_at=now() WHERE id=1`, [configuration!.guildId, configuration!.publicOrigin, context.actorMemberId])
+      await client.query(`UPDATE discord_event_publication_settings SET enabled=true,revision=revision+1,guild_id=$1,public_origin=$2,exposure_acknowledged_by_member_id=$3,exposure_acknowledged_at=now(),enabled_at=now(),updated_at=now() WHERE id=$4`, [configuration!.guildId, configuration!.publicOrigin, context.actorMemberId, workspace.id])
     }
     return getPublicationSettings({ actorMemberId: context.actorMemberId, client })
   })
@@ -73,12 +94,11 @@ export async function setPublicationEnabled(input: { readonly expectedRevision: 
 
 export async function getEventPublication(actorMemberId: string, eventId: string, context: { readonly client?: PoolClient } = {}): Promise<EventPublication> {
   return withClient({ actorMemberId, ...context }, async (client) => {
-    await activeMember(client, actorMemberId)
-    const event = await client.query<{ readonly proposalId: string | null }>('SELECT current_proposal_id AS "proposalId" FROM events WHERE id=$1', [eventId])
+    const event = await client.query<{ readonly proposalId: string | null; readonly workspace_id: number }>('SELECT e.current_proposal_id AS "proposalId",e.workspace_id FROM events e JOIN members m ON m.workspace_id=e.workspace_id WHERE e.id=$1 AND m.id=$2 AND m.status=\'active\'', [eventId, actorMemberId])
     if (!event.rowCount) throw new EventError('Event is unavailable.')
-    const settings = await client.query<{ readonly enabled: boolean }>('SELECT enabled FROM discord_event_publication_settings WHERE id=1')
+    const settings = await client.query<{ readonly enabled: boolean }>('SELECT enabled FROM discord_event_publication_settings WHERE id=$1', [event.rows[0]!.workspace_id])
     const binding = await client.query<{ readonly proposalId: string; readonly guildId: string; readonly providerEventId: string | null; readonly desiredState: string; readonly observedState: string; readonly syncState: string; readonly errorCode: string | null }>(`SELECT proposal_id AS "proposalId",guild_id AS "guildId",provider_event_id AS "providerEventId",desired_state AS "desiredState",observed_state AS "observedState",sync_state AS "syncState",error_code AS "errorCode"
-      FROM discord_event_bindings WHERE event_id=$1 AND proposal_id=(SELECT current_proposal_id FROM events WHERE id=$1) ORDER BY created_at DESC LIMIT 1`, [eventId])
+      FROM discord_event_bindings WHERE event_id=$1 AND guild_id=(SELECT guild_id FROM guild_workspaces WHERE id=$2) AND proposal_id=(SELECT current_proposal_id FROM events WHERE id=$1) ORDER BY created_at DESC LIMIT 1`, [eventId, event.rows[0]!.workspace_id])
     const row = binding.rows[0]
     if (!settings.rowCount) return { eventId, proposalId: event.rows[0]!.proposalId, state: 'not_configured', discordEventUrl: null, errorCode: null }
     if (!settings.rows[0]!.enabled && !row) return { eventId, proposalId: event.rows[0]!.proposalId, state: 'disabled', discordEventUrl: null, errorCode: null }
@@ -90,17 +110,17 @@ export async function getEventPublication(actorMemberId: string, eventId: string
 
 export async function requestPublicationAction(input: { readonly bindingId: string; readonly expectedRevision: number; readonly action: DiscordEventAction; readonly remoteEventUrl?: string; readonly duplicateRiskAcknowledged?: boolean; readonly remoteOwnershipAcknowledged?: boolean }, context: Context): Promise<void> {
   await transaction(context, async (client) => {
-    await requireAdmin(client, context.actorMemberId)
-    const target = await client.query<{ readonly eventId: string }>('SELECT event_id AS "eventId" FROM discord_event_bindings WHERE id=$1', [input.bindingId])
+    const workspace = await adminWorkspace(client, context.actorMemberId)
+    const target = await client.query<{ readonly eventId: string }>('SELECT b.event_id AS "eventId" FROM discord_event_bindings b JOIN events e ON e.id=b.event_id WHERE b.id=$1 AND e.workspace_id=$2 AND b.guild_id=$3', [input.bindingId, workspace.id, workspace.guildId])
     if (!target.rowCount) throw new EventError('Discord publication changed. Refresh and try again.')
     await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [target.rows[0]!.eventId])
-    const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=1 FOR SHARE')
+    const settings = await client.query<{ readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly publicOrigin: string | null }>('SELECT enabled,revision,guild_id AS "guildId",public_origin AS "publicOrigin" FROM discord_event_publication_settings WHERE id=$1 FOR SHARE', [workspace.id])
     const binding = await client.query<Pick<PublicationBinding, 'id' | 'eventId' | 'proposalId' | 'guildId' | 'settingsRevision' | 'providerEventId' | 'desiredState' | 'observedState' | 'syncState' | 'desiredRevision' | 'errorCode'>>('SELECT id,event_id AS "eventId",proposal_id AS "proposalId",guild_id AS "guildId",settings_revision AS "settingsRevision",provider_event_id AS "providerEventId",desired_state AS "desiredState",observed_state AS "observedState",sync_state AS "syncState",desired_revision AS "desiredRevision",error_code AS "errorCode" FROM discord_event_bindings WHERE id=$1 FOR UPDATE', [input.bindingId])
     const row = binding.rows[0]
     if (!row || row.desiredRevision !== input.expectedRevision) throw new EventError('Discord publication changed. Refresh and try again.')
     if (input.action === 'recreate' || input.action === 'restore') {
       const currentFinal = await client.query<{ readonly startsAt: Date }>(`SELECT p.starts_at AS "startsAt" FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id WHERE e.id=$1 AND e.phase='final' AND p.id=$2 AND p.status='final'`, [row.eventId, row.proposalId])
-      const configuration = publicationConfiguration()
+      const configuration = publicationConfiguration(workspace.guildId)
       const setting = settings.rows[0]
       if (!currentFinal.rowCount || currentFinal.rows[0]!.startsAt <= new Date() || !configuration || !setting?.enabled || row.desiredState !== 'scheduled' || row.settingsRevision !== setting.revision || row.guildId !== configuration.guildId || setting.guildId !== configuration.guildId || setting.publicOrigin !== configuration.publicOrigin) throw new EventError('Discord publication is no longer a future final schedule.')
     }

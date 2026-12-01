@@ -1,3 +1,4 @@
+import { withEventRead } from './internal/command.server.js'
 import type { PoolClient } from 'pg'
 import { enqueueNotification } from '../notifications/service.js'
 import { EventError, activeMember, existingCommand, lockedEvent, saveResult, stablePayload, withEventTransaction, type EventCommandContext } from './service.js'
@@ -38,7 +39,7 @@ function invitationState(state: string): RecruitmentInvitationState {
 }
 
 export async function assertHost(client: PoolClient, eventId: string, actorMemberId: string) {
-  const event = await lockedEvent(client, eventId)
+  const event = await lockedEvent(client, eventId, actorMemberId)
   await activeMember(client, actorMemberId)
   if (event.hostMemberId !== actorMemberId) throw new EventError('Only the host can invite members.')
   return event
@@ -66,7 +67,7 @@ export async function assertRecruitmentCanInvite(client: PoolClient, event: Awai
 }
 
 export async function listRecruitmentInvites(eventId: string, context: EventCommandContext): Promise<RecruitmentInviteList> {
-  return withEventTransaction(context, async (client) => {
+  return withEventRead(context, async (client) => {
     const event = await assertHost(client, eventId, context.actorMemberId)
     const invitationRows = await client.query<{ readonly memberId: string; readonly displayName: string; readonly state: string }>(`SELECT m.id AS "memberId",m.display_name AS "displayName",n.state FROM notification_outbox n
       JOIN members m ON m.id=n.resolved_recipient_member_id
@@ -77,7 +78,7 @@ export async function listRecruitmentInvites(eventId: string, context: EventComm
     if (await invitationEligibility(client, event) !== 'available') return { candidates: [], invitations: invitationViews(invitationRows.rows) }
     const candidateRows = await client.query<RecruitmentInviteMember>(`SELECT m.id AS "memberId",m.display_name AS "displayName" FROM members m
         JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL
-        WHERE m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL)
+        WHERE m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL)
           AND NOT EXISTS (SELECT 1 FROM guild_recruitment_invites g WHERE g.event_id=$1 AND g.subject=m.discord_subject)
           AND NOT EXISTS (SELECT 1 FROM notification_outbox n WHERE n.kind=$3 AND n.semantic_key=$2 AND n.recipient_key='member:' || m.id::text)
         ORDER BY m.display_name,m.id`, [event.id, `event:${event.id}`, invitationKind])
@@ -87,7 +88,7 @@ export async function listRecruitmentInvites(eventId: string, context: EventComm
 
 export async function inviteRecruitmentMember(input: { readonly commandId: string; readonly eventId: string; readonly targetMemberId: string }, context: EventCommandContext): Promise<RecruitmentInviteResult> {
   return withEventTransaction(context, async (client) => {
-    const event = await lockedEvent(client, input.eventId)
+    const event = await lockedEvent(client, input.eventId, context.actorMemberId)
     const payload = stablePayload({ eventId: input.eventId, targetMemberId: input.targetMemberId })
     if (event.hostMemberId !== context.actorMemberId) throw new EventError('Only the host can invite members.')
     const replay = await existingCommand<RecruitmentInviteResult>(client, context, input.commandId, 'recruitment-invite', payload)
@@ -95,7 +96,7 @@ export async function inviteRecruitmentMember(input: { readonly commandId: strin
     await assertRecruitmentCanInvite(client, event)
     const target = await client.query<{ readonly generation: number }>(`SELECT d.generation FROM members m
       JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL
-      WHERE m.id=$1 AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$2 AND p.member_id=m.id AND p.left_at IS NULL)
+      WHERE m.id=$1 AND m.workspace_id=(SELECT workspace_id FROM events WHERE id=$2) AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$2 AND p.member_id=m.id AND p.left_at IS NULL)
       FOR NO KEY UPDATE OF m,d`, [input.targetMemberId, event.id])
     if (target.rowCount !== 1) throw new EventError('Invitation target is unavailable.')
     const linked = await client.query('SELECT 1 FROM guild_recruitment_invites g JOIN members m ON m.discord_subject=g.subject WHERE g.event_id=$1 AND m.id=$2', [event.id, input.targetMemberId])

@@ -7,7 +7,7 @@
 
 ## 개요
 
-[GitHub #8](https://github.com/mskwon1/game-schedule-arrange/issues/8) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #7. 계획의 수용기준을 줄이지 않는다.
+[GitHub #8](https://github.com/mskwon1/assemble/issues/8) 단위로 구현·검증·PR을 추적한다. 선행 이슈: #7. 계획의 수용기준을 줄이지 않는다.
 
 ## 태스크
 
@@ -43,4 +43,4 @@
 - [x] 웹 즉시 안내·제출 차단 및 기존 없음 확인 경로 유지. 디자인 계약 동기화.
 - [x] 실제 DB 회귀·브라우저 길이/빈 제출 시험, typecheck/lint/build/design/운영 smoke, 독립 구현 검토와 PR CI 통과 후 병합.
 
-PR [#53](https://github.com/mskwon1/game-schedule-arrange/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.
+PR [#53](https://github.com/mskwon1/assemble/pull/53)은 최신 head `3dae379`의 [CI 43589363068](https://github.com/mskwon1/assemble/actions/runs/43589363068)에서 서버 365/365·브라우저 118/118(재시도/불안정 시험 없음) 및 타입/린트/빌드/production 검사를 통과하고 main `f80f420b795bab80a0140dfa4c4501d4f4b149f7`에 병합됐다. 이슈 #8의 후속 수정을 완료했다. 실제 D03 거절·재조율 등 잔여 제공자 시험은 해당 작업에서 계속 추적한다.

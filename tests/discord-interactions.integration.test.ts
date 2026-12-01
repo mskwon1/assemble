@@ -1,15 +1,18 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration, type InteractionRegistry } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionRegistry } from '../src/modules/discord/interactions.server.js'
 import { createEvent } from '../src/modules/events/service.js'
+import { productionInteractionCommands } from '../src/modules/discord/commands/production.server.js'
+import { processDueWork } from '../src/worker/lambda.js'
 import { Route } from '../src/routes/api/discord/interactions.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const keys = generateKeyPairSync('ed25519')
-const configuration: InteractionConfiguration = {
+const configuration: GuildFixtureConfiguration = {
   applicationId: 'application-fixture', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'guild-fixture', commandChannelId: 'channel-fixture', encryptionKey: randomBytes(32).toString('base64'),
 }
 const timestamp = String(Math.floor(Date.now() / 1000))
@@ -46,8 +49,8 @@ async function proposalOutbox(client: PoolClient, memberId: string, key: string)
 async function proposalBinding(input: { readonly actorId: string; readonly key: string; readonly actionKey: string; readonly messageId: string; readonly expired?: boolean }): Promise<void> {
   await db(async (client) => {
     const outboxId = await proposalOutbox(client, input.actorId, input.key)
-    await client.query(`INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,source_outbox_id,activated_at,expires_at)
-      VALUES ($1,$2,'{"v":1}',$3,'proposal.agree.v1','dm_component',$4,now(),CASE WHEN $5 THEN now()-interval '1 second' ELSE now()+interval '1 hour' END)`, [input.actorId, input.actionKey, input.messageId, outboxId, input.expired === true])
+    await client.query(`INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,channel_id,source_outbox_id,activated_at,expires_at)
+      VALUES ($1,$2,'{"v":1}',$3,'proposal.agree.v1','dm_component','fixture-dm-channel',$4,now(),CASE WHEN $5 THEN now()-interval '1 second' ELSE now()+interval '1 hour' END)`, [input.actorId, input.actionKey, input.messageId, outboxId, input.expired === true])
   })
 }
 
@@ -63,14 +66,43 @@ function command(id: string, subject = 'discord-user', options: unknown = { valu
 }
 
 function component(id: string, subject: string, customId: string, messageId: string): object {
-  return { id: fixtureId(id), application_id: configuration.applicationId, token: `secret-${id}`, type: 3, user: { id: subject }, message: { id: messageId }, data: { custom_id: customId, values: ['untrusted'] } }
+  return { id: fixtureId(id), application_id: configuration.applicationId, token: `secret-${id}`, type: 3, channel_id: 'fixture-dm-channel', user: { id: subject }, message: { id: messageId }, data: { custom_id: customId, values: ['untrusted'] } }
 }
 
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }); await reset() })
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }); await reset(); return bindTestDiscordWorkspace(configuration) })
 beforeEach(reset)
 afterAll(reset)
 
 describe('Discord interaction ingress and worker', () => {
+  it('recovers a committed slash command on the minute sweep and ignores a later duplicate wake', async () => {
+    await member()
+    for (let index = 0; index < 7; index++) {
+      const body = { ...command('minute-recovery-' + index), data: { name: '약속', options: [{ name: '목록', type: 1 }] } }
+      const response = await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ type: 5 })
+    }
+    const calls: string[] = []
+    vi.stubEnv('DISCORD_APPLICATION_ID', configuration.applicationId)
+    vi.stubEnv('DISCORD_PUBLIC_KEY', configuration.publicKey)
+    vi.stubEnv('DISCORD_GUILD_ID', configuration.guildId)
+    vi.stubEnv('DISCORD_COMMAND_CHANNEL_ID', configuration.commandChannelId)
+    vi.stubEnv('DISCORD_INTERACTION_ENCRYPTION_KEY', configuration.encryptionKey)
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(String(url))
+      return Response.json({ id: '100000000000000001' })
+    })
+    try {
+      await processDueWork(AbortSignal.timeout(10_000))
+      await processDueWork(AbortSignal.timeout(10_000), 'wake')
+      await processDueWork(AbortSignal.timeout(10_000), 'wake')
+      expect(calls.filter(url => url.endsWith('/messages/@original'))).toHaveLength(7)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('verifies raw bytes before parsing and only accepts the configured active guild actor', async () => {
     await member()
     await expect(handleDiscordInteraction({ request: request(command('raw-reject'), { raw: '{', signature: true }), configuration, allowedCommands })).resolves.toMatchObject({ status: 400 })
@@ -116,7 +148,7 @@ describe('Discord interaction ingress and worker', () => {
   it('uses a recipient and message-bound DM payload instead of component client data', async () => {
     const actor = await member('dm-owner')
     await member('dm-other')
-    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component',now(),now()+interval '1 hour')", [actor, 'opaque-action', '{"purpose":"bound"}', 'message-owner']) })
+    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,channel_id,activated_at,expires_at) VALUES ($1,$2,$3,$4,'fixture','dm_component','fixture-dm-channel',now(),now()+interval '1 hour')", [actor, 'opaque-action', '{"purpose":"bound"}', 'message-owner']) })
     expect((await handleDiscordInteraction({ request: request(component('dm-ok', 'dm-owner', 'opaque-action', 'message-owner')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(200)
     expect((await handleDiscordInteraction({ request: request(component('dm-other', 'dm-other', 'opaque-action', 'message-owner')), configuration })).status).toBe(403)
     expect((await handleDiscordInteraction({ request: request(component('dm-message', 'dm-owner', 'opaque-action', 'wrong-message')), configuration })).status).toBe(403)
@@ -126,7 +158,7 @@ describe('Discord interaction ingress and worker', () => {
   it('does not admit ownerless or guild-sourced proposal status actions through the DM status policy', async () => {
     const actor = await member('proposal-ownerless')
     await db(async (client) => {
-      await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,$2,$3,$4,'proposal.agree.v1','dm_component',now(),now()-interval '1 second')", [actor, 'ownerless-proposal', '{"v":1}', 'proposal-message'])
+      await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,channel_id,activated_at,expires_at) VALUES ($1,$2,$3,$4,'proposal.agree.v1','dm_component','fixture-dm-channel',now(),now()-interval '1 second')", [actor, 'ownerless-proposal', '{"v":1}', 'proposal-message'])
       await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,guild_id,channel_id,activated_at,expires_at) VALUES ($1,$2,$3,$4,'proposal.agree.v1','guild_component',$5,$6,now(),now()-interval '1 second')", [actor, 'guild-proposal', '{"v":1}', 'guild-message', configuration.guildId, configuration.commandChannelId])
     })
     const policy = new Set(['proposal.agree.v1'])
@@ -159,7 +191,7 @@ describe('Discord interaction ingress and worker', () => {
 
   it('keeps D02-style expired component bindings strict without an explicit status policy', async () => {
     const actor = await member('strict-component')
-    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,activated_at,expires_at) VALUES ($1,'strict-action','{}','strict-message','fixture','dm_component',now(),now()-interval '1 second')", [actor]) })
+    await db(async (client) => { await client.query("INSERT INTO discord_interaction_action_bindings (member_id,action_key,normalized_payload,message_id,purpose,source_kind,channel_id,activated_at,expires_at) VALUES ($1,'strict-action','{}','strict-message','fixture','dm_component','fixture-dm-channel',now(),now()-interval '1 second')", [actor]) })
     expect((await handleDiscordInteraction({ request: request(component('strict-component', 'strict-component', 'strict-action', 'strict-message')), configuration, componentPurposes: new Set(['fixture']) })).status).toBe(403)
   })
 

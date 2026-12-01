@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-17
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-64-undated-recruitment` (base `main`) · **커밋**: 계획 `fd50149`, 구현 `4fbff20`, main `81a73a0` · **PR**: [#65](https://github.com/mskwon1/game-schedule-arrange/pull/65)
+- **브랜치**: `feature/issue-64-undated-recruitment` (base `main`) · **커밋**: 계획 `fd50149`, 구현 `4fbff20`, main `81a73a0` · **PR**: [#65](https://github.com/mskwon1/assemble/pull/65)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#64](https://github.com/mskwon1/game-schedule-arrange/issues/64)
+- **기획 업무**: [#64](https://github.com/mskwon1/assemble/issues/64)
 
 ## 한 줄 요약
 날짜 미정으로 먼저 모집하고 짧은 설명을 적으며, 방장이 기간을 정한 뒤 시간 조율을 시작한다.

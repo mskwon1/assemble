@@ -1,8 +1,11 @@
+import { bindTestWorkspace } from './workspace-fixture.js'
 import { Client } from 'pg'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../../src/db/database-url.js'
 import { migrateDatabase } from '../../src/db/migrate.js'
 import { getAuth, resetAuthForTesting } from '../../src/modules/identity/auth.js'
+import { enrollmentCookieName, enrollmentFlow } from '../../src/modules/identity/enrollment-flow.server.js'
+import { enrollmentFlowHeader } from '../../src/lib/enrollment.js'
 
 export const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 
@@ -40,17 +43,21 @@ export function configureOAuthEnvironment(): void {
   process.env.DATABASE_URL = connectionString
   process.env.BETTER_AUTH_URL = 'http://localhost:3000'
   process.env.BETTER_AUTH_SECRET = 'test-secret-that-is-long-enough-for-local-only-use'
+  process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
   process.env.DISCORD_CLIENT_ID = 'test-discord-client-id'
   process.env.DISCORD_CLIENT_SECRET = 'test-discord-client-secret'
 }
 
-export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OAuthStart> {
+export async function startDiscordOAuth(enrollmentIntentId?: string, browserCookies?: string): Promise<OAuthStart> {
   await resetAuthForTesting()
+  const flow = enrollmentIntentId && enrollmentFlow(enrollmentIntentId)
+  const cookie = browserCookies ?? (flow ? enrollmentCookieName(flow) + '=' + enrollmentIntentId : '')
   const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/sign-in/social', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(enrollmentIntentId ? { cookie: `enrollment_intent=${enrollmentIntentId}` } : {}),
+      ...(cookie ? { cookie } : {}),
+      ...(flow ? { [enrollmentFlowHeader]: flow } : {}),
     },
     body: JSON.stringify({ provider: 'discord', callbackURL: '/' }),
   }))
@@ -59,12 +66,15 @@ export async function startDiscordOAuth(enrollmentIntentId?: string): Promise<OA
   expect(new URL(body.url).searchParams.get('scope')).toBe('identify')
   const state = new URL(body.url).searchParams.get('state')
   expect(state).toBeTruthy()
-  return { state: state!, cookies: [cookiePairs(response), ...(enrollmentIntentId ? [`enrollment_intent=${enrollmentIntentId}`] : [])].filter(Boolean).join('; ') }
+  return { state: state!, cookies: cookiePairs(response) }
 }
 
-export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string): Promise<Response> {
+export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200, discordErrorCode?: number): Promise<Response> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input)
+    if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({ code: discordErrorCode }, { status: membershipStatus })
+    const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
+    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       return Response.json({ access_token: `token-${discordSubject}`, token_type: 'bearer' })
     }
@@ -86,6 +96,8 @@ export async function completeDiscordOAuthConcurrently(callbacks: readonly { rea
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : undefined
     const url = request?.url ?? String(input)
+    const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
+    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       const body = request ? await request.clone().text() : String(init?.body ?? '')
       const code = new URLSearchParams(body).get('code')
@@ -114,13 +126,16 @@ export function sessionCookie(response: Response): string {
 }
 
 export function installOAuthFixture(): void {
+  let restoreWorkspace: () => Promise<void>
   beforeEach(async () => {
     configureOAuthEnvironment()
     await migrateDatabase({ purpose: 'test' })
+    restoreWorkspace = await bindTestWorkspace('600000000000000121')
     await resetAuthForTesting()
     await resetIdentityTables()
   })
   afterEach(async () => {
+    await restoreWorkspace()
     await resetAuthForTesting()
     await resetIdentityTables()
   })

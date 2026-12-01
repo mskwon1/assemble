@@ -2,8 +2,8 @@
 
 - **상태**: 구현중
 - **갱신일**: 2026-11-13
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-21-discord-interactions` (base `main` `039c6c7`) · **커밋**: `a79aa44` · **PR**: [#46](https://github.com/mskwon1/game-schedule-arrange/pull/46)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-21-discord-interactions` (base `main` `039c6c7`) · **커밋**: `a79aa44` · **PR**: [#46](https://github.com/mskwon1/assemble/pull/46)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -26,7 +26,7 @@
 
 ## 진행 / 다음 할 일
 
-- [GitHub #21](https://github.com/mskwon1/game-schedule-arrange/issues/21) · 선행 T03, T06. 계획 변경 #20에서 추가했다. 2026-11-13 사용자 요청으로 외부 설정 없이 가능한 D01a를 재개한다. 실제 제공자 b는 별도다.
+- [GitHub #21](https://github.com/mskwon1/assemble/issues/21) · 선행 T03, T06. 계획 변경 #20에서 추가했다. 2026-11-13 사용자 요청으로 외부 설정 없이 가능한 D01a를 재개한다. 실제 제공자 b는 별도다.
 - a의 로컬 구현/자동 검증과 b의 실제 제공자 검증을 구분한다. b 전에는 이슈를 닫지 않는다.
 
 ## 부속 산출물 (선택)
@@ -39,4 +39,4 @@
 
 - 2026-11-13 사용자 요청으로 잠시 중단한 뒤 같은 날 재개했다. [중단·복구 이력과 작업 경로](PAUSED.md)를 확인한다.
 
-- PR #46 최신 head `dd1e8d5`의 CI [43348874352](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43348874352)가 서버293/293·브라우저96/96, flaky 없이 통과했고 main `8d9b61a`에 병합됐다. D01b는 미완료다.
+- PR #46 최신 head `dd1e8d5`의 CI [43348874352](https://github.com/mskwon1/assemble/actions/runs/43348874352)가 서버293/293·브라우저96/96, flaky 없이 통과했고 main `8d9b61a`에 병합됐다. D01b는 미완료다.

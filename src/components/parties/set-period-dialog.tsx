@@ -54,7 +54,7 @@ export function SetPeriodDialog({
       }
       window.location.reload()
     } catch {
-      setError('네트워크 연결을 확인한 뒤 다시 시도해 주세요. 같은 요청으로 다시 시도합니다.')
+      setError('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.')
     } finally {
       setPending(false)
     }
@@ -65,7 +65,7 @@ export function SetPeriodDialog({
     {open ? <DialogContent>
       <DialogTitle className="section-title">시간 입력 기간 정하기</DialogTitle>
       <DialogDescription className="support-text">
-        {closed ? '이 기간 안에서 현재 참가자 모두에게 가능한 시간을 요청해요.' : '모집은 계속 열어 둔 채, 나중에 참가자가 입력할 시간 범위만 정해요.'}
+        {closed ? '이 기간 안에서 현재 참가자 모두에게 가능한 시간을 요청합니다.' : '모집은 계속 열어 둔 채, 나중에 참가자가 입력할 시간 범위만 정합니다.'}
       </DialogDescription>
       <fieldset className="party-fieldset">
         <legend>입력 가능한 기간</legend>

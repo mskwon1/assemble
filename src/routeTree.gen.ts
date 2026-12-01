@@ -14,6 +14,7 @@ import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as FocusDemoRouteImport } from './routes/focus-demo'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GuideRouteImport } from './routes/guide'
+import { Route as InstallRouteImport } from './routes/install'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
@@ -55,6 +56,11 @@ const GamesRoute = GamesRouteImport.update({
 const GuideRoute = GuideRouteImport.update({
   id: '/guide',
   path: '/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InstallRoute = InstallRouteImport.update({
+  id: '/install',
+  path: '/install',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/focus-demo': typeof FocusDemoRoute
   '/games': typeof GamesRoute
   '/guide': typeof GuideRoute
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByTo {
   '/focus-demo': typeof FocusDemoRoute
   '/games': typeof GamesRoute
   '/guide': typeof GuideRoute
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/focus-demo': typeof FocusDemoRoute
   '/games': typeof GamesRoute
   '/guide': typeof GuideRoute
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/focus-demo'
     | '/games'
     | '/guide'
+    | '/install'
     | '/login'
     | '/settings'
     | '/status'
@@ -252,6 +262,7 @@ export interface FileRouteTypes {
     | '/focus-demo'
     | '/games'
     | '/guide'
+    | '/install'
     | '/login'
     | '/settings'
     | '/status'
@@ -276,6 +287,7 @@ export interface FileRouteTypes {
     | '/focus-demo'
     | '/games'
     | '/guide'
+    | '/install'
     | '/login'
     | '/settings'
     | '/status'
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   FocusDemoRoute: typeof FocusDemoRoute
   GamesRoute: typeof GamesRoute
   GuideRoute: typeof GuideRoute
+  InstallRoute: typeof InstallRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
@@ -355,6 +368,13 @@ declare module '@tanstack/react-router' {
       path: '/guide'
       fullPath: '/guide'
       preLoaderRoute: typeof GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/install': {
+      id: '/install'
+      path: '/install'
+      fullPath: '/install'
+      preLoaderRoute: typeof InstallRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -485,6 +505,7 @@ const rootRouteChildren: RootRouteChildren = {
   FocusDemoRoute: FocusDemoRoute,
   GamesRoute: GamesRoute,
   GuideRoute: GuideRoute,
+  InstallRoute: InstallRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
@@ -510,10 +531,11 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }
