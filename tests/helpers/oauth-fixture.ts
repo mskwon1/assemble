@@ -69,10 +69,10 @@ export async function startDiscordOAuth(enrollmentIntentId?: string, browserCook
   return { state: state!, cookies: cookiePairs(response) }
 }
 
-export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200): Promise<Response> {
+export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200, discordErrorCode?: number): Promise<Response> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input)
-    if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({}, { status: membershipStatus })
+    if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({ code: discordErrorCode }, { status: membershipStatus })
     const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
     if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {

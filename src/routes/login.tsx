@@ -5,7 +5,7 @@ import { Brand } from '../components/layout/brand'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader } from '../components/ui/card'
 import { safeReturnTo } from '../lib/safe-return-to'
-import { enrollmentFlowHeader } from '../lib/enrollment'
+import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../lib/enrollment'
 import { getLoginAvailability } from '../server/identity.functions'
 
 type LoginStartResult = { readonly url: string }
@@ -33,7 +33,7 @@ export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     flow: searchValue(search.flow),
     enrollment: searchValue(search.enrollment),
-    error: searchValue(search.error),
+    error: Array.isArray(search.error) && search.error.includes(discordMembershipRequiredCode) ? discordMembershipRequiredCode : searchValue(search.error),
     returnTo: searchValue(search.returnTo),
   }),
   component: Login,
@@ -89,7 +89,8 @@ function Login() {
           </CardHeader>
           <a href="/install">Discord 서버에 하면하지 추가</a>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 초대를 보낸 사람에게 새 링크를 요청하십시오.</p> : null}
-          {oauthFailed ? <p className="field-error" role="alert">{enrollment === 'recruitment' ? '초대를 완료하지 못했습니다. 방장이 선택한 Discord 계정으로 다시 로그인하십시오. 모집이 마감됐다면 방장에게 확인하십시오.' : 'Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도하십시오.'}</p> : null}
+          {oauthError === discordMembershipRequiredCode ? <p className="field-error" role="alert">이 Discord 계정은 초대받은 서버의 멤버가 아닙니다. 해당 Discord 서버에 먼저 가입한 뒤 받은 초대 링크를 다시 여십시오.</p> :
+            oauthFailed ? <p className="field-error" role="alert">{enrollment === 'recruitment' ? '초대를 완료하지 못했습니다. 방장이 선택한 Discord 계정으로 다시 로그인하십시오. 모집이 마감됐다면 방장에게 확인하십시오.' : 'Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도하십시오.'}</p> : null}
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
           {discordConfigured ? <Button disabled={!hydrated || isStarting} onClick={beginDiscordLogin}>{isStarting ? 'Discord 로그인으로 이동 중' : 'Discord로 로그인'}</Button> : <Card className="state-panel state-panel-error" role="alert"><h2 className="section-title">Discord 로그인을 아직 사용할 수 없습니다</h2><p className="support-text">운영자가 Discord 로그인 설정을 완료할 때까지 가입과 로그인은 시작할 수 없습니다.</p></Card>}
         </Card>

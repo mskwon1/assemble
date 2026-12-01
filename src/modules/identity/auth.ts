@@ -7,10 +7,10 @@ import { Pool } from 'pg'
 import * as schema from '../../db/schema.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { workspaceCookie } from '../../lib/workspace.js'
-import { enrollmentFlowHeader } from '../../lib/enrollment.js'
+import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../../lib/enrollment.js'
 import { boundEnrollmentIntent } from './enrollment-flow.server.js'
 import { handleOAuthCookies } from './oauth-cookies.server.js'
-import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, IdentityError } from './service.js'
+import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
 
 type Auth = {
   readonly api: {
@@ -108,18 +108,23 @@ export function getAuth(): Auth {
         const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
         const intentValue = state?.serverContext?.enrollmentIntentId
         const intentId = typeof intentValue === 'string' ? intentValue : undefined
-        if (action === 'create-user') {
-          if (!intentId) return { error: 'An invitation is required.' }
-          await verifyEnrollmentGuild(intentId, subject)
-          return
+        try {
+          if (action === 'create-user') {
+            if (!intentId) return { error: 'An invitation is required.' }
+            await verifyEnrollmentGuild(intentId, subject)
+            return
+          }
+          if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
+          await assertDiscordAccountBinding(authUserId, subject)
+          if (!intentId) {
+            if ((await membershipsForAuthUser(authUserId)).length) return
+            return { error: 'An active membership or invitation is required.' }
+          }
+          await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
+        } catch (error) {
+          if (error instanceof DiscordMembershipRequired) return { error: discordMembershipRequiredCode }
+          throw error
         }
-        if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
-        await assertDiscordAccountBinding(authUserId, subject)
-        if (!intentId) {
-          if ((await membershipsForAuthUser(authUserId)).length) return
-          return { error: 'An active membership or invitation is required.' }
-        }
-        await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
       },
     },
     databaseHooks: {

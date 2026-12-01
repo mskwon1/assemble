@@ -16,16 +16,27 @@ async function readGuild(guildId: string, path: string): Promise<unknown> {
     headers: { authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
     signal: AbortSignal.timeout(3500),
   })
-  if (response.status === 404) return null
+  if (response.status === 404) {
+    const reason = await response.json().catch(() => null)
+    if (reason?.code === 10007) return null
+  }
   if (!response.ok) throw new Error('Guild directory unavailable.')
-  return response.json()
+  const data: unknown = await response.json()
+  if (!data || typeof data !== 'object') throw new Error('Guild directory returned an invalid response.')
+  return data
+}
+
+// Only Discord's Unknown Member response confirms that this account is outside the guild.
+export async function lookupGuildPerson(subject: string, guildId: string): Promise<GuildPerson | null | undefined> {
+  if (!/^\d{17,20}$/.test(subject)) return undefined
+  const record = await readGuild(guildId, '/' + subject) as GuildRecord | null
+  if (record === null) return null
+  if (record.user?.id !== subject) throw new Error('Guild directory returned an unexpected member.')
+  return person(record)
 }
 
 export async function findGuildPerson(subject: string, guildId: string): Promise<GuildPerson | undefined> {
-  if (!/^\d{17,20}$/.test(subject)) return undefined
-  const record = await readGuild(guildId, '/' + subject) as GuildRecord | null
-  const entry = record && person(record)
-  return entry?.subject === subject ? entry : undefined
+  return await lookupGuildPerson(subject, guildId) ?? undefined
 }
 
 export async function searchGuildPeople(query: string, guildId: string): Promise<readonly GuildPerson[]> {

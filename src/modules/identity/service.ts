@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { findGuildPerson } from '../discord/guild-members.server.js'
+import { lookupGuildPerson } from '../discord/guild-members.server.js'
 
 const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000
 const intentLifetimeMilliseconds = 10 * 60 * 1000
@@ -18,6 +18,7 @@ export type ActiveMember = {
 }
 
 export class IdentityError extends Error {}
+export class DiscordMembershipRequired extends IdentityError {}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
@@ -143,17 +144,18 @@ export async function authUserProfile(authUserId: string): Promise<{ displayName
 }
 
 type Activation = { authUserId: string; displayName: string; intentId: string; discordSubject: string; profileImageUrl?: string }
-type MembershipLookup = (subject: string, guildId: string) => Promise<{ subject: string } | undefined>
+type MembershipLookup = (subject: string, guildId: string) => Promise<{ subject: string } | null | undefined>
 
-export async function verifyEnrollmentGuild(intentId: string, subject: string, lookup: MembershipLookup = findGuildPerson): Promise<Enrollment> {
+export async function verifyEnrollmentGuild(intentId: string, subject: string, lookup: MembershipLookup = lookupGuildPerson): Promise<Enrollment> {
   const scope = await withPool(client => readEnrollment(client, intentId, subject))
   if (!scope.guildId) throw new IdentityError('Discord server configuration is unavailable.')
   const guildMember = await lookup(subject, scope.guildId)
-  if (guildMember?.subject !== subject) throw new IdentityError('Discord server membership is required.')
+  if (guildMember === null) throw new DiscordMembershipRequired('Discord server membership is required.')
+  if (guildMember?.subject !== subject) throw new IdentityError('Discord member identity does not match.')
   return scope
 }
 
-export async function activateMember(input: Activation, lookup: MembershipLookup = findGuildPerson): Promise<ActiveMember> {
+export async function activateMember(input: Activation, lookup: MembershipLookup = lookupGuildPerson): Promise<ActiveMember> {
   const scope = await verifyEnrollmentGuild(input.intentId, input.discordSubject, lookup)
   return transaction(async client => {
     const workspace = await client.query('SELECT 1 FROM guild_workspaces WHERE id=$1 AND guild_id=$2 FOR SHARE', [scope.workspaceId, scope.guildId])

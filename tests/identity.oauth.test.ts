@@ -3,7 +3,7 @@ import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth.js'
 import { beginEnrollment, createInvitation, revokeInvitation } from '../src/modules/identity/service.js'
 import { getViewerForRequest } from '../src/server/identity.functions.js'
 import { enrollmentCookieName, enrollmentFlow } from '../src/modules/identity/enrollment-flow.server.js'
-import { enrollmentFlowHeader } from '../src/lib/enrollment.js'
+import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../src/lib/enrollment.js'
 import { completeDiscordOAuth, completeDiscordOAuthConcurrently, configureOAuthEnvironment, connectionString, execute, installOAuthFixture, query, sessionCookie, startDiscordOAuth } from './helpers/oauth-fixture.js'
 
 configureOAuthEnvironment()
@@ -174,12 +174,26 @@ describe('Better Auth Discord enrollment boundary', () => {
     }
   })
 
-  it.each([404, 429] as const)('keeps a guild invite available after Discord returns %i', async status => {
+  it.each([[404, 10007], [404, 10004], [429, undefined]] as const)('keeps a guild invite available after Discord returns %i (%s)', async (status, code) => {
     const invite = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invite.token)
-    await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000118', status)
+    const callback = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000118', status, code)
+    const errors = new URL(callback.headers.get('location')!, 'http://localhost:3000').searchParams.getAll('error')
+    expect(errors.includes(discordMembershipRequiredCode)).toBe(code === 10007)
     expect((await query<{ consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id=$1', [invite.id]))[0]?.consumed_at).toBeNull()
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+  })
+
+  it('preserves an existing account and its session when a second enrollment cannot find the Discord member', async () => {
+    const subject = '100000000000000118'
+    const first = await createInvitation({ workspaceId: 1 })
+    const login = await completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(first.token)).intentId), subject)
+    const invitation = await createInvitation({ workspaceId: 1 })
+    const callback = await completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(invitation.token)).intentId), subject, 404, 10007)
+    expect(new URL(callback.headers.get('location')!, 'http://localhost:3000').searchParams.getAll('error')).toContain(discordMembershipRequiredCode)
+    expect((await query<{ consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id=$1', [invitation.id]))[0]?.consumed_at).toBeNull()
+    await expectCounts({ accounts: 1, members: 1, sessions: 1 })
+    await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(login) } }))).resolves.toMatchObject({ workspaceId: 1, displayName: 'Discord ' + subject })
   })
 
   it('deletes the current app session on sign-out', async () => {
