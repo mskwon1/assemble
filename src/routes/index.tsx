@@ -131,7 +131,7 @@ function Home() {
       <main className="page stack">
         <header className="app-header home-hero">
           <div className="home-hero-copy">
-            <h1 className="page-title">하면하지</h1>
+            <h1 className="page-title">팟모집</h1>
             <Link className="guide-link" to="/guide">이용 가이드</Link>
           </div>
           <Link className="button button-primary home-create-action" to="/parties/new">

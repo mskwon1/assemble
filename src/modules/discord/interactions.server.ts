@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqual, verify } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
-import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
+import { configureWorkspace, previousSetupCommandName, setupCommandName } from './workspace-setup.server.js'
 import { pageNavigationHint, undecidedPeriodText } from './recruitment-card.js'
 
 export const maxInteractionBodyBytes = 64 * 1024
@@ -400,7 +400,7 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
   const interaction = parseInteraction(rawBody)
   if (!interaction || interaction.applicationId !== configuration.applicationId) return new Response(null, { status: 400 })
   if (interaction.type === 1) return Response.json({ type: 1 })
-  if (interaction.type === 2 && interaction.commandName === setupCommandName) {
+  if (interaction.type === 2 && (interaction.commandName === setupCommandName || interaction.commandName === previousSetupCommandName)) {
     if (!interactionCreatedAt(interaction.id, input.now ?? new Date())) return new Response(null, { status: 400 })
     const signedSetup = { ...interaction, token: undefined }
     try {

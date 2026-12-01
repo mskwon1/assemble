@@ -94,10 +94,10 @@ test('guide is member-only and a restored session returns to the guide', async (
   await applySessionCookie({ cookie: member.cookie, page })
   await page.goto(destination!)
   await expect(page).toHaveURL(/\/guide$/)
-  await expect(page.getByRole('heading', { name: '하면하지 이용 가이드', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '팟모집 이용 가이드', exact: true })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: '하면하지 이용 가이드', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '팟모집 이용 가이드', exact: true })).toBeVisible()
 })
 
 test('home and settings lead members to the guide', async ({ page }) => {
@@ -119,7 +119,7 @@ test('guide links each step to the relevant action', async ({ page }) => {
 
   const destinations = [
     { label: 'DM 수신 설정', path: '/settings', heading: '내 설정' },
-    { label: '열린 모집 보기', path: '/', heading: '하면하지' },
+    { label: '열린 모집 보기', path: '/', heading: '팟모집' },
     { label: '모집 만들기', path: '/parties/new', heading: '모집 만들기' },
     { label: '캘린더 보기', path: '/calendar', heading: '캘린더' },
   ] as const
@@ -140,7 +140,7 @@ for (const width of [360, 1280] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/guide')
 
-    await expect(page.getByRole('heading', { name: '하면하지 이용 가이드', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '팟모집 이용 가이드', exact: true })).toBeVisible()
     const flow = page.getByRole('region', { name: '모집부터 일정 확정까지' })
     await expect(flow.getByText('전원 동의')).toBeVisible()
     await expect(flow.getByText('일정 확정', { exact: true })).toBeVisible()

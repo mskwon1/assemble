@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — Discord 서버마다 운영 채널을 설정하고 회원·모집·일정·발송을 분리한다. · 2026-12-01
+- `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — 팟모집은 Discord 서버마다 운영 채널을 설정하고 회원·모집·일정·발송을 분리한다. · 2026-12-01
 
 - `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
 

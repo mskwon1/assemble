@@ -1,4 +1,4 @@
-import { setupCommandName, setupChannelOptionName } from '../modules/discord/workspace-setup.server.js'
+import { previousSetupCommandName, setupCommandName, setupChannelOptionName } from '../modules/discord/workspace-setup.server.js'
 import { fileURLToPath } from 'node:url'
 
 type Fetch = typeof fetch
@@ -7,7 +7,7 @@ export const managedCommand = { name, default_member_permissions: null, integrat
 export const setupCommand = {
   type: 1,
   name: setupCommandName,
-  description: '이 서버에서 하면하지를 운영할 텍스트 채널을 설정합니다.',
+  description: '이 서버에서 팟모집을 운영할 텍스트 채널을 설정합니다.',
   integration_types: [0],
   contexts: [0],
   default_member_permissions: '32',
@@ -37,7 +37,13 @@ const managed = [managedCommand, setupCommand] as const
 
 export async function previewCommandRegistration(input: Input): Promise<Registration[]> {
   const current = await listCommands(input)
-  return managed.map(command => ({ name: command.name, id: current.find(row => row.name === command.name)?.id }))
+  const setup = current.find(row => row.name === setupCommandName)
+  const previousSetup = current.find(row => row.name === previousSetupCommandName)
+  if (setup && previousSetup) throw new Error('Both setup command names exist. Check their IDs before registration.')
+  return [
+    { name: managedCommand.name, id: current.find(row => row.name === managedCommand.name)?.id },
+    { name: setupCommandName, id: (setup ?? previousSetup)?.id },
+  ]
 }
 
 async function upsertCommand(input: Input, command: ManagedCommand, id?: string): Promise<void> {

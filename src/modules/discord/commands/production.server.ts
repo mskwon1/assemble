@@ -103,7 +103,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (action === '도움말') {
     const origin = webOrigin()
     return { version: 1, content: content([
-      '**하면하지 명령어**',
+      '**팟모집 명령어**',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
       '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',

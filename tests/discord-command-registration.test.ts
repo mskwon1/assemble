@@ -13,10 +13,35 @@ describe('Discord command registration', () => {
       calls.push((init?.method ?? 'GET') + ' ' + url)
       return Response.json([existing,other])
     }
-    expect(await previewCommandRegistration({ configuration, fetcher })).toEqual([{ name: '약속', id: 'managed-id' }, { name: '하면하지설정', id: undefined }])
+    expect(await previewCommandRegistration({ configuration, fetcher })).toEqual([{ name: '약속', id: 'managed-id' }, { name: '팟모집설정', id: undefined }])
     expect(calls).toEqual(['GET ' + endpoint])
     for (const command of [managedCommand,setupCommand]) expect(command).toMatchObject({ integration_types: [0], contexts: [0] })
     expect(setupCommand).toMatchObject({ default_member_permissions: '32', options: [{ type: 7, name: '채널', required: true, channel_types: [0] }] })
+  })
+
+  it('renames the existing setup command in place and reuses its ID on retry', async () => {
+    let registeredName = '하면하지설정'
+    const fetcher: typeof fetch = async (url, init) => {
+      if (!init?.method) return Response.json([existing, { ...existing, id: 'setup-id', name: registeredName }])
+      if (String(url) !== endpoint + '/managed-id') {
+        expect([init.method, String(url)]).toEqual(['PATCH', endpoint + '/setup-id'])
+        registeredName = JSON.parse(String(init.body)).name
+      }
+      return Response.json({})
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const plan = await applyCommandRegistration({ configuration, fetcher })
+      expect(plan).toContainEqual({ name: '팟모집설정', id: 'setup-id' })
+      expect(registeredName).toBe('팟모집설정')
+    }
+  })
+
+  it('stops before writing if both setup names already exist', async () => {
+    const fetcher: typeof fetch = async (_url, init) => {
+      expect(init?.method).toBeUndefined()
+      return Response.json([existing, { ...other, id: 'old', name: '하면하지설정' }, { ...other, id: 'new', name: '팟모집설정' }])
+    }
+    await expect(applyCommandRegistration({ configuration, fetcher })).rejects.toThrow('Both setup command names exist')
   })
 
   it('repairs a partial global registration on retry without touching unrelated commands', async () => {
@@ -32,7 +57,7 @@ describe('Discord command registration', () => {
     }
     await expect(applyCommandRegistration({ configuration,fetcher })).rejects.toThrow(setupCommand.name)
     await applyCommandRegistration({ configuration,fetcher })
-    const expected = [['PATCH',endpoint+'/managed-id','약속'],['POST',endpoint,'하면하지설정']]
+    const expected = [['PATCH',endpoint+'/managed-id','약속'],['POST',endpoint,'팟모집설정']]
     expect(writes).toEqual([...expected,...expected])
   })
 

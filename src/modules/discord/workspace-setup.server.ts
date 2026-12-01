@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
 
-export const setupCommandName = '하면하지설정'
+export const setupCommandName = '팟모집설정'
+export const previousSetupCommandName = '하면하지설정'
 export const setupChannelOptionName = '채널'
 
 type SetupRequest = {
@@ -81,7 +82,7 @@ export async function configureWorkspace(client: PoolClient, input: SetupRequest
     if (!(await canMoveChannel(client, guildId, workspace))) return { content: '기존 채널의 현황 공유를 끄고 진행 중인 채널 작업이 끝난 뒤 다시 실행하십시오.' }
     await client.query('UPDATE guild_workspaces SET channel_id=$2 WHERE id=$1', [workspace.id,channelId])
   }
-  const configured = '이 채널을 하면하지 운영 채널로 설정했습니다.'
+  const configured = '이 채널을 팟모집 운영 채널로 설정했습니다.'
   if (admin.rowCount) return { content: configured }
 
   if (workspace.setup_subject === null) await client.query('UPDATE guild_workspaces SET setup_subject=$2 WHERE id=$1', [workspace.id,subject])

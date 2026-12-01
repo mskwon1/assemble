@@ -12,7 +12,7 @@ import { Card } from '../components/ui/card'
 import { getViewer } from '../server/identity.functions'
 
 export const Route = createFileRoute('/guide')({
-  head: () => ({ meta: [{ title: '하면하지 이용 가이드' }] }),
+  head: () => ({ meta: [{ title: '팟모집 이용 가이드' }] }),
   loader: async () => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/guide' } })
@@ -99,9 +99,9 @@ function Guide() {
     <AppShell viewer={viewer}>
       <main className="page stack guide-page">
         <header className="stack-small">
-          <h1 className="page-title">하면하지 이용 가이드</h1>
+          <h1 className="page-title">팟모집 이용 가이드</h1>
           <p className="support-text">하고 싶은 게임을 골라 가능한 시간을 맞춥니다. Discord 명령 채널에서 <code>/약속 도움말</code>을 입력하면 이 가이드를 다시 열 수 있습니다.</p>
-          <p className="support-text">다른 서버에서 사용하려면 <a href="/install">서버에 하면하지 추가</a>에서 설치를 시작합니다. 서버마다 회원과 모집 목록을 따로 관리합니다.</p>
+          <p className="support-text">다른 서버에서 사용하려면 <a href="/install">서버에 팟모집 추가</a>에서 설치를 시작합니다. 서버마다 회원과 모집 목록을 따로 관리합니다.</p>
         </header>
         <ScheduleFlow />
         <div className="guide-layout">
