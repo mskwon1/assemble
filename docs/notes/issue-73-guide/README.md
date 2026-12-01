@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-30
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-73-guide` · **커밋**: 구현 `218000c`, main `3fa7b7b` · **PR**: [#74](https://github.com/mskwon1/game-schedule-arrange/pull/74)
+- **브랜치**: `feature/issue-73-guide` · **커밋**: 구현 `218000c`, main `3fa7b7b` · **PR**: [#74](https://github.com/mskwon1/assemble/pull/74)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#73](https://github.com/mskwon1/game-schedule-arrange/issues/73)
+- **기획 업무**: [#73](https://github.com/mskwon1/assemble/issues/73)
 
 ## 한 줄 요약
 회원이 실제 화면을 보며 DM 수신 준비부터 모집, 시간 제출, 일정 확정까지 다음 행동을 찾는다.

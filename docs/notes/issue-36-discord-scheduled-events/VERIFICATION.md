@@ -22,7 +22,7 @@
 
 ## 저장소 인계
 
-- 계획 커밋 [0a96fb7](https://github.com/mskwon1/game-schedule-arrange/commit/0a96fb7), 문서 PR [#37](https://github.com/mskwon1/game-schedule-arrange/pull/37). 기존 검토된 T09 계획과 T08 완료 기록을 포함하며 앱 diff는 없다. CI/병합 여부는 PR의 최종 head와 상태를 기준으로 확인한다. 기능 구현은 계속 일시정지다.
+- 계획 커밋 [0a96fb7](https://github.com/mskwon1/assemble/commit/0a96fb7), 문서 PR [#37](https://github.com/mskwon1/assemble/pull/37). 기존 검토된 T09 계획과 T08 완료 기록을 포함하며 앱 diff는 없다. CI/병합 여부는 PR의 최종 head와 상태를 기준으로 확인한다. 기능 구현은 계속 일시정지다.
 
 ## 구현 재개 전 소스/계약 보강 — 2026-11-06
 
@@ -76,13 +76,13 @@ T13 PR #43/main `5380985`와 검증 head `e9cb5c9`의 앱/시험/migration/의�
 
 ## 커밋과 PR 인계
 
-- 검증한 앱 소스는 [a71ca79](https://github.com/mskwon1/game-schedule-arrange/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841), 제출 PR은 [#44](https://github.com/mskwon1/game-schedule-arrange/pull/44)다. 최종 PR head에서 CI 통과와 병합을 확인한다. D04b 미실행으로 #36은 닫지 않는다.
+- 검증한 앱 소스는 [a71ca79](https://github.com/mskwon1/assemble/commit/a71ca793ff0bfca3c89ee162dfc8a90e8c7e9841), 제출 PR은 [#44](https://github.com/mskwon1/assemble/pull/44)다. 최종 PR head에서 CI 통과와 병합을 확인한다. D04b 미실행으로 #36은 닫지 않는다.
 - 커밋 직전 staged source manifest 162/162 일치, 상대 Markdown 링크 726개 누락 0, 비밀 패턴 0, diffcheck PASS를 확인했다. 인계 메타 후속 커밋은 문서만 변경한다.
 
 
 ## PR CI 관찰과 웹 품질 후속
 
-- PR #44 head `7b4c12d884f160960e85752902e0b6de4ce81493`의 [CI 42159356650](https://github.com/mskwon1/game-schedule-arrange/actions/runs/42159356650)은 SUCCESS다. 서버 253개 및 타입·린트·빌드·프로덕션 단계가 통과했다. 브라우저는 **91 passed / 1 flaky(재시도 통과)**였으며 로컬 92/92 결과와 구분한다.
+- PR #44 head `7b4c12d884f160960e85752902e0b6de4ce81493`의 [CI 42159356650](https://github.com/mskwon1/assemble/actions/runs/42159356650)은 SUCCESS다. 서버 253개 및 타입·린트·빌드·프로덕션 단계가 통과했다. 브라우저는 **91 passed / 1 flaky(재시도 통과)**였으며 로컬 92/92 결과와 구분한다.
 - `tests/e2e/reschedule.spec.ts:56`이 첫 시도에서 게임 텍스트를 5초 안에 찾지 못했다. 해당 시험 파일은 base `5380985`와 동일하다. 바로 앞의 loading-hidden/요소 개수/다음 달 클릭 분기는 원인 후보지만, CI 로그만으로 달 선택·렌더 타이밍 중 원인을 확정할 수 없다.
 - 독립 verifier의 후속 읽기 자문은 D04a 결함을 입증하는 직접 증거가 없어 기존 PASS와 병합 판단을 유지하되 [W01](../issue-24-complete-web-acceptance/TASKS.md)에서 재현·원인 분리·안정화를 추적하도록 했다. 새 AC03 서버 시험 통과를 이 브라우저 불안정성의 해결 증거로 쓰지 않는다.
 - 이 관찰을 기록하는 후속 변경은 문서뿐이며 최종 head의 CI를 다시 확인한다.

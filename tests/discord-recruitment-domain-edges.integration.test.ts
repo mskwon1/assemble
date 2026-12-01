@@ -1,3 +1,4 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -7,12 +8,12 @@ import { submitAvailability } from '../src/modules/events/availability.js'
 import { answerProposal, proposeSchedule, rescheduleEvent } from '../src/modules/events/proposals.js'
 import { createEvent, joinEvent, leaveEvent, reopenRecruitment } from '../src/modules/events/service.js'
 import { requestHostTransfer, respondHostTransfer } from '../src/modules/events/transfers.js'
-import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch } from '../src/modules/discord/interactions.server.js'
 import { productionComponentPurposes, productionInteractionCommands, productionInteractionRegistry } from '../src/modules/discord/commands/production.server.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const keys = generateKeyPairSync('ed25519')
-const configuration: InteractionConfiguration = { applicationId: 'edge-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'edge-guild', commandChannelId: 'edge-channel', encryptionKey: randomBytes(32).toString('base64') }
+const configuration: GuildFixtureConfiguration = { applicationId: 'edge-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'edge-guild', commandChannelId: 'edge-channel', encryptionKey: randomBytes(32).toString('base64') }
 const epoch = 1_420_070_400_000
 const issuedAt = Date.now()
 const range = [{ startAt: '2099-01-06T01:00:00+00:00', endAt: '2099-01-06T03:00:00+00:00' }]
@@ -45,7 +46,7 @@ async function finalVacancy(): Promise<FinalVacancy> {
   return { eventId: made.eventId, proposalId: proposed.proposalId, host, departed }
 }
 
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) })
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }); return bindTestDiscordWorkspace(configuration) })
 beforeEach(reset)
 afterAll(reset)
 

@@ -17,4 +17,4 @@
 
 ## 병합된 계획 기준
 
-[계획 PR #25](https://github.com/mskwon1/game-schedule-arrange/pull/25)는 main `439297925fc0f3b4033732e5c99909551f769632`에 병합됐다. 계획 병합 당시 실제 구현은 일시정지였으며, 이후 사용자 요청으로 T03부터 재개했다. 현재 단계는 각 이슈의 README와 INDEX를 읽는다. 원 작업 공간은 중단 당시 `feature/issue-4-discord-readiness`와 미커밋 앱 변경을 보존하며, 문서만 최신 계획으로 동기화한다. 원 브랜치를 그대로 계속하거나 미완성 소스를 문서 기록과 함께 커밋하지 않는다.
+[계획 PR #25](https://github.com/mskwon1/assemble/pull/25)는 main `439297925fc0f3b4033732e5c99909551f769632`에 병합됐다. 계획 병합 당시 실제 구현은 일시정지였으며, 이후 사용자 요청으로 T03부터 재개했다. 현재 단계는 각 이슈의 README와 INDEX를 읽는다. 원 작업 공간은 중단 당시 `feature/issue-4-discord-readiness`와 미커밋 앱 변경을 보존하며, 문서만 최신 계획으로 동기화한다. 원 브랜치를 그대로 계속하거나 미완성 소스를 문서 기록과 함께 커밋하지 않는다.

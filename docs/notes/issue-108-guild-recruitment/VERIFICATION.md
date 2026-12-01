@@ -4,7 +4,7 @@
 
 ## 2026-11-30 독립 설계 검토
 
-**판정 PASS.** GitHub 이슈 두 건, 사용자 범위, 설계 문서와 기존 코드의 가입·모집·알림 경계를 대조했다. 이 판정은 구현 전 설계에 해당한다. [#108](https://github.com/mskwon1/game-schedule-arrange/issues/108) · [#109](https://github.com/mskwon1/game-schedule-arrange/issues/109)
+**판정 PASS.** GitHub 이슈 두 건, 사용자 범위, 설계 문서와 기존 코드의 가입·모집·알림 경계를 대조했다. 이 판정은 구현 전 설계에 해당한다. [#108](https://github.com/mskwon1/assemble/issues/108) · [#109](https://github.com/mskwon1/assemble/issues/109)
 
 | 수용 기준 | 확인한 계약과 구현 검증 지점 |
 | --- | --- |

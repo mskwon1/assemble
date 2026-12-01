@@ -2,7 +2,7 @@
 
 - **작업**: issue-13-host-transfer
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 `084f685` · PR [#43](https://github.com/mskwon1/game-schedule-arrange/pull/43) · Dooray 업무 — · [GitHub #13](https://github.com/mskwon1/game-schedule-arrange/issues/13)
+- **관련**: 브랜치 `feature/issue-13-host-transfer` · 커밋 `084f685` · PR [#43](https://github.com/mskwon1/assemble/pull/43) · Dooray 업무 — · [GitHub #13](https://github.com/mskwon1/assemble/issues/13)
 
 ## 1. 문제 (Problem)
 

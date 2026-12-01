@@ -69,7 +69,7 @@ PRD의 R1–R3과 A1–A3이 TDD의 파일·라우트·상호작용·시험 및 
 
 ## 병합 확인
 
-PR [#74](https://github.com/mskwon1/game-schedule-arrange/pull/74)의 GitHub CI가 통과했다. main `3fa7b7b`에 반영됐다.
+PR [#74](https://github.com/mskwon1/assemble/pull/74)의 GitHub CI가 통과했다. main `3fa7b7b`에 반영됐다.
 
 ## 2026-11-20 이용 가이드 전체 윤문
 

@@ -2,7 +2,7 @@
 
 - **작업**: issue-6-notification-worker
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-6-notification-worker` · 커밋 — · PR — · Dooray 업무 — · [GitHub #6](https://github.com/mskwon1/game-schedule-arrange/issues/6)
+- **관련**: 브랜치 `feature/issue-6-notification-worker` · 커밋 — · PR — · Dooray 업무 — · [GitHub #6](https://github.com/mskwon1/assemble/issues/6)
 
 ## 1. 문제 (Problem)
 

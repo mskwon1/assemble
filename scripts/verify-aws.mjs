@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { channel } from 'node:diagnostics_channel'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
-import { access } from 'node:fs/promises'
+import { access, copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mock as spy } from 'node:test'
+import { pathToFileURL } from 'node:url'
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519')
 const config = {
@@ -42,10 +46,42 @@ try {
         http: { method, path, protocol: 'HTTP/1.1', sourceIp: '127.0.0.1', userAgent: 'offline' } } }
   }
 
+  // The first invocation uses a fresh package without the Nitro renderer or a cached SSM read.
+  const isolated = await mkdtemp(join(tmpdir(), 'assemble-discord-'))
+  const ping = event('POST', '/api/discord/interactions')
+  const raw = ' \n' + JSON.stringify({ type: 1, application_id: config.DISCORD_APPLICATION_ID, id: '1', token: '한글 fixture' }) + '\n'
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  Object.assign(ping.headers, { 'content-type': 'application/json', 'x-signature-timestamp': timestamp,
+    'x-signature-ed25519': sign(null, Buffer.from(timestamp + raw), privateKey).toString('hex'),
+    'X-Assemble-Ack-Deadline': '1' })
+  ping.body = Buffer.from(raw).toString('base64')
+  ping.isBase64Encoded = true
+  try {
+    for (const file of ['handler.mjs', 'discord.mjs']) await copyFile('.artifacts/aws/web/' + file, join(isolated, file))
+    const cold = await import(pathToFileURL(join(isolated, 'handler.mjs')).href)
+    const invoke = input => cold.handler({ ...input, requestContext: { ...input.requestContext, timeEpoch: Date.now() } }, context)
+    const pong = await invoke(ping)
+    assert.equal(pong.statusCode, 200)
+    assert.match(pong.headers['content-type'], /application\/json/)
+    assert.deepEqual(JSON.parse(pong.body), { type: 1 })
+    assert.equal((await invoke({ ...ping, body: raw, isBase64Encoded: false })).statusCode, 200)
+    assert.equal((await invoke({ ...ping, body: raw.trim(), isBase64Encoded: false })).statusCode, 401)
+    const largeBody = Buffer.alloc(64 * 1024 + 1)
+    assert.equal((await invoke({ ...ping, body: largeBody.toString('base64') })).statusCode, 413)
+    assert.equal((await invoke({ ...ping, body: largeBody.toString(), isBase64Encoded: false })).statusCode, 413)
+    assert.equal(reads, 1)
+    for (const [method, path] of [['GET', ping.rawPath], ['POST', ping.rawPath + '/'], ['POST', '/api/discord/other']]) {
+      await assert.rejects(invoke(event(method, path)), { code: 'ERR_MODULE_NOT_FOUND' })
+    }
+  } finally {
+    await rm(isolated, { recursive: true, force: true })
+  }
+
   const page = await web.handler(event('GET', '/login'), context)
   assert.equal(page.statusCode, 200)
   assert.match(page.body, /<!doctype html/i)
-  assert.match(page.body, /<title>하면하지<\/title>/)
+  assert.match(page.body, /<title>어셈블<\/title>/)
+  assert.match(page.body, /<meta\b(?=[^>]*name="application-name")(?=[^>]*content="Assemble")[^>]*>/)
   const assets = [...page.body.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
   assert.ok(assets.length)
   for (const [, asset] of assets) await access('.artifacts/aws/nitro/public' + asset)
@@ -57,31 +93,38 @@ try {
   assert.equal(cleared.statusCode, 200)
   assert.ok(cleared.cookies?.length >= 2, 'OAuth session cookie clearing must preserve multiple Set-Cookie headers')
 
-  const ping = event('POST', '/api/discord/interactions')
-  const raw = JSON.stringify({ type: 1, application_id: config.DISCORD_APPLICATION_ID, id: '1', token: 'fixture' })
-  const timestamp = String(Math.floor(Date.now() / 1000))
-  Object.assign(ping.headers, { 'content-type': 'application/json', 'x-signature-timestamp': timestamp,
-    'x-signature-ed25519': sign(null, Buffer.from(timestamp + raw), privateKey).toString('hex') })
-  ping.body = Buffer.from(raw).toString('base64')
-  ping.isBase64Encoded = true
-  const pong = await web.handler(ping, context)
-  assert.equal(pong.statusCode, 200)
-  assert.deepEqual(JSON.parse(pong.body), { type: 1 })
-  assert.equal(reads, 1)
+  assert.equal(reads, 2, 'Each Lambda execution environment must cache its SSM configuration')
 
-  let wakes = 0
-  const send = async () => { wakes++ }
+  const wakeDelays = []
+  const send = async (_signal, delaySeconds) => { wakeDelays.push(delaySeconds) }
   const mutation = event('POST', '/_serverFn/fixture')
   const success = { statusCode: 200, cookies: ['session=a; Secure', 'state=b; Secure'] }
   const reply = await web.serve(mutation, context, async request => {
     assert.equal(request.headers.host, 'fixture.invalid')
-    channel('game-schedule.worker-commit').publish(undefined)
+    channel('assemble.worker-commit').publish(undefined)
     return success
   }, send)
   assert.deepEqual(reply.cookies, success.cookies)
   await web.serve(mutation, context, async () => ({ statusCode: 200, body: '{"ok":false}' }), send)
-  assert.equal(wakes, 1)
+  assert.deepEqual(wakeDelays, [0])
   const ack = { statusCode: 200, body: '{"type":5}' }
+  const card = { type: 7, data: { content: 'private fixture', components: [{ type: 1, components: [
+    { type: 2, custom_id: 'private fixture key', disabled: true }, { type: 2, disabled: false },
+  ] }] } }
+  const cardLog = spy.method(console, 'info', () => {})
+  try {
+    const body = Buffer.from(JSON.stringify(card)).toString('base64')
+    const update = { statusCode: 200, isBase64Encoded: true, body }
+    ping.requestContext.timeEpoch = Date.now()
+    assert.equal(await web.serve(ping, context, async () => update, send), update)
+    await web.serve(ping, context, async () => ({ ...update, statusCode: 503 }), send)
+    ping.requestContext.timeEpoch = Date.now() - 2700
+    assert.equal((await web.serve(ping, context, async () => update, send)).statusCode, 503)
+    assert.deepEqual(cardLog.mock.calls.map(call => call.arguments), [
+      [JSON.stringify({ event: 'discord_card_update_ack', callback_type: 7, disabled_buttons: 1 })],
+    ])
+    assert.deepEqual(wakeDelays, [0])
+  } finally { cardLog.mock.restore() }
   const slowQueue = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
   ping.requestContext.timeEpoch = Date.now()
   const started = performance.now()
@@ -90,7 +133,7 @@ try {
   ping.requestContext.timeEpoch = Date.now() - 2700
   const expired = await web.serve(ping, context, () => assert.fail('Expired request reached Nitro'), send, () => assert.fail('Expired request reached SSM'))
   assert.equal(expired.statusCode, 503)
-  assert.equal(wakes, 1)
+  assert.deepEqual(wakeDelays, [0])
   ping.requestContext.timeEpoch = Date.now() - 2450
   const slowConfig = async signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('SSM timeout')), { once: true }))
   const timedOut = await web.serve(ping, context, () => assert.fail('SSM timeout reached Nitro'), send, slowConfig)
@@ -107,8 +150,11 @@ try {
     assert.ok(performance.now() - before < 500)
     finish(slow === 'settings' ? new Error('late config') : ack)
     await new Promise(resolve => setImmediate(resolve))
-    assert.equal(wakes, 1)
+    assert.deepEqual(wakeDelays, [0])
   }
+  ping.requestContext.timeEpoch = Date.now()
+  assert.equal(await web.serve(ping, context, async () => ack, send), ack)
+  assert.deepEqual(wakeDelays, [0, 1])
   const jobs = []
   const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam')]
   await worker.run({ Records: [{ eventSource: 'aws:sqs', body: 'wake' }, { eventSource: 'aws:sqs', body: 'wake' }] }, context, ...fake)

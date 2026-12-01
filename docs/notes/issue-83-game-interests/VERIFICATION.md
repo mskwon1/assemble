@@ -18,4 +18,4 @@
 
 독립 구현 검토에서 핵심 단위·통합 시험 11개와 웹 게임 시험 14개를 재실행해 A1–A4를 확인했다. 첫 GitHub CI에서는 서버가 보내 준 목록의 관심 버튼을 화면 연결 직전에 눌렀을 때 입력이 빠졌다. 클라이언트 준비 전에는 버튼을 비활성화했고, 자바스크립트 없이 본 서버 HTML의 버튼 상태와 연결 후 두 회원의 첫 클릭을 검증하는 브라우저 시나리오를 네 번 반복해 통과했다.
 
-최종 [GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/45308467680)에서 모든 단계가 통과했다. [PR #84](https://github.com/mskwon1/game-schedule-arrange/pull/84)를 main의 `79b3c9d`로 병합했다.
+최종 [GitHub CI](https://github.com/mskwon1/assemble/actions/runs/45308467680)에서 모든 단계가 통과했다. [PR #84](https://github.com/mskwon1/assemble/pull/84)를 main의 `79b3c9d`로 병합했다.

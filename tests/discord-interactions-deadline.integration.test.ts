@@ -1,13 +1,14 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { handleDiscordInteraction, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction } from '../src/modules/discord/interactions.server.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const keys = generateKeyPairSync('ed25519')
-const configuration: InteractionConfiguration = {
+const configuration: GuildFixtureConfiguration = {
   applicationId: 'deadline-application',
   publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'),
   guildId: 'deadline-guild',
@@ -77,7 +78,7 @@ function expectBeforeDeadline(elapsedMilliseconds: number): void {
   expect(elapsedMilliseconds).toBeLessThanOrEqual(acknowledgementBudgetMilliseconds + schedulerToleranceMilliseconds)
 }
 
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) })
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }); return bindTestDiscordWorkspace(configuration) })
 beforeEach(() => withClient((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, members, account, session, verification, "user" CASCADE').then(() => undefined)))
 afterAll(() => withClient((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, members, account, session, verification, "user" CASCADE').then(() => undefined)))
 
@@ -174,7 +175,7 @@ describe('Discord interaction acknowledgement deadline', () => {
 
   it('returns before the acknowledgement deadline when database connection fails', async () => {
     const originalDatabaseUrl = process.env.DATABASE_URL
-    process.env.DATABASE_URL = 'postgresql://game_schedule:game_schedule_test@[::1]:1/game_schedule_test'
+    process.env.DATABASE_URL = 'postgresql://assemble:assemble_test@[::1]:1/assemble_test'
     try {
       const started = performance.now()
       const response = await handleDiscordInteraction({ request: signedRequest(command(interactionId(), 'connection-failure')), configuration, allowedCommands, acknowledgementTimeoutMilliseconds: acknowledgementBudgetMilliseconds })

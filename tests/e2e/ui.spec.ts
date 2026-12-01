@@ -13,7 +13,7 @@ for (const width of viewports) {
   test(`모집 홈은 ${width}px에서 가로 넘침 없이 탐색을 표시한다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: '하면하지', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '어셈블', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: '주요 탐색' })).toBeVisible()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   })

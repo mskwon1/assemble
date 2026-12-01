@@ -18,7 +18,7 @@
 
 독립 verifier PASS. 소스·PRD/TDD·마이그레이션·권한·멘션·복구를 대조하고 별도로 관련 4개 파일 33개 테스트를 승인된 격리 DB에서 실행해 통과했다. 개인 시간 비조회, 초기 미응답자만 호출, PATCH 무호출, 생성 결과 불명 보존, lease/target 검사, 서버 경계를 확인했다. 실제 제공자 검증 미완은 별도 항목으로 유지했다.
 
-[GitHub CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/43853903129) PASS(7m). [PR #59](https://github.com/mskwon1/game-schedule-arrange/pull/59) main 병합 `6fcc405ea4dace21fe4cd60a1090647de48ba51f` 확인. 원본 소스 커밋 `299a383`, 계획 커밋 `6360de6`.
+[GitHub CI](https://github.com/mskwon1/assemble/actions/runs/43853903129) PASS(7m). [PR #59](https://github.com/mskwon1/assemble/pull/59) main 병합 `6fcc405ea4dace21fe4cd60a1090647de48ba51f` 확인. 원본 소스 커밋 `299a383`, 계획 커밋 `6360de6`.
 
 E2E가 자동 재생성한 기존 #36 스크린샷 6개는 작업용 worktree에서 복원해 이번 변경에 포함하지 않았다. 새 #58 캡처만 보존했다. 이 저장소의 기존 수동 migration journal 관례를 유지하며 과거 snapshot 재생성은 범위에 포함하지 않았다.
 

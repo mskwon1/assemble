@@ -7,7 +7,7 @@
 
 ## 개요
 
-[GitHub #1](https://github.com/mskwon1/game-schedule-arrange/issues/1) 단위로 구현·검증·PR을 추적한다. 선행 이슈: 없음. 계획의 수용기준을 줄이지 않는다.
+[GitHub #1](https://github.com/mskwon1/assemble/issues/1) 단위로 구현·검증·PR을 추적한다. 선행 이슈: 없음. 계획의 수용기준을 줄이지 않는다.
 
 ## 태스크
 

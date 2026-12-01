@@ -1,6 +1,6 @@
 export type DatabasePurpose = 'application' | 'test'
 
-const testDatabaseName = 'game_schedule_test'
+const testDatabaseName = 'assemble_test'
 const testDatabasePort = '55433'
 
 function isLoopbackHost(host: string): boolean {

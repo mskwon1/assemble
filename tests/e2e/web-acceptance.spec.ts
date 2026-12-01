@@ -18,7 +18,7 @@ for (const width of viewports) {
     await page.setViewportSize({ width, height: 900 })
 
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: '하면하지', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '어셈블', exact: true })).toBeVisible()
     await expect(page.locator('span.avatar[role="img"]', { hasText: '길이' })).toBeVisible()
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('link', { name: '모집 만들기' }).first(), page.getByRole('link', { name: '내 약속' })])

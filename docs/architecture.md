@@ -1,10 +1,12 @@
 # 게임 약속 서비스: 기술·아키텍처 추천안
 
-2026-11-05 갱신. 개인 프로젝트, 관리자 초대 회원만 이용, 월 운영비 목표 1만~2만 원. 웹 프레임워크는 사용자 요청으로 TanStack Start를 선택했다. 나머지는 [확정 요구사항](requirements.md)을 구현하기 위한 설계다. Discord 로그인과 본인 테스트 DM은 실제 환경에서 확인했다. Steam 실제 목록 접근·부분 페이지 재개·검색은 검증했다. 예약 DM 등 남은 실제 연동 검증은 각 작업 기록에서 추적하며 운영 배포는 아직 완료하지 않았다.
+개인 프로젝트의 월 운영비 목표는 1만~2만 원이다. 웹은 TanStack Start로 구현했다. Discord 서버별 가입·모집과 상용 검증 범위는 [요구사항](requirements.md)과 [운영 검증표](notes/issue-119-multi-guild/ACCEPTANCE.md)에 기록했다.
 
 ## 2026-11-30 운영 배포 결정
 
-신규 시험 배포는 서울 AWS Lambda·SQS·EventBridge Scheduler와 Supabase PostgreSQL을 사용한다. 아래 Railway 구성은 기존 상시 실행 방식의 기록이다. [서버리스 배포 설계](notes/issue-117-serverless/TDD.md)
+한 배포와 PostgreSQL에서 Discord 서버를 `guild_workspaces`로 식별한다. 인증 사용자 한 명이 여러 서버의 서로 다른 회원 UUID를 가질 수 있다. 모집과 초대는 서버를 소유하고, 웹 요청은 현재 화면의 서버와 사용자의 활성 회원권을 대조한다. Discord 워커는 저장된 서버·채널과 원본 메시지 바인딩을 확인한다. [서버 경계와 복구 설계](notes/issue-119-multi-guild/TDD.md)
+
+현재 운영 배포는 서울 AWS Lambda·SQS·EventBridge Scheduler와 Supabase PostgreSQL을 사용한다. 아래 Railway 구성은 기존 상시 실행 방식의 기록이다. [서버리스 배포 설계](notes/issue-117-serverless/TDD.md)
 
 ## 기존 추천 구성
 
@@ -154,7 +156,7 @@ T09의 세부 설계는 제안 기한을 현재 시각+24시간과 약속 시작
 
 Discord 단일 신원을 사용한다. 사용자명/표시명·이메일로 계정을 합치지 않고 `provider=discord + profile.id`와 앱 active member를 대응시킨다. Better Auth 1.7.16은 identify-only OAuth와 .invalid 호환 email/`emailVerified:false`, 이메일 인증·복구/다른 계정 연결 비활성화를 사용한다. 정확한 소스와 공식 근거는 [API-RESEARCH](notes/issue-20-discord-first-plan/API-RESEARCH.md)에 기록한다.
 
-1. 관리자가 발급한 7일 난수 초대는 DB에 hash만 저장한다. 초대 진입은 10분 opaque intent를 만들어 원문 token 없는 URL로 이동한다.
+1. 관리자가 발급한 7일 난수 초대는 DB에 hash만 저장한다. 초대를 열면 10분 동안 유효한 가입 요청 ID를 전용 HttpOnly 쿠키에 보관한다. 로그인 페이지에는 이 ID의 SHA-256 지문을 전달한다. 다른 탭에서 초대를 열어도 각 탭이 선택한 초대와 쿠키가 일치해야 가입을 시작할 수 있다.
 2. OAuth 서버 context에 유효 intent를 묶고 callback에서 인증 계정 대응·초대 소비·active member 활성화를 검증한다. 기존 active 회원은 새 초대 없이 재로그인하고 신규/pending은 유효 초대가 필요하다.
 3. 세션과 현재 active 회원은 보호 server function/route마다 검사한다. 최초 admin은 CLI에서 정확한 Discord subject를 명시하며 서버 관리자 역할이나 첫 방문자에게 자동 부여하지 않는다.
 4. 현재 Discord 회원이 웹에서 DM 수신 동의 → 테스트 DM → 로그인한 본인 확인을 마쳐야 모집 생성/참가할 수 있다. 별도 계정 연결/재연결은 없다. 동의 상태가 실제 바뀔 때 generation을 증가시키고 이전 확인/미소비 challenge를 무효화한다. 동일 상태 반복은 멱등이다.

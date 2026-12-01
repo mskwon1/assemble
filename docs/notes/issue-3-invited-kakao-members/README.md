@@ -2,8 +2,8 @@
 
 - **상태**: 구현중
 - **갱신일**: 2026-11-05
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `fix/issue-3-session-recovery` (base `main`) · **커밋**: [a40b5b5](https://github.com/mskwon1/game-schedule-arrange/commit/a40b5b55cea14c05a857902f681a42f91f238a49) · **PR**: [#29](https://github.com/mskwon1/game-schedule-arrange/pull/29)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `fix/issue-3-session-recovery` (base `main`) · **커밋**: [a40b5b5](https://github.com/mskwon1/assemble/commit/a40b5b55cea14c05a857902f681a42f91f238a49) · **PR**: [#29](https://github.com/mskwon1/assemble/pull/29)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -27,7 +27,7 @@
 
 ## 진행 / 다음 할 일
 
-- [계획 변경 #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)에 따라 새 목표를 정의했고, 사용자 재개 요청에 따라 T03a 로컬 구현을 시작했다.
+- [계획 변경 #20](https://github.com/mskwon1/assemble/issues/20)에 따라 새 목표를 정의했고, 사용자 재개 요청에 따라 T03a 로컬 구현을 시작했다.
 - T03a는 독립 검증 1라운드 PASS·코드 리뷰 APPROVE·CI 성공 후 PR #27로 병합했다. 실제 초대 가입·identify-only callback·프로필·세션 및 SSR/클라이언트 이동도 확인했다. PR #29의 복귀 보완 이후 실제 로그아웃·Discord 승인 취소 복귀도 사용자가 확인했다. T03b의 동일 계정 재로그인 확인은 남아 있어 전체 이슈를 열어 둔다.
 - 초기 초대를 소비한 본인 계정을 확인해 정확한 Discord subject를 지정한 CLI로 관리자 승격했다. 별도 작업 공간 `/private/tmp/game-schedule-implementation`에서 T04를 진행하고 원 T04 소스는 보존한다.
 - 2026-11-05 보고된 `state_mismatch` 기본 오류 화면과 로그아웃 의심 증상에 대해 안전한 로그인 복귀·버튼 준비를 보완했다. 취소·뒤로 가기의 Chromium/WebKit 회귀와 CI를 통과해 PR #29로 병합했고, 수정본의 실제 Safari에서도 Discord 권한 승인 화면 취소 후 로그아웃 화면이 보인다고 사용자가 확인했다. 이 결과로 최초 증상의 단일 원인을 확정하지는 않는다.

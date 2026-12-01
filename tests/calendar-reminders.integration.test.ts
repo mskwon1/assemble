@@ -31,7 +31,10 @@ const discord = (sendMessage: DiscordClient['sendMessage']): DiscordClient => ({
 
 describe('calendar and schedule reminders (real PostgreSQL)', () => {
   beforeAll(() => migrateDatabase({ purpose: 'test' }))
-  beforeEach(reset)
+  beforeEach(async () => {
+    await reset()
+    await withClient(client => client.query("UPDATE guild_workspaces SET name='일정 서버' WHERE id=1").then(() => undefined))
+  })
   afterEach(() => { delete process.env.DISCORD_BOT_TOKEN; delete process.env.BETTER_AUTH_URL })
   afterAll(reset)
 
@@ -83,7 +86,7 @@ describe('calendar and schedule reminders (real PostgreSQL)', () => {
   })
 
   it('delivers a due reminder through the real worker with the selected recipient and Korean schedule detail', async () => {
-    process.env.DISCORD_BOT_TOKEN = 'test-token'; process.env.BETTER_AUTH_URL = 'https://calendar.fixture.invalid'; const host = await member('host'); const entry = await finalEvent(host.id, new Date('2099-01-06T01:00:00Z'), new Date('2099-01-06T02:00:00Z')); await withClient((client) => enqueueScheduleReminders(client, { ...entry, now: new Date('2099-01-05T00:00:00Z') })); const due = reminder(await reminders(entry.eventId), entry.participationId, 24); await withClient((client) => client.query("UPDATE notification_outbox SET scheduled_at=now()-interval '1 second',next_attempt_at=now()-interval '1 second' WHERE id=$1", [due.id])); const sent: { readonly recipientId: string; readonly content: string }[] = []; await withClient((client) => runNotificationBatch({ client, registry: new Map([['schedule-reminder.v1:1', productionNotificationRegistry.get('schedule-reminder.v1:1')!]]), discord: discord(async ({ recipientId, content }: { readonly recipientId: string; readonly content: string }) => { sent.push({ recipientId, content }); return { ok: true, channelId: 'channel', messageId: 'message' } }), limit: 1 })); expect(sent).toEqual([{ recipientId: host.discordSubject, content: `Fixture game 하루 전 알림입니다.\n2099년 1월 6일 오전 10:00 ~ 2099년 1월 6일 오전 11:00\nhttps://calendar.fixture.invalid/parties/${entry.eventId}/proposals/${entry.proposalId}` }]); expect(reminder(await reminders(entry.eventId), entry.participationId, 24)).toMatchObject({ state: 'delivered' })
+    process.env.DISCORD_BOT_TOKEN = 'test-token'; process.env.BETTER_AUTH_URL = 'https://calendar.fixture.invalid'; const host = await member('host'); const entry = await finalEvent(host.id, new Date('2099-01-06T01:00:00Z'), new Date('2099-01-06T02:00:00Z')); await withClient((client) => enqueueScheduleReminders(client, { ...entry, now: new Date('2099-01-05T00:00:00Z') })); const due = reminder(await reminders(entry.eventId), entry.participationId, 24); await withClient((client) => client.query("UPDATE notification_outbox SET scheduled_at=now()-interval '1 second',next_attempt_at=now()-interval '1 second' WHERE id=$1", [due.id])); const sent: { readonly recipientId: string; readonly content: string }[] = []; await withClient((client) => runNotificationBatch({ client, registry: new Map([['schedule-reminder.v1:1', productionNotificationRegistry.get('schedule-reminder.v1:1')!]]), discord: discord(async ({ recipientId, content }: { readonly recipientId: string; readonly content: string }) => { sent.push({ recipientId, content }); return { ok: true, channelId: 'channel', messageId: 'message' } }), limit: 1 })); expect(sent).toEqual([{ recipientId: host.discordSubject, content: `[일정 서버]\nFixture game 하루 전 알림입니다.\n2099년 1월 6일 오전 10:00 ~ 2099년 1월 6일 오전 11:00\nhttps://calendar.fixture.invalid/parties/${entry.eventId}/proposals/${entry.proposalId}` }]); expect(reminder(await reminders(entry.eventId), entry.participationId, 24)).toMatchObject({ state: 'delivered' })
   })
 
   it('cancels stale reminder jobs without HTTP for every final-schedule validity boundary', async () => {

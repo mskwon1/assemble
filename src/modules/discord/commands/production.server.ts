@@ -8,6 +8,7 @@ import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } fro
 import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry } from './proposal-actions.server.js'
 
 import { recruitmentModeLabel } from '../../events/recruitment-mode.js'
+import { pageNavigationHint, undecidedPeriodText } from '../recruitment-card.js'
 
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const discordEmbedTextLimit = 6_000
@@ -39,7 +40,7 @@ function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week'
 function escapedDescription(value: string): string { return value.replace(/([\\`*_~|>])/g, '\\$1') }
 function takeText(value: string, maximumLength: number): string { let result = ''; for (const character of value) { if (result.length + character.length > maximumLength) break; result += character } return result }
 function periodText(event: EventSummary): string {
-  if (event.period.kind === 'undecided') return event.recruitmentStatus === 'closed' ? '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작합니다.' : '일정 미정 · 방장이 웹에서 기간을 정할 수 있습니다.'
+  if (event.period.kind === 'undecided') return undecidedPeriodText[event.phase === 'cancelled' ? 'cancelled' : event.recruitmentStatus]
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
 function priceText(event: EventSummary): string {
@@ -85,14 +86,16 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
     const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
     const prefix = `${state} · ${recruitmentModeLabel(event.recruitmentMode)}${event.invitationRequired ? ' · 방장이 초대한 회원만 참가할 수 있습니다.' : ''}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}\n${priceText(event)}`
-    const suffix = `${schedule}${link ? `\n${link}` : ''}\n버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.`
+    const buttonHint = actions.buttons.length ? '\n버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.' : ''
+    const suffix = `${schedule}${link ? `\n${link}` : ''}${buttonHint}`
     const descriptionPrefix = event.description ? '\n설명:\n' : ''
     const descriptionBudget = Math.max(0, maximumEventEmbedDescriptionLength - prefix.length - suffix.length - descriptionPrefix.length)
     const description = event.description ? `${descriptionPrefix}${takeText(escapedDescription(event.description), descriptionBudget)}` : ''
     embeds.push({ title, description: takeText(`${prefix}${description}${suffix}`, maximumEventEmbedDescriptionLength) })
   }
   if (page.nextCursor) { const next = await pendingBinding(command.client, command, 'event.page.v1', { v: 1, mode, cursor: page.nextCursor }); bindingIds.push(next.id); rows.push({ type: 1, components: [{ type: 2, style: 2, label: '다음 목록', custom_id: next.actionKey }] }) }
-  return { version: 1, content: content([page.events.length ? '' : '표시할 모집이 없습니다.', webOrigin() ? '' : '웹 주소 설정이 필요합니다.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
+  const pageHint = page.nextCursor ? pageNavigationHint(mode) : ''
+  return { version: 1, content: content([pageHint, page.events.length ? '' : '표시할 모집이 없습니다.', webOrigin() ? '' : '웹 주소 설정이 필요합니다.']), ...(embeds.length ? { embeds } : {}), ...(rows.length ? { components: rows } : {}), bindingTransition: { activateBindingIds: bindingIds, retireSource: command.sourceKind === 'guild_component' } }
 }
 
 async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
@@ -100,7 +103,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (action === '도움말') {
     const origin = webOrigin()
     return { version: 1, content: content([
-      '**하면하지 명령어**',
+      '**어셈블 명령어**',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
       '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
@@ -133,7 +136,14 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   }
   const link = canonicalEventUrl(result.eventId)
   const price = await priceForGame(command.client, gameAppId)
-  return { version: 1, content: content(['모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, steamStoreUrl(gameAppId), description ? `설명: ${escapedDescription(description)}` : '', period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '', link ?? '웹 주소 설정이 필요합니다.']) }
+  // Discord can otherwise append a second Steam price from its own locale.
+  const storeLink = `<${steamStoreUrl(gameAppId)}>`
+  return { version: 1, content: content([
+    '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, storeLink,
+    description ? `설명: ${escapedDescription(description)}` : '',
+    period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',
+    link ?? '웹 주소 설정이 필요합니다.',
+  ]) }
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {

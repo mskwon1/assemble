@@ -26,6 +26,7 @@ export async function resetBrowserDatabase(): Promise<void> {
     for (let attempt = 0; ; attempt += 1) {
       try {
         await client.query('TRUNCATE enrollment_intents, invitations, members, account, session, verification, "user" CASCADE')
+        await client.query("UPDATE guild_workspaces SET guild_id='browser-test-guild',channel_id='browser-test-channel',name='브라우저 테스트 서버' WHERE id=1")
         break
       } catch (error: unknown) {
         // A previous page's in-flight read can conflict with this test-only cleanup.

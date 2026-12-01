@@ -71,7 +71,7 @@ main은 390/1280px 화면을 직접 확인했다. 배치는 정상이나 동기�
 
 ## PR #30 병합과 로컬 미리보기
 
-- 정확한 head `b2f66259e2fc2256bb9328d9eaa49de59cdaca33`의 [CI 41867430767](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41867430767)가 성공했고, squash `a53496cb983537bf054624e040c49ea576629797`로 main에 병합됐다.
+- 정확한 head `b2f66259e2fc2256bb9328d9eaa49de59cdaca33`의 [CI 41867430767](https://github.com/mskwon1/assemble/actions/runs/41867430767)가 성공했고, squash `a53496cb983537bf054624e040c49ea576629797`로 main에 병합됐다.
 - 같은 검증 build를 별도 snapshot으로 복사하고 기존 로컬 개발 DB에 추가 migration 0004를 적용했다. 기존 회원/세션과 인증 설정을 유지해 localhost 미리보기를 갱신했다. `/status` 200과 비로그인 `/games`의 `/login` 이동을 확인했다.
 - 실제 Steam 키나 목록을 호출하지 않았고 제품 DB에 시험 카탈로그를 넣지 않았다. 실제 검색 품질과 목록 응답은 T05b로 남는다.
 

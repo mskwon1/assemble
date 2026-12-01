@@ -1,13 +1,14 @@
+import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { handleDiscordInteraction, runDiscordInteractionBatch, type InteractionConfiguration } from '../src/modules/discord/interactions.server.js'
+import { handleDiscordInteraction, runDiscordInteractionBatch } from '../src/modules/discord/interactions.server.js'
 import { productionComponentPurposes, productionInteractionAutocompleteRegistry, productionInteractionCommands, productionInteractionRegistry } from '../src/modules/discord/commands/production.server.js'
-import { closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
+import { cancelEvent, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 
-const connectionString = databaseUrlFromEnvironment({ purpose: 'test' }); const keys = generateKeyPairSync('ed25519'); const configuration: InteractionConfiguration = { applicationId: 'recruitment-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'recruitment-guild', commandChannelId: 'recruitment-channel', encryptionKey: randomBytes(32).toString('base64') }
+const connectionString = databaseUrlFromEnvironment({ purpose: 'test' }); const keys = generateKeyPairSync('ed25519'); const configuration: GuildFixtureConfiguration = { applicationId: 'recruitment-app', publicKey: keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), guildId: 'recruitment-guild', commandChannelId: 'recruitment-channel', encryptionKey: randomBytes(32).toString('base64') }
 const epoch = 1_420_070_400_000; const issuedAt = Date.now()
 function id(label: string): string { let hash = 0; for (const character of label) hash = (hash * 31 + character.charCodeAt(0)) & 0x3fffff; return ((BigInt(issuedAt - epoch) << 22n) | BigInt(hash)).toString() }
 async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> { const pool = new Pool({ connectionString }); const client = await pool.connect(); try { return await operation(client) } finally { client.release(); await pool.end() } }
@@ -19,7 +20,7 @@ function slash(label: string, subject: string, option: object): object { return 
 function component(label: string, subject: string, customId: string, messageId: string): object { return { id: id(label), application_id: configuration.applicationId, token: `token-${label}`, type: 3, guild_id: configuration.guildId, channel_id: configuration.commandChannelId, member: { user: { id: subject } }, message: { id: messageId }, data: { custom_id: customId } } }
 async function receive(body: object): Promise<void> { expect((await handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })).status).toBe(200) }
 async function work(): Promise<void> { await db((client) => runDiscordInteractionBatch({ client, configuration, registry: productionInteractionRegistry, webhook: { editOriginal: async () => ({ ok: true, messageId: '123456789012345678' }) } })) }
-beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }) }); beforeEach(reset); afterAll(reset)
+beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migrateDatabase({ purpose: 'test' }); return bindTestDiscordWorkspace(configuration) }); beforeEach(reset); afterAll(reset)
 
 describe('Discord recruitment actions', () => {
   it.each([
@@ -129,6 +130,60 @@ describe('Discord recruitment actions', () => {
     })
   })
 
+  it('keeps the stored period and user description on new, refreshed, and legacy cancelled listings', async () => {
+    const host = await member('host')
+    await db(client => client.query("INSERT INTO steam_games(app_id, name) VALUES (812,'Legacy'),(813,'Pending'),(814,'Week'),(815,'Month')"))
+    const openText = '일정 미정 · 방장이 웹에서 기간을 정할 수 있습니다.'
+    const closedText = '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작합니다.'
+    const options = { minimum: 1, capacity: 3, durationMinutes: 60, description: closedText }
+    const actor = { actorMemberId: host }
+    const pending = await createEvent({ ...options, commandId: 'pending', gameAppId: 813, period: { kind: 'undecided' } }, actor)
+    for (const [gameAppId, period] of [
+      [812, { kind: 'undecided' }], [814, { kind: 'week', monday: '2099-01-05' }], [815, { kind: 'month', year: 2099, month: 1 }],
+    ] as const) {
+      const event = await createEvent({ ...options, commandId: 'create-' + gameAppId, gameAppId, period }, actor)
+      await cancelEvent({ commandId: 'cancel-' + gameAppId, eventId: event.eventId }, actor)
+    }
+    await receive(slash('mine-for-cancellation', 'host', { name: '내일정', options: [] }))
+    await work()
+    type Embed = { title: string; description: string }
+    const find = (embeds: Embed[], name: string) => embeds.find(embed => embed.title.endsWith('. ' + name))!
+    const periodLine = (embeds: Embed[], name: string) => find(embeds, name).description.split('\n')[2]
+    const action = await db(async client => {
+      const stored = (await client.query<{ id: string; receipt: string }>(
+        'SELECT id,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('mine-for-cancellation')])).rows[0]!
+      const receipt = JSON.parse(stored.receipt) as { embeds: Embed[] }
+      expect(periodLine(receipt.embeds, 'Legacy')).toBe('일정 미정')
+      expect(periodLine(receipt.embeds, 'Pending')).toBe(openText)
+      expect(periodLine(receipt.embeds, 'Week')).toMatch(/^주: .*2099/)
+      expect(periodLine(receipt.embeds, 'Month')).toMatch(/^월: .*2099/)
+      // Simulate the old, already-cancelled embed without touching the author's identical prose.
+      const legacy = find(receipt.embeds, 'Legacy')
+      legacy.description = legacy.description.replace('\n일정 미정\n', '\n' + closedText + '\n')
+      await client.query('UPDATE discord_interaction_inbox SET receipt=$2 WHERE id=$1', [stored.id, JSON.stringify(receipt)])
+      return (await client.query<{ key: string; message: string }>(
+        "SELECT action_key AS key,message_id AS message FROM discord_interaction_action_bindings WHERE source_inbox_id=$1 AND purpose='event.close.v1'", [stored.id])).rows[0]!
+    })
+    await closeEvent({ commandId: 'close-pending', eventId: pending.eventId }, actor)
+    await receive(slash('mine-before-cancellation', 'host', { name: '내일정', options: [] }))
+    await work()
+    const closed = await db(async client => (await client.query<{ receipt: string }>(
+      'SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('mine-before-cancellation')])).rows[0]!)
+    expect(periodLine(JSON.parse(closed.receipt).embeds, 'Pending')).toBe(closedText)
+    await cancelEvent({ commandId: 'cancel-pending', eventId: pending.eventId }, actor)
+    const response = await handleDiscordInteraction({ request: request(component('old-cancelled-period', 'host', action.key, action.message)),
+      configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+    const update = await response.json()
+    expect(update.type).toBe(7)
+    for (const name of ['Legacy', 'Pending']) {
+      const { description } = find(update.data.embeds, name)
+      expect(description).toMatch(/^모집 취소 ·/)
+      expect(periodLine(update.data.embeds, name)).toBe('일정 미정')
+      expect(description).toContain('\n설명:\n' + closedText)
+    }
+    expect(update.data.components[0].components[0].disabled).toBe(true)
+  })
+
   it.each([{ label: 'too-long', value: '가'.repeat(501) }, { label: 'nul', value: 'bad\0text' }, { label: 'non-string', value: 1 }])('rejects an invalid optional description without event writes: $label', async ({ label, value }) => {
     await member('host')
     await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (86,'Description fixture')"))
@@ -172,6 +227,42 @@ describe('Discord recruitment actions', () => {
     await reopenRecruitment({ commandId:'open',eventId }, {actorMemberId:host})
     const response = await handleDiscordInteraction({ request: request(component('closed-expired','guest',old.key,old.message)), configuration, allowedCommands:productionInteractionCommands, componentPurposes:productionComponentPurposes })
     expect(await response.json()).toMatchObject({type:7,data:{content:expect.stringContaining('버튼 만료'),embeds:[{description:expect.stringContaining('모집 중')}],components:[{components:[{disabled:true}]}]}})
+  })
+
+  it('shows expiry only on listings with buttons and removes a legacy hint from the other listing', async () => {
+    const host = await member('host')
+    const guest = await member('guest')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (811,'Mixed controls')"))
+    const input = { gameAppId: 811, period: { kind: 'undecided' as const }, minimum: 1, capacity: 3, durationMinutes: 60 }
+    await createEvent({ ...input, commandId: 'with-controls' }, { actorMemberId: host })
+    await createEvent({ ...input, commandId: 'without-controls', recruitmentMode: 'invite' }, { actorMemberId: host })
+    await receive(slash('mixed-controls', 'guest', { name: '목록', options: [] }))
+    await work()
+
+    const hint = '버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.'
+    const original = await db(async client => {
+      const binding = (await client.query<{ key: string; message: string; source: string }>(
+        "UPDATE discord_interaction_action_bindings SET expires_at=now()-interval '1 second' WHERE member_id=$1 RETURNING action_key AS key,message_id AS message,source_inbox_id AS source", [guest])).rows
+      expect(binding).toHaveLength(1)
+      const action = binding[0]!
+      const stored = (await client.query<{ receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE id=$1', [action.source])).rows[0]!
+      const receipt = JSON.parse(stored.receipt) as { embeds: { description: string }[] }
+      expect(receipt.embeds).toHaveLength(2)
+      const untouched = receipt.embeds.find(embed => embed.description.includes('초대 모집'))!
+      expect(untouched.description).not.toContain(hint)
+      expect(receipt.embeds.find(embed => embed.description.includes('자유 모집'))?.description).toContain(hint)
+      const originalText = untouched.description
+      untouched.description += '\n' + hint
+      await client.query('UPDATE discord_interaction_inbox SET receipt=$2 WHERE id=$1', [action.source, JSON.stringify(receipt)])
+      return { ...action, originalText }
+    })
+    const response = await handleDiscordInteraction({ request: request(component('expired-mixed-controls', 'guest', original.key, original.message)),
+      configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+    const update = await response.json()
+    expect(update.type).toBe(7)
+    expect(update.data.embeds).toContainEqual(expect.objectContaining({ description: original.originalText }))
+    expect(update.data.embeds).toContainEqual(expect.objectContaining({ description: expect.stringContaining('버튼 만료') }))
+    expect(update.data.components[0].components[0].disabled).toBe(true)
   })
 
   it('updates a closed item in the original private list and preserves another live join button', async () => {
@@ -295,6 +386,47 @@ describe('Discord recruitment actions', () => {
     await expect(listEvents(host)).resolves.toHaveLength(5)
   })
 
+  it('shows the matching slash command when a list has a next button, including on a used card', async () => {
+    const host = await member('host')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (79,'Page fixture')"))
+    for (let i = 0; i < 5; i++) {
+      await createEvent({ commandId: 'page-' + i, gameAppId: 79, period: { kind: 'undecided' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    }
+    type Page = { content: string; components?: { components: { label: string; custom_id: string }[] }[] }
+    const receipt = (label: string) => db(async client => {
+      const result = await client.query<{ receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(label)])
+      return JSON.parse(result.rows[0]!.receipt) as Page
+    })
+    const nextButton = (page: Page) => page.components?.flatMap(row => row.components).find(button => button.label === '다음 목록')
+    for (const action of ['목록', '내일정', '마감']) {
+      const label = 'nav-' + action
+      const hint = `목록 이동은 15분 동안 사용할 수 있습니다. 만료되면 /약속 ${action} 명령으로 다시 여십시오.`
+      await receive(slash(label, 'host', { name: action, options: [] }))
+      await work()
+      const first = await receipt(label)
+      expect(first.content).toContain(hint)
+      const next = nextButton(first)!
+      expect(next).toBeDefined()
+      const message = '123456789012345678'
+      await receive(component(label + '-next', 'host', next.custom_id, message))
+      await work()
+      const last = await receipt(label + '-next')
+      expect(nextButton(last)).toBeUndefined()
+      expect(last.content).not.toContain('목록 이동')
+      // Old receipts had no recovery text. Their original page binding still identifies the list.
+      await db(client => client.query("UPDATE discord_interaction_inbox SET receipt=jsonb_set(receipt::jsonb,'{content}',to_jsonb(''::text))::text WHERE interaction_id=$1", [id(label)]))
+      const used = await handleDiscordInteraction({ request: request(component(label + '-used', 'host', next.custom_id, message)),
+        configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+      expect(await used.json()).toMatchObject({ type: 7, data: { content: '이미 사용한 버튼 · ' + hint } })
+      if (action === '내일정') {
+        await db(client => client.query("UPDATE discord_interaction_action_bindings SET normalized_payload=(normalized_payload::jsonb - 'mode')::text WHERE action_key=$1", [next.custom_id]))
+        const unknown = await handleDiscordInteraction({ request: request(component(label + '-unknown', 'host', next.custom_id, message)),
+          configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+        expect(await unknown.json()).toMatchObject({ type: 7, data: { content: '이미 사용한 버튼 · 목록을 처음 열 때 사용한 /약속 명령을 다시 실행하십시오.' } })
+      }
+    }
+  })
+
   it('shows Korean Steam prices and the store link in recruitment cards and creation receipts', async () => {
     await member('host')
     await db(async (client) => {
@@ -307,7 +439,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       const created = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-create')])
       expect(created.rows[0]!.receipt).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
-      expect(created.rows[0]!.receipt).toContain('https://store.steampowered.com/app/91/?cc=kr')
+      expect(created.rows[0]!.receipt).toContain('<https://store.steampowered.com/app/91/?cc=kr>')
       const listed = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('price-list')])
       expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('Steam 한국 상점: 8,000원 · 50% 할인 (정가 16,000원)')
       expect(JSON.parse(listed.rows[0]!.receipt).embeds[0].description).toContain('https://store.steampowered.com/app/91/?cc=kr')

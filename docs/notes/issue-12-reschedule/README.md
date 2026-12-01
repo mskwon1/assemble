@@ -2,8 +2,8 @@
 
 - **상태**: 완료
 - **갱신일**: 2026-11-05
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-12-reschedule` (base main `3ea8e66`) · **커밋**: `30385db` · **PR**: [#42](https://github.com/mskwon1/game-schedule-arrange/pull/42)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-12-reschedule` (base main `3ea8e66`) · **커밋**: `30385db` · **PR**: [#42](https://github.com/mskwon1/assemble/pull/42)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
@@ -28,7 +28,7 @@
 
 ## 진행 / 다음 할 일
 
-- [GitHub #12](https://github.com/mskwon1/game-schedule-arrange/issues/12) · T12 · 선행 이슈 #10.
+- [GitHub #12](https://github.com/mskwon1/assemble/issues/12) · T12 · 선행 이슈 #10.
 - 문서 독립 검토는 1라운드 PASS다. 전체 AC를 확인하기 전에는 이슈를 닫지 않는다.
 - 2026-11-05 구체화 문서를 독립 verifier `t12_plan_verifier_r1`이 조건부 PASS로 판정했다. ADR-0002를 채택했다. T09 병합 소스는 확인했으며 T10a/T11 병합 후 실제 finalizer/reminder/충원 API 대조를 마쳐야 구현한다. 이 기록 시점에는 앱 구현을 시작하지 않았다.
 
@@ -44,4 +44,4 @@
 
 - 구현 담당의 최종 실제 PG 182/182, 브라우저 77/77와 전용 흐름 5/5를 확인했다. 원 소스 리뷰의 3건을 수정하고 T09 오류 메시지 보존도 확인했다. 별도 verifier의 독립 구현 R1도 PASS다. PG 17/17·전체 182/182, 브라우저 5/5·전체 77/77, 타입·린트·빌드·프로덕션 smoke·디자인·공개 bundle 경계를 직접 재검증했다. 다음은 PR/CI 병합이다.
 
-- 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI [42013001649](https://github.com/mskwon1/game-schedule-arrange/actions/runs/42013001649)가 SUCCESS였다. PR #42는 2026-11-05T10:50:23Z main `9bdb22d4d59ddb6ea1d4fde6a5eabd2c80124ff5`로 병합됐으며 #12 CLOSED를 확인했다.
+- 최종 head `8618c60308e1ffa273c0400ca87ab930de483701`의 CI [42013001649](https://github.com/mskwon1/assemble/actions/runs/42013001649)가 SUCCESS였다. PR #42는 2026-11-05T10:50:23Z main `9bdb22d4d59ddb6ea1d4fde6a5eabd2c80124ff5`로 병합됐으며 #12 CLOSED를 확인했다.

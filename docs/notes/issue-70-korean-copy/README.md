@@ -3,9 +3,9 @@
 - **상태**: 완료
 - **갱신일**: 2026-11-19
 - **대상 레포**: game-schedule-arrange (개인 github.com)
-- **브랜치**: `feature/issue-70-korean-copy` · **커밋**: 구현 `29f845d`, main `af1afdb` · **PR**: [#71](https://github.com/mskwon1/game-schedule-arrange/pull/71)
+- **브랜치**: `feature/issue-70-korean-copy` · **커밋**: 구현 `29f845d`, main `af1afdb` · **PR**: [#71](https://github.com/mskwon1/assemble/pull/71)
 - **FE 업무**: — · **마일스톤**: —
-- **기획 업무**: [#70](https://github.com/mskwon1/game-schedule-arrange/issues/70)
+- **기획 업무**: [#70](https://github.com/mskwon1/assemble/issues/70)
 
 ## 한 줄 요약
 웹과 Discord에서 겹치는 안내를 덜고 다음 행동을 쉽게 알아볼 수 있도록 문구를 다듬는다.

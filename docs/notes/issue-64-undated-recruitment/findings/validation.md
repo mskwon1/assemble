@@ -35,7 +35,7 @@
 
 ## CI·main·실행본 반영
 
-- PR [#65](https://github.com/mskwon1/game-schedule-arrange/pull/65), head `b4dfb7a358755f66c2131d561a363a14a829f372`: [CI 44031496563](https://github.com/mskwon1/game-schedule-arrange/actions/runs/44031496563) success. 서버421개 통과, Chromium138개 첫 실행 통과 + 기존 채널 관리자 설정 복구 시험1개 재시도 통과. 로컬 전체139개는 retries=0으로 통과했다. CI에서 관찰한 flaky 결과를 숨기거나 첫 실행 통과로 표시하지 않는다.
+- PR [#65](https://github.com/mskwon1/assemble/pull/65), head `b4dfb7a358755f66c2131d561a363a14a829f372`: [CI 44031496563](https://github.com/mskwon1/assemble/actions/runs/44031496563) success. 서버421개 통과, Chromium138개 첫 실행 통과 + 기존 채널 관리자 설정 복구 시험1개 재시도 통과. 로컬 전체139개는 retries=0으로 통과했다. CI에서 관찰한 flaky 결과를 숨기거나 첫 실행 통과로 표시하지 않는다.
 - main squash merge `81a73a04bfd9e28e4c10c5c5e7defa9f9597d796` 확인(2026-11-17 06:38:47 UTC). #64 이슈는 이 PR로 종료했다.
 - 실제 개발 DB는 localhost:55432/game_schedule로 대상 확인 후, 초기화 없이 migration0017을 적용했다. 적용 전후 events의 description을 제외한 전체 JSON을 비교해 기존2개 레코드의 모든 필드가 동일함을 확인했다. 새 description은 기존 행에서 NULL이다.
 - canonical main을 위 커밋으로 fast-forward하고 design sync check 통과, working tree clean 확인. localhost3000/status HTTP200, 비로그인 /parties/new HTTP307을 확인했다. 환경 파일·실제 Discord 설정·명령 등록·외부 메시지 발송은 변경하지 않았다.

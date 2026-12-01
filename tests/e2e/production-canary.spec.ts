@@ -18,8 +18,8 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
 
   const response = await page.goto('/')
   expect(response).not.toBeNull()
-  expect(await response!.text()).toMatch(/<h1\b[^>]*>하면하지<\/h1>/)
-  await expect(page.getByRole('heading', { name: '하면하지' })).toBeVisible()
+  expect(await response!.text()).toMatch(/<h1\b[^>]*>어셈블<\/h1>/)
+  await expect(page.getByRole('heading', { name: '어셈블' })).toBeVisible()
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   expect(documentNavigations).toBe(1)
 

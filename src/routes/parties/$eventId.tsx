@@ -1,4 +1,4 @@
-import { Link, createFileRoute, notFound, redirect, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { SteamPriceLink } from '../../components/games/steam-price'
@@ -34,7 +34,7 @@ type DetailParty = Party & {
 }
 
 type PartyDetailData = {
-  readonly viewer: Viewer
+  readonly viewer?: Viewer
   readonly defaults: ReturnType<typeof kstPeriodDefaults>
   readonly party?: DetailParty
   readonly error?: string
@@ -46,23 +46,29 @@ type PartyDetailData = {
 
 export const Route = createFileRoute('/parties/$eventId')({
   loader: async ({ params }): Promise<PartyDetailData> => {
-    const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
-    if (!uuidPattern.test(params.eventId)) throw notFound()
-    const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
     const defaults = kstPeriodDefaults(new Date())
-    if (!result.ok) return { viewer, defaults, error: result.message }
-    if (!result.value) throw notFound()
-    const publication = await getEventPublication({ data: { eventId: params.eventId } })
-    const invites = result.value.host.id === viewer.id
-      ? await listRecruitmentInvites({ data: { eventId: params.eventId } })
-      : undefined
-    return {
-      viewer,
-      defaults,
-      party: result.value,
-      ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
-      ...(invites?.ok ? { invites: invites.value } : invites ? { invitesError: invites.message } : {}),
+    let viewer: Viewer | null = null
+    try {
+      viewer = await getViewer()
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
+      if (!uuidPattern.test(params.eventId)) throw notFound()
+      const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
+      if (!result.ok) return { viewer, defaults, error: result.message }
+      if (!result.value) throw notFound()
+      const publication = await getEventPublication({ data: { eventId: params.eventId } })
+      const invites = result.value.host.id === viewer.id
+        ? await listRecruitmentInvites({ data: { eventId: params.eventId } })
+        : undefined
+      return {
+        viewer,
+        defaults,
+        party: result.value,
+        ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
+        ...(invites?.ok ? { invites: invites.value } : invites ? { invitesError: invites.message } : {}),
+      }
+    } catch (error) {
+      if (isRedirect(error) || isNotFound(error)) throw error
+      return { viewer: viewer ?? undefined, defaults, error: '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.' }
     }
   },
   component: PartyDetail,
@@ -72,7 +78,7 @@ export const Route = createFileRoute('/parties/$eventId')({
 function PartyDetail() {
   const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
-  if (error || !party) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
+  if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
   return <PartyDetailBody key={party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 

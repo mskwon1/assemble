@@ -2,7 +2,7 @@
 
 - **작업**: issue-24-complete-web-acceptance
 - **작성일**: 2026-11-04
-- **관련**: 브랜치 `feature/issue-24-complete-web-acceptance` · 커밋 — · PR — · Dooray 업무 — · [GitHub #24](https://github.com/mskwon1/game-schedule-arrange/issues/24)
+- **관련**: 브랜치 `feature/issue-24-complete-web-acceptance` · 커밋 — · PR — · Dooray 업무 — · [GitHub #24](https://github.com/mskwon1/assemble/issues/24)
 
 ## 1. 문제 (Problem)
 

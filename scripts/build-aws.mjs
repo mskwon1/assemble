@@ -13,11 +13,11 @@ const vite = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'buil
 })
 if (vite.status !== 0) throw new Error('Nitro Lambda build failed')
 await cp(output + '/nitro/server', output + '/web/server', { recursive: true, dereference: true })
-for (const role of ['web', 'worker']) {
+for (const [entry, target] of [['web', 'web/handler'], ['discord', 'web/discord'], ['worker', 'worker/handler']]) {
   await build({
-    entryPoints: ['infra/runtime/' + role + '.mjs'], outfile: output + '/' + role + '/handler.mjs',
+    entryPoints: ['infra/runtime/' + entry + '.mjs'], outfile: output + '/' + target + '.mjs',
     platform: 'node', target: 'node22', format: 'esm', bundle: true, minify: false,
-    external: ['./server/index.mjs', 'pg-native'],
+    external: ['./server/index.mjs', './discord.mjs', 'pg-native'],
     banner: { js: "import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);" },
   })
 }

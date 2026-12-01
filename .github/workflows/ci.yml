@@ -12,18 +12,18 @@ jobs:
       postgres-test:
         image: postgres:17.11@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
         env:
-          POSTGRES_USER: game_schedule
-          POSTGRES_PASSWORD: game_schedule_test
-          POSTGRES_DB: game_schedule_test
+          POSTGRES_USER: assemble
+          POSTGRES_PASSWORD: assemble_test
+          POSTGRES_DB: assemble_test
         ports:
           - 55433:5432
         options: >-
-          --health-cmd "pg_isready -U game_schedule -d game_schedule_test"
+          --health-cmd "pg_isready -U assemble -d assemble_test"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgresql://game_schedule:game_schedule_test@localhost:55433/game_schedule_test
+      TEST_DATABASE_URL: postgresql://assemble:assemble_test@localhost:55433/assemble_test
     steps:
       # actions/checkout v4
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -18,7 +18,7 @@
 
 ## 회귀와 이식성 검증
 
-타입 검사·린트, 기본 Nitro 빌드와 시작 검사, 빌드된 웹에서 인증·화면 이동·DB 변경을 확인하는 브라우저 검사 1개, 개발 서버 브라우저 검사 155개가 통과했다. 중간 실행 중 Vite 서버 모듈 로딩 오류가 한 번 관찰되어 빌드와 분리한 전체 브라우저 실행으로 재검증했다. 첫 Linux CI는 공급자 잠금 파일의 Linux 패키지 해시가 없어 실패했고, Windows·Linux amd64 양쪽에서 HashiCorp 서명 체크섬을 받아 잠금 파일에 반영했다. [PR 검증 상태](https://github.com/mskwon1/game-schedule-arrange/pull/118/checks)
+타입 검사·린트, 기본 Nitro 빌드와 시작 검사, 빌드된 웹에서 인증·화면 이동·DB 변경을 확인하는 브라우저 검사 1개, 개발 서버 브라우저 검사 155개가 통과했다. 중간 실행 중 Vite 서버 모듈 로딩 오류가 한 번 관찰되어 빌드와 분리한 전체 브라우저 실행으로 재검증했다. 첫 Linux CI는 공급자 잠금 파일의 Linux 패키지 해시가 없어 실패했고, Windows·Linux amd64 양쪽에서 HashiCorp 서명 체크섬을 받아 잠금 파일에 반영했다. [PR 검증 상태](https://github.com/mskwon1/assemble/pull/118/checks)
 
 ## 수정 후 독립 재검토
 

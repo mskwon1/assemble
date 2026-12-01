@@ -4,7 +4,7 @@
     "title": "앱 실행·DB·검증 기반",
     "dependencies": [],
     "number": 1,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/1",
+    "url": "https://github.com/mskwon1/assemble/issues/1",
     "notes": "docs/notes/issue-1-runtime-foundation",
     "branch": "feature/issue-1-runtime-foundation"
   },
@@ -15,7 +15,7 @@
       "T01"
     ],
     "number": 2,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/2",
+    "url": "https://github.com/mskwon1/assemble/issues/2",
     "notes": "docs/notes/issue-2-shared-ui",
     "branch": "feature/issue-2-shared-ui"
   },
@@ -27,7 +27,7 @@
       "T02"
     ],
     "number": 3,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/3",
+    "url": "https://github.com/mskwon1/assemble/issues/3",
     "notes": "docs/notes/issue-3-invited-kakao-members",
     "branch": "feature/issue-3-discord-members"
   },
@@ -38,7 +38,7 @@
       "T03"
     ],
     "number": 4,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/4",
+    "url": "https://github.com/mskwon1/assemble/issues/4",
     "notes": "docs/notes/issue-4-discord-readiness",
     "branch": "feature/issue-4-discord-delivery"
   },
@@ -49,7 +49,7 @@
       "T03"
     ],
     "number": 5,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/5",
+    "url": "https://github.com/mskwon1/assemble/issues/5",
     "notes": "docs/notes/issue-5-steam-search",
     "branch": "feature/issue-5-steam-search"
   },
@@ -62,7 +62,7 @@
       "T05"
     ],
     "number": 6,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/6",
+    "url": "https://github.com/mskwon1/assemble/issues/6",
     "notes": "docs/notes/issue-6-notification-worker",
     "branch": "feature/issue-6-notification-worker"
   },
@@ -74,7 +74,7 @@
       "T06"
     ],
     "number": 7,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/7",
+    "url": "https://github.com/mskwon1/assemble/issues/7",
     "notes": "docs/notes/issue-7-recruitment",
     "branch": "feature/issue-7-recruitment"
   },
@@ -85,7 +85,7 @@
       "T07"
     ],
     "number": 8,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/8",
+    "url": "https://github.com/mskwon1/assemble/issues/8",
     "notes": "docs/notes/issue-8-availability",
     "branch": "feature/issue-8-availability"
   },
@@ -96,7 +96,7 @@
       "T08"
     ],
     "number": 9,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/9",
+    "url": "https://github.com/mskwon1/assemble/issues/9",
     "notes": "docs/notes/issue-9-proposal-consent",
     "branch": "feature/issue-9-proposal-consent"
   },
@@ -107,7 +107,7 @@
       "T09"
     ],
     "number": 10,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/10",
+    "url": "https://github.com/mskwon1/assemble/issues/10",
     "notes": "docs/notes/issue-10-calendar-reminders",
     "branch": "feature/issue-10-calendar-reminders"
   },
@@ -118,7 +118,7 @@
       "T10"
     ],
     "number": 11,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/11",
+    "url": "https://github.com/mskwon1/assemble/issues/11",
     "notes": "docs/notes/issue-11-recruitment-reopen",
     "branch": "feature/issue-11-recruitment-reopen"
   },
@@ -129,7 +129,7 @@
       "T10"
     ],
     "number": 12,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/12",
+    "url": "https://github.com/mskwon1/assemble/issues/12",
     "notes": "docs/notes/issue-12-reschedule",
     "branch": "feature/issue-12-reschedule"
   },
@@ -140,7 +140,7 @@
       "T10"
     ],
     "number": 13,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/13",
+    "url": "https://github.com/mskwon1/assemble/issues/13",
     "notes": "docs/notes/issue-13-host-transfer",
     "branch": "feature/issue-13-host-transfer"
   },
@@ -148,7 +148,7 @@
     "task": "D01",
     "title": "Discord 명령 수신·인증·중복 처리",
     "number": 21,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/21",
+    "url": "https://github.com/mskwon1/assemble/issues/21",
     "notes": "docs/notes/issue-21-discord-interactions",
     "branch": "feature/issue-21-discord-interactions",
     "dependencies": [
@@ -160,7 +160,7 @@
     "task": "D02",
     "title": "Discord 모집 조회·생성·참가·마감",
     "number": 22,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/22",
+    "url": "https://github.com/mskwon1/assemble/issues/22",
     "notes": "docs/notes/issue-22-discord-recruitment-actions",
     "branch": "feature/issue-22-discord-recruitment-actions",
     "dependencies": [
@@ -173,7 +173,7 @@
     "task": "D03",
     "title": "Discord 잠정 일정 동의·거절 버튼",
     "number": 23,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/23",
+    "url": "https://github.com/mskwon1/assemble/issues/23",
     "notes": "docs/notes/issue-23-discord-proposal-actions",
     "branch": "feature/issue-23-discord-proposal-actions",
     "dependencies": [
@@ -187,7 +187,7 @@
     "task": "W01",
     "title": "웹 전체 흐름·반응형·접근성 완성도 검증",
     "number": 24,
-    "url": "https://github.com/mskwon1/game-schedule-arrange/issues/24",
+    "url": "https://github.com/mskwon1/assemble/issues/24",
     "notes": "docs/notes/issue-24-complete-web-acceptance",
     "branch": "feature/issue-24-complete-web-acceptance",
     "dependencies": [

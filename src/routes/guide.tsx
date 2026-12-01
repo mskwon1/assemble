@@ -12,7 +12,7 @@ import { Card } from '../components/ui/card'
 import { getViewer } from '../server/identity.functions'
 
 export const Route = createFileRoute('/guide')({
-  head: () => ({ meta: [{ title: '하면하지 이용 가이드' }] }),
+  head: () => ({ meta: [{ title: '어셈블 이용 가이드' }] }),
   loader: async () => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/guide' } })
@@ -63,7 +63,7 @@ function ScheduleFlow() {
       <li>
         <ul className="guide-flow-outcomes" aria-label="제안에 대한 응답" role="list">
           <li><span>전원 동의</span><strong>일정 확정</strong></li>
-          <li><span>한 명이라도 거절</span><a href="#guide-availability">가능한 시간 다시 제출</a></li>
+          <li><span>한 명이라도 거절</span><Link to="/guide" hash="guide-availability" preload={false}>가능한 시간 다시 제출</Link></li>
         </ul>
       </li>
     </ol>
@@ -99,8 +99,9 @@ function Guide() {
     <AppShell viewer={viewer}>
       <main className="page stack guide-page">
         <header className="stack-small">
-          <h1 className="page-title">하면하지 이용 가이드</h1>
+          <h1 className="page-title">어셈블 이용 가이드</h1>
           <p className="support-text">하고 싶은 게임을 골라 가능한 시간을 맞춥니다. Discord 명령 채널에서 <code>/약속 도움말</code>을 입력하면 이 가이드를 다시 열 수 있습니다.</p>
+          <p className="support-text">다른 서버에서 사용하려면 <a href="/install">서버에 어셈블 추가</a>에서 설치를 시작합니다. 서버마다 회원과 모집 목록을 따로 관리합니다.</p>
         </header>
         <ScheduleFlow />
         <div className="guide-layout">

@@ -3,6 +3,30 @@ import { applySessionCookie, invitationCount, prepareBrowserDatabase, resetBrows
 
 test.beforeAll(prepareBrowserDatabase)
 
+test('explains a missing Discord membership even when the OAuth fallback and provider append two error codes', async ({ page }) => {
+  await page.goto('/login?error=oauth&error=discord_server_membership_required')
+  await expect(page.getByRole('alert')).toContainText('해당 Discord 서버에 먼저 가입')
+  await page.goto('/login?error=oauth&error=validation_failed&error_description=discord_server_membership_required')
+  await expect(page.getByRole('alert')).toContainText('Discord 로그인이 취소되었거나 완료되지 않았습니다.')
+})
+
+test('Discord login becomes available when client scripts are ready to handle the first click', async ({ page }) => {
+  let resumeScripts!: () => void
+  const scriptsReady = new Promise<void>(resolve => { resumeScripts = resolve })
+  await page.route('**/*', async route => {
+    if (route.request().resourceType() === 'script') await scriptsReady
+    await route.continue()
+  })
+  const login = page.getByRole('button', { name: 'Discord로 로그인' })
+  try {
+    await page.goto('/login', { waitUntil: 'commit' })
+    await expect(login).toBeDisabled()
+  } finally {
+    resumeScripts()
+  }
+  await expect(login).toBeEnabled()
+})
+
 async function expectInvitationDenial({ label, response }: { readonly label: string; readonly response: { text(): Promise<string> } }): Promise<void> {
   const body = await response.text()
   expect(body, `${label} did not receive a serialized server-function error`).toContain('"error"')

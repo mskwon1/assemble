@@ -8,7 +8,7 @@
 
 ## Discord 로그인·DM 봇·명령
 
-1. [Discord Developer Portal](https://discord.com/developers/applications)에서 개인 Application을 만든다. General Information의 Name과 Bot의 Username은 모두 `하면하지`로 설정한다.
+1. [Discord Developer Portal](https://discord.com/developers/applications)에서 개인 Application을 만든다. General Information의 Name과 Bot의 Username은 모두 `어셈블`로 설정한다.
 2. OAuth2에 `http://localhost:3000/api/auth/callback/discord`를 Redirect URI로 등록한다. 웹 로그인은 `identify`만 요청하며 이메일 권한을 요구하지 않는다.
 3. Client ID/Secret을 `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`으로 보관한다. 봇 토큰은 별도 `DISCORD_BOT_TOKEN`이다. 비밀값을 대화·이슈에 붙이지 않는다.
 4. Application → Installation에서 Guild Install을 활성화한다. 설치 scope는 `bot`, `applications.commands`, 봇 권한은 `0`으로 시작한다. 아래 설치 링크에서 `YOUR_APPLICATION_ID`만 본인의 공개 가능한 Application/Client ID로 바꿔 서버를 선택하고 승인한다. 설치자는 해당 서버의 서버 관리(Manage Server) 권한이 있어야 한다. Administrator 권한·MESSAGE_CONTENT intent는 필요하지 않다.

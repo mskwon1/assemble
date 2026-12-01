@@ -2,19 +2,19 @@ import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { lockPublicationSettingsForShare } from './storage.server.js'
 
-type FinalProposal = { readonly eventId: string; readonly proposalId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date }
+type FinalProposal = { readonly eventId: string; readonly proposalId: string; readonly workspaceId: number; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date }
 
 function payload(row: FinalProposal, origin: string, marker: string): string {
   return JSON.stringify({ gameName: row.gameName ?? 'Steam 게임', startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), location: `${origin}/parties/${row.eventId}`, marker })
 }
 
 export async function recordFinalPublicationIntent(client: PoolClient, input: { readonly eventId: string; readonly proposalId: string }): Promise<void> {
-  const proposal = await client.query<FinalProposal>(`SELECT e.id AS "eventId",p.id AS "proposalId",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt"
+  const proposal = await client.query<FinalProposal>(`SELECT e.id AS "eventId",e.workspace_id AS "workspaceId",p.id AS "proposalId",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt"
     FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id JOIN steam_games g ON g.app_id=e.game_app_id
     WHERE e.id=$1 AND p.id=$2 AND e.phase='final' AND p.status='final' FOR KEY SHARE`, [input.eventId, input.proposalId])
   const row = proposal.rows[0]
   if (!row || row.startsAt <= new Date()) return
-  const settings = await lockPublicationSettingsForShare(client)
+  const settings = await lockPublicationSettingsForShare(client, row.workspaceId)
   if (!settings?.enabled || !settings.guildId || !settings.publicOrigin) return
   const existing = await client.query<{ readonly id: string; readonly desiredState: string }>('SELECT id,desired_state AS "desiredState" FROM discord_event_bindings WHERE event_id=$1 AND proposal_id=$2 AND guild_id=$3 FOR UPDATE', [row.eventId, row.proposalId, settings.guildId])
   if (existing.rowCount) return
@@ -26,7 +26,9 @@ export async function recordFinalPublicationIntent(client: PoolClient, input: { 
 }
 
 export async function recordPublicationCleanupIntent(client: PoolClient, input: { readonly eventId: string; readonly reason: string }): Promise<void> {
-  await lockPublicationSettingsForShare(client)
+  const event = await client.query<{ workspaceId: number }>('SELECT workspace_id AS "workspaceId" FROM events WHERE id=$1', [input.eventId])
+  if (!event.rows[0]) return
+  await lockPublicationSettingsForShare(client, event.rows[0].workspaceId)
   const bindings = await client.query<{ readonly id: string; readonly desiredRevision: number; readonly providerEventId: string | null }>(`SELECT id,desired_revision AS "desiredRevision",provider_event_id AS "providerEventId"
     FROM discord_event_bindings WHERE event_id=$1 AND desired_state='scheduled' FOR UPDATE`, [input.eventId])
   for (const binding of bindings.rows) {

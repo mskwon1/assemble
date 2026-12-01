@@ -36,7 +36,7 @@
 
 ## 문서 PR·CI·병합 근거
 
-- [PR #25](https://github.com/mskwon1/game-schedule-arrange/pull/25), head `d670ed06dcd63eef7b9450e302b9fb12473f3bd8`, main merge `439297925fc0f3b4033732e5c99909551f769632`. API의 `merged: true`와 `git merge-base --is-ancestor <merge> origin/main`을 확인했다.
-- [CI 실행](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41840022607): 위 head의 `success`. 타입·lint·테스트·build·production smoke·브라우저 E2E를 기존 CI에서 통과했다. 이는 기존 앱에 문서 변경이 추가된 커밋의 회귀 검사이며 Discord 전환 기능 구현의 증거가 아니다.
+- [PR #25](https://github.com/mskwon1/assemble/pull/25), head `d670ed06dcd63eef7b9450e302b9fb12473f3bd8`, main merge `439297925fc0f3b4033732e5c99909551f769632`. API의 `merged: true`와 `git merge-base --is-ancestor <merge> origin/main`을 확인했다.
+- [CI 실행](https://github.com/mskwon1/assemble/actions/runs/41840022607): 위 head의 `success`. 타입·lint·테스트·build·production smoke·브라우저 E2E를 기존 CI에서 통과했다. 이는 기존 앱에 문서 변경이 추가된 커밋의 회귀 검사이며 Discord 전환 기능 구현의 증거가 아니다.
 - 변경 범위는 README·DESIGN·docs 111개 파일이다. staged diff 검사와 비밀키/회사 호스트 패턴 검사에 통과했다. 기존 19 ADR 본문·60 보호 파일의 보존도 확인했다.
 - 계획 이슈 #20만 완료 처리하고 #3–#13/#21–#24의 실제 구현은 open으로 유지한다. 이 완료 기록은 병합 확인 이후의 문서 후속 PR에 담는다.

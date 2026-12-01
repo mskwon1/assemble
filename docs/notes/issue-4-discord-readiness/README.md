@@ -2,8 +2,8 @@
 
 - **상태**: 구현중
 - **갱신일**: 2026-11-05
-- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/game-schedule-arrange) (이 저장소 루트)
-- **브랜치**: `feature/issue-4-discord-delivery` (base `main`) · **커밋**: [d8f6e82](https://github.com/mskwon1/game-schedule-arrange/commit/d8f6e823b9f5331f57f5088f86fb66215e09cfc5) · **PR**: [#28](https://github.com/mskwon1/game-schedule-arrange/pull/28)
+- **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
+- **브랜치**: `feature/issue-4-discord-delivery` (base `main`) · **커밋**: [d8f6e82](https://github.com/mskwon1/assemble/commit/d8f6e823b9f5331f57f5088f86fb66215e09cfc5) · **PR**: [#28](https://github.com/mskwon1/assemble/pull/28)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 

@@ -1,0 +1,71 @@
+import { randomUUID } from 'node:crypto'
+import { Pool } from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
+import { migrateDatabase } from '../src/db/migrate.js'
+import { createEvent, getEventDetail, joinEvent, listEvents } from '../src/modules/events/service.js'
+import { inviteRecruitmentMember, listRecruitmentInvites } from '../src/modules/events/invitations.server.js'
+import { getAvailability } from '../src/modules/events/availability.js'
+import { getProposal } from '../src/modules/events/proposals.js'
+import { listConfirmedSchedules } from '../src/modules/events/calendar.js'
+import { listInterestGames, setInterest } from '../src/modules/games/interests.server.js'
+
+const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
+const pool = new Pool({ connectionString })
+const userId = randomUUID()
+const gameId = 2119000001
+const guildId = '1110000000000000119'
+let workspace: number
+let a: string
+let b: string
+let eventId: string
+
+describe('the same Discord account participates separately in two servers', () => {
+  beforeAll(async () => {
+    process.env.DATABASE_URL = connectionString
+    await migrateDatabase({ purpose: 'test' })
+    await pool.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, '테스터', userId+'@fixture.invalid'])
+    workspace = (await pool.query('INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ($1,$2,$3) RETURNING id', [guildId, '2220000000000000119', '두 번째 서버'])).rows[0].id
+    const members = await pool.query('INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status,role) VALUES (1,$1,$1,$2,\'active\',\'admin\'),($3,$1,$1,$4,\'active\',\'member\') RETURNING id,workspace_id', [userId, 'A 회원', workspace, 'B 회원'])
+    a = members.rows.find(row => row.workspace_id===1)!.id
+    b = members.rows.find(row => row.workspace_id===workspace)!.id
+    await pool.query('INSERT INTO discord_delivery_preferences(member_id,generation,consent_at,confirmed_at) SELECT id,1,now(),now() FROM members WHERE auth_user_id=$1', [userId])
+    await pool.query('INSERT INTO steam_games(app_id,name) VALUES ($1,$2)', [gameId, '서버별 시험 게임'])
+    const options = { commandId:'same-command', gameAppId:gameId, period: { kind:'week' as const, monday:'2099-01-05' }, minimum:1, capacity:3, durationMinutes:60 }
+    eventId = (await createEvent(options, { actorMemberId:b })).eventId
+    await createEvent(options, { actorMemberId:a })
+  })
+  afterAll(async () => {
+    try {
+      await pool.query('DELETE FROM events WHERE game_app_id=$1', [gameId])
+      await pool.query('DELETE FROM event_commands WHERE actor_member_id IN (SELECT id FROM members WHERE auth_user_id=$1)', [userId])
+      await pool.query('DELETE FROM "user" WHERE id=$1', [userId])
+      await pool.query('DELETE FROM steam_games WHERE app_id=$1', [gameId])
+      await pool.query('DELETE FROM guild_workspaces WHERE guild_id=$1', [guildId])
+    } finally { await pool.end() }
+  })
+  it('scopes feed, detail, join, candidates and direct invitations to the selected membership', async () => {
+    expect((await listEvents(b)).map(e=>e.id)).toContain(eventId)
+    expect((await listEvents(a)).map(e=>e.id)).not.toContain(eventId)
+    expect(await getEventDetail(a,eventId)).toBeUndefined()
+    expect(await getAvailability(a,{eventId})).toBeUndefined()
+    expect(await getProposal(a,{eventId,proposalId:randomUUID()})).toBeUndefined()
+    await expect(joinEvent({eventId,commandId:randomUUID()},{actorMemberId:a})).rejects.toThrow('Event is unavailable')
+    expect((await listRecruitmentInvites(eventId,{actorMemberId:b})).candidates.map(m=>m.memberId)).not.toContain(a)
+    await expect(inviteRecruitmentMember({eventId,commandId:randomUUID(),targetMemberId:a},{actorMemberId:b})).rejects.toThrow()
+    expect((await pool.query('SELECT 1 FROM event_participations WHERE event_id=$1 AND member_id=$2',[eventId,a])).rowCount).toBe(0)
+  })
+  it('isolates confirmed public schedules and community interest in a shared Steam game', async () => {
+    await setInterest(b, gameId, true)
+    expect((await listInterestGames(b)).find(g=>g.appId===gameId)?.interestedMembers.map(m=>m.displayName)).toEqual(['B 회원'])
+    expect((await listInterestGames(a)).find(g=>g.appId===gameId)).toBeUndefined()
+    const round = await pool.query("INSERT INTO availability_rounds(event_id,deadline_at) VALUES ($1,'2099-01-05 10:00Z') RETURNING id", [eventId])
+    const schedule = await pool.query(`INSERT INTO event_schedule_proposals(event_id,source_round_id,proposer_participation_id,starts_at,ends_at,deadline_at,status)
+      SELECT $1,$2,id,'2099-01-06 10:00Z','2099-01-06 11:00Z','2099-01-05 10:00Z','final'
+      FROM event_participations WHERE event_id=$1 AND member_id=$3 RETURNING id`, [eventId, round.rows[0].id, b])
+    await pool.query("UPDATE events SET phase='final',current_proposal_id=$2 WHERE id=$1",[eventId,schedule.rows[0].id])
+    const range = { startsAt:'2099-01-01T00:00:00Z', endsAt:'2099-02-01T00:00:00Z' }
+    expect((await listConfirmedSchedules(b,range)).map(e=>e.eventId)).toContain(eventId)
+    expect((await listConfirmedSchedules(a,range)).map(e=>e.eventId)).not.toContain(eventId)
+  })
+})

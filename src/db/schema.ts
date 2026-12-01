@@ -52,7 +52,25 @@ export const authVerification = pgTable('verification', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 })
 
+export const guildWorkspaces = pgTable('guild_workspaces', {
+  id: integer().primaryKey().generatedByDefaultAsIdentity(),
+  guildId: text('guild_id').unique(),
+  channelId: text('channel_id'),
+  name: text().notNull(),
+  setupSubject: text('setup_subject'),
+  nameCheckedAt: timestamp('name_checked_at', { withTimezone: true }),
+}, (table) => [check('guild_workspaces_bound_target', sql`(${table.guildId} IS NOT NULL AND ${table.channelId} IS NOT NULL) OR (${table.id}=1 AND ${table.guildId} IS NULL AND ${table.channelId} IS NULL)`)])
+
+export const discordWorkspaceSetupReceipts = pgTable('discord_workspace_setup_receipts', {
+  applicationId: text('application_id').notNull(),
+  interactionId: text('interaction_id').notNull(),
+  payloadDigest: text('payload_digest').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.applicationId, table.interactionId] })])
+
 export const invitations = pgTable('invitations', {
+  workspaceId: integer('workspace_id').notNull().default(1).references(() => guildWorkspaces.id),
+  adminSubject: text('admin_subject'),
   guildRecruitmentOnly: boolean('guild_recruitment_only').notNull().default(false),
   id: uuid().defaultRandom().primaryKey(),
   tokenHash: text('token_hash').notNull(),
@@ -72,6 +90,7 @@ export const enrollmentIntents = pgTable('enrollment_intents', {
 })
 
 export const members = pgTable('members', {
+  workspaceId: integer('workspace_id').notNull().default(1).references(() => guildWorkspaces.id),
   id: uuid().defaultRandom().primaryKey(),
   authUserId: text('auth_user_id').notNull().references(() => authUser.id, { onDelete: 'cascade' }),
   discordSubject: text('discord_subject').notNull(),
@@ -82,8 +101,9 @@ export const members = pgTable('members', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  uniqueIndex('members_auth_user_unique').on(table.authUserId),
-  uniqueIndex('members_discord_subject_unique').on(table.discordSubject),
+  uniqueIndex('members_auth_user_unique').on(table.workspaceId, table.authUserId),
+  index('members_account_memberships').on(table.authUserId, table.status),
+  uniqueIndex('members_discord_subject_unique').on(table.workspaceId, table.discordSubject),
 ])
 
 export const discordDeliveryPreferences = pgTable('discord_delivery_preferences', {
@@ -214,6 +234,7 @@ export const notificationOutbox = pgTable('notification_outbox', {
 ])
 
 export const events = pgTable('events', {
+  workspaceId: integer('workspace_id').notNull().references(() => guildWorkspaces.id),
   id: uuid().defaultRandom().primaryKey(),
   previousEventId: uuid('previous_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
   gameAppId: integer('game_app_id').notNull().references(() => steamGames.appId),
@@ -244,6 +265,7 @@ export const events = pgTable('events', {
   check('events_phase_check', sql`${table.phase} IN ('uncoordinated', 'availability', 'proposed', 'final', 'cancelled')`),
   check('events_capacity_check', sql`${table.minimum} > 0 AND ${table.capacity} >= ${table.minimum}`),
   check('events_duration_check', sql`${table.durationMinutes} > 0 AND mod(${table.durationMinutes}, 30) = 0`),
+  index('events_workspace_created').on(table.workspaceId, table.createdAt),
   index('events_current_index').on(table.recruitmentStatus, table.phase, table.createdAt),
 ])
 
@@ -321,7 +343,7 @@ export const eventHostTransfers = pgTable('event_host_transfers', {
 ])
 
 export const discordEventPublicationSettings = pgTable('discord_event_publication_settings', {
-  id: integer().primaryKey(),
+  id: integer().primaryKey().references(() => guildWorkspaces.id),
   enabled: boolean().notNull().default(false),
   revision: integer().notNull().default(0),
   guildId: text('guild_id'),
@@ -334,12 +356,12 @@ export const discordEventPublicationSettings = pgTable('discord_event_publicatio
   rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [check('discord_event_publication_settings_id_one', sql`${table.id} = 1`)])
+})
 
 // Channel status is deliberately separate from scheduled-event publication: it exposes
 // participant response state, while scheduled events never do.
 export const discordChannelStatusSettings = pgTable('discord_channel_status_settings', {
-  id: integer().primaryKey(),
+  id: integer().primaryKey().references(() => guildWorkspaces.id),
   enabled: boolean().notNull().default(false),
   revision: integer().notNull().default(0),
   guildId: text('guild_id'),
@@ -350,7 +372,7 @@ export const discordChannelStatusSettings = pgTable('discord_channel_status_sett
   rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [check('discord_channel_status_settings_id_one', sql`${table.id} = 1`)])
+})
 
 export const discordChannelStatusBindings = pgTable('discord_channel_status_bindings', {
   id: uuid().defaultRandom().primaryKey(),

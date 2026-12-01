@@ -69,8 +69,8 @@
 
 ## PR 병합과 남은 실제 연동
 
-- [PR #19](https://github.com/mskwon1/game-schedule-arrange/pull/19)는 squash commit `2125710124292352a29ae8d95653d648d2bdc3db`로 main에 병합했다.
-- 정확한 PR head `cfda7889d859f8f5282f19be9f6e770f3538ab95`의 [CI](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41797066735)가 성공했다. 타입·린트·PostgreSQL 시험·빌드·프로덕션 시작·브라우저 검사를 포함한다.
+- [PR #19](https://github.com/mskwon1/assemble/pull/19)는 squash commit `2125710124292352a29ae8d95653d648d2bdc3db`로 main에 병합했다.
+- 정확한 PR head `cfda7889d859f8f5282f19be9f6e770f3538ab95`의 [CI](https://github.com/mskwon1/assemble/actions/runs/41797066735)가 성공했다. 타입·린트·PostgreSQL 시험·빌드·프로덕션 시작·브라우저 검사를 포함한다.
 - T03a만 완료다. 개인 카카오 앱 설정이 없어 T03b의 실제 동의·callback 확인은 하지 않았으며 이슈 #3은 열어 두었다.
 
 ## Discord 중심 계획 전환
@@ -104,7 +104,7 @@
 
 ## Discord PR 병합과 실제 가입 확인
 
-- PR #27의 정확한 head `2bea93b584f47eff58b01711a131067a5cdc2776`에서 [CI 41851752190](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41851752190)가 성공했고 squash `69742988188927bc79286866169e02bcd08752a3`로 main에 병합했다.
+- PR #27의 정확한 head `2bea93b584f47eff58b01711a131067a5cdc2776`에서 [CI 41851752190](https://github.com/mskwon1/assemble/actions/runs/41851752190)가 성공했고 squash `69742988188927bc79286866169e02bcd08752a3`로 main에 병합했다.
 - 실제 개인 앱으로 Safari 초대 로그인 후 모집 화면이 보인다고 사용자가 확인했다. 로컬 개발 DB에서 active member, Discord account, session, 소비된 invitation 각각 1건을 확인했다. account scope는 `identify`이고 이메일은 Discord ID 기반 placeholder이며 미인증 상태다. member subject/name/avatar가 실제 account/profile과 일치하는지만 불리언으로 확인해 개인정보는 기록하지 않았다.
 - 사용자가 `내 약속 → 캘린더` 이동 후 새로고침에도 정상 진입한다고 확인했다. 실제 SSR과 클라이언트 이동에서 로그인 유지 근거다.
 - 유일한 초기 초대를 소비한 본인 계정을 account/member 대응으로 특정하고 CLI `promote`에 정확한 Discord subject를 전달했다. 활성 admin 1건을 확인했으며 첫 방문자 자동 승격 로직은 추가하지 않았다.
@@ -132,6 +132,6 @@
 
 ### PR #29 병합과 실제 Safari 취소 복귀 확인
 
-- 정확한 head `63909227180309b2f375227e82927fa1cc15e066`의 [CI 41865473625](https://github.com/mskwon1/game-schedule-arrange/actions/runs/41865473625)가 성공했고, PR #29는 squash `a40b5b55cea14c05a857902f681a42f91f238a49`로 main에 병합됐다.
+- 정확한 head `63909227180309b2f375227e82927fa1cc15e066`의 [CI 41865473625](https://github.com/mskwon1/assemble/actions/runs/41865473625)가 성공했고, PR #29는 squash `a40b5b55cea14c05a857902f681a42f91f238a49`로 main에 병합됐다.
 - 사용자는 취소 버튼이 **Discord 권한 승인 화면**의 버튼이었다고 명확히 했다. 수정한 미리보기에서 `로그아웃 → Discord 로그인 시작 → 권한 승인 취소` 후 로그아웃 화면이 제대로 보인다고 확인했다. 실제 Safari 결과이며 fixture 결과와 구분한다.
 - 이 관찰은 증상 복귀 확인이다. 사용자 세션의 내부 원인이나 Safari 캐시 동작을 추정해서 확정하지 않는다. 동일 계정 재로그인은 별도 확인을 기다린다.
