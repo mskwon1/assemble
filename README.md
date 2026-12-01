@@ -1,6 +1,6 @@
-# 팟모집 (Party Assemble)
+# 어셈블 (Assemble)
 
-영문 식별 표기는 `party-assemble`입니다.
+영문 식별 표기는 `assemble`입니다.
 
 **새 컴퓨터에서 이어서 작업할 때는 [프로젝트 인계 문서](docs/HANDOFF.md)부터 읽으세요.** 최근 결정, 다음에 확인할 질문, 실제 Discord 검증과 환경 이전 절차를 모았습니다.
 

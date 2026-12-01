@@ -80,7 +80,8 @@ try {
   const page = await web.handler(event('GET', '/login'), context)
   assert.equal(page.statusCode, 200)
   assert.match(page.body, /<!doctype html/i)
-  assert.match(page.body, /<title>팟모집<\/title>/)
+  assert.match(page.body, /<title>어셈블<\/title>/)
+  assert.match(page.body, /<meta\b(?=[^>]*name="application-name")(?=[^>]*content="Assemble")[^>]*>/)
   const assets = [...page.body.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
   assert.ok(assets.length)
   for (const [, asset] of assets) await access('.artifacts/aws/nitro/public' + asset)

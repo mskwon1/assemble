@@ -51,7 +51,7 @@ afterEach(async () => { vi.unstubAllEnvs(); await clearFixtures() })
 afterAll(() => db.end())
 
 describe('Discord workspace setup and routing', () => {
-  it.each([setupCommandName, '하면하지설정'])('checks server management, bot permissions and the current text channel for /%s', async (commandName) => {
+  it.each([setupCommandName, '팟모집설정', '하면하지설정'])('checks server management, bot permissions and the current text channel for /%s', async (commandName) => {
     const managers = setup()
     managers.member.permissions = '0'
     const bot = setup()

@@ -4,7 +4,7 @@ export function Brand() {
   return (
     <>
       <img alt="" className="app-brand-mark" height={40} src={foxLogo} width={40} />
-      <span className="app-brand-name">팟모집</span>
+      <span className="app-brand-name">어셈블</span>
     </>
   )
 }

@@ -6,7 +6,7 @@
 
 Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.5. Date: 2026-11-17.
 
-사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 웹과 Discord에 표시하는 서비스 이름은 **팟모집**다.
+사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 웹과 Discord에 표시하는 서비스 이름은 **어셈블**다.
 
 이 문서가 디자인 결정의 기준이다. [제품 요구사항](docs/requirements.md)과 [개발 아키텍처](docs/architecture.md)는 동작과 서버 규칙의 기준이다. [공통 컴포넌트 명세](docs/design/components.md)는 이 문서를 구체적인 조합·상태로 연결한다. T02의 기본 React 컴포넌트는 구현됐고, 제품 전체 화면은 이후 작업에서 완성한다.
 
@@ -134,7 +134,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 <!-- stitch:begin -->
 ### 1. Visual Theme & Atmosphere
 
-A cozy, softly playful Korean-first scheduling space for invited gaming friends, inspired by Discord dark surfaces. Charcoal canvas, slightly lighter cards, blue-violet primary actions, mint and amber status accents, generously rounded cards, quiet borders, and small friendly game symbols. Clear readable hierarchy and compact game art. No large marketing hero, glass effects, gradients, invented metrics or decorative controls. Use fictional profiles in mockups. Service name: 팟모집.
+A cozy, softly playful Korean-first scheduling space for invited gaming friends, inspired by Discord dark surfaces. Charcoal canvas, slightly lighter cards, blue-violet primary actions, mint and amber status accents, generously rounded cards, quiet borders, and small friendly game symbols. Clear readable hierarchy and compact game art. No large marketing hero, glass effects, gradients, invented metrics or decorative controls. Use fictional profiles in mockups. Service name: 어셈블.
 
 ### 2. Color Palette & Roles
 
@@ -272,7 +272,7 @@ Stitch에 전달하는 디자인 설명은 `.stitch/DESIGN.md`로 생성하고 �
 
 ## Open questions
 
-- [x] 서비스 로고는 사용자가 제공한 손하트 여우 그림과 ‘팟모집’ 워드마크를 사용한다. 로그인과 탐색 헤더에서는 투명 배경의 전신 그림을 표시한다. 파비콘은 윙크하는 얼굴로 단순화하고, Discord 아이콘은 원형으로 잘라도 전신이 보이도록 여백을 둔다.
+- [x] 서비스 로고는 사용자가 제공한 손하트 여우 그림과 ‘어셈블’ 워드마크를 사용한다. 로그인과 탐색 헤더에서는 투명 배경의 전신 그림을 표시한다. 파비콘은 윙크하는 얼굴로 단순화하고, Discord 아이콘은 원형으로 잘라도 전신이 보이도록 여백을 둔다.
 - [ ] 세 화면의 실제 시각 시안 검토: 사용자 및 구현 담당. 현재 테마 선택은 확정했지만 시안은 별도 검토 대상이다.
 - [ ] Discord 내장 브라우저의 로그인 복귀·시간 선택 조작: 구현 담당, 실제 기기 검증 후 조정한다.
 
