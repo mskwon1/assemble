@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
-import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, validateEventPeriod, type EventPageMode, type EventSummary } from '../../events/service.js'
+import { EventError, acceptFinalTime, closeEvent, createEvent, joinEvent, leaveEvent, listEventPage, validateEventPeriod, type EventPeriodInput, type EventPageMode, type EventSummary } from '../../events/service.js'
 import { normalizeDescription } from '../../events/description.js'
 import { searchCatalogGamesWith } from '../../games/service.js'
 import { formatSteamPrice, freshSteamPrice, steamStoreUrl, type SteamPrice } from '../../games/store-price.js'
@@ -10,13 +10,16 @@ import { proposalActionPurposes, proposalActionRegistry, proposalStatusRegistry 
 import { recruitmentModeLabel } from '../../events/recruitment-mode.js'
 import { pageNavigationHint, undecidedPeriodText } from '../recruitment-card.js'
 
+import { correctionLabel, editPurpose, retryPurpose, type CreateDraft, type DraftBinding } from './create-correction.js'
+import { parseRecruitmentPeriod, recruitmentPeriodChoices } from './recruitment-period.js'
+
 const bindingLifetimeMilliseconds = 15 * 60 * 1000
 const discordEmbedTextLimit = 6_000
 const eventPageSize = 4
 const maximumEventEmbedTitleLength = 256
 const maximumEventEmbedDescriptionLength = Math.floor(discordEmbedTextLimit / eventPageSize) - maximumEventEmbedTitleLength
 const rootCommand = '약속'
-const purposes = ['event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
+const purposes = [editPurpose, retryPurpose, 'event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
 export const productionInteractionCommands: ReadonlySet<string> = new Set([rootCommand])
 export const productionComponentPurposes: ReadonlySet<string> = new Set(purposes)
 export const productionStatusComponentPurposes: ReadonlySet<string> = new Set(proposalActionPurposes)
@@ -29,7 +32,6 @@ function options(value: unknown): readonly Option[] { return Array.isArray(value
 function optionValue(input: unknown, name: string): unknown { for (const option of options(input)) { if (option.name === name) return option.value; const nested = optionValue(option.options, name); if (nested !== undefined) return nested } return undefined }
 function stringOption(input: unknown, name: string): string | undefined { const value = optionValue(input, name); return typeof value === 'string' ? value : undefined }
 function integerOption(input: unknown, name: string): number | undefined { const value = optionValue(input, name); return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined }
-function selectedGameAppId(input: unknown): number | undefined { const value = stringOption(input, '게임'); if (!value || !/^[1-9]\d*$/.test(value)) return undefined; const appId = Number(value); return Number.isSafeInteger(appId) ? appId : undefined }
 function subcommand(input: unknown): string | undefined { for (const option of options(input)) { if ((option.name === '목록' || option.name === '내일정' || option.name === '만들기' || option.name === '마감' || option.name === '도움말') && (option.options !== undefined || option.value === undefined)) return option.name } return undefined }
 function korea(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
 function koreaTime(value: string): string { return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) }
@@ -54,7 +56,7 @@ async function priceForGame(client: PoolClient, appId: number): Promise<SteamPri
 function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요합니다. 설정에서 DM 수신에 동의한 뒤 테스트 DM을 보내십시오. 받은 링크에서 수신을 확인하면 됩니다.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
-async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload): Promise<{ readonly id: string; readonly actionKey: string }> {
+async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload | DraftBinding): Promise<{ readonly id: string; readonly actionKey: string }> {
   if (!command.interactionInboxId || !command.guildId || !command.channelId) throw new Error('Guild context is unavailable.')
   const id = randomUUID(); const actionKey = randomUUID()
   await client.query(`INSERT INTO discord_interaction_action_bindings (id,member_id,action_key,normalized_payload,purpose,source_kind,guild_id,channel_id,source_inbox_id,expires_at)
@@ -105,7 +107,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     return { version: 1, content: content([
       '**어셈블 명령어**',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
-      '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다.',
+      '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다. 모집기간은 `다음 주` 또는 `12/9`처럼 입력할 수 있습니다. 오류가 나오면 수정 버튼을 누르십시오.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
       '`/약속 마감` — 방장인 내가 마감할 수 있는 모집을 확인합니다.',
       origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
@@ -115,14 +117,69 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (action === '내일정') return eventPage(command, 'mine')
   if (action === '마감') return eventPage(command, 'host-closeable')
   if (action !== '만들기') return { version: 1, content: '사용 가능한 명령은 `/약속 도움말`에서 확인할 수 있습니다.' }
-  const gameAppId = selectedGameAppId(command.payload); const minimum = integerOption(command.payload, '최소인원'); const capacity = integerOption(command.payload, '최대인원'); const durationMinutes = integerOption(command.payload, '플레이시간'); const periodKind = stringOption(command.payload, '기간'); const rawDescription = optionValue(command.payload, '설명')
-  if (!gameAppId || !minimum || !capacity || !durationMinutes || (periodKind !== undefined && periodKind !== 'undecided' && periodKind !== 'week' && periodKind !== 'month')) return { version: 1, content: '게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인하십시오.' }
-  const recruitmentMode = optionValue(command.payload, '모집방식') ?? 'open'
-  if (recruitmentMode !== 'open' && recruitmentMode !== 'invite') return { version: 1, content: '모집 방식을 다시 선택하십시오.' }
-  const period = periodKind === 'week' ? { kind: 'week' as const, monday: stringOption(command.payload, '기준일') ?? '' } : periodKind === 'month' ? { kind: 'month' as const, year: integerOption(command.payload, '연도') ?? 0, month: integerOption(command.payload, '월') ?? 0 } : { kind: 'undecided' as const }
+  const input = command.payload
+  const mode = optionValue(input, '모집방식') ?? 'open'
+  if (mode !== 'open' && mode !== 'invite') return { version: 1, content: '모집 방식을 다시 선택하십시오.' }
+  const oldKind = stringOption(input, '기간')
+  const period = stringOption(input, '모집기간')
+  const rawDescription = optionValue(input, '설명')
+  const draft: CreateDraft = {
+    game: stringOption(input, '게임') ?? '', minimum: String(integerOption(input, '최소인원') ?? ''),
+    capacity: String(integerOption(input, '최대인원') ?? ''), duration: String(integerOption(input, '플레이시간') ?? ''),
+    period: period ?? 'undecided', description: typeof rawDescription === 'string' ? rawDescription : rawDescription == null ? '' : '\0',
+    recruitmentMode: mode,
+  }
+  if (period === undefined && (oldKind === 'week' || oldKind === 'month')) {
+    const legacy: EventPeriodInput = oldKind === 'week' ? { kind: oldKind, monday: stringOption(input, '기준일') ?? '' }
+      : { kind: oldKind, year: integerOption(input, '연도') ?? 0, month: integerOption(input, '월') ?? 0 }
+    draft.period = legacy.kind === 'week' ? legacy.monday : legacy.year + '-' + String(legacy.month).padStart(2, '0')
+    try { validateEventPeriod(legacy) } catch (error) {
+      if (!(error instanceof EventError)) throw error
+      draft.legacyPeriodError = oldKind
+    }
+  } else if (period === undefined && oldKind && oldKind !== 'undecided') draft.period = oldKind
+  return createFromDraft(command, draft)
+}
+
+function positiveInteger(text: string) {
+  const value = Number(text.trim())
+  return /^[1-9]\d*$/.test(text.trim()) && Number.isSafeInteger(value) && value <= 2_147_483_647 ? value : undefined
+}
+
+async function createFromDraft(command: InteractionCommand, draft: CreateDraft): Promise<InteractionReceipt> {
+  const now = command.requestedAt ?? new Date()
+  const selectedPeriod = parseRecruitmentPeriod(draft.period, now)
+  if (selectedPeriod && !draft.legacyPeriodError) draft = { ...draft, period: selectedPeriod }
+  const correct = async (correction: DraftBinding['correction'], reason: string): Promise<InteractionReceipt> => {
+    const button = await pendingBinding(command.client, command, correction === 'retry' ? retryPurpose : editPurpose, { v: 1, draft, correction })
+    return { version: 1, content: reason + '\n입력한 내용은 15분간 수정할 수 있습니다.',
+      components: [{ type: 1, components: [{ type: 2, style: 1, label: correctionLabel(correction), custom_id: button.actionKey }] }],
+      bindingTransition: { activateBindingIds: [button.id], retireSource: false } }
+  }
+  const gameAppId = positiveInteger(draft.game)
+  const minimum = positiveInteger(draft.minimum)
+  const capacity = positiveInteger(draft.capacity)
+  const durationMinutes = positiveInteger(draft.duration)
+  if (!gameAppId) return correct('game', 'Steam 게임을 확인할 수 없습니다. 게임 수정에서 상점 주소에 있는 앱 ID를 입력하십시오.')
+  if (!minimum || !capacity) return correct('counts', '최소 인원과 최대 인원은 양의 정수로 입력하십시오.')
+  if (capacity < minimum) return correct('counts', `최대 인원은 ${minimum}명 이상이어야 합니다.`)
+  if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', '플레이 시간은 30분 단위로 입력하십시오.')
+  if (draft.legacyPeriodError) return correct('period', periodGuidance(draft.legacyPeriodError))
+  if (!selectedPeriod) return correct('period', '모집 기간에 다음 주, 12/9, YYYY-MM-DD 또는 YYYY-MM을 입력하십시오.')
+  const period = selectedPeriod === 'undecided' ? { kind: 'undecided' as const }
+    : selectedPeriod.length === 7 ? { kind: 'month' as const, year: Number(selectedPeriod.slice(0, 4)), month: Number(selectedPeriod.slice(5)) }
+    : { kind: 'week' as const, monday: selectedPeriod }
+  let interval: ReturnType<typeof validateEventPeriod> | undefined
+  try { if (period.kind !== 'undecided') interval = validateEventPeriod(period) } catch (error) {
+    if (!(error instanceof EventError)) throw error
+    return correct('period', '모집 기간을 확인하십시오. 현재 또는 앞으로의 날짜나 월을 입력하십시오.')
+  }
+  if (interval && Date.parse(interval.endsAt) <= Date.now()) return correct('period', '이미 끝난 모집 기간입니다. 현재 또는 앞으로의 기간을 선택하십시오.')
+  const availableMinutes = interval ? (Date.parse(interval.endsAt) - Date.parse(interval.startsAt)) / 60_000 : 31 * 24 * 60
+  if (durationMinutes > availableMinutes) return correct('duration', `플레이 시간은 모집 기간 안에 들어가야 합니다. 최대 ${availableMinutes}분입니다.`)
+  const recruitmentMode = draft.recruitmentMode
   let description: string | null
-  try { description = normalizeDescription(rawDescription) } catch { return { version: 1, content: '모집 설명은 500자 이내의 일반 텍스트로 입력하십시오.' } }
-  if (period.kind !== 'undecided') try { validateEventPeriod(period) } catch (error) { if (error instanceof EventError) return { version: 1, content: periodGuidance(period.kind) }; throw error }
+  try { description = normalizeDescription(draft.description) } catch { return correct('description', '모집 설명은 500자 이내의 일반 텍스트로 입력하십시오.') }
   await command.client.query('SAVEPOINT discord_business')
   let result
   try {
@@ -131,7 +188,12 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   } catch (error) {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
     await command.client.query('RELEASE SAVEPOINT discord_business')
-    if (error instanceof EventError) return { version: 1, content: error.message === 'Discord delivery readiness is required.' ? readinessGuidance('준비를 마친 뒤 /약속 만들기를 다시 실행하십시오.') : '요청을 처리할 수 없습니다. 입력과 최신 모집 상태를 확인하십시오.' }
+    if (error instanceof EventError) {
+      if (error.message === 'Discord delivery readiness is required.') return correct('retry', readinessGuidance('준비를 마친 뒤 아래 버튼으로 같은 모집을 다시 시도하십시오.'))
+      if (error.message === 'Game is unavailable.') return correct('game', '목록에서 게임을 찾을 수 없습니다. Steam 앱 ID를 확인하십시오.')
+      if (error.message === 'Event period is unavailable.') return correct('period', '모집 기간이 지났습니다. 새 기간을 선택하십시오.')
+      return { version: 1, content: '요청을 처리할 수 없습니다. 최신 모집 상태를 확인하십시오.' }
+    }
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
@@ -147,6 +209,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {
+  if (command.bindingPurpose === editPurpose || command.bindingPurpose === retryPurpose) return createFromDraft(command, (command.payload as { draft: CreateDraft }).draft)
   const input = payload(command.payload); if (!input || !command.bindingPurpose) return { version: 1, content: '이 버튼은 더 이상 사용할 수 없습니다.' }
   if (command.bindingPurpose === 'event.page.v1') return eventPage(command, input.mode ?? 'all', input.cursor)
   if (!input.eventId) return { version: 1, content: '모집 정보를 찾을 수 없습니다.' }
@@ -187,5 +250,13 @@ function autocompleteGameName(game: Awaited<ReturnType<typeof searchCatalogGames
     : originalName
   return `${name} (${game.appId})`.slice(0, 100)
 }
-function focusedGameQuery(input: unknown, insideCreate = false): string | undefined { for (const option of options(input)) { const create = insideCreate || option.name === '만들기'; if (create && option.name === '게임' && (option as Record<string, unknown>).focused === true && typeof option.value === 'string') return option.value; const nested = focusedGameQuery(option.options, create); if (nested !== undefined) return nested } return undefined }
-export const productionInteractionAutocompleteRegistry: InteractionAutocompleteRegistry = new Map([[rootCommand, async (command) => autocompleteGames(command.client, focusedGameQuery(command.payload))]])
+function focusedOption(input: unknown): (Option & { value: string }) | undefined {
+  const create = options(input).find(option => option.name === '만들기')
+  return options(create?.options).find((option): option is Option & { value: string } =>
+    (option as Record<string, unknown>).focused === true && typeof option.value === 'string')
+}
+export const productionInteractionAutocompleteRegistry: InteractionAutocompleteRegistry = new Map([[rootCommand, async (command) => {
+  const focused = focusedOption(command.payload)
+  if (focused?.name === '모집기간') return recruitmentPeriodChoices(focused.value)
+  return focused?.name === '게임' ? autocompleteGames(command.client, focused.value) : []
+}]])
