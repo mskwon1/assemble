@@ -29,7 +29,7 @@ function periodInput(value: unknown, required: boolean): PeriodInput | undefined
   const year = number(period?.year); const month = number(period?.month)
   if (period?.kind === 'month' && year && month) return { kind: 'month', year, month }
   if (!required && period === undefined) return undefined
-  throw new Error('모집 기간을 다시 확인하십시오.')
+  throw new Error('플레이 기간을 다시 확인하십시오.')
 }
 function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invite'; readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
   const input = record(value)
@@ -44,7 +44,7 @@ function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invi
   if (period?.kind === 'undecided' || input?.period === undefined) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: { kind: 'undecided' }, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
   const concrete = periodInput(input?.period, true)
   if (concrete) return { recruitmentMode, commandId: input.commandId, gameAppId, minimum, capacity, durationMinutes, period: concrete, ...(input.description === undefined ? {} : { description: input.description as string | null }) }
-  throw new Error('모집 기간을 다시 확인하십시오.')
+  throw new Error('플레이 기간을 다시 확인하십시오.')
 }
 
 async function memberId(): Promise<string> {
@@ -66,7 +66,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Game is unavailable.') return '선택한 게임을 현재 목록에서 찾을 수 없습니다. 다시 선택하십시오.'
   if (error.message === 'Recruitment invitation required.') return '방장이 초대한 회원만 참가할 수 있습니다.'
   if (error.message === 'Event description is invalid.') return '모집 설명은 500자 이내로 입력하십시오.'
-  if (error.message === 'Event period is unavailable.') return '모집 기간과 플레이 시간을 다시 확인하십시오.'
+  if (error.message === 'Event period is unavailable.') return '플레이 기간과 플레이 시간을 다시 확인하십시오.'
   if (error.message === 'Command ID was reused with different input.') return '이전 요청과 다른 내용입니다. 화면을 새로 고친 뒤 다시 시도하십시오.'
   if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있습니다.'
   if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없습니다. 최신 상태를 확인하십시오.'
@@ -188,7 +188,7 @@ export const closeRecruitmentEvent = createServerFn({ method: 'POST' }).validato
 
 export const setRecruitmentPeriod = createServerFn({ method: 'POST' }).validator((value: unknown) => {
   const input = command(value); const period = periodInput(record(value)?.period, true)
-  if (!period) throw new Error('모집 기간을 다시 확인하십시오.')
+  if (!period) throw new Error('플레이 기간을 다시 확인하십시오.')
   return { ...input, period }
 }).handler(async ({ data }) => {
   const id = await memberId(); const { setEventPeriod } = await eventModule()

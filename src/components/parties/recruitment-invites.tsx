@@ -1,20 +1,23 @@
 import { useRef, useState } from 'react'
+import { useRouter } from '@tanstack/react-router'
 import type { RecruitmentInviteList, RecruitmentInvitationState } from '../../modules/events/invitations.server.js'
 import { inviteRecruitmentMember, searchGuildInvitees, sendGuildInvite } from '../../server/events.functions'
+import { Icon } from '../ui/icon'
 import { Button } from '../ui/button'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog'
 
-function GuildInviteSearch({ eventId, disabled }: { eventId: string; disabled: boolean }) {
+function GuildInviteSearch({ eventId, pending, setPending }: { eventId: string; pending: boolean; setPending: (value: boolean) => void }) {
+  const router = useRouter()
+  const [sent, setSent] = useState(false)
   const [query, setQuery] = useState('')
   const [people, setPeople] = useState<readonly { subject: string; displayName: string }[]>([])
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [link, setLink] = useState('')
-  const [pending, setPending] = useState(false)
   const command = useRef<string | undefined>(undefined)
 
   async function search() {
-    setPending(true); setLink(''); setPeople([]); setSubject(''); setMessage('')
+    setSent(false); setPending(true); setLink(''); setPeople([]); setSubject(''); setMessage('')
     try {
       const result = await searchGuildInvitees({ data: { eventId, query: query.trim() } })
       if (!result.ok) { setMessage(result.message); return }
@@ -36,28 +39,37 @@ function GuildInviteSearch({ eventId, disabled }: { eventId: string; disabled: b
         setLink(result.value.url)
         setMessage('선택한 친구에게 이 링크를 직접 보내 주십시오. 해당 Discord 계정으로 로그인하면 이 모집으로 연결됩니다.')
       } else setMessage('선택한 친구의 Discord DM으로 초대를 요청했습니다.')
+      setSent(true)
+      void router.invalidate().catch(() => {})
     } catch { setMessage('초대를 처리하지 못했습니다. 다시 시도하십시오.') }
     finally { setPending(false) }
   }
 
   return <section aria-label="Discord 서버 멤버 초대" className="stack-small">
-    <h3 className="field-label">Discord 서버에서 찾기</h3>
-    <form className="stack-small" onSubmit={e => { e.preventDefault(); if (!disabled && !pending && query.trim()) void search() }}>
+    <form className="stack-small" onSubmit={e => { e.preventDefault(); if (!pending && query.trim()) void search() }}>
       <label className="field"><span className="field-label">서버 멤버 이름 또는 Discord ID</span>
-        <input className="field-input" value={query} maxLength={100} disabled={disabled || pending} onChange={e => {
+        <input className="field-input" value={query} maxLength={100} disabled={pending} onChange={e => {
           setQuery(e.target.value); setPeople([]); setSubject(''); setLink(''); setMessage('')
         }} /></label>
-      <Button type="submit" disabled={disabled || pending || !query.trim()} variant="secondary">서버 멤버 검색</Button>
+      <Button type="submit" disabled={pending || !query.trim()} variant="secondary">서버 멤버 검색</Button>
     </form>
     {people.length > 0 ? <><label className="field"><span className="field-label">초대할 서버 멤버</span>
-      <select className="field-input" disabled={disabled || pending} value={subject} onChange={e => {
-        setSubject(e.target.value); setLink(''); setMessage(''); command.current = undefined
+      <select className="field-input" disabled={pending} value={subject} onChange={e => {
+        setSubject(e.target.value); setSent(false); setLink(''); setMessage(''); command.current = undefined
       }}>{people.map(p => <option key={p.subject} value={p.subject}>{p.displayName} · {p.subject}</option>)}</select></label>
-      <Button disabled={disabled || pending} onClick={() => void invite()}>선택한 멤버 초대</Button></> : null}
+      </> : null}
     {message ? <p role="status">{message}</p> : null}
     {link ? <><input className="field-input" aria-label="친구에게 보낼 초대 링크" readOnly value={link} onFocus={e => e.target.select()} />
       <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(link); setMessage('초대 링크를 복사했습니다.') } catch { setMessage('위 링크를 선택해 복사하십시오.') } }}>초대 링크 복사</Button></> : null}
+    <InviteActions disabled={pending || !subject || sent} onInvite={() => void invite()} />
   </section>
+}
+
+function InviteActions({ disabled, onInvite }: { disabled: boolean; onInvite: () => void }) {
+  return <div className="dialog-actions">
+    <DialogClose className="button button-secondary"><Icon name="chevron-left" size={16} />돌아가기</DialogClose>
+    <Button disabled={disabled} onClick={onInvite}><Icon name="invite" size={18} />초대하기</Button>
+  </div>
 }
 
 export type RecruitmentInvites = RecruitmentInviteList
@@ -84,11 +96,13 @@ export function RecruitmentInvites({
   readonly invites: RecruitmentInvites
 }) {
   const [open, setOpen] = useState(false)
+  const [directory, setDirectory] = useState(false)
+  const usingDirectory = directory || !invites.candidates.length
   const [targetMemberId, setTargetMemberId] = useState(invites.candidates[0]?.memberId ?? '')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
   const command = useRef<{ readonly id: string; readonly targetMemberId: string } | undefined>(undefined)
-  const target = invites.candidates.find((candidate) => candidate.memberId === targetMemberId)
+  const target = invites.candidates.find((candidate) => candidate.memberId === targetMemberId) ?? invites.candidates[0]
 
   function close(nextOpen: boolean) {
     if (!pending) setOpen(nextOpen)
@@ -123,29 +137,27 @@ export function RecruitmentInvites({
   }
 
   return <section aria-label="친구 초대" className="stack-small">
-    <div className="stack-small">
-      <h2 className="section-title">친구 초대</h2>
-      <p className="support-text">서버에 있는 친구를 이름이나 Discord ID로 찾아 초대할 수 있습니다. DM 수신을 확인한 친구에게는 봇이 초대를 보내고, 다른 친구에게는 방장이 초대 링크를 전달합니다. 초대는 자리를 예약하지 않습니다.</p>
-    </div>
-    {invites.candidates.length > 0 ? <Dialog onOpenChange={close} open={open}>
-      <Button disabled={disabled || pending} onClick={() => setOpen(true)} variant="secondary">친구 초대하기</Button>
-      {open ? <DialogContent>
-        <DialogTitle className="section-title">친구에게 모집 초대 보내기</DialogTitle>
-        <DialogDescription className="support-text">친구는 DM의 모집 링크에서 최신 모집 상태를 확인한 뒤 직접 참가합니다.</DialogDescription>
+    <h2 className="section-title">친구 초대</h2>
+    {openForInvites ? <Dialog onOpenChange={close} open={open}>
+      <Button disabled={disabled || pending} onClick={() => { setDirectory(false); setOpen(true) }} variant="secondary"><Icon name="invite" size={18} />친구 초대하기</Button>
+      {open ? <DialogContent described={false}>
+        <DialogTitle className="section-title">친구 초대하기</DialogTitle>
+        {invites.candidates.length > 0 ? <div className="invite-sources" role="group" aria-label="찾는 방법">
+          <button type="button" aria-pressed={!usingDirectory} disabled={pending} onClick={() => setDirectory(false)}>친구 목록</button>
+          <button type="button" aria-pressed={usingDirectory} disabled={pending} onClick={() => setDirectory(true)}>서버에서 찾기</button>
+        </div> : null}
+        {usingDirectory ? <GuildInviteSearch eventId={eventId} pending={pending} setPending={setPending} /> : <>
         <label className="field" htmlFor="recruitment-invite-target">
-          <span className="field-label">초대할 친구</span>
-          <select className="field-input" disabled={pending} id="recruitment-invite-target" onChange={(event) => selectTarget(event.target.value)} value={targetMemberId}>
+          <span className="field-label" id="invite-target-label">초대할 친구</span>
+          <select className="field-input" disabled={pending} id="recruitment-invite-target" aria-labelledby="invite-target-label" onChange={(event) => selectTarget(event.target.value)} value={target?.memberId ?? ''}>
             {invites.candidates.map((candidate) => <option key={candidate.memberId} value={candidate.memberId}>{candidate.displayName}</option>)}
           </select>
         </label>
         {error ? <p className="field-error" role="alert">{error}</p> : null}
-        <div className="dialog-actions">
-          <DialogClose className="button button-secondary">돌아가기</DialogClose>
-          <Button disabled={pending || !target} onClick={() => void submit()}>{pending ? '보내는 중' : 'Discord DM 보내기'}</Button>
-        </div>
+        <InviteActions disabled={pending || !target} onInvite={() => void submit()} />
+        </>}
       </DialogContent> : null}
-    </Dialog> : <p className="support-text">지금 봇 DM으로 초대할 친구가 없습니다.</p>}
-    {openForInvites ? <GuildInviteSearch disabled={disabled} eventId={eventId} /> : null}
+    </Dialog> : null}
     {invites.invitations.length > 0 ? <div className="stack-small">
       <h3 className="field-label">보낸 초대</h3>
       <ul className="participant-list">

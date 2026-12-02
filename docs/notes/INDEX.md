@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 목록·상세의 진행과 참가 명단을 연결하고 게임 검색과 관심 카드 조작을 정리한다. · 2026-12-03
+
 - `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다. · 2026-12-02
 
 - `운영` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02

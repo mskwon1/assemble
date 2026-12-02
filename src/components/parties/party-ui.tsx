@@ -1,8 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { GameCover, type GameChoice } from '../games/game-picker'
 import { SteamPriceLink } from '../games/steam-price'
 import type { SteamPrice } from '../../modules/games/store-price'
+import { RosterPreview, type RosterMember } from './party-roster'
+import { PartyProgress } from './party-progress'
+export { scheduleLabel } from './party-progress'
 import { Avatar } from '../ui/avatar'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -25,6 +28,7 @@ export type Party = {
   readonly durationMinutes: number
   readonly recruitmentStatus: 'open' | 'closed'
   readonly phase: 'uncoordinated' | 'availability' | 'proposed' | 'final' | 'cancelled'
+  readonly participantPreview?: readonly RosterMember[]
   readonly participantCount: number
   readonly joined: boolean
   readonly canJoin: boolean
@@ -51,13 +55,6 @@ export function periodLabel(party: Party): string {
   return `${korea.format(startsAt)}–${korea.format(end)}`
 }
 export function durationLabel(minutes: number): string { return minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` }
-export function scheduleLabel(phase: Party['phase']): string {
-  if (phase === 'availability') return '시간 입력 중'
-  if (phase === 'proposed') return '일정 동의 중'
-  if (phase === 'final') return '일정 확정'
-  if (phase === 'cancelled') return '전체 취소'
-  return '조율 전'
-}
 export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus'>): string {
   if (party.recruitmentStatus === 'closed') return '모집 마감'
   return party.phase === 'final' ? '추가 모집' : '모집 중'
@@ -65,8 +62,7 @@ export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus
 
 export function PartyStatusPair({ party }: { readonly party: Party }) {
   const tone = party.phase === 'cancelled' ? 'error' : party.phase === 'availability' || party.phase === 'proposed' ? 'warning' : 'success'
-  const schedule = party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated' ? '기간 지정 대기' : scheduleLabel(party.phase)
-  return <span className="party-status-pair"><Badge>{recruitmentModeLabel(party.recruitmentMode)}</Badge><Badge tone={tone}>{recruitmentLabel(party)}</Badge><Badge tone={tone}>{schedule}</Badge></span>
+  return <span className="party-status-pair"><Badge>{recruitmentModeLabel(party.recruitmentMode)}</Badge>{party.phase !== 'cancelled' && <Badge tone={tone}>{recruitmentLabel(party)}</Badge>}</span>
 }
 
 export function PartyCard({ party }: { readonly party: Party }) {
@@ -76,7 +72,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
         <div className="party-card-media"><GameCover game={party.game} /></div>
         <div className="party-card-main">
           <div className="party-card-heading">
-            <h2 className="section-title"><Link to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2>
+            <h2 className="section-title"><Link className="card-detail-link" to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2>
             <PartyStatusPair party={party} />
           </div>
           <SteamPriceLink appId={party.game.appId} price={party.game.price} />
@@ -88,16 +84,14 @@ export function PartyCard({ party }: { readonly party: Party }) {
           {party.description ? <p className="party-card-description">{party.description}</p> : null}
         </div>
       </div>
+      <PartyProgress compact party={party} />
       <footer className="party-card-footer">
         <div className="party-host party-card-host"><Avatar name={party.host.displayName} src={party.host.profileImageUrl ?? undefined} /><span>방장 {party.host.displayName}</span></div>
-        <Link className="party-card-link" params={{ eventId: party.id }} to="/parties/$eventId">모집 보기 <Icon name="arrow-right" size={17} /></Link>
+        <RosterPreview eventId={party.id} count={party.participantCount} preview={party.participantPreview ?? []} />
+        <Icon className="card-open-arrow" name="arrow-right" size={18} />
       </footer>
     </Card>
   )
-}
-
-export function ParticipantStack({ hostId, participants }: { readonly hostId: string; readonly participants: readonly { readonly id: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly isHost: boolean }[] }) {
-  return <ul aria-label="참가자 명단" className="participant-list">{participants.map((participant) => <li key={participant.id}><Avatar name={participant.member.displayName} src={participant.member.profileImageUrl ?? undefined} /><span>{participant.member.displayName}{participant.member.id === hostId || participant.isHost ? ' · 방장' : ''}</span></li>)}</ul>
 }
 
 export function ConfirmAction({
@@ -107,6 +101,7 @@ export function ConfirmAction({
   disabled = false,
   error,
   title,
+  hint,
 }: {
   readonly action: () => Promise<boolean | void>
   readonly children: ReactNode
@@ -114,6 +109,7 @@ export function ConfirmAction({
   readonly disabled?: boolean
   readonly error?: string
   readonly title: string
+  readonly hint?: string
 }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -125,10 +121,10 @@ export function ConfirmAction({
   }
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <Button disabled={disabled} onClick={() => setOpen(true)} variant={title === '전체 취소' ? 'destructive' : 'secondary'}>{children}</Button>
+      <Button disabled={disabled} title={hint} onClick={() => setOpen(true)} variant={hint ? 'secondary' : title === '전체 취소' ? 'destructive' : 'secondary'}>{children}</Button>
       <DialogContent>
         <DialogTitle className="section-title">{title}</DialogTitle>
-        <DialogDescription className="support-text">{description}</DialogDescription>
+        <DialogDescription className="support-text">{hint ? hint + ' ' : ''}{description}</DialogDescription>
         {error ? <p className="field-error" role="alert">{error}</p> : null}
         <div className="dialog-actions">
           <DialogClose className="button button-secondary">돌아가기</DialogClose>
@@ -141,11 +137,14 @@ export function ConfirmAction({
 
 export function CopyPartyLink({ disabled = false, eventId }: { readonly disabled?: boolean; readonly eventId: string }) {
   const [message, setMessage] = useState<string>()
-  const path = `/parties/${eventId}`
-  const [shareUrl, setShareUrl] = useState(path)
-  useEffect(() => setShareUrl(new URL(path, window.location.origin).toString()), [path])
   async function copy() {
-    try { await navigator.clipboard.writeText(shareUrl); setMessage('링크를 복사했습니다.') } catch { setMessage('아래 링크를 선택해 직접 복사하십시오.') }
+    try {
+      await navigator.clipboard.writeText(new URL(`/parties/${eventId}`, window.location.origin).href)
+      setMessage('링크를 복사했습니다.')
+    } catch { setMessage('복사할 수 없습니다. 브라우저 주소창에서 복사해 주십시오.') }
   }
-  return <div className="share-party"><Button disabled={disabled} onClick={copy} variant="secondary">링크 복사</Button>{message ? <p aria-live="polite" className="support-text">{message}</p> : null}<input aria-label="공유할 모집 링크" className="field-input" readOnly value={shareUrl} /></div>
+  return <div className="share-party">
+    <Button className="share-icon" aria-label="링크 복사" title="링크 복사" disabled={disabled} onClick={copy} variant="ghost"><Icon name="link" /></Button>
+    <span role="status" className="share-feedback">{message}</span>
+  </div>
 }

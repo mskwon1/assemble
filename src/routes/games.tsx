@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { GameCover, GamePicker, type GameChoice } from '../components/games/game-picker'
 import { Avatar } from '../components/ui/avatar'
-import { Badge } from '../components/ui/badge'
+import { Icon } from '../components/ui/icon'
+import { steamStoreUrl } from '../modules/games/store-price'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import type { InterestGame, SteamCommunityTag } from '../modules/games/interests'
@@ -43,12 +44,13 @@ function InterestCard({ ready, changing, error, game, onToggle }: { readonly rea
         </li>)}
       </ul>}
       <TagList tags={game.tags} />
-      <div className="interest-game__actions">
-        <Button aria-pressed={game.interested} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant={game.interested ? 'secondary' : 'primary'}>{changing ? '저장 중' : game.interested ? '관심 취소' : '관심 있습니다'}</Button>
-        <Link className="button button-ghost" search={{ gameAppId: game.appId }} to="/parties/new">이 게임으로 모집 만들기</Link>
-      </div>
-      {error ? <p className="field-error" role="alert">{error}</p> : null}
     </div>
+    <div className="interest-game__actions">
+      <a className="interest-steam" href={steamStoreUrl(game.appId)} target="_blank" rel="noreferrer" aria-label={`${selectedName(game)} Steam 상점 (새 창)`}><Icon name="steam" size={19} /><span className="steam-link-text">Steam</span></a>
+      <Button className="interest-heart" aria-label="관심 게임" title={game.interested ? '관심 해제' : '관심 추가'} aria-pressed={game.interested} aria-busy={changing} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant="secondary"><Icon name="heart" size={19} fill={game.interested ? 'currentColor' : 'none'} /></Button>
+      <Link className="button button-primary" search={{ gameAppId: game.appId }} to="/parties/new"><Icon name="plus" size={17} />모집 만들기</Link>
+    </div>
+    {error ? <p className="field-error" role="alert">{error}</p> : null}
   </li>
 }
 
@@ -134,8 +136,7 @@ function Games() {
     <Card className="stack-small">
       <GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={(game) => { void select(game) }} />
       {selectionError ? <p className="field-error" role="alert">{selectionError}</p> : null}
-      {selected ? <section aria-live="polite" className="stack-small">
-        <p className="game-choice"><Badge tone="success">선택됨</Badge> {selectedName(selected)}</p>
+      {selected ? <section aria-label="선택한 게임" aria-live="polite">
         <ul className="interest-game-list"><InterestCard ready={ready} changing={saving.has(selected.appId)} error={interestErrors.get(selected.appId)} game={selected} onToggle={(game) => { void toggleInterest(game) }} /></ul>
       </section> : null}
     </Card>

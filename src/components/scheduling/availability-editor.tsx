@@ -34,7 +34,7 @@ function inPeriod(range: AvailabilityRange, period: AvailabilityPeriod): boolean
 function validRange(range: AvailabilityRange, period: AvailabilityPeriod): boolean { return isHalfHour(range.startAt) && isHalfHour(range.endAt) && inPeriod(range, period) }
 function validationError(start: string, end: string, period: AvailabilityPeriod): string | undefined {
   const startAt = fromKstDateTime(start); const endAt = fromKstDateTime(end)
-  if (!startAt || !endAt || !inPeriod({ startAt, endAt }, period)) return '실제 날짜의 모집 기간 안 시작·종료 시간을 입력하십시오.'
+  if (!startAt || !endAt || !inPeriod({ startAt, endAt }, period)) return '실제 날짜의 플레이 기간 안 시작·종료 시간을 입력하십시오.'
   if (!isHalfHour(startAt) || !isHalfHour(endAt)) return '시간은 30분 단위여야 합니다.'
   return undefined
 }

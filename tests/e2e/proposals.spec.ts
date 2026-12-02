@@ -282,9 +282,13 @@ test('actual host cancellation makes both pending and final proposal links termi
         await applySessionCookie({ cookie: host.cookie, page })
       }
       await page.goto(`/parties/${event.eventId}`)
+      const progress = page.getByRole('list', { name: '약속 진행 단계' })
+      await expect(progress.locator('[aria-current="step"]')).toHaveText(final ? '일정 확정' : '일정 동의 중')
       await page.getByRole('button', { name: '전체 취소', exact: true }).click()
       await page.getByRole('dialog', { name: '전체 취소' }).getByRole('button', { name: '전체 취소', exact: true }).click()
       await expect(page.getByText('이 모집은 전체 취소되었습니다. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
+      await expect(progress).toHaveCount(0)
+      await expect(page.locator('.party-progress-cancelled')).toHaveText('전체 취소')
       await page.goto(`/parties/${event.eventId}/proposals/${proposalId}`)
       await expect(page.getByRole('heading', { name: '이 약속은 취소되었습니다' })).toBeVisible()
       await expectProposalMutationActionsAbsent(page)

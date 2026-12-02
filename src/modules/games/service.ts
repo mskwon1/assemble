@@ -29,7 +29,7 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
   try { return await operation(client) } finally { client.release(); await connection.end() }
 }
 
-export async function searchCatalogGamesWith(client: PoolClient, query: string): Promise<readonly CatalogGame[]> {
+export async function searchCatalogGamesWith(client: PoolClient, query: string, limit = 20): Promise<readonly CatalogGame[]> {
   const normalized = normalizeCatalogSearchQuery(query)
   const result = await client.query<CatalogSearchRow>(
     `WITH candidates AS (
@@ -63,8 +63,8 @@ export async function searchCatalogGamesWith(client: PoolClient, query: string):
     FROM candidates
     WHERE $1 <> '' OR "currentPlayers" IS NOT NULL
     ORDER BY "currentPlayers" DESC NULLS LAST, name NULLS LAST, "appId"
-    LIMIT 20`,
-    [normalized, postgresSearchableWhitespace],
+    LIMIT $3`,
+    [normalized, postgresSearchableWhitespace, limit],
   )
   return result.rows.map(catalogGameFromSearchRow)
 }
@@ -84,7 +84,7 @@ function catalogGameFromSearchRow(row: CatalogSearchRow): CatalogGame {
 }
 
 export async function searchCatalogGames(query: string): Promise<readonly CatalogGame[]> {
-  return withPool((client) => searchCatalogGamesWith(client, query))
+  return withPool((client) => searchCatalogGamesWith(client, query, 5))
 }
 
 export async function catalogGameByAppId(appId: number): Promise<CatalogGame | undefined> {

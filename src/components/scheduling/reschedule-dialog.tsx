@@ -35,7 +35,7 @@ function inputError({ durationMinutes, finalSchedule, period, startAt }: {
   if (new Date(parsed).getTime() % 1_800_000 !== 0) return '시작 시간은 30분 단위여야 합니다.'
   if (new Date(parsed) <= new Date()) return '새 시작 시간은 미래여야 합니다.'
   if (parsed === finalSchedule.startsAt) return '현재 확정 시간과 다른 시간을 선택하십시오.'
-  if (parsed < period.startsAt || endsAt > period.endsAt) return '플레이 종료까지 모집 기간 안에 들어와야 합니다.'
+  if (parsed < period.startsAt || endsAt > period.endsAt) return '플레이 종료까지 플레이 기간 안에 들어와야 합니다.'
   return undefined
 }
 

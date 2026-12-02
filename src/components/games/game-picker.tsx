@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '../ui/button'
-import { Field } from '../ui/field'
 import { Icon } from '../ui/icon'
 
 export type GameChoice = {
@@ -51,6 +50,7 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
   const [activeIndex, setActiveIndex] = useState<number>()
   const [open, setOpen] = useState(false)
   const listboxId = useId()
+  const pickerRef = useRef<HTMLElement>(null)
   const searchSequence = useRef(0)
   const composing = useRef(false)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -70,6 +70,7 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
   async function search(nextQuery: string) {
     const sequence = ++searchSequence.current
     cancelScheduledSearch()
+    setOpen(false)
     setStatus('loading')
     setActiveIndex(undefined)
     try {
@@ -93,6 +94,8 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
 
   function select(game: GameChoice) {
     invalidateSearch()
+    setQuery(game.localizedName ?? game.name ?? '')
+    setResults([])
     onSelect?.(game)
     setActiveIndex(undefined)
     setOpen(false)
@@ -127,10 +130,8 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
       if (event.key === 'Enter') event.preventDefault()
       return
     }
-    if (event.key === 'Escape') {
-      dismissResults()
-    } else if (results.length === 0) return
-    else if (event.key === 'ArrowDown') {
+    if (results.length === 0 || status === 'loading') return
+    if (event.key === 'ArrowDown') {
       event.preventDefault()
       setOpen(true)
       setActiveIndex((current) => current === undefined ? 0 : Math.min(current + 1, results.length - 1))
@@ -154,13 +155,55 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
   useEffect(() => {
     if (open && activeIndex !== undefined) document.getElementById(`${listboxId}-${results[activeIndex]?.appId}`)?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex, listboxId, open, results])
-  return <section aria-busy={status === 'loading'} aria-label="게임 검색" className="game-picker stack-small">
+  useEffect(() => {
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) dismissResults()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [])
+  return <section ref={pickerRef} aria-label="게임 검색" className="game-picker" onKeyDown={(event) => {
+    if (event.key === 'Escape' && !composing.current && !event.nativeEvent.isComposing) dismissResults()
+  }} onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) dismissResults()
+  }}>
+    <label className="field-label" htmlFor={`${listboxId}-input`}>게임 이름</label>
     <form className="game-search-form" onSubmit={submit}>
-      <Field aria-activedescendant={activeIndex === undefined ? undefined : `${listboxId}-${results[activeIndex]!.appId}`} aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open} disabled={disabled} hint="한글 또는 영문 이름으로 게임을 검색할 수 있습니다. 비워 두면 Steam 인기 게임을 표시합니다. 방향키와 Enter로 선택할 수 있습니다." label="게임 이름" onChange={(event) => changeQuery(event.target.value)} onCompositionEnd={(event) => { composing.current = false; scheduleSearch(event.currentTarget.value) }} onCompositionStart={() => { composing.current = true; invalidateSearch() }} onFocus={() => { if (!composing.current && results.length === 0 && status !== 'loading') void search(query) }} onKeyDown={keyDown} placeholder="예: 스타듀 밸리" role="combobox" value={query} />
-      <Button aria-disabled={status === 'loading'} disabled={disabled || !hydrated} type="submit">{status === 'loading' ? '검색 중' : '검색'}</Button>
+      <input
+        className="field-input" id={`${listboxId}-input`} role="combobox"
+        aria-activedescendant={open && activeIndex !== undefined ? `${listboxId}-${results[activeIndex]!.appId}` : undefined}
+        aria-description="한글이나 영문으로 검색하고 방향키와 Enter로 선택합니다."
+        aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open}
+        disabled={disabled} placeholder="예: 스타듀 밸리" value={query}
+        onChange={(event) => changeQuery(event.target.value)}
+        onCompositionStart={() => { composing.current = true; invalidateSearch() }}
+        onCompositionEnd={(event) => { composing.current = false; scheduleSearch(event.currentTarget.value) }}
+        onFocus={() => {
+          if (composing.current || status === 'loading') return
+          if (results.length) setOpen(true)
+          else void search(query)
+        }}
+        onKeyDown={keyDown}
+      />
+      <Button aria-disabled={status === 'loading'} disabled={disabled || !hydrated} type="submit"><Icon name="search" size={17} />검색</Button>
     </form>
-    {status === 'error' ? <p className="field-error" role="alert">게임을 찾지 못했습니다. 잠시 후 다시 검색하십시오.</p> : null}
-    {status === 'empty' ? <p className="support-text" role="status">{query.trim() ? '저장된 게임 목록에서 찾지 못했습니다. 다른 이름으로 검색하십시오.' : '아직 보여줄 Steam 인기 게임이 없습니다. 게임 이름을 입력해 검색하십시오.'}</p> : null}
-    {open ? <><p className="support-text">주요 게임은 최근 Steam 동시접속자 순으로 표시합니다.</p><ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox">{results.map((game, index) => <li key={game.appId}><button aria-selected={index === activeIndex} className="game-result" disabled={disabled} id={`${listboxId}-${game.appId}`} onClick={() => select(game)} role="option" type="button"><GameCover game={game} /><span><strong>{gameLabel(game)}</strong>{gamePopularity(game) ? <small>{gamePopularity(game)}</small> : null}</span></button></li>)}</ul></> : null}
+    {open || status !== 'idle' ? <div className="game-search-popup">
+      {status === 'loading' && <p className="support-text" role="status">검색 중…</p>}
+      {status === 'error' && <p className="field-error" role="alert">게임을 찾지 못했습니다. 잠시 후 다시 검색하십시오.</p>}
+      {status === 'empty' && <p className="support-text" role="status">{query.trim() ? '저장된 게임 목록에서 찾지 못했습니다. 다른 이름으로 검색하십시오.' : '아직 보여줄 Steam 인기 게임이 없습니다. 게임 이름을 입력해 검색하십시오.'}</p>}
+      {open && status === 'idle' && <>
+        <p className="search-caption">{query.trim() ? '검색 결과' : 'Steam 인기 게임'} · {results.length}개</p>
+        <ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox">
+          {results.map((game, index) => <li key={game.appId} role="presentation">
+            <button aria-selected={index === activeIndex} className="game-result" disabled={disabled}
+              id={`${listboxId}-${game.appId}`} onMouseDown={(event) => event.preventDefault()}
+              onClick={() => select(game)} role="option" tabIndex={-1} type="button">
+              <GameCover game={game} />
+              <span><strong>{gameLabel(game)}</strong>{gamePopularity(game) ? <small>{gamePopularity(game)}</small> : null}</span>
+            </button>
+          </li>)}
+        </ul>
+      </>}
+    </div> : null}
   </section>
 }

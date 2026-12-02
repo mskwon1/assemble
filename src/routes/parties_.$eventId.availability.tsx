@@ -504,7 +504,7 @@ function CurrentAvailability({
             Date.UTC(selected.year, selected.month, 1) - 9 * 3_600_000,
           ).getTime()
     return end <= Date.now()
-      ? '지나지 않은 모집 기간을 선택하십시오.'
+      ? '지나지 않은 플레이 기간을 선택하십시오.'
       : undefined
   }
   async function changePeriod() {
@@ -623,7 +623,7 @@ function CurrentAvailability({
           <Card className="availability-summary">
             <h1 className="page-title">가능한 시간 선택</h1>
             <p className="support-text">
-              모집 기간: {toKstDateTime(view.period.startsAt).slice(0, 10)}–
+              플레이 기간: {toKstDateTime(view.period.startsAt).slice(0, 10)}–
               {toKstDateTime(
                 new Date(
                   new Date(view.period.endsAt).getTime() - 1,
@@ -940,7 +940,7 @@ function PeriodDialog({
       open={open}
     >
       <DialogContent>
-        <DialogTitle className="section-title">모집 기간 변경</DialogTitle>
+        <DialogTitle className="section-title">플레이 기간 변경</DialogTitle>
         <DialogDescription className="support-text">
           현재 기간: {toKstDateTime(previous.startsAt).slice(0, 10)}–
           {toKstDateTime(
@@ -981,7 +981,7 @@ function PeriodDialog({
               disabled={disabled}
               error={error}
               kind={kind}
-              label={kind === 'week' ? '모집 주' : '모집 월'}
+              label={kind === 'week' ? '플레이 주' : '플레이 월'}
               onChange={kind === 'week' ? onMonday : onMonth}
               value={kind === 'week' ? monday : month}
             />
