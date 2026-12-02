@@ -76,8 +76,13 @@ function publicError(error: unknown): string {
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
 }
 
+const noteFailure = createServerOnlyFn(async (error: unknown) => {
+  const { recordRequestCause } = await import('../observability/request.server.js')
+  recordRequestCause(error)
+})
+
 async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {
-  try { return { ok: true, value: await operation() } } catch (error) { return { ok: false, message: publicError(error) } }
+  try { return { ok: true, value: await operation() } } catch (error) { await noteFailure(error); return { ok: false, message: publicError(error) } }
 }
 
 export const listRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {

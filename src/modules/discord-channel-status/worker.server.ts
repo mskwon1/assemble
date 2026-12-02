@@ -1,3 +1,4 @@
+import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -14,7 +15,6 @@ type Binding = { readonly id: string; readonly eventId: string; readonly guildId
 type Setting = { readonly enabled: boolean; readonly revision: number; readonly guildId: string | null; readonly channelId: string | null; readonly publicOrigin: string | null; readonly enabledAt: Date | null; readonly rateLimitedUntil: Date | null }
 
 function pool(): Pool { return new Pool({ connectionString: databaseUrlFromEnvironment({ purpose: 'application' }) }) }
-async function transaction<T>(client: PoolClient, operation: () => Promise<T>): Promise<T> { await client.query('BEGIN'); try { const value = await operation(); await client.query('COMMIT'); return value } catch (error) { await client.query('ROLLBACK'); throw error } }
 function fingerprint(value: unknown): string { return createHash('sha256').update(JSON.stringify(value)).digest('hex') }
 function nonce(): string { return createHash('sha256').update(randomUUID()).digest('base64url').slice(0, 25) }
 function unknownFailure(value: DiscordChannelStatusFailure): boolean { return value.code === 'timeout' || value.code === 'network' || value.code === 'server' || value.code === 'malformed-response' }
@@ -62,8 +62,11 @@ async function snapshot(client: PoolClient, eventId: string, enabled: boolean): 
   return { eventId: row.eventId, gameAppId: row.gameAppId, gameName: row.gameName, price: freshSteamPrice(row.price, row.priceCheckedAt), phase: row.phase, recruitmentStatus: row.recruitmentStatus, deadlineAt: row.deadlineAt?.toISOString() ?? null, participants: participants.rows, enabled }
 }
 async function finish(client: PoolClient, binding: Binding, input: { readonly state: 'pending' | 'retry' | 'succeeded' | 'needs_attention' | 'disabled'; readonly errorCode?: string; readonly nextAttemptAt?: Date; readonly appliedFingerprint?: string; readonly messageId?: string | null; readonly clearMessageId?: boolean; readonly incrementAttempt?: boolean; readonly resetAttempts?: boolean }): Promise<void> {
-  await client.query(`UPDATE discord_channel_status_bindings SET sync_state=$3,error_code=$4,next_attempt_at=COALESCE($5,next_attempt_at),applied_fingerprint=COALESCE($6,applied_fingerprint),message_id=CASE WHEN $7 THEN NULL ELSE COALESCE($8,message_id) END,attempt_count=CASE WHEN $9 THEN 0 WHEN $10 THEN attempt_count+1 ELSE attempt_count END,lease_token=NULL,lease_expires_at=NULL,updated_at=now()
+  const completed = await client.query(`UPDATE discord_channel_status_bindings SET sync_state=$3,error_code=$4,next_attempt_at=COALESCE($5,next_attempt_at),applied_fingerprint=COALESCE($6,applied_fingerprint),message_id=CASE WHEN $7 THEN NULL ELSE COALESCE($8,message_id) END,attempt_count=CASE WHEN $9 THEN 0 WHEN $10 THEN attempt_count+1 ELSE attempt_count END,lease_token=NULL,lease_expires_at=NULL,updated_at=now()
     WHERE id=$1 AND lease_token=$2 AND sync_state='syncing'`, [binding.id, binding.leaseToken, input.state, input.errorCode ?? null, input.nextAttemptAt ?? new Date(Date.now() + scanMilliseconds), input.appliedFingerprint ?? null, input.clearMessageId ?? false, input.messageId ?? null, input.resetAttempts ?? false, input.incrementAttempt ?? false])
+  if (completed.rowCount === 1 && (input.state === 'needs_attention' || input.state === 'retry')) {
+    discordOutcome(client, 'channel_card', input.state === 'needs_attention' ? 'attention' : 'retry', input.errorCode)
+  }
 }
 async function failure(client: PoolClient, binding: Binding, value: DiscordChannelStatusFailure): Promise<void> {
   if (binding.messageId && unknownFailure(value)) {
@@ -136,8 +139,10 @@ async function runBinding(client: PoolClient, binding: Binding, discord: Discord
     if (!afterChannel?.enabled) { await finish(client, binding, { state: 'disabled', errorCode: 'configuration_changed' }); return }
     const created = await discord.create({ channelId: binding.channelId, message: rendered.message, nonce: createdNonce, signal })
     if (!created.ok) {
-      if (unknownFailure(created.failure)) await client.query("UPDATE discord_channel_status_bindings SET create_unknown_at=now(),sync_state='needs_attention',error_code='create_outcome_unknown',attempt_count=attempt_count+1,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2", [binding.id, binding.leaseToken])
-      else await failure(client, binding, created.failure)
+      if (unknownFailure(created.failure)) {
+        const blocked = await client.query("UPDATE discord_channel_status_bindings SET create_unknown_at=now(),sync_state='needs_attention',error_code='create_outcome_unknown',attempt_count=attempt_count+1,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2", [binding.id, binding.leaseToken])
+        if (blocked.rowCount === 1) discordOutcome(client, 'channel_card', 'attention', 'create_outcome_unknown')
+      } else await failure(client, binding, created.failure)
       return
     }
     await finish(client, binding, { state: 'succeeded', appliedFingerprint: desired, messageId: created.messageId, resetAttempts: true }); return

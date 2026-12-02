@@ -1,3 +1,4 @@
+import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -39,10 +40,6 @@ function isLateSameMemberReconfirmation(job: Job, recipientMemberId: string, rec
     && recipient.confirmedAt > job.scheduledAt
 }
 
-async function transaction<T>(client: PoolClient, operation: () => Promise<T>): Promise<T> {
-  await client.query('BEGIN')
-  try { const result = await operation(); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error }
-}
 
 async function claim(client: PoolClient, attemptedIds: readonly string[]): Promise<Job | undefined> {
   return transaction(client, async () => {
@@ -66,9 +63,14 @@ async function target(client: PoolClient, memberId: string, originalMemberId: st
 }
 
 async function finish(client: PoolClient, job: Job, values: { readonly state: NotificationState; readonly failureCode?: string; readonly nextAttemptAt?: Date; readonly messageId?: string; readonly channelId?: string }): Promise<void> {
-  await client.query(`UPDATE notification_outbox SET state=$3, failure_code=$4, next_attempt_at=COALESCE($5,next_attempt_at), final_message_id=$6, final_channel_id=$7,
+  const completed = await client.query(`UPDATE notification_outbox SET state=$3, failure_code=$4, next_attempt_at=COALESCE($5,next_attempt_at), final_message_id=$6, final_channel_id=$7,
     sent_at=CASE WHEN $3='delivered' THEN now() ELSE sent_at END, lease_token=NULL, lease_expires_at=NULL, updated_at=now()
     WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now()`, [job.id, job.leaseToken, values.state, values.failureCode ?? null, values.nextAttemptAt ?? null, values.messageId ?? null, values.channelId ?? null])
+  if (completed.rowCount !== 1) return
+  if (values.state === 'retry_wait') discordOutcome(client, 'dm', 'retry', values.failureCode)
+  if (['failed_terminal', 'paused_provider', 'blocked_unsupported_kind'].includes(values.state)) {
+    discordOutcome(client, 'dm', values.failureCode === 'dm-blocked' ? 'recipient_unavailable' : 'attention', values.failureCode)
+  }
 }
 
 async function prepare(client: PoolClient, job: Job, registry: NotificationRegistry, signal?: AbortSignal): Promise<{ readonly memberId: string; readonly generation: number; readonly recipientId: string; readonly content: string; readonly actions: readonly PreparedOutboxAction[] } | undefined> {
@@ -180,7 +182,11 @@ export async function reevaluateReadiness(client: PoolClient, registry: Notifica
     const jobs = await client.query<Job>(`SELECT id, kind, payload_version AS "payloadVersion", payload, recipient_key AS "recipientKey", resolved_recipient_member_id AS "resolvedRecipientMemberId", resolved_delivery_generation AS "resolvedDeliveryGeneration", state, scheduled_at AS "scheduledAt", next_attempt_at AS "nextAttemptAt", expires_at AS "expiresAt", lease_token AS "leaseToken", delivery_cycle_count AS "deliveryCycleCount" FROM notification_outbox WHERE state IN ('scheduled','retry_wait','paused_readiness') AND expires_at > now() FOR UPDATE SKIP LOCKED LIMIT 20`)
     for (const job of jobs.rows) {
       const handler = registry.get(`${job.kind}:${job.payloadVersion}`)
-      if (!handler) { await client.query("UPDATE notification_outbox SET state='blocked_unsupported_kind', failure_code='unsupported_kind', updated_at=now() WHERE id=$1", [job.id]); continue }
+      if (!handler) {
+        const blocked = await client.query("UPDATE notification_outbox SET state='blocked_unsupported_kind', failure_code='unsupported_kind', updated_at=now() WHERE id=$1", [job.id])
+        if (blocked.rowCount === 1) discordOutcome(client, 'dm', 'attention', 'unsupported_kind')
+        continue
+      }
       let payload: unknown; try { payload = JSON.parse(job.payload) } catch { continue }
       const resolved = await handler.resolve({ client, payload, recipientKey: job.recipientKey })
       if (resolved.status === 'cancel') { await client.query("UPDATE notification_outbox SET state='cancelled', failure_code=$2, updated_at=now() WHERE id=$1", [job.id, resolved.reason]); continue }
