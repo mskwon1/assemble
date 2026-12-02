@@ -1,3 +1,4 @@
+import { recordRequestCause } from '../../observability/request.server.js'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { APIError, addOAuthServerContext, getOAuthState } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
@@ -56,7 +57,8 @@ export function getAuth(): Auth {
   const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     secret,
-    onAPIError: { errorURL: '/login?error=oauth' },
+    onAPIError: { errorURL: '/login?error=oauth', onError: (error) => recordRequestCause(error) },
+    ...(process.env.AWS_LAMBDA_FUNCTION_NAME ? { logger: { disabled: true } } : {}),
     database: drizzleAdapter(database, {
       provider: 'pg',
       schema: { user: schema.authUser, session: schema.authSession, account: schema.authAccount, verification: schema.authVerification },

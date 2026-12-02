@@ -1,3 +1,4 @@
+import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { discordProviderBlocked, recordDiscordProviderFailure } from '../notifications/service.js'
@@ -42,11 +43,6 @@ async function recordEventRateLimit(client: PoolClient, workspaceId: number, fai
   const until = new Date(Date.now() + Math.ceil((failure.retryAfterSeconds ?? 1) * 1000))
   await client.query('UPDATE discord_event_publication_settings SET rate_limited_until=GREATEST(COALESCE(rate_limited_until,$1),$1),updated_at=now() WHERE id=$2', [until, workspaceId])
   return until
-}
-
-async function transaction<T>(client: PoolClient, operation: () => Promise<T>): Promise<T> {
-  await client.query('BEGIN')
-  try { const value = await operation(); await client.query('COMMIT'); return value } catch (error) { await client.query('ROLLBACK'); throw error }
 }
 
 function isUnknownFailure(failure: DiscordScheduledEventFailure): boolean {
@@ -148,6 +144,9 @@ async function finish(client: PoolClient, job: ClaimedJob, input: { readonly sta
   const completed = await client.query(`UPDATE discord_event_sync_jobs SET state=$3,lease_token=NULL,lease_expires_at=NULL,next_attempt_at=COALESCE($4,next_attempt_at),updated_at=now()
     WHERE id=$1 AND lease_token=$2 AND state='leased'`, [job.id, job.leaseToken, input.state, input.nextAttemptAt ?? null])
   if (completed.rowCount === 1 && input.errorCode) await client.query('UPDATE discord_event_bindings SET sync_state=$2,error_code=$3,updated_at=now() WHERE id=$1', [job.bindingId, input.state === 'blocked' ? 'needs_attention' : 'failed', input.errorCode])
+  if (completed.rowCount === 1 && (input.state === 'blocked' || input.state === 'retry')) {
+    discordOutcome(client, 'scheduled_event', input.state === 'blocked' ? 'attention' : 'retry', input.errorCode)
+  }
 }
 
 async function attempt(client: PoolClient, job: ClaimedJob): Promise<string> {

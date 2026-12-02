@@ -70,6 +70,12 @@ resource "aws_apigatewayv2_stage" "web" {
   api_id      = aws_apigatewayv2_api.web.id
   name        = "$default"
   auto_deploy = true
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api.arn
+    format = jsonencode({
+      requestId = "$context.requestId", status = "$context.status", latencyMs = "$context.responseLatency"
+    })
+  }
 }
 
 resource "aws_apigatewayv2_integration" "web" {
@@ -113,6 +119,23 @@ resource "aws_iam_role" "lambda" {
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole"
   }] })
+}
+
+resource "aws_cloudwatch_log_group" "api" {
+  name              = "/aws/apigateway/${local.app}"
+  retention_in_days = 7
+}
+
+resource "aws_cloudwatch_log_metric_filter" "discord_attention" {
+  name           = "AssembleDiscordAttention"
+  log_group_name = aws_cloudwatch_log_group.lambda["worker"].name
+  pattern        = "{ $.event = \"discord_work\" && $.outcome = \"attention\" }"
+  metric_transformation {
+    name          = "DiscordAttention"
+    namespace     = "Assemble/Operations"
+    value         = "1"
+    default_value = 0
+  }
 }
 
 resource "aws_cloudwatch_log_group" "lambda" {

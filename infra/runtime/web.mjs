@@ -1,5 +1,6 @@
 import { channel } from 'node:diagnostics_channel'
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs'
+import { observeWeb } from './request-log.mjs'
 import { configureRuntime } from './config.mjs'
 
 const changes = channel('assemble.worker-commit')
@@ -87,12 +88,12 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
 }
 
 export function handler(event, context) {
-  return serve(event, context, async (request, invocation, signal, deadline) => {
+  return observeWeb(event, () => serve(event, context, async (request, invocation, signal, deadline) => {
     if (deadline !== undefined) {
       const { handleGatewayInteraction } = await import('./discord.mjs')
       return handleGatewayInteraction(request, deadline, signal)
     }
     const nitro = await import('./server/index.mjs')
     return nitro.handler(request, invocation)
-  })
+  }))
 }

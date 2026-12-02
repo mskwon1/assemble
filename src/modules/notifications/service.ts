@@ -1,3 +1,4 @@
+import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -39,10 +40,6 @@ function isLateSameMemberReconfirmation(job: Job, recipientMemberId: string, rec
     && recipient.confirmedAt > job.scheduledAt
 }
 
-async function transaction<T>(client: PoolClient, operation: () => Promise<T>): Promise<T> {
-  await client.query('BEGIN')
-  try { const result = await operation(); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error }
-}
 
 async function claim(client: PoolClient, attemptedIds: readonly string[]): Promise<Job | undefined> {
   return transaction(client, async () => {
@@ -66,9 +63,14 @@ async function target(client: PoolClient, memberId: string, originalMemberId: st
 }
 
 async function finish(client: PoolClient, job: Job, values: { readonly state: NotificationState; readonly failureCode?: string; readonly nextAttemptAt?: Date; readonly messageId?: string; readonly channelId?: string }): Promise<void> {
-  await client.query(`UPDATE notification_outbox SET state=$3, failure_code=$4, next_attempt_at=COALESCE($5,next_attempt_at), final_message_id=$6, final_channel_id=$7,
+  const completed = await client.query(`UPDATE notification_outbox SET state=$3, failure_code=$4, next_attempt_at=COALESCE($5,next_attempt_at), final_message_id=$6, final_channel_id=$7,
     sent_at=CASE WHEN $3='delivered' THEN now() ELSE sent_at END, lease_token=NULL, lease_expires_at=NULL, updated_at=now()
     WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now()`, [job.id, job.leaseToken, values.state, values.failureCode ?? null, values.nextAttemptAt ?? null, values.messageId ?? null, values.channelId ?? null])
+  if (completed.rowCount !== 1) return
+  if (values.state === 'retry_wait') discordOutcome(client, 'dm', 'retry', values.failureCode)
+  if (['failed_terminal', 'paused_provider', 'blocked_unsupported_kind'].includes(values.state)) {
+    discordOutcome(client, 'dm', values.failureCode === 'dm-blocked' ? 'recipient_unavailable' : 'attention', values.failureCode)
+  }
 }
 
 async function prepare(client: PoolClient, job: Job, registry: NotificationRegistry, signal?: AbortSignal): Promise<{ readonly memberId: string; readonly generation: number; readonly recipientId: string; readonly content: string; readonly actions: readonly PreparedOutboxAction[] } | undefined> {

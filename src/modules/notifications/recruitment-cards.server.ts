@@ -1,3 +1,4 @@
+import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import type { PoolClient } from 'pg'
 import { createDiscordClient, type DiscordClient } from './discord-client.js'
 import { discordProviderBlocked, recordDiscordProviderFailure } from './service.js'
@@ -25,19 +26,19 @@ export async function syncRecruitmentCards(client: PoolClient, discord: DiscordC
     const card = result.rows[0]
     if (!card) break
     const updated = await discord.updateInviteCard({ channelId: card.channelId, messageId: card.messageId, status: card.status, signal })
-    await client.query('BEGIN')
-    try {
+    await transaction(client, async () => {
       if (updated.ok) {
         const completed = await client.query('UPDATE notification_outbox SET recruitment_card_state=$2,recruitment_card_retry_at=NULL WHERE id=$1 AND recruitment_card_retry_at=$3::timestamptz', [card.id, card.status, card.lease])
         edited += completed.rowCount ?? 0
       } else {
         if (updated.failure.code === 'unauthorized' || updated.failure.code === 'rate-limited' && updated.failure.global) await recordDiscordProviderFailure(client, updated.failure)
-        await client.query("UPDATE notification_outbox SET recruitment_card_state=NULL,recruitment_card_retry_at=CASE WHEN $2 THEN 'infinity'::timestamptz ELSE now()+make_interval(secs=>$3) END WHERE id=$1 AND recruitment_card_retry_at=$4::timestamptz",
+        const failed = await client.query("UPDATE notification_outbox SET recruitment_card_state=NULL,recruitment_card_retry_at=CASE WHEN $2 THEN 'infinity'::timestamptz ELSE now()+make_interval(secs=>$3) END WHERE id=$1 AND recruitment_card_retry_at=$4::timestamptz",
           [card.id, Boolean(updated.missing), Math.max(5, updated.failure.retryAfterSeconds ?? 60), card.lease])
+        if (failed.rowCount === 1) discordOutcome(client, 'recruitment_card',
+          updated.missing || updated.failure.code === 'unauthorized' || updated.failure.code === 'forbidden' ? 'attention' : 'retry', updated.failure.code)
       }
-      await client.query('COMMIT')
-      if (!updated.ok && (updated.failure.code === 'rate-limited' || updated.failure.code === 'unauthorized')) break
-    } catch (error) { await client.query('ROLLBACK'); throw error }
+    })
+    if (!updated.ok && (updated.failure.code === 'rate-limited' || updated.failure.code === 'unauthorized')) break
   }
   return edited
 }

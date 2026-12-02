@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Read Seoul metrics and Assemble production log groups from Grafana Cloud.
+Parameters:
+  GrafanaAccountId:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+    Description: AWS account ID shown by the Grafana Assume Role data source.
+  GrafanaExternalId:
+    Type: String
+    MinLength: 2
+    MaxLength: 1224
+    AllowedPattern: '[A-Za-z0-9_+=,.@:/-]+'
+    Description: External ID shown by this Grafana Cloud stack.
+Resources:
+  MetricsReader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${GrafanaAccountId}:root'
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref GrafanaExternalId
+      Policies:
+        - PolicyName: ReadSeoulMetrics
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudwatch:ListMetrics
+                  - cloudwatch:GetMetricData
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: ap-northeast-2
+              - Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: ap-northeast-2
+              - Effect: Allow
+                Action:
+                  - logs:StartQuery
+                  - logs:StopQuery
+                  - logs:GetQueryResults
+                  - logs:GetLogGroupFields
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:ap-northeast-2:${AWS::AccountId}:log-group:/aws/apigateway/assemble:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:ap-northeast-2:${AWS::AccountId}:log-group:/aws/lambda/assemble-web:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:ap-northeast-2:${AWS::AccountId}:log-group:/aws/lambda/assemble-worker:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:ap-northeast-2:${AWS::AccountId}:log-group:/aws/lambda/assemble-steam:*'
+Outputs:
+  RoleArn:
+    Value: !GetAtt MetricsReader.Arn

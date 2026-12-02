@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `구현중` [issue-140-error-collection](issue-140-error-collection/README.md) — 어셈블 API·Discord 작업·브라우저의 실패 원인을 Grafana에서 확인한다. · 2026-12-02
+
 - `완료` [어셈블 단일 이름 전환](assemble-cutover/README.md) — 운영·개발 환경을 어셈블로 전환하고 이전 AWS 스택과 로컬 폴더를 정리했다. · 2026-12-01
 
 - `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — 어셈블은 Discord 서버마다 운영 채널을 설정하고 회원·모집·일정·발송을 분리한다. · 2026-12-01
