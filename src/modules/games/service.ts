@@ -46,13 +46,17 @@ export async function searchCatalogGamesWith(client: PoolClient, query: string):
       FROM steam_games AS games
       LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = games.app_id
       WHERE $1 = '' OR (
-        strpos(translate(lower(coalesce(games.name, '')), $2, ''), $1) > 0
-        OR strpos(translate(lower(coalesce(metadata.korean_name, '')), $2, ''), $1) > 0
-        OR EXISTS (
+        -- ASCII titles are already NFC. Avoid normalizing them on every autocomplete call.
+        strpos(translate(lower(CASE
+          WHEN octet_length(games.name) = length(games.name) THEN games.name
+          ELSE normalize(games.name, NFC)
+        END), $2, ''), $1) > 0
+        OR strpos(translate(lower(normalize(metadata.korean_name, NFC)), $2, ''), $1) > 0
+        OR (metadata.aliases IS NOT NULL AND EXISTS (
           SELECT 1
           FROM unnest(metadata.aliases) AS alias(value)
-          WHERE strpos(translate(lower(alias.value), $2, ''), $1) > 0
-        )
+          WHERE strpos(translate(lower(normalize(alias.value, NFC)), $2, ''), $1) > 0
+        ))
       )
     )
     SELECT *
@@ -66,7 +70,7 @@ export async function searchCatalogGamesWith(client: PoolClient, query: string):
 }
 
 export function normalizeCatalogSearchQuery(query: string): string {
-  return query.trim().toLowerCase().replace(searchableWhitespace, '')
+  return query.trim().normalize('NFC').toLowerCase().replace(searchableWhitespace, '')
 }
 
 function catalogGameFromSearchRow(row: CatalogSearchRow): CatalogGame {

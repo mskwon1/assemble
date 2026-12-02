@@ -60,6 +60,21 @@ describe('Steam catalog search', () => {
     })
   })
 
+  it('finds canonically equivalent game titles, localized names and aliases in the same order', async () => {
+    const nfd = '스'.normalize('NFD')
+    await seedGame({ appId: 901001, name: nfd + '팀' })
+    await seedGame({ appId: 901002, name: 'Alpha', koreanName: '스타' })
+    await seedGame({ appId: 901003, name: 'Beta', koreanName: '베타', aliases: [nfd + '타'] })
+
+    await withClient(async (client) => {
+      const games = await searchCatalogGamesWith(client, '스')
+      expect(games.map(game => game.appId)).toEqual([901002, 901003, 901001])
+      expect(games[2]?.name).toBe(nfd + '팀')
+      expect(await searchCatalogGamesWith(client, nfd)).toEqual(games)
+      expect((await autocompleteGames(client, nfd)).map(choice => choice.value)).toEqual(games.map(game => String(game.appId)))
+    })
+  })
+
   it('orders every matching candidate by fresh player count before limiting and keeps unknown values searchable', async () => {
     const now = new Date()
     for (let index = 1; index <= 21; index += 1) {
