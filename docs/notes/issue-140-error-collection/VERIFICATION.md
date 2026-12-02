@@ -25,4 +25,4 @@
 
 ## 알림 수신
 
-기존 기본 수신처는 비어 있었다. 운영자 수신처 선택과 테스트 메시지 도착 확인은 대기 중이다.
+2026-12-02 운영자 요청으로 전용 이메일 수신처 `assemble-operator-email`을 설정했다. Grafana API에서 `assemble-api-5xx`와 `assemble-discord-attention` 규칙을 다시 읽어 두 규칙이 이 수신처를 사용하는지 확인했다. Grafana 연락처 테스트가 성공했고, 같은 제목의 메일 한 건이 11:28 KST에 운영자 Gmail 받은편지함에 도착했다.

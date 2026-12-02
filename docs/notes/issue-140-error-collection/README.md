@@ -1,6 +1,6 @@
 # issue-140-error-collection — 운영 오류 수집
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-02
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: `feature/issue-140-error-collection` · **커밋**: `08b4ade` · **PR**: [#141](https://github.com/mskwon1/assemble/pull/141)
@@ -21,4 +21,4 @@ AWS 로그는 7일간 보존하고 브라우저에서 허용한 예외 필드만
 
 ## 진행 / 다음 할 일
 
-API·Discord·브라우저 오류 수집을 운영에 적용했다. 외부 알림 수신처 선택과 시험 수신을 기다리고 있다.
+API·Discord·브라우저 오류 수집을 운영에 적용했다. 두 운영 경보를 운영자 이메일에 연결했고 테스트 메일의 받은편지함 도착을 확인했다.
