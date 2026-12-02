@@ -16,7 +16,7 @@ export type PeriodPickerProps = {
 }
 
 function weekDescription(value: string) {
-  if (!isDate(value)) return '날짜를 선택하면 해당 주의 월요일부터 일요일까지 모집합니다.'
+  if (!isDate(value)) return '날짜를 선택하면 해당 주의 월요일부터 일요일까지를 플레이 기간으로 정합니다.'
   const { monday, sunday } = weekRange(value)
   const start = parseDate(monday)
   const end = parseDate(sunday)
@@ -29,7 +29,7 @@ function kstToday(): string {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
-export function PeriodPicker({ disabled = false, error, kind, label = kind === 'week' ? '모집 주' : '모집 월', min, onChange, value }: PeriodPickerProps) {
+export function PeriodPicker({ disabled = false, error, kind, label = kind === 'week' ? '플레이 주' : '플레이 월', min, onChange, value }: PeriodPickerProps) {
   const [pickedDate, setPickedDate] = useState(value)
   const dateValue = mondayFor(pickedDate) === value ? pickedDate : value
   const selectDate = (next: string) => {
@@ -54,6 +54,6 @@ export function PeriodPicker({ disabled = false, error, kind, label = kind === '
     <div className="preset-list" aria-label={`${label} 빠른 선택`}><Button compact disabled={disabled} onClick={() => quick(0)} variant="secondary">이번 {kind === 'week' ? '주' : '달'}</Button><Button compact disabled={disabled} onClick={() => quick(1)} variant="secondary">다음 {kind === 'week' ? '주' : '달'}</Button></div>
     {kind === 'week' ? (
       <DatePicker week disabled={disabled} error={error} hint={weekDescription(value)} label={label} min={min} onChange={selectDate} value={dateValue} />
-    ) : <fieldset className="month-picker"><legend>{label}</legend><div className="month-picker__year"><Button aria-label="이전 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year - 1)} variant="secondary"><Icon name="chevron-left" /></Button><strong>{visibleYear}년</strong><Button aria-label="다음 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year + 1)} variant="secondary"><Icon name="chevron-right" /></Button></div><div className="month-picker__grid" aria-label={`${visibleYear}년 월 선택`}>{Array.from({ length: 12 }, (_, index) => { const month = `${visibleYear}-${String(index + 1).padStart(2, '0')}`; return <Button aria-pressed={value === month} compact disabled={disabled || Boolean(min && month < min.slice(0, 7))} key={month} onClick={() => onChange(month)} variant={value === month ? 'primary' : 'secondary'}>{index + 1}월</Button> })}</div>{error ? <p className="field-error">{error}</p> : <p className="field-help">연도를 바꾼 뒤 모집할 달을 선택하십시오.</p>}</fieldset>}
+    ) : <fieldset className="month-picker"><legend>{label}</legend><div className="month-picker__year"><Button aria-label="이전 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year - 1)} variant="secondary"><Icon name="chevron-left" /></Button><strong>{visibleYear}년</strong><Button aria-label="다음 해" compact disabled={disabled} onClick={() => setVisibleYear((year) => year + 1)} variant="secondary"><Icon name="chevron-right" /></Button></div><div className="month-picker__grid" aria-label={`${visibleYear}년 월 선택`}>{Array.from({ length: 12 }, (_, index) => { const month = `${visibleYear}-${String(index + 1).padStart(2, '0')}`; return <Button aria-pressed={value === month} compact disabled={disabled || Boolean(min && month < min.slice(0, 7))} key={month} onClick={() => onChange(month)} variant={value === month ? 'primary' : 'secondary'}>{index + 1}월</Button> })}</div>{error ? <p className="field-error">{error}</p> : <p className="field-help">연도를 바꾼 뒤 플레이할 달을 선택하십시오.</p>}</fieldset>}
   </div>
 }

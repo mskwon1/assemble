@@ -74,7 +74,7 @@ export function DatePicker({ describedBy: consumerDescribedBy, disabled = false,
     <Label>{label}</Label>
     <Group aria-describedby={describedBy} className="date-picker-input" aria-invalid={Boolean(error) || invalid}>
       <DateInput className="date-picker-segments">{(segment) => <DateSegment className="date-picker-segment" segment={segment} />}</DateInput>
-      <AriaButton aria-label={`${label} 달력 열기`} className="date-picker-trigger" type="button"><Icon name="chevron-down" /></AriaButton>
+      <AriaButton aria-label={`${label} 달력 열기`} className="date-picker-trigger" type="button"><Icon name="chevron-down" size={16} /></AriaButton>
     </Group>
     <Popover UNSTABLE_portalContainer={portal} className="date-picker-popover" offset={8} placement="bottom start">
       <Dialog>{() => <CalendarContents week={week} />}</Dialog>

@@ -41,7 +41,7 @@ for (const width of viewports) {
     await expect(page.getByRole('radio', { name: '일정 미정', exact: true })).toBeChecked()
     await page.getByRole('radio', { name: '주 단위', exact: true }).check()
     await assertPageFitsViewport(page)
-    await assertTouchTargets(page, [page.getByLabel('게임 이름'), page.getByRole('group', { name: '모집 주', exact: true }), page.getByRole('link', { name: '취소' })])
+    await assertTouchTargets(page, [page.getByLabel('게임 이름'), page.getByRole('group', { name: '플레이 주', exact: true }), page.getByRole('link', { name: '취소' })])
     await capturePreview(page, `creation-${width}.png`)
 
     await page.goto('/settings')

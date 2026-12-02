@@ -50,7 +50,7 @@ test('focus shows measured Steam popular games and a Korean query selects its bi
   await search.focus()
   await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
   await expect(page.getByText('최근 집계 · Steam 73,028명')).toBeVisible()
-  await expect(page.getByText('주요 게임은 최근 Steam 동시접속자 순으로 표시합니다.')).toBeVisible()
+  await expect(page.getByText('Steam 인기 게임 · 1개')).toBeVisible()
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
     await page.setViewportSize({ height: 844, width: 360 })
     await page.screenshot({ fullPage: true, path: 'docs/notes/issue-67-steam-search/screenshots/t3-games-korean-popular-360.png' })
@@ -60,7 +60,7 @@ test('focus shows measured Steam popular games and a Korean query selects its bi
   await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
   await search.press('ArrowDown')
   await search.press('Enter')
-  await expect(page.locator('.game-choice')).toHaveText(/스타듀 밸리 \(Stardew Valley\)/)
+  await expect(page.getByRole('region', { name: '선택한 게임' }).locator('.interest-game__title')).toHaveText(/스타듀 밸리 \(Stardew Valley\)/)
 })
 
 test('a missing Steam cover falls back and a changed source retries the image', async ({ page }) => {
@@ -139,7 +139,7 @@ test('keyboard selection closes the list and IME composition Enter does not sele
   await search.dispatchEvent('compositionstart')
   await search.press('Enter')
   await expect(page.getByRole('listbox', { name: '검색 결과' })).toBeVisible()
-  await expect(page.getByText('선택됨')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '선택한 게임' })).toHaveCount(0)
   await search.dispatchEvent('compositionend')
 
   await search.press('Escape')
@@ -147,7 +147,7 @@ test('keyboard selection closes the list and IME composition Enter does not sele
   await search.press('ArrowDown')
   await expect(page.getByRole('listbox', { name: '검색 결과' })).toBeVisible()
   await search.press('Enter')
-  await expect(page.getByText('선택됨')).toBeVisible()
+  await expect(page.getByRole('region', { name: '선택한 게임' })).toBeVisible()
   await expect(page.getByRole('listbox', { name: '검색 결과' })).toHaveCount(0)
 })
 
@@ -345,7 +345,7 @@ test('members discover a tagged game, see which friends are interested, and star
     const staticPage = await beforeHydration.newPage()
     await applySessionCookie({ cookie: second.cookie, page: staticPage })
     await staticPage.goto('/games')
-    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 있습니다' })).toBeDisabled()
+    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 게임' })).toBeDisabled()
   } finally { await beforeHydration.close() }
 
   const other = await browser.newContext()
@@ -422,4 +422,67 @@ test('unknown game links leave the draft empty and the interest board requires a
   await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
   await expect(page.locator('.game-choice')).toHaveCount(0)
   await expect(page.getByLabel('게임 이름')).toBeEnabled()
+})
+
+test('floating suggestions keep the search row and following section stable at both widths', async ({ page }, info) => {
+  const member = await seedBrowserMember({ displayName: '하루', role: 'member' })
+  const titles = [
+    [413150, 'Stardew Valley'], [620, 'Portal 2'], [570, 'Dota 2'], [730, 'Counter-Strike 2'],
+    [367520, 'Hollow Knight'], [548430, 'Deep Rock Galactic'], [105600, 'Terraria'],
+  ] as const
+  for (const [rank, [appId, name]] of titles.entries()) {
+    await seedCatalogGame({ appId, imageUrl: null, name })
+    await seedSearchMetadata({ aliases: [], appId, currentPlayers: 30000 - rank, koreanName: name })
+  }
+  await applySessionCookie({ cookie: member.cookie, page })
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 880 })
+    await page.goto('/games')
+    await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+    const input = page.getByRole('combobox', { name: '게임 이름' })
+    const button = page.getByRole('button', { name: '검색', exact: true })
+    const board = page.getByRole('heading', { name: '친구들의 관심 게임' })
+    const row = await button.boundingBox()
+    const field = await input.boundingBox()
+    const before = await board.boundingBox()
+    expect(Math.abs(row!.y - field!.y)).toBeLessThan(1)
+    expect(Math.abs(row!.height - field!.height)).toBeLessThan(1)
+    let resume!: () => void
+    const hold = new Promise<void>(resolve => { resume = resolve })
+    await page.route('**/_serverFn/**', async route => { await hold; await route.continue() }, { times: 1 })
+    try {
+      await input.focus()
+      await expect(page.getByRole('status')).toHaveText('검색 중…')
+      expect(await button.boundingBox()).toEqual(row)
+      expect(await board.boundingBox()).toEqual(before)
+    } finally { resume() }
+    await expect(page.getByRole('option')).toHaveCount(5)
+    expect(await board.boundingBox()).toEqual(before)
+    await input.press('ArrowUp')
+    await expect(input).toHaveAttribute('aria-activedescendant', /367520$/)
+    await input.press('ArrowDown')
+    await expect(input).toHaveAttribute('aria-activedescendant', /367520$/)
+    if (process.env.CAPTURE_147) await page.screenshot({ path: info.outputPath(`games-search-${width}.png`) })
+    await page.getByRole('heading', { name: '게임 찾기' }).click()
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await input.focus()
+    await page.getByRole('option', { name: /Stardew Valley/ }).click()
+    const selected = page.getByRole('region', { name: '선택한 게임' })
+    const heart = selected.getByRole('button', { name: '관심 게임' })
+    if ((await heart.getAttribute('aria-pressed')) !== 'true') await heart.click()
+    const friends = page.getByRole('region', { name: '친구들의 관심 게임' })
+    await expect(friends.getByRole('button', { name: '관심 게임' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(selected.getByRole('link', { name: /Steam 상점/ })).toHaveAttribute('href', 'https://store.steampowered.com/app/413150/?cc=kr')
+    await expect(friends.getByRole('link', { name: '모집 만들기' })).toHaveAttribute('href', '/parties/new?gameAppId=413150')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    for (const section of [selected, friends]) {
+      const heartBox = await section.getByRole('button', { name: '관심 게임' }).boundingBox()
+      const createBox = await section.getByRole('link', { name: '모집 만들기' }).boundingBox()
+      expect(Math.abs(heartBox!.y - createBox!.y)).toBeLessThan(1)
+    }
+    if (process.env.CAPTURE_147) {
+      if (width === 360) await page.getByRole('heading', { name: '게임 찾기' }).evaluate(el => el.scrollIntoView({ block: 'start' }))
+      await page.screenshot({ path: info.outputPath(`games-cards-${width}.png`), fullPage: width > 360 })
+    }
+  }
 })

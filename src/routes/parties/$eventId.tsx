@@ -1,6 +1,9 @@
 import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { ConfirmAction, CopyPartyLink, ParticipantStack, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
+import { ConfirmAction, CopyPartyLink, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
+import { ParticipantStack } from '../../components/parties/party-roster'
+import { PartyProgress } from '../../components/parties/party-progress'
+import { GameCover } from '../../components/games/game-picker'
 import { SteamPriceLink } from '../../components/games/steam-price'
 import { HostTransferControls, type PendingHostTransfer } from '../../components/parties/host-transfer'
 import { SetPeriodDialog } from '../../components/parties/set-period-dialog'
@@ -149,20 +152,21 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
         <Link className="back-link" to="/">모집 목록으로</Link>
         <Card className="party-detail stack">
           <div className="party-detail-header">
+            <div className="party-detail-art"><GameCover game={party.game} /></div>
             <div className="stack-small">
-              <p className="eyebrow">게임 모집</p>
               <h1 className="page-title">{gameName(party.game)}</h1>
               <SteamPriceLink appId={party.game.appId} price={party.game.price} />
               <PartyStatusPair party={party} />
             </div>
             <CopyPartyLink disabled={!hydrated} eventId={party.id} />
           </div>
+          <PartyProgress party={party} />
           <dl className="party-detail-facts">
-            <div><dt>모집 기간</dt><dd>{periodLabel(party)}</dd></div>
+            <div><dt>플레이 기간</dt><dd>{periodLabel(party)}</dd></div>
             <div><dt>플레이 시간</dt><dd>{durationLabel(party.durationMinutes)}</dd></div>
             <div><dt>참여 인원</dt><dd>{party.participantCount}/{party.capacity}명 · 최소 {party.minimum}명</dd></div>
+            {party.description ? <div className="detail-description"><dt>모집 설명</dt><dd>{party.description}</dd></div> : null}
           </dl>
-          {party.description ? <section className="party-description stack-small" aria-labelledby="party-description"><h2 className="section-title" id="party-description">모집 설명</h2><p>{party.description}</p></section> : null}
           {party.previousEventId || party.nextEventId ? <nav aria-label="이어지는 약속" className="dialog-actions">
             {party.previousEventId ? <Link className="button button-ghost" to="/parties/$eventId" params={{ eventId: party.previousEventId }}>이전 약속 보기</Link> : null}
             {party.nextEventId ? <Link className="button button-secondary" to="/parties/$eventId" params={{ eventId: party.nextEventId }}>다음 약속 보기</Link> : null}
@@ -191,8 +195,8 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             >같은 멤버로 다음 약속 만들기</ConfirmAction> : null}
             {party.canSetPeriod ? <SetPeriodDialog closed={party.recruitmentStatus === 'closed'} defaults={defaults} disabled={busy} eventId={party.id} /> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && party.period.kind !== 'undecided' ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
-            {party.host.id === viewer.id ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
-            {party.canCancel ? <ConfirmAction action={() => perform('cancel')} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없습니다." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
+            {party.host.id === viewer.id && party.phase !== 'cancelled' && hostTransferCandidates.length > 0 ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
+            {party.canCancel ? <ConfirmAction action={() => perform('cancel')} hint={hostTransferCandidates.length ? undefined : '방장을 넘길 참가자가 없습니다.'} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없습니다." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
             {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">{party.invitationRequired && party.recruitmentStatus === 'open' ? '방장이 초대한 회원만 참가할 수 있습니다.' : '지금 할 수 있는 모집 작업이 없습니다. 최신 상태를 확인하십시오.'}</p> : null}
           </section>
         </Card>

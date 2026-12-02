@@ -64,7 +64,6 @@ export function HostTransferControls({
     }
   }
 
-  if (candidates.length === 0) return <section className="state-panel state-panel-loading"><h2 className="section-title">방장을 넘길 참가자가 없습니다</h2><p className="support-text">현재 혼자 참여 중입니다. 불참해야 한다면 전체 취소를 사용해 약속이 방장 없이 남지 않게 해 주십시오.</p></section>
 
   return <section className="stack-small" aria-label="방장 양도">
     {pendingTransfer ? <p className="state-panel state-panel-loading">{pendingTransfer.targetDisplayName}님이 방장 요청에 응답하면 그때 권한이 바뀝니다. 그전까지는 현재 방장이 관리합니다.</p> : null}

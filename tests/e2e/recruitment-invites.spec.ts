@@ -9,7 +9,7 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
-test('a host sends one recruitment invitation and sees its delivery status', async ({ browser }) => {
+test('a host sends one recruitment invitation and sees its delivery status', async ({ browser }, info) => {
   const host = await seedReadyBrowserMember({ displayName: '초대하는 방장', role: 'member' })
   const target = await seedAdditionalReadyBrowserMember({ displayName: '초대받는 친구', role: 'member' })
   if (!host.member.id || !target.member.id) throw new Error('Active members are required.')
@@ -21,13 +21,15 @@ test('a host sends one recruitment invitation and sees its delivery status', asy
     await page.goto(`/parties/${eventId}`)
     await expect(page.getByRole('heading', { name: '친구 초대' })).toBeVisible()
     await page.getByRole('button', { name: '친구 초대하기' }).click()
-    const dialog = page.getByRole('dialog', { name: '친구에게 모집 초대 보내기' })
+    const dialog = page.getByRole('dialog', { name: '친구 초대하기' })
     await expect(dialog.getByLabel('초대할 친구')).toHaveValue(target.member.id)
-    await dialog.getByRole('button', { name: 'Discord DM 보내기' }).click()
+    if (process.env.CAPTURE_147) await dialog.screenshot({ path: info.outputPath('invite-360.png') })
+    await dialog.getByRole('button', { name: '초대하기', exact: true }).click()
     await expect(page.getByText('초대받는 친구', { exact: true })).toBeVisible()
     await expect(page.getByText('발송 대기', { exact: true })).toBeVisible()
     await expect(invitationCount(eventId, target.member.id)).resolves.toBe(1)
-    await expect(page.getByRole('button', { name: '친구 초대하기' })).toHaveCount(0)
+    await page.getByRole('button', { name: '친구 초대하기' }).click()
+    await expect(dialog.getByLabel('서버 멤버 이름 또는 Discord ID')).toBeVisible()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   } finally {
     await context.close()
@@ -79,3 +81,51 @@ async function invitationCount(eventId: string, targetMemberId: string): Promise
     await client.end()
   }
 }
+
+test('the whole card opens detail and the stacked three avatars open all five participants in place', async ({ page }, info) => {
+  const host = await seedReadyBrowserMember({ displayName: '하루', imageUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  const friends = ['만두', '수아', '라온', '민준']
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query("INSERT INTO steam_games (app_id, name) VALUES (413150, 'Stardew Valley') ON CONFLICT (app_id) DO UPDATE SET name=EXCLUDED.name, image_url=NULL")
+    await db.query("UPDATE events SET game_app_id=413150,capacity=6,description='농장에 모여서 겨울 축제를 함께 준비합니다.' WHERE id=$1", [eventId])
+    for (const [index, displayName] of friends.entries()) {
+      const friend = await seedAdditionalReadyBrowserMember({ displayName, imageUrl: `https://cdn.discordapp.com/embed/avatars/${index + 1}.png`, role: 'member' })
+      await db.query('INSERT INTO event_participations (event_id, member_id) VALUES ($1, $2)', [eventId, friend.member.id])
+    }
+  } finally { await db.end() }
+  await applySessionCookie({ cookie: host.cookie, page })
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 880 })
+    await page.goto('/')
+    await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+    const card = page.locator('.party-card').filter({ has: page.getByRole('link', { name: 'Stardew Valley' }) }).first()
+    const people = card.getByRole('button', { name: '참가자 5명 전체 보기' })
+    await expect(people.locator('.avatar')).toHaveCount(3)
+    await expect(people).toHaveText(/\+1/)
+    await expect(card.locator('[aria-current="step"]')).toHaveText('조율 전')
+    await card.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    if (process.env.CAPTURE_147) await card.screenshot({ path: info.outputPath(`party-card-${width}.png`) })
+    await people.click()
+    const dialog = page.getByRole('dialog', { name: '전체 참가자' })
+    await expect(dialog.getByRole('listitem')).toHaveCount(5)
+    await expect(dialog).toContainText('하루 · 방장')
+    for (const name of friends) await expect(dialog).toContainText(name)
+    await expect(page).toHaveURL('/')
+    if (process.env.CAPTURE_147) await dialog.screenshot({ path: info.outputPath(`party-roster-${width}.png`) })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(people).toBeFocused()
+    await card.click({ position: { x: 8, y: 8 } })
+    await expect(page).toHaveURL(`/parties/${eventId}`)
+    await expect(page.getByRole('list', { name: '참가자 명단' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByText('플레이 기간', { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.CAPTURE_147) {
+      await page.locator('.back-link').evaluate(el => el.scrollIntoView({ block: 'start' }))
+      await page.screenshot({ path: info.outputPath(`party-detail-${width}.png`), animations: 'disabled' })
+    }
+  }
+})

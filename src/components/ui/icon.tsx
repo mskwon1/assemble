@@ -1,6 +1,6 @@
 import { type SVGProps } from 'react'
 
-export type IconName = 'arrow-right' | 'calendar' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'clock' | 'gamepad' | 'people' | 'plus'
+export type IconName = 'arrow-right' | 'calendar' | 'check' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'clock' | 'gamepad' | 'invite' | 'link' | 'people' | 'plus' | 'heart' | 'search' | 'steam'
 
 export function Icon({ name, size = 20, ...props }: { readonly name: IconName; readonly size?: number } & SVGProps<SVGSVGElement>) {
   const common = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, strokeWidth: 1.8 }
@@ -13,7 +13,13 @@ export function Icon({ name, size = 20, ...props }: { readonly name: IconName; r
       {name === 'chevron-down' ? <path {...common} d="m5 8.5 7 7 7-7" /> : null}
       {name === 'chevron-left' ? <path {...common} d="m15.5 5-7 7 7 7" /> : null}
       {name === 'chevron-right' ? <path {...common} d="m8.5 5 7 7-7 7" /> : null}
+      {name === 'heart' ? <path {...common} fill={props.fill ?? 'none'} d="M20.8 5.8a5.3 5.3 0 0 0-7.5 0L12 7.1l-1.3-1.3a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.7a5.3 5.3 0 0 0 0-7.5Z" /> : null}
+      {name === 'search' ? <><circle {...common} cx="10.5" cy="10.5" r="6.5"/><path {...common} d="m16 16 5 5" /></> : null}
+      {name === 'steam' ? <path fill="currentColor" d="M11.98 0C5.68 0 .51 4.86.02 11.04l6.43 2.66a3.4 3.4 0 0 1 1.91-.59l2.86-4.15v-.06a4.54 4.54 0 1 1 4.54 4.54h-.1l-4.08 2.92a3.43 3.43 0 0 1-6.8.61L.18 15.1A12 12 0 1 0 11.98 0Zm-4.5 17.8-1.47-.61a2.58 2.58 0 1 0 3.34-3.33c-.61-.25-1.27-.25-1.86-.05l1.52.63a1.82 1.82 0 1 1-1.53 3.36Zm11.3-8.9a3.03 3.03 0 1 0-6.06 0 3.03 3.03 0 0 0 6.06 0Zm-5.3 0a2.27 2.27 0 1 1 4.54 0 2.27 2.27 0 0 1-4.54 0Z" /> : null}
       {name === 'plus' ? <path {...common} d="M12 5v14M5 12h14" /> : null}
+      {name === 'check' ? <path {...common} d="m4 12 5 5L20 6" /> : null}
+      {name === 'link' ? <path {...common} d="m10 14 4-4m-6 3-1.5 1.5a3.5 3.5 0 0 0 5 5l3-3a3.5 3.5 0 0 0 0-5m1.5-.5 1.5-1.5a3.5 3.5 0 0 0-5-5l-3 3a3.5 3.5 0 0 0 0 5" /> : null}
+      {name === 'invite' ? <><circle {...common} cx="9" cy="8" r="3.2" /><path {...common} d="M3 20v-1a6 6 0 0 1 12 0v1m3-13v6m-3-3h6" /></> : null}
       {name === 'arrow-right' ? <path {...common} d="M5 12h13M14 7l5 5-5 5" /> : null}
     </svg>
   )

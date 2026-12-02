@@ -168,7 +168,7 @@ test('rejecting leaves the host unchanged, makes the old link stale, and hides r
   } finally { await hostContext.close(); await targetContext.close(); await outsiderContext.close() }
 })
 
-test('a sole host is guided to cancellation instead of a hostless transfer', async ({ browser }) => {
+test('a sole host is guided to cancellation instead of a hostless transfer', async ({ browser }, info) => {
   const host = await seedReadyBrowserMember({ displayName: '혼자 있는 방장', role: 'member' })
   if (!host.member.id) throw new Error('Host is required.')
   const event = await seedTransferEvent(host.member.id, host.member.id)
@@ -176,9 +176,15 @@ test('a sole host is guided to cancellation instead of a hostless transfer', asy
   try {
     const page = await context.newPage(); await applySessionCookie({ cookie: host.cookie, page })
     await page.goto(`/parties/${event.eventId}`)
-    await expect(page.getByRole('heading', { name: '방장을 넘길 참가자가 없습니다' })).toBeVisible()
-    await expect(page.getByText('전체 취소를 사용해 약속이 방장 없이 남지 않게 해 주십시오.')).toBeVisible()
-    await expect(page.getByRole('button', { name: '전체 취소' })).toBeVisible()
+    const cancel = page.getByRole('button', { name: '전체 취소', exact: true })
+    await expect(cancel).toHaveAttribute('title', '방장을 넘길 참가자가 없습니다.')
+    await cancel.click()
+    const dialog = page.getByRole('dialog', { name: '전체 취소' })
+    await expect(dialog).toContainText('방장을 넘길 참가자가 없습니다.')
+    if (process.env.CAPTURE_147) await dialog.screenshot({ path: info.outputPath('solo-cancel-360.png') })
+    await expect(dialog.getByRole('button', { name: '전체 취소', exact: true })).toBeEnabled()
+    await dialog.getByRole('button', { name: '돌아가기' }).click()
+    await expect(dialog).not.toBeVisible()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   } finally { await context.close() }
 })

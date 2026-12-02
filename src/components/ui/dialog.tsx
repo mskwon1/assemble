@@ -38,20 +38,22 @@ export function Dialog({
   return <DialogContext.Provider value={{ onOpenChange, open }}>{children}</DialogContext.Provider>
 }
 
-export function DialogContent({ children }: { readonly children: ReactNode }) {
+export function DialogContent({ children, described = true }: { readonly children: ReactNode; readonly described?: boolean }) {
   const { onOpenChange, open } = useDialogContext()
   const descriptionId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      dialog.showModal()
-      const [firstFocusable] = focusableElements(dialog)
-      ;(firstFocusable ?? dialog).focus()
+    if (!dialog || !open) return
+    const trigger = document.activeElement
+    if (!dialog.open) dialog.showModal()
+    const [firstFocusable] = focusableElements(dialog)
+    ;(firstFocusable ?? dialog).focus()
+    return () => {
+      if (dialog.open) dialog.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body) trigger.focus()
     }
-    if (!open && dialog.open) dialog.close()
   }, [open])
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
@@ -80,11 +82,11 @@ export function DialogContent({ children }: { readonly children: ReactNode }) {
   return (
     <DialogContentContext.Provider value={{ descriptionId, titleId }}>
       <dialog
-        aria-describedby={descriptionId}
+        aria-describedby={described ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
         className="dialog-popup"
-        onClose={() => onOpenChange(false)}
+        onCancel={(event) => { event.preventDefault(); onOpenChange(false) }}
         onKeyDown={handleKeyDown}
         ref={dialogRef}
         tabIndex={-1}

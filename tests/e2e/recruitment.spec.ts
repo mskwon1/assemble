@@ -45,7 +45,7 @@ test('members can see invite recruitment and can join after the host invites the
     await expect(guest.getByText('방장이 초대한 회원만 참가할 수 있습니다.')).toBeVisible()
     await expect(guest.getByRole('button', { name: '참가하기' })).toHaveCount(0)
     await page.getByRole('button', { name: '친구 초대하기' }).click()
-    await page.getByRole('button', { name: 'Discord DM 보내기' }).click()
+    await page.getByRole('button', { name: '초대하기', exact: true }).click()
     await expect(page.getByText('발송 대기', { exact: true })).toBeVisible()
     await guest.reload()
     await guest.getByRole('button', { name: '참가하기' }).click()
@@ -125,10 +125,10 @@ test('host can create an undecided recruitment with a description, then choose i
 
   const eventId = page.url().split('/').at(-1)!
   await expect(page.getByText('일정 미정', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '모집 설명', exact: true })).toBeVisible()
+  await expect(page.locator('.detail-description dt')).toHaveText('모집 설명')
   await expect(page.getByText('처음 하는 사람도 환영해요.')).toBeVisible()
-  await expect(page.locator('.party-description p')).toContainText('<em>Discord에서 만나요!</em>')
-  await expect(page.locator('.party-description em')).toHaveCount(0)
+  await expect(page.locator('.detail-description dd')).toContainText('<em>Discord에서 만나요!</em>')
+  await expect(page.locator('.detail-description em')).toHaveCount(0)
   await expect(readUndecidedEvent(eventId)).resolves.toEqual({ description: '처음 하는 사람도 환영해요.\n<em>Discord에서 만나요!</em>', periodKind: 'undecided' })
 
   await page.getByRole('button', { name: '모집 마감', exact: true }).click()
@@ -457,8 +457,8 @@ test('mobile detail keeps actions and the manual copy fallback exposes a selecta
   await expect(createButton).toBeFocused()
   await createParty(page, { capacity: 3 })
   await page.getByRole('button', { name: '링크 복사' }).click()
-  await expect(page.getByText('아래 링크를 선택해 직접 복사하십시오.')).toBeVisible()
-  await expect(page.getByLabel('공유할 모집 링크')).toHaveAttribute('readonly', '')
+  await expect(page.getByText('복사할 수 없습니다. 브라우저 주소창에서 복사해 주십시오.')).toBeVisible()
+  await expect(page.getByLabel('공유할 모집 링크')).toHaveCount(0)
   await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   await capture(page, 't07-web-360-detail.png')
 })
