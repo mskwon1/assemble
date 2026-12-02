@@ -8,14 +8,14 @@ import { Icon } from '../ui/icon'
 export type RosterMember = { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
 type Participant = { readonly id: string; readonly member: RosterMember; readonly isHost: boolean }
 
-export function ParticipantStack({ hostId, participants }: { hostId: string; participants: readonly Participant[] }) {
+export function ParticipantStack({ participants }: { participants: readonly Participant[] }) {
   return <ul aria-label="참가자 명단" className="participant-list roster-grid">{participants.map(({ id, member, isHost }) =>
     <li key={id}><Avatar name={member.displayName} src={member.profileImageUrl ?? undefined} />
-      <span>{member.displayName}{member.id === hostId || isHost ? ' · 방장' : ''}</span>
+      <span>{member.displayName}{isHost ? ' · 방장' : ''}</span>
     </li>)}</ul>
 }
 
-export function RosterPreview({ eventId, hostId, count, preview }: { eventId: string; hostId: string; count: number; preview: readonly RosterMember[] }) {
+export function RosterPreview({ eventId, count, preview }: { eventId: string; count: number; preview: readonly RosterMember[] }) {
   const [open, setOpen] = useState(false)
   const [people, setPeople] = useState<readonly Participant[]>()
   const [error, setError] = useState('')
@@ -46,7 +46,7 @@ export function RosterPreview({ eventId, hostId, count, preview }: { eventId: st
     </button>
     {open ? <DialogContent described={false}>
       <DialogTitle className="section-title">전체 참가자</DialogTitle>
-      {people ? <ParticipantStack hostId={hostId} participants={people} /> : error
+      {people ? <ParticipantStack participants={people} /> : error
         ? <><p role="alert" className="field-error">{error}</p><Button onClick={() => void load()} variant="secondary">다시 시도</Button></>
         : <p role="status">명단을 불러오는 중입니다.</p>}
       <div className="dialog-actions"><DialogClose className="button button-secondary">닫기</DialogClose></div>

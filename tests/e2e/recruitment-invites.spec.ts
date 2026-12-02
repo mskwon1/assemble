@@ -36,6 +36,36 @@ test('a host sends one recruitment invitation and sees its delivery status', asy
   }
 })
 
+test('after candidate refresh, the only remaining friend is selected and can be invited', async ({ page, context }) => {
+  const host = await seedReadyBrowserMember({ displayName: '호스트', role: 'member' })
+  const first = await seedAdditionalReadyBrowserMember({ displayName: 'A', role: 'member' })
+  const second = await seedAdditionalReadyBrowserMember({ displayName: 'B', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${eventId}`)
+  await page.getByRole('button', { name: '친구 초대하기' }).click()
+  const dialog = page.getByRole('dialog', { name: '친구 초대하기' })
+  await expect(dialog.getByRole('combobox')).toHaveValue(first.member.id!)
+  await dialog.getByRole('button', { name: '돌아가기' }).click()
+
+  const other = await context.newPage()
+  await other.goto(`/parties/${eventId}`)
+  await other.getByRole('button', { name: '친구 초대하기' }).click()
+  await other.getByRole('dialog').getByRole('button', { name: '초대하기', exact: true }).click()
+  await expect(other.getByText('발송 대기', { exact: true })).toBeVisible()
+
+  for (const action of ['모집 마감', '빈자리 모집 열기']) {
+    await page.getByRole('button', { name: action, exact: true }).click()
+    await page.getByRole('dialog', { name: action }).getByRole('button', { name: action, exact: true }).click()
+  }
+  await page.getByRole('button', { name: '친구 초대하기' }).click()
+  await expect(dialog.getByRole('option')).toHaveCount(1)
+  await expect(dialog.getByRole('combobox')).toHaveValue(second.member.id!)
+  await dialog.getByRole('button', { name: '초대하기', exact: true }).click()
+  await expect(page.getByText('발송 대기', { exact: true })).toHaveCount(2)
+  expect(await invitationCount(eventId, second.member.id!)).toBe(1)
+})
+
 test('a participant cannot see the host invitation controls', async ({ browser }) => {
   const host = await seedReadyBrowserMember({ displayName: '초대 권한 방장', role: 'member' })
   const participant = await seedAdditionalReadyBrowserMember({ displayName: '일반 참가자', role: 'member' })
@@ -128,4 +158,18 @@ test('the whole card opens detail and the stacked three avatars open all five pa
       await page.screenshot({ path: info.outputPath(`party-detail-${width}.png`), animations: 'disabled' })
     }
   }
+  await page.goto('/')
+  const card = page.locator('.party-card').filter({ has: page.getByRole('link', { name: 'Stardew Valley' }) }).first()
+  await expect(card).toContainText('방장 하루')
+  const reassignment = new Client({ connectionString })
+  await reassignment.connect()
+  try {
+    await reassignment.query(`UPDATE events e SET host_member_id=m.id FROM members m
+      WHERE e.id=$1 AND m.workspace_id=e.workspace_id AND m.display_name=$2`, [eventId, friends[0]])
+  } finally { await reassignment.end() }
+  await card.getByRole('button', { name: '참가자 5명 전체 보기' }).click()
+  const roster = page.getByRole('dialog', { name: '전체 참가자' })
+  await expect(roster.getByText('만두 · 방장')).toBeVisible()
+  await expect(roster.getByText(/ · 방장$/)).toHaveCount(1)
+
 })

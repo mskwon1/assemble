@@ -87,7 +87,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
       <PartyProgress compact party={party} />
       <footer className="party-card-footer">
         <div className="party-host party-card-host"><Avatar name={party.host.displayName} src={party.host.profileImageUrl ?? undefined} /><span>방장 {party.host.displayName}</span></div>
-        <RosterPreview eventId={party.id} hostId={party.host.id} count={party.participantCount} preview={party.participantPreview ?? []} />
+        <RosterPreview eventId={party.id} count={party.participantCount} preview={party.participantPreview ?? []} />
         <Icon className="card-open-arrow" name="arrow-right" size={18} />
       </footer>
     </Card>

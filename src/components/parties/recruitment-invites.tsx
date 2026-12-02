@@ -102,7 +102,7 @@ export function RecruitmentInvites({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
   const command = useRef<{ readonly id: string; readonly targetMemberId: string } | undefined>(undefined)
-  const target = invites.candidates.find((candidate) => candidate.memberId === targetMemberId)
+  const target = invites.candidates.find((candidate) => candidate.memberId === targetMemberId) ?? invites.candidates[0]
 
   function close(nextOpen: boolean) {
     if (!pending) setOpen(nextOpen)
@@ -149,7 +149,7 @@ export function RecruitmentInvites({
         {usingDirectory ? <GuildInviteSearch eventId={eventId} pending={pending} setPending={setPending} /> : <>
         <label className="field" htmlFor="recruitment-invite-target">
           <span className="field-label" id="invite-target-label">초대할 친구</span>
-          <select className="field-input" disabled={pending} id="recruitment-invite-target" aria-labelledby="invite-target-label" onChange={(event) => selectTarget(event.target.value)} value={targetMemberId}>
+          <select className="field-input" disabled={pending} id="recruitment-invite-target" aria-labelledby="invite-target-label" onChange={(event) => selectTarget(event.target.value)} value={target?.memberId ?? ''}>
             {invites.candidates.map((candidate) => <option key={candidate.memberId} value={candidate.memberId}>{candidate.displayName}</option>)}
           </select>
         </label>
