@@ -169,7 +169,11 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   const period = selectedPeriod === 'undecided' ? { kind: 'undecided' as const }
     : selectedPeriod.length === 7 ? { kind: 'month' as const, year: Number(selectedPeriod.slice(0, 4)), month: Number(selectedPeriod.slice(5)) }
     : { kind: 'week' as const, monday: selectedPeriod }
-  const interval = period.kind === 'undecided' ? undefined : validateEventPeriod(period)
+  let interval: ReturnType<typeof validateEventPeriod> | undefined
+  try { if (period.kind !== 'undecided') interval = validateEventPeriod(period) } catch (error) {
+    if (!(error instanceof EventError)) throw error
+    return correct('period', '모집 기간을 확인하십시오. 현재 또는 앞으로의 날짜나 월을 입력하십시오.')
+  }
   if (interval && Date.parse(interval.endsAt) <= Date.now()) return correct('period', '이미 끝난 모집 기간입니다. 현재 또는 앞으로의 기간을 선택하십시오.')
   const availableMinutes = interval ? (Date.parse(interval.endsAt) - Date.parse(interval.startsAt)) / 60_000 : 31 * 24 * 60
   if (durationMinutes > availableMinutes) return correct('duration', `플레이 시간은 모집 기간 안에 들어가야 합니다. 최대 ${availableMinutes}분입니다.`)

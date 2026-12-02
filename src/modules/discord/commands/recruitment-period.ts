@@ -1,6 +1,5 @@
 import { isDate, mondayFor, nextDate, weekRange } from '../../../components/inputs/date-utils.js'
 
-const dayMilliseconds = 86_400_000
 const compact = (value: string) => value.trim().replace(/\s+/g, '')
 
 function quickPeriods(now: Date) {
@@ -22,7 +21,11 @@ export function parseRecruitmentPeriod(input: string, now: Date): string | undef
   const quick = quickPeriods(now).find(option => compact(option.label) === value)
   if (quick) return quick.value
   if (/^\d{4}-\d{2}$/.test(value) && isDate(value + '-01')) return value
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && isDate(value)) return mondayFor(value)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && isDate(value)) {
+    const monday = mondayFor(value)
+    if (!/^\d{4}-/.test(monday) || monday < '0100-01-01') return undefined
+    return monday
+  }
   const short = /^(\d{1,2})\/(\d{1,2})$/.exec(value)
   if (!short) return undefined
   const today = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10)
@@ -39,7 +42,7 @@ export function parseRecruitmentPeriod(input: string, now: Date): string | undef
 function choice(label: string, value: string) {
   if (value === 'undecided') return { name: label, value }
   if (value.length === 7) return { name: label + ' · ' + value, value }
-  const sunday = new Date(Date.parse(value + 'T00:00:00Z') + 6 * dayMilliseconds).toISOString().slice(0, 10)
+  const sunday = new Date(Date.parse(value + 'T00:00:00Z') + 6 * 86_400_000).toISOString().split('T')[0]!
   return { name: label + ' · ' + value + ' ~ ' + sunday, value }
 }
 
