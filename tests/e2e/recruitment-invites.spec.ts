@@ -112,7 +112,7 @@ async function invitationCount(eventId: string, targetMemberId: string): Promise
   }
 }
 
-test('the whole card opens detail and the stacked three avatars open all five participants in place', async ({ page }, info) => {
+test('the whole card opens detail and the stacked three avatars open all five participants in place', async ({ page, browser }, info) => {
   const host = await seedReadyBrowserMember({ displayName: '하루', imageUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', role: 'member' })
   const eventId = await seedRecruitmentEvent(host.member.id!)
   const friends = ['만두', '수아', '라온', '민준']
@@ -127,6 +127,14 @@ test('the whole card opens detail and the stacked three avatars open all five pa
     }
   } finally { await db.end() }
   await applySessionCookie({ cookie: host.cookie, page })
+  const staticContext = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    const initialPage = await staticContext.newPage()
+    await applySessionCookie({ cookie: host.cookie, page: initialPage })
+    await initialPage.goto('/')
+    await expect(initialPage.getByRole('button', { name: '참가자 5명 전체 보기' }).first()).toBeDisabled()
+    await expect(initialPage.getByRole('link', { name: 'Stardew Valley' }).first()).toHaveAttribute('href', `/parties/${eventId}`)
+  } finally { await staticContext.close() }
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 880 })
     await page.goto('/')

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useHydrated } from '@tanstack/react-router'
 import { getRecruitmentEvent } from '../../server/events.functions'
 import { Avatar } from '../ui/avatar'
 import { Button } from '../ui/button'
@@ -16,6 +17,7 @@ export function ParticipantStack({ participants }: { participants: readonly Part
 }
 
 export function RosterPreview({ eventId, count, preview }: { eventId: string; count: number; preview: readonly RosterMember[] }) {
+  const hydrated = useHydrated()
   const [open, setOpen] = useState(false)
   const [people, setPeople] = useState<readonly Participant[]>()
   const [error, setError] = useState('')
@@ -39,7 +41,7 @@ export function RosterPreview({ eventId, count, preview }: { eventId: string; co
     else request.current++
   }
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <button type="button" className="roster-trigger" aria-label={`참가자 ${count}명 전체 보기`} onClick={() => changeOpen(true)}>
+    <button type="button" disabled={!hydrated} className="roster-trigger" aria-label={`참가자 ${count}명 전체 보기`} onClick={() => changeOpen(true)}>
       {preview.length ? <span className="avatar-pile" aria-hidden="true">{preview.map(member =>
         <Avatar key={member.id} name={member.displayName} src={member.profileImageUrl ?? undefined} />)}</span> : <Icon name="people" size={17} />}
       {count > preview.length + 1 ? <span>+{count - preview.length - 1}</span> : null}
