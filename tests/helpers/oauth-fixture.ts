@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { bindTestWorkspace } from './workspace-fixture.js'
 import { Client } from 'pg'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
@@ -10,6 +11,7 @@ import { enrollmentFlowHeader } from '../../src/lib/enrollment.js'
 export const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 
 export type OAuthStart = {
+  readonly challenge: string
   readonly cookies: string
   readonly state: string
 }
@@ -63,19 +65,27 @@ export async function startDiscordOAuth(enrollmentIntentId?: string, browserCook
   }))
   expect(response.status).toBe(200)
   const body = await response.json() as { readonly url: string }
-  expect(new URL(body.url).searchParams.get('scope')).toBe('identify')
-  const state = new URL(body.url).searchParams.get('state')
+  const params = new URL(body.url).searchParams
+  expect(params.get('scope')).toBe('identify')
+  expect(params.get('code_challenge_method')).toBe('S256')
+  expect(params.has('code_verifier')).toBe(false)
+  const challenge = params.get('code_challenge')
+  expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
+  const state = params.get('state')
   expect(state).toBeTruthy()
-  return { state: state!, cookies: cookiePairs(response) }
+  return { state: state!, challenge: challenge!, cookies: cookiePairs(response) }
 }
 
 export async function completeDiscordOAuth(start: OAuthStart, discordSubject: string, membershipStatus: 200 | 404 | 429 = 200, discordErrorCode?: number): Promise<Response> {
-  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = input instanceof Request ? input.url : String(input)
     if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({ code: discordErrorCode }, { status: membershipStatus })
     const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
     if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
     if (url === 'https://discord.com/api/oauth2/token') {
+      const body = input instanceof Request ? await input.clone().text() : String(init?.body)
+      const verifier = new URLSearchParams(body).get('code_verifier') ?? ''
+      expect(createHash('sha256').update(verifier).digest('base64url')).toBe(start.challenge)
       return Response.json({ access_token: `token-${discordSubject}`, token_type: 'bearer' })
     }
     if (url === 'https://discord.com/api/users/%40me') {
@@ -84,7 +94,7 @@ export async function completeDiscordOAuth(start: OAuthStart, discordSubject: st
     throw new Error(`Unexpected external request in OAuth test: ${url}`)
   })
   try {
-    return await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
+    return await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?iss=https%3A%2F%2Fdiscord.com&code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
       headers: { cookie: start.cookies },
     }))
   } finally {
@@ -113,7 +123,7 @@ export async function completeDiscordOAuthConcurrently(callbacks: readonly { rea
     throw new Error(`Unexpected external request in OAuth test: ${url}`)
   })
   try {
-    return await Promise.all(callbacks.map(({ start, discordSubject }) => getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
+    return await Promise.all(callbacks.map(({ start, discordSubject }) => getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?iss=https%3A%2F%2Fdiscord.com&code=code-${discordSubject}&state=${encodeURIComponent(start.state)}`, {
       headers: { cookie: start.cookies },
     }))))
   } finally {

@@ -92,7 +92,8 @@ test('logout stays effective after a cancelled new Discord login and browser bac
   })
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await page.getByRole('button', { name: 'Discord로 로그인' }).click()
-  await expect(page).toHaveURL(/\/login\?error=oauth&returnTo=%2F$/)
+  await expect(page).toHaveURL(url => url.pathname === '/login' &&
+    url.searchParams.get('returnTo') === '/' && url.searchParams.get('error') === 'access_denied')
 
   await page.goBack()
   await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
@@ -203,8 +204,9 @@ test('login uses the real Better Auth POST and returns from Discord provider can
   const request = await startRequest
   expect(request.postData()).toContain('"provider":"discord"')
   expect(request.postData()).toContain('"callbackURL":"/calendar"')
-  expect(request.postData()).toContain('"errorCallbackURL":"/login?error=oauth&returnTo=%2Fcalendar"')
-  await expect(page).toHaveURL(/\/login\?error=oauth&returnTo=%2Fcalendar$/)
+  expect(request.postData()).toContain('"errorCallbackURL":"/login?returnTo=%2Fcalendar"')
+  await expect(page).toHaveURL(url => url.pathname === '/login' &&
+    url.searchParams.get('returnTo') === '/calendar' && url.searchParams.get('error') === 'access_denied')
   await expect(page.getByRole('alert')).toHaveText('Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도하십시오.')
   expect(consoleErrors).toEqual([])
   expect(pageErrors).toEqual([])

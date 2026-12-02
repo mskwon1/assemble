@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02
+
 - `운영` [issue-142-discord-create-retry](issue-142-discord-create-retry/README.md) — Discord 모집 입력을 보존해 수정하고 한 칸에서 모집 기간을 선택한다. · 2026-12-02
 
 - `운영` [issue-140-error-collection](issue-140-error-collection/README.md) — 어셈블 API·Discord 작업·브라우저의 실패 원인을 Grafana에서 확인한다. · 2026-12-02

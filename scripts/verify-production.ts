@@ -113,6 +113,13 @@ async function runSmokeCheck(baseUrl: string): Promise<void> {
 
   const loginResponse = await fetch(redirectUrl)
   const document = await loginResponse.text()
+  const callbackResponse = await fetch(baseUrl + '/api/auth/callback/discord', { redirect: 'manual' })
+  for (const response of [loginResponse, callbackResponse]) {
+    if (response.headers.get('referrer-policy') !== 'no-referrer' ||
+        !response.headers.get('cache-control')?.includes('no-store')) {
+      throw new Error('Missing OAuth response protection headers on ' + new URL(response.url).pathname)
+    }
+  }
 
   if (
     !loginResponse.ok

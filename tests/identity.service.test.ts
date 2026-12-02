@@ -79,7 +79,7 @@ describe('invitation activation', () => {
       throw new Error(`Unexpected provider request: ${url}`)
     }
     try {
-      const callback = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?code=test-code&state=${encodeURIComponent(state!)}`, {
+      const callback = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?iss=https%3A%2F%2Fdiscord.com&code=test-code&state=${encodeURIComponent(state!)}`, {
         headers: { cookie: stateCookie! },
       }))
       expect(callback.status).toBeGreaterThanOrEqual(300)

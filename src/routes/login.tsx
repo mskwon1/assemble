@@ -53,7 +53,7 @@ function Login() {
     setError(undefined)
     setIsStarting(true)
     try {
-      const retry = new URLSearchParams({ error: 'oauth', returnTo: safeReturnTo(returnTo) })
+      const retry = new URLSearchParams({ returnTo: safeReturnTo(returnTo) })
       if (enrollment === 'recruitment') retry.set('enrollment', enrollment)
       if (flow !== undefined) retry.set('flow', flow)
       const response = await fetch('/api/auth/sign-in/social', {
