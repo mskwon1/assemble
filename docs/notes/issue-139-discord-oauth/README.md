@@ -1,9 +1,9 @@
 # Discord 로그인 보안 보강
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-02
 - **대상 레포**: assemble
-- **브랜치**: `feature/issue-139-discord-oauth`
+- **브랜치**: `feature/issue-139-discord-oauth` · **운영 커밋**: `6b981f8` · [PR #144](https://github.com/mskwon1/assemble/pull/144)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#139](https://github.com/mskwon1/assemble/issues/139)
 
@@ -21,4 +21,4 @@ Discord가 등록 주소로 보내는 GET 응답만 처리하고 같은 Discord 
 
 ## 진행 / 다음 할 일
 
-보강 검증과 Chrome 차단 해제 여부를 별도로 기록한다.
+운영에서 실제 Discord 로그인과 회원 홈 복귀를 확인했다. 일반 Chrome 표준 보호에서는 같은 콜백의 경고가 재현돼 [이슈 #139](https://github.com/mskwon1/assemble/issues/139)를 열어 두었다.
