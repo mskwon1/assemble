@@ -1,6 +1,6 @@
 # issue-147-party-presentation — 모집 목록과 상세
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/issue-147-party-detail
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-모바일·데스크톱의 상호작용을 검증하고 운영 반영을 준비한다.
+[PR #148](https://github.com/mskwon1/assemble/pull/148)을 병합했다. 2026-12-03 운영 배포본 `95ebaa7`에서 게임 검색·모집 초안·명단·상세·초대 모달을 확인했다.
