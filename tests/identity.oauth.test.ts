@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth.js'
 import { beginEnrollment, createInvitation, revokeInvitation } from '../src/modules/identity/service.js'
 import { getViewerForRequest } from '../src/server/identity.functions.js'
@@ -16,6 +16,39 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
   afterAll(resetAuthForTesting)
 
+  it.each([
+    { issuers: [], status: 302 },
+    { issuers: ['https://example.invalid'], status: 302 },
+    { issuers: ['https://discord.com', 'https://discord.com'], status: 400 },
+  ])('rejects a code unless it has a single Discord issuer (%#)', async ({ issuers, status }) => {
+    const started = await startDiscordOAuth()
+    const params = new URLSearchParams({ code: 'fixture-code', state: started.state })
+    for (const issuer of issuers) params.append('iss', issuer)
+    const exchange = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected exchange'))
+    try {
+      const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/callback/discord?' + params, {
+        headers: { cookie: started.cookies },
+      }))
+      expect(response.status).toBe(status)
+      if (status === 302) expect(response.headers.get('location')).toBe('/login?error=invalid_issuer')
+      expect(response.headers.getSetCookie().some(cookie => cookie.includes('session_token='))).toBe(false)
+      expect(exchange).not.toHaveBeenCalled()
+      await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+    } finally {
+      exchange.mockRestore()
+    }
+  })
+
+  it('accepts only GET on the Discord return endpoint', async () => {
+    const response = await getAuth().handler(new Request('http://localhost:3000/api/auth/callback/discord', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost:3000' },
+      body: new URLSearchParams({ code: 'fixture-code', iss: 'https://discord.com' }),
+    }))
+    expect(response.status).toBe(405)
+    expect(response.headers.get('allow')).toBe('GET')
+    expect(response.headers.has('location')).toBe(false)
+  })
+
   it('keeps two invitation tabs and their concurrent OAuth states independent in one browser cookie jar', async () => {
     const workspaceB = (await query<{ id:number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES('600000000000000190','600000000000000191','B') RETURNING id"))[0]!.id
     try {
@@ -31,6 +64,7 @@ describe('Better Auth Discord enrollment boundary', () => {
 
       const a = await startDiscordOAuth(intentA, invitations)
       const b = await startDiscordOAuth(intentB, invitations)
+      expect(a.challenge).not.toBe(b.challenge)
       for (const wrongCookie of [b.cookies, a.cookies.replace(/=.*/, '=invalid-signature')]) {
         const denied = await completeDiscordOAuth({ ...a, cookies:wrongCookie }, '100000000000000191')
         expect(denied.headers.get('location')).toContain('state_mismatch')
@@ -85,7 +119,7 @@ describe('Better Auth Discord enrollment boundary', () => {
 
     expect(stale.status).toBeGreaterThanOrEqual(300)
     expect(stale.status).toBeLessThan(400)
-    expect(stale.headers.get('location')).toBe('/login?error=oauth&error=state_mismatch')
+    expect(stale.headers.get('location')).toBe('/login?error=state_mismatch')
 
     const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
@@ -93,14 +127,14 @@ describe('Better Auth Discord enrollment boundary', () => {
     const cancelled = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(started.state)}`, {
       headers: { cookie: started.cookies },
     }))
-    expect(cancelled.headers.get('location')).toBe('/login?error=oauth&error=access_denied')
+    expect(cancelled.headers.get('location')).toBe('/login?error=access_denied')
 
     const replayed = await getAuth().handler(new Request(`http://localhost:3000/api/auth/callback/discord?error=access_denied&state=${encodeURIComponent(started.state)}`, {
       headers: { cookie: started.cookies },
     }))
     expect(replayed.status).toBeGreaterThanOrEqual(300)
     expect(replayed.status).toBeLessThan(400)
-    expect(replayed.headers.get('location')).toBe('/login?error=oauth&error=state_mismatch')
+    expect(replayed.headers.get('location')).toBe('/login?error=state_mismatch')
   })
 
   it('activates a valid invited account and permits its later login without consuming another invitation', async () => {

@@ -44,7 +44,7 @@ test('starts each invitation with its own workspace and retries the correct tab 
       await tab.goto('/api/auth/callback/discord?error=access_denied&state=' + states[index])
       expect(await (await response).headerValue('location')).toContain('error=access_denied')
       const retry = new URL(tab.url())
-      expect(retry.searchParams.get('error')).toBe('oauth')
+      expect(retry.searchParams.getAll('error')).toEqual(['access_denied'])
       expect(retry.searchParams.get('flow')).toBe(flows[index])
     }
   } finally {

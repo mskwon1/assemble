@@ -11,6 +11,7 @@ import { workspaceCookie } from '../../lib/workspace.js'
 import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../../lib/enrollment.js'
 import { boundEnrollmentIntent } from './enrollment-flow.server.js'
 import { handleOAuthCookies } from './oauth-cookies.server.js'
+import { discordOAuthSecurity } from './discord-oauth.server.js'
 import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
 
 type Auth = {
@@ -57,7 +58,7 @@ export function getAuth(): Auth {
   const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     secret,
-    onAPIError: { errorURL: '/login?error=oauth', onError: (error) => recordRequestCause(error) },
+    onAPIError: { errorURL: '/login', onError: (error) => recordRequestCause(error) },
     ...(process.env.AWS_LAMBDA_FUNCTION_NAME ? { logger: { disabled: true } } : {}),
     database: drizzleAdapter(database, {
       provider: 'pg',
@@ -172,7 +173,7 @@ export function getAuth(): Auth {
         },
       },
     },
-    plugins: [tanstackStartCookies()],
+    plugins: [discordOAuthSecurity, tanstackStartCookies()],
   })
   authInstance = { api: auth.api, handler: request => handleOAuthCookies(request, auth.handler) }
   authPool = pool
