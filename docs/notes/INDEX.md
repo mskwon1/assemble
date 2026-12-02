@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다. · 2026-12-02
+
 - `운영` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02
 
 - `운영` [issue-142-discord-create-retry](issue-142-discord-create-retry/README.md) — Discord 모집 입력을 보존해 수정하고 한 칸에서 모집 기간을 선택한다. · 2026-12-02
@@ -32,7 +34,6 @@
 
 - `완료` [issue-70-korean-copy](issue-70-korean-copy/README.md) — 웹과 Discord에서 겹치는 안내를 덜고 다음 행동을 쉽게 알아볼 수 있도록 문구를 다듬는다. · 2026-11-19
 
-- `완료` [issue-67-steam-search](issue-67-steam-search/README.md) — 한글명·별칭으로 게임을 찾고 Steam 동시접속자 수로 웹과 Discord 검색 결과를 정렬한다. · 2026-11-17
 
 - `완료` [issue-64-undated-recruitment](issue-64-undated-recruitment/README.md) — 날짜 미정으로 먼저 모집하고 짧은 설명을 적으며, 방장이 기간을 정한 뒤 시간 조율을 시작한다. · 2026-11-17
 

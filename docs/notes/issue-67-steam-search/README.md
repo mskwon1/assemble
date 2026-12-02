@@ -1,14 +1,14 @@
 # issue-67-steam-search — 한글 검색과 Steam 인기도
 
-- **상태**: 완료
-- **갱신일**: 2026-11-17
+- **상태**: 운영
+- **갱신일**: 2026-12-02
 - **대상 레포**: game-schedule-arrange (개인 github.com)
 - **브랜치**: `feature/issue-67-steam-search` (base `main`) · **커밋**: 계획 `a15825e`, 구현 `e62a3fb`, main `f73390b` · **PR**: [#68](https://github.com/mskwon1/assemble/pull/68)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#67](https://github.com/mskwon1/assemble/issues/67)
 
 ## 한 줄 요약
-한글명·별칭으로 게임을 찾고 Steam 동시접속자 수로 웹과 Discord 검색 결과를 정렬한다.
+웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다.
 
 ## 문서
 - [PRD](PRD.md): 요구와 수용기준
