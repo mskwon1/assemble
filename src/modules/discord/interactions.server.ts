@@ -4,10 +4,13 @@ import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
 import { pageNavigationHint, undecidedPeriodText } from './recruitment-card.js'
 
+import { applyCorrection, correctionModal, editPurpose, modalSource, retryPurpose, type DraftBinding } from './commands/create-correction.js'
+
 export const maxInteractionBodyBytes = 64 * 1024
 const timestampWindowMilliseconds = 5 * 60 * 1000
 const tokenLifetimeMilliseconds = 15 * 60 * 1000
 const leaseSeconds = 60
+const expiredDraftMessage = '이미 처리했거나 수정 시간이 지났습니다. 새 모집은 /약속 만들기에서 시작하십시오.'
 const maxAttempts = 6
 const acknowledgementCleanupReserveMilliseconds = 25
 
@@ -21,6 +24,7 @@ type InteractionCommandBase = {
   readonly interactionInboxId: string
   readonly actorMemberId: string
   readonly commandId: string
+  readonly requestedAt?: Date
   readonly payload: unknown
   readonly client: PoolClient
   readonly guildId: string | null
@@ -120,18 +124,21 @@ function parseInteraction(raw: Uint8Array): ParsedInteraction | undefined {
     const type = typeof body.type === 'number' ? body.type : undefined
     const subject = typeof user?.id === 'string' ? user.id : undefined
     if (!id || !applicationId || !token || type === undefined || (type !== 1 && !subject)) return undefined
+    const messageId = (body.message as Record<string, unknown> | undefined)?.id
+    const modal = type === 5 ? modalSource(data?.custom_id) : undefined
+    if (type === 5 && (!modal || (messageId !== undefined && messageId !== modal.messageId))) return undefined
     return {
       id, applicationId, token, type, subject: subject ?? '',
       ...(typeof body.guild_id === 'string' ? { guildId: body.guild_id } : {}),
       ...(typeof body.channel_id === 'string' ? { channelId: body.channel_id } : {}),
       ...(typeof data?.name === 'string' ? { commandName: data.name } : {}),
-      payload: data?.options ?? {},
+      payload: type === 5 ? data?.components ?? null : data?.options ?? {},
       memberPermissions: (body.member as Record<string, unknown> | undefined)?.permissions,
       appPermissions: body.app_permissions,
       resolvedChannels: (data?.resolved as Record<string, unknown> | undefined)?.channels,
       ...(typeof (body.guild as { name?: unknown } | undefined)?.name === 'string' ? { guildName: (body.guild as { name: string }).name } : {}),
       ...(typeof data?.custom_id === 'string' ? { customId: data.custom_id } : {}),
-      ...(typeof (body.message as Record<string, unknown> | undefined)?.id === 'string' ? { messageId: (body.message as Record<string, unknown>).id as string } : {}),
+      ...(typeof messageId === 'string' ? { messageId } : modal ? { messageId: modal.messageId } : {}),
     }
   } catch { return undefined }
 }
@@ -315,16 +322,16 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
   return { content: status(current) + ' · ' + (pageHint ?? '최신 모집 목록은 /약속 목록에서 확인하십시오.'), components, embeds, allowed_mentions: { parse: [] } }
 }
 
-async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate> {
+async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate | ReturnType<typeof correctionModal> | 'draft-expired'> {
   const workspaceId = await guildWorkspace(client, interaction.guildId, interaction.channelId)
   const member = await interactionMember(client, interaction, workspaceId)
   const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null; readonly sourceMessageId: string | null; readonly actionBindingId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId",source_message_id AS "sourceMessageId",action_binding_id AS "actionBindingId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
   const stored = existing.rows[0]
   if (stored) {
-    const sourceKind = interaction.type === 2 ? 'guild_command' : interaction.type === 3 ? (interaction.guildId ? 'guild_component' : 'dm_component') : ''
+    const sourceKind = interaction.type === 2 ? 'guild_command' : (interaction.type === 3 || interaction.type === 5) ? (interaction.guildId ? 'guild_component' : 'dm_component') : ''
     if (!sourceKind || stored.actorSubject !== interaction.subject || stored.sourceKind !== sourceKind || stored.guildId !== (interaction.guildId ?? null) || stored.channelId !== (interaction.channelId ?? null) || stored.sourceMessageId !== (interaction.messageId ?? null) || (interaction.type === 2 && stored.commandName !== interaction.commandName)) return 'conflict'
-    const rawCustomId = interaction.type === 3 ? interaction.customId : null
-    const expected = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName: stored.commandName, actionBindingId: stored.actionBindingId, rawCustomId, payload: interaction.type === 2 ? interaction.payload : JSON.parse(stored.normalizedPayload) })
+    const rawCustomId = interaction.type === 3 || interaction.type === 5 ? interaction.customId : null
+    const expected = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName: stored.commandName, actionBindingId: stored.actionBindingId, rawCustomId, ...(interaction.type === 5 ? { submittedFields: interaction.payload } : {}), payload: interaction.type === 2 ? interaction.payload : JSON.parse(stored.normalizedPayload) })
     if (!timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(stored.payloadDigest, 'hex'))) return 'conflict'
     return member ? 'accepted' : 'forbidden'
   }
@@ -333,12 +340,21 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
   if (interaction.type === 2) {
     if (!workspaceId || !interaction.commandName) return 'forbidden'
     sourceKind = 'guild_command'; commandName = interaction.commandName; payload = interaction.payload
-  } else if (interaction.type === 3) {
-    if (!interaction.customId || !interaction.messageId) return 'forbidden'
-    const binding = await client.query<Binding>(`SELECT id,purpose,normalized_payload AS "normalizedPayload",message_id AS "messageId",source_kind AS "sourceKind",guild_id AS "guildId",channel_id AS "channelId",source_inbox_id AS "sourceInboxId",source_outbox_id AS "sourceOutboxId",consumed_at AS "consumedAt",expires_at AS "expiresAt" FROM discord_interaction_action_bindings WHERE action_key=$1 AND member_id=$2 AND activated_at IS NOT NULL AND message_id=$3 FOR KEY SHARE`, [interaction.customId, member.id, interaction.messageId])
+  } else if (interaction.type === 3 || interaction.type === 5) {
+    const bindingKey = interaction.type === 5 ? modalSource(interaction.customId)?.key : interaction.customId
+    if (!bindingKey || !interaction.customId || !interaction.messageId) return 'forbidden'
+    const binding = await client.query<Binding>(`SELECT id,purpose,normalized_payload AS "normalizedPayload",message_id AS "messageId",source_kind AS "sourceKind",guild_id AS "guildId",channel_id AS "channelId",source_inbox_id AS "sourceInboxId",source_outbox_id AS "sourceOutboxId",consumed_at AS "consumedAt",expires_at AS "expiresAt" FROM discord_interaction_action_bindings WHERE action_key=$1 AND member_id=$2 AND activated_at IS NOT NULL AND message_id=$3 FOR KEY SHARE`, [bindingKey, member.id, interaction.messageId])
     const row = binding.rows[0]; if (!row) return 'forbidden'
     const componentSourceKind = interaction.guildId ? 'guild_component' : 'dm_component'
     if (!row.purpose || !componentPurposes.has(row.purpose) || row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'forbidden'
+    if (interaction.type === 5 && row.purpose !== editPurpose) return 'forbidden'
+    if (row.purpose === editPurpose || row.purpose === retryPurpose) {
+      if (!workspaceId || componentSourceKind !== 'guild_component' || !row.sourceInboxId) return 'forbidden'
+      if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) return 'draft-expired'
+      if (interaction.type === 3 && row.purpose === editPurpose) {
+        return correctionModal(JSON.parse(row.normalizedPayload) as DraftBinding, bindingKey, interaction.messageId)
+      }
+    }
     if (statusComponentPurposes.has(row.purpose) && (!row.sourceOutboxId || componentSourceKind !== 'dm_component')) return 'forbidden'
     if (componentSourceKind === 'guild_component' && row.sourceInboxId && row.purpose.startsWith('event.')) {
       const update = await refreshRecruitmentCard(client, row.sourceInboxId, interaction.customId, receivedAt)
@@ -349,9 +365,14 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
       componentMode = 'status'
     }
     sourceKind = componentSourceKind; commandName = row.purpose; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
+    if (interaction.type === 5) {
+      const draft = applyCorrection(payload as DraftBinding, interaction.payload)
+      if (!draft) return 'forbidden'
+      payload = { draft }
+    }
   } else return 'forbidden'
   const normalizedPayload = canonical(payload)
-  const payloadDigest = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, actionBindingId: actionBindingId ?? null, rawCustomId: interaction.type === 3 ? interaction.customId : null, payload: JSON.parse(normalizedPayload) })
+  const payloadDigest = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, actionBindingId: actionBindingId ?? null, rawCustomId: interaction.type === 3 || interaction.type === 5 ? interaction.customId : null, ...(interaction.type === 5 ? { submittedFields: interaction.payload } : {}), payload: JSON.parse(normalizedPayload) })
   const createdAt = interactionCreatedAt(interaction.id, receivedAt)
   if (!createdAt) return 'forbidden'
   const tokenExpiresAt = new Date(createdAt.getTime() + tokenLifetimeMilliseconds)
@@ -432,7 +453,8 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     const componentPurposes = input.componentPurposes ?? new Set<string>()
     const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes, input.statusComponentPurposes ?? new Set<string>()), acknowledgement))
     if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자의 가입 초대 또는 모집 방장이 보낸 내 계정 전용 링크를 열어 주십시오. 웹에서 Discord로 로그인한 뒤 /약속 목록을 사용할 수 있습니다.', allowed_mentions: { parse: [] } } })
-    if (typeof outcome === 'object') return Response.json({ type: 7, data: outcome })
+    if (outcome === 'draft-expired') return Response.json({ type: 4, data: { flags: 64, content: expiredDraftMessage, allowed_mentions: { parse: [] } } })
+    if (typeof outcome === 'object') return Response.json('type' in outcome ? outcome : { type: 7, data: outcome })
     if (outcome === 'conflict') return new Response(null, { status: 409 })
     if (outcome === 'forbidden') return new Response(null, { status: 403 })
     return Response.json({ type: 5, data: { flags: 64 } })
@@ -491,6 +513,11 @@ async function fail(client: PoolClient, job: InboxJob, code: string): Promise<vo
   await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code=$3,encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken, code])
 }
 
+async function saveInteractionReceipt(client: PoolClient, job: InboxJob, output: InteractionReceipt) {
+  const saved = await client.query(`UPDATE discord_interaction_inbox SET receipt=$3,lease_expires_at=clock_timestamp()+interval '${leaseSeconds} seconds',updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken, canonical(output)])
+  if (saved.rowCount !== 1) throw new Error('Lost interaction lease.')
+}
+
 async function execute(client: PoolClient, job: InboxJob, registry: InteractionRegistry, statusRegistry: InteractionStatusRegistry): Promise<void> {
   await transaction(client, async () => {
     const live = await client.query<{ readonly encryptedWebhookToken: string | null; readonly receipt: string | null }>("SELECT encrypted_webhook_token AS \"encryptedWebhookToken\",receipt FROM discord_interaction_inbox WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > now() AND token_expires_at > now()", [job.id, job.leaseToken])
@@ -511,6 +538,10 @@ async function execute(client: PoolClient, job: InboxJob, registry: InteractionR
       const current = binding.rows[0]
       if (!current || (job.sourceKind === 'dm_component' && !job.channelId) || current.purpose !== job.commandName || current.sourceKind !== job.sourceKind || current.guildId !== job.guildId || current.channelId !== job.channelId || (statusRegistry.has(job.commandName) && (!current.sourceOutboxId || job.sourceKind !== 'dm_component'))) { await fail(client, job, 'invalid_binding'); return }
       if (!statusMode && (current.consumedAt || (current.expiresAt && current.expiresAt <= new Date()))) {
+        if (current.purpose === editPurpose || current.purpose === retryPurpose) {
+          await saveInteractionReceipt(client, job, { version: 1, content: expiredDraftMessage })
+          return
+        }
         if (!statusRegistry.has(job.commandName)) { await fail(client, job, 'invalid_binding'); return }
         statusMode = true
         await client.query("UPDATE discord_interaction_inbox SET component_mode='status',updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased'", [job.id, job.leaseToken])
@@ -523,8 +554,8 @@ async function execute(client: PoolClient, job: InboxJob, registry: InteractionR
     const handler = statusMode ? statusRegistry.get(job.commandName) : registry.get(job.commandName)
     if (!handler) { await fail(client, job, 'unsupported_command'); return }
     const command: InteractionCommand = job.sourceKind === 'guild_command'
-      ? { interactionInboxId: job.id, client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: 'guild_command', guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: null, bindingPurpose: null }
-      : { interactionInboxId: job.id, client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: job.sourceKind, guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: job.actionBindingId!, bindingPurpose: job.commandName }
+      ? { interactionInboxId: job.id, requestedAt: new Date(job.tokenExpiresAt.getTime() - tokenLifetimeMilliseconds), client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: 'guild_command', guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: null, bindingPurpose: null }
+      : { interactionInboxId: job.id, requestedAt: new Date(job.tokenExpiresAt.getTime() - tokenLifetimeMilliseconds), client, actorMemberId: job.actorMemberId, commandId: `discord:${job.applicationId}:${job.interactionId}`, payload: JSON.parse(job.normalizedPayload), sourceKind: job.sourceKind, guildId: job.guildId, channelId: job.channelId, sourceMessageId: job.sourceMessageId, actionBindingId: job.actionBindingId!, bindingPurpose: job.commandName }
     const result = receipt(await handler(command))
     const suffix = '\n서버 · ' + member.rows[0]!.name.replace(/[\r\n]/g, ' ').slice(0, 100)
     const output = job.sourceKind === 'dm_component' && result.content
@@ -538,8 +569,7 @@ async function execute(client: PoolClient, job: InboxJob, registry: InteractionR
         if (own.rowCount !== bindingIds.length) throw new Error('Receipt activates a binding outside its inbox.')
       }
     }
-    const saved = await client.query(`UPDATE discord_interaction_inbox SET receipt=$3,lease_expires_at=clock_timestamp()+interval '${leaseSeconds} seconds',updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken, canonical(output)])
-    if (saved.rowCount !== 1) throw new Error('Lost interaction lease.')
+    await saveInteractionReceipt(client, job, output)
   })
 }
 

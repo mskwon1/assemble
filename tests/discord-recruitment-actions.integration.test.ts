@@ -54,11 +54,77 @@ describe('Discord recruitment actions', () => {
       else process.env.BETTER_AUTH_URL = previous
     }
   })
+  it('retains a Steam selection across corrections and creates only once from the modal', async () => {
+    await member('host')
+    await member('guest')
+    await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (84,'Modal fixture')"))
+    const message = '123456789012345678'
+    const dispatch = (body: object) => handleDiscordInteraction({ request: request(body), configuration, allowedCommands: productionInteractionCommands, componentPurposes: productionComponentPurposes })
+    const binding = async () => db(async client => (await client.query<{ key: string }>(
+      "SELECT action_key AS key FROM discord_interaction_action_bindings WHERE purpose='recruitment.edit.v1' AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1")).rows[0]!.key)
+    const open = async (label: string, key: string) => (await dispatch(component(label, 'host', key, message))).json()
+    const submit = (label: string, modal: string, entries: [string, string][]) => ({
+      ...component(label, 'host', modal, message), type: 5, message: undefined,
+      data: { custom_id: modal, components: entries.map(([name, value]) => ({ type: 18, component: { type: 4, custom_id: name, value } })) },
+    })
+    await receive(slash('bad-counts', 'host', { name: '만들기', options: [
+      { name: '게임', value: '84' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 3 },
+      { name: '플레이시간', value: 45 }, { name: '모집방식', value: 'invite' }, { name: '설명', value: '회차 2' }, { name: '모집기간', value: '2099-01-08' },
+    ] }))
+    await work()
+    const key = await binding()
+    expect((await dispatch(component('stranger', 'guest', key, message))).status).toBe(403)
+    expect((await dispatch(component('other-message', 'host', key, '123'))).status).toBe(403)
+    const first = await open('open', key)
+    expect(first).toMatchObject({ type: 9, data: { title: '인원 수정', components: [
+      { component: { custom_id: 'minimum', value: '4' } }, { component: { custom_id: 'capacity', value: '3' } },
+    ] } })
+    expect(await open('reopen', key)).toEqual(first)
+    const counts = submit('correct-counts', first.data.custom_id, [['minimum','4'],['capacity','5']])
+    expect((await dispatch({ ...counts, message: { id: '123' } })).status).toBe(400)
+    expect((await dispatch({ ...counts, member: { user: { id: 'guest' } } })).status).toBe(403)
+    expect((await dispatch(submit('unexpected-field', first.data.custom_id, [['game','75']]))).status).toBe(403)
+    expect((await dispatch(submit('repeat-field', first.data.custom_id, [['minimum','4'],['minimum','5']]))).status).toBe(403)
+    await receive(counts)
+    await work()
+    expect(await (await dispatch(counts)).json()).toEqual({ type: 5, data: { flags: 64 } })
+    expect((await dispatch(submit('correct-counts', first.data.custom_id, [['minimum','4'],['capacity','6']]))).status).toBe(409)
+    const duration = await open('open-duration', await binding())
+    expect(duration.data.components[0].component).toMatchObject({ custom_id: 'duration', value: '45' })
+    const final = submit('fix-time', duration.data.custom_id, [['duration','60']])
+    await receive(final)
+    await receive({ ...final, id: id('fix-time-again'), message: { id: message } })
+    await work()
+    expect(await open('stale', key)).toMatchObject({ type: 4, data: { flags: 64 } })
+    await db(async client => {
+      expect((await client.query("SELECT game_app_id,minimum,capacity,duration_minutes,description,recruitment_mode,period_starts_at FROM events")).rows).toEqual([
+        { game_app_id: 84, minimum: 4, capacity: 5, duration_minutes: 60, description: '회차 2', recruitment_mode: 'invite', period_starts_at: new Date('2099-01-05T00:00:00+09:00') },
+      ])
+      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(1)
+      expect((await client.query("SELECT 1 FROM discord_interaction_inbox WHERE state <> 'completed'")).rowCount).toBe(0)
+    })
+  })
+  it('explains draft expiry on click and submit without creating an event', async () => {
+    await member('host')
+    await receive(slash('expire-counts', 'host', { name: '만들기', options: [
+      { name: '게임', value: '84' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 },
+    ] }))
+    await work()
+    const key = await db(async client => (await client.query("UPDATE discord_interaction_action_bindings SET expires_at=now()-interval '1 second' RETURNING action_key")).rows[0].action_key)
+    const click = component('expired', 'host', key, '123456789012345678')
+    const modal = { ...click, type: 5, data: { custom_id: 'fix:' + key + ':123456789012345678', components: [] } }
+    for (const body of [click, modal]) {
+      const response = await handleDiscordInteraction({ request: request(body), configuration, componentPurposes: productionComponentPurposes })
+      expect(await response.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('수정 시간이') } })
+    }
+    expect(await db(async client => (await client.query('SELECT 1 FROM events')).rowCount)).toBe(0)
+  })
+
   it.each([['Stardew', 'name'], ['9007199254740992', 'unsafe'], ['0', 'zero'], ['-1', 'negative'], ['123.5', 'decimal'], [123, 'numeric']])('rejects invalid selected game %s without event writes', async (game, label) => {
     await member('host')
     const interaction = `invalid-game-${label}`
     await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: game }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
-    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임, 최소/최대 인원과 30분 단위 플레이 시간을 확인하십시오.') })
+    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임 수정에서 상점 주소에 있는 앱 ID를 입력하십시오.') })
   })
 
   it.each([
@@ -334,9 +400,16 @@ describe('Discord recruitment actions', () => {
         expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('readiness-create-fail')])
         expect(receipt.rows[0]!.receipt).toContain('Discord 수신 준비가 필요합니다.')
-        expect(receipt.rows[0]!.receipt).toContain('/약속 만들기')
+        expect(receipt.rows[0]!.receipt).toContain('준비 후 다시 시도')
         expect(receipt.rows[0]!.receipt).not.toContain('settings.fixture')
       })
+      await readiness(host, { consent: true, confirmed: true })
+      const retry = await db(async client => (await client.query("SELECT action_key FROM discord_interaction_action_bindings WHERE purpose='recruitment.retry.v1'")).rows[0].action_key)
+      await receive(component('ready-create', 'host', retry, '123456789012345678'))
+      await work()
+      expect(await db(async client => (await client.query('SELECT game_app_id, minimum, capacity, duration_minutes FROM events')).rows)).toEqual([
+        { game_app_id: 84, minimum: 2, capacity: 3, duration_minutes: 60 },
+      ])
     } finally { if (previousOrigin === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = previousOrigin }
   })
 
@@ -507,7 +580,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0)
       const inbox = await client.query<{ readonly receipt: string; readonly state: string }>('SELECT receipt,state FROM discord_interaction_inbox WHERE interaction_id=$1', [id('invalid-create')])
-      expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('요청을 처리할 수 없습니다.')
+      expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('목록에서 게임을 찾을 수 없습니다.')
     })
   })
 
