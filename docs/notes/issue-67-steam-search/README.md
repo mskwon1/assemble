@@ -27,6 +27,7 @@
 후속: 한글명·인기도 범위는 현재 주요64개이며 필요할 때 seed를 확장한다. 정기 갱신은 worker 실행 시 동작한다. 실제 Discord 등록·전송 검증은 기존 중단 상태를 유지한다.
 
 ## 부속 산출물 (선택)
+- [게임 검색 한글 정규화](HANGUL-145.md) · 같은 모양의 ‘스’가 빈 목록을 반환한 운영 재현과 검증.
 - [근거](findings.md): 조사 및 검증 기록.
 - [VERIFICATION.md](VERIFICATION.md): 독립 계획·구현 검토.
 - [모바일 검색 화면](screenshots/t3-games-korean-popular-360.png): 360px 한글명·원래 이름·인기도 표시.

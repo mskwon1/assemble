@@ -3,7 +3,7 @@ import { getRequest } from '@tanstack/react-start/server'
 
 function queryValue(value: unknown): string {
   if (typeof value !== 'string') throw new Error('검색어를 입력하십시오.')
-  const query = value.trim()
+  const query = value.trim().normalize('NFC')
   if (query.length > 80) throw new Error('검색어는 80자 이하로 입력하십시오.')
   return query
 }
