@@ -139,8 +139,10 @@ async function runBinding(client: PoolClient, binding: Binding, discord: Discord
     if (!afterChannel?.enabled) { await finish(client, binding, { state: 'disabled', errorCode: 'configuration_changed' }); return }
     const created = await discord.create({ channelId: binding.channelId, message: rendered.message, nonce: createdNonce, signal })
     if (!created.ok) {
-      if (unknownFailure(created.failure)) await client.query("UPDATE discord_channel_status_bindings SET create_unknown_at=now(),sync_state='needs_attention',error_code='create_outcome_unknown',attempt_count=attempt_count+1,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2", [binding.id, binding.leaseToken])
-      else await failure(client, binding, created.failure)
+      if (unknownFailure(created.failure)) {
+        const blocked = await client.query("UPDATE discord_channel_status_bindings SET create_unknown_at=now(),sync_state='needs_attention',error_code='create_outcome_unknown',attempt_count=attempt_count+1,lease_token=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2", [binding.id, binding.leaseToken])
+        if (blocked.rowCount === 1) discordOutcome(client, 'channel_card', 'attention', 'create_outcome_unknown')
+      } else await failure(client, binding, created.failure)
       return
     }
     await finish(client, binding, { state: 'succeeded', appliedFingerprint: desired, messageId: created.messageId, resetAttempts: true }); return

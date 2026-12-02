@@ -20,10 +20,10 @@ it('sends only exception classes and released asset positions', () => {
       { filename: 'https://external.test/assets/app-digest.js', function: secret },
     ] } },
   }
-  const clean = sanitizeException(incoming, assets, release)
+  const clean = sanitizeException(incoming, assets, release, 'ephemeral')
   expect(clean?.payload).toMatchObject({ value: 'Error', stacktrace: { frames: [{ filename: 'https://assemble.mskwon.in/assets/app-digest.js', function: '?', lineno: 2 }] } })
   expect(JSON.stringify(clean)).not.toContain(secret)
-  expect(sanitizeException({ ...incoming, type: TransportItemType.LOG }, assets, release)).toBeNull()
+  expect(sanitizeException({ ...incoming, type: TransportItemType.LOG }, assets, release, 'ephemeral')).toBeNull()
 })
 
 it('discards rolled back Discord updates and records committed outcomes exactly once', async () => {

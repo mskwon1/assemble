@@ -182,7 +182,11 @@ export async function reevaluateReadiness(client: PoolClient, registry: Notifica
     const jobs = await client.query<Job>(`SELECT id, kind, payload_version AS "payloadVersion", payload, recipient_key AS "recipientKey", resolved_recipient_member_id AS "resolvedRecipientMemberId", resolved_delivery_generation AS "resolvedDeliveryGeneration", state, scheduled_at AS "scheduledAt", next_attempt_at AS "nextAttemptAt", expires_at AS "expiresAt", lease_token AS "leaseToken", delivery_cycle_count AS "deliveryCycleCount" FROM notification_outbox WHERE state IN ('scheduled','retry_wait','paused_readiness') AND expires_at > now() FOR UPDATE SKIP LOCKED LIMIT 20`)
     for (const job of jobs.rows) {
       const handler = registry.get(`${job.kind}:${job.payloadVersion}`)
-      if (!handler) { await client.query("UPDATE notification_outbox SET state='blocked_unsupported_kind', failure_code='unsupported_kind', updated_at=now() WHERE id=$1", [job.id]); continue }
+      if (!handler) {
+        const blocked = await client.query("UPDATE notification_outbox SET state='blocked_unsupported_kind', failure_code='unsupported_kind', updated_at=now() WHERE id=$1", [job.id])
+        if (blocked.rowCount === 1) discordOutcome(client, 'dm', 'attention', 'unsupported_kind')
+        continue
+      }
       let payload: unknown; try { payload = JSON.parse(job.payload) } catch { continue }
       const resolved = await handler.resolve({ client, payload, recipientKey: job.recipientKey })
       if (resolved.status === 'cancel') { await client.query("UPDATE notification_outbox SET state='cancelled', failure_code=$2, updated_at=now() WHERE id=$1", [job.id, resolved.reason]); continue }

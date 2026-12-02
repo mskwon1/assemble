@@ -350,14 +350,17 @@ async function runInspect(client: PoolClient, job: ClaimedJob, discord: DiscordS
     if (!result.ok) {
       if (result.failure.code === 'not-found') {
         if (!await lockCurrentBindingForReceipt(client, job)) return
-        await client.query("UPDATE discord_event_bindings SET observed_state='deleted',sync_state='needs_attention',error_code='remote_deleted',updated_at=now() WHERE id=$1", [job.bindingId])
+        const receipt = await client.query("UPDATE discord_event_bindings SET observed_state='deleted',sync_state='needs_attention',error_code='remote_deleted',updated_at=now() WHERE id=$1", [job.bindingId])
+        if (receipt.rowCount === 1) discordOutcome(client, 'scheduled_event', 'attention', 'remote_deleted')
         await finish(client, job, { state: 'succeeded' })
       } else if (isUnknownFailure(result.failure)) await finish(client, job, { state: 'retry', errorCode: result.failure.code, nextAttemptAt: new Date(Date.now() + retryMilliseconds) })
       else { const localRateLimit = await recordEventRateLimit(client, job.workspaceId, result.failure); await finish(client, job, { state: localRateLimit ? 'retry' : 'blocked', errorCode: result.failure.code, nextAttemptAt: localRateLimit }) }
       return
     }
     if (!await lockCurrentBindingForReceipt(client, job)) return
-    await client.query("UPDATE discord_event_bindings SET observed_state=$2,sync_state=$3,error_code=$4,updated_at=now() WHERE id=$1", [job.bindingId, matching ? observedStatus(result.event.status) : 'mismatch', matching ? 'succeeded' : 'needs_attention', matching ? null : ownership ? 'remote_mismatch' : 'ownership_mismatch'])
+    const mismatch = ownership ? 'remote_mismatch' : 'ownership_mismatch'
+    const receipt = await client.query("UPDATE discord_event_bindings SET observed_state=$2,sync_state=$3,error_code=$4,updated_at=now() WHERE id=$1", [job.bindingId, matching ? observedStatus(result.event.status) : 'mismatch', matching ? 'succeeded' : 'needs_attention', matching ? null : mismatch])
+    if (!matching && receipt.rowCount === 1) discordOutcome(client, 'scheduled_event', 'attention', mismatch)
     await finish(client, job, { state: 'succeeded' })
   })
 }

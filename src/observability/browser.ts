@@ -2,7 +2,7 @@ import { ErrorsInstrumentation, initializeFaro, TransportItemType, type Exceptio
 
 const origin = 'https://assemble.mskwon.in'
 const types = new Set(['TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'Error'])
-export function sanitizeException(item: TransportItem, assets: ReadonlySet<string>, release: string): TransportItem | null {
+export function sanitizeException(item: TransportItem, assets: ReadonlySet<string>, release: string, sessionId: string): TransportItem | null {
   if (item.type !== TransportItemType.EXCEPTION) return null
   const exception = item.payload as ExceptionEvent
   const type = types.has(exception.type) ? exception.type : 'Error'
@@ -16,7 +16,7 @@ export function sanitizeException(item: TransportItem, assets: ReadonlySet<strin
   })
   return {
     type: TransportItemType.EXCEPTION,
-    meta: { app: { name: 'assemble', environment: 'production', version: release, bundleId: release, gitHash: release } },
+    meta: { app: { name: 'assemble', environment: 'production', version: release, bundleId: release, gitHash: release }, session: { id: sessionId } },
     payload: { type, value: type, timestamp: new Date().toISOString(), stacktrace: { frames } },
   }
 }
@@ -34,10 +34,12 @@ export function startErrorCollection() {
         if (typeof file === 'string' && /^\/assets\/[\w.-]+\.js$/.test(file)) assets.add(file)
       }
     }).catch(() => {})
+  // The hosted collector requires an opaque session ID. Its lifetime is this document.
+  const sessionId = crypto.randomUUID()
   initializeFaro({
     url: 'https://faro-collector-prod-ap-northeast-1.aws-ap-northeast-2-0.grafana.net/collect/02ac2f3cb7c6dae39e83560d55b992a2',
     app: { name: 'assemble', version: release, environment: 'production' },
     instrumentations: [new ErrorsInstrumentation()], metas: [], sessionTracking: { enabled: false },
-    beforeSend: item => sanitizeException(item, assets, release),
+    beforeSend: item => sanitizeException(item, assets, release, sessionId),
   })
 }

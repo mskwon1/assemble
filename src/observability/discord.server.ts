@@ -7,6 +7,7 @@ const pending = new WeakMap<PoolClient, Report[]>()
 const knownCauses = new Set([
   'configuration', 'rate-limited', 'rate_limited', 'dm-blocked', 'unauthorized', 'forbidden', 'timeout', 'network',
   'server', 'not-found', 'not_configured', 'remote_deleted', 'cycle_limit', 'retry_limit', 'invalid_payload',
+  'create_outcome_unknown', 'remote_mismatch', 'ownership_mismatch', 'channel_scope_invalid',
   'unsupported_kind', 'malformed-response', 'already_mapped', 'completion_fenced', 'marker_not_found',
   'multiple_marker_matches', 'guild_scope_changed', 'restore_not_available', 'adopt_target_required',
 ])
