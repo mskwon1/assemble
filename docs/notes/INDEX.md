@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `구현중` [issue-142-discord-create-retry](issue-142-discord-create-retry/README.md) — Discord 모집 입력을 보존해 수정하고 한 칸에서 모집 기간을 선택한다. · 2026-12-02
+- `운영` [issue-142-discord-create-retry](issue-142-discord-create-retry/README.md) — Discord 모집 입력을 보존해 수정하고 한 칸에서 모집 기간을 선택한다. · 2026-12-02
 
 - `운영` [issue-140-error-collection](issue-140-error-collection/README.md) — 어셈블 API·Discord 작업·브라우저의 실패 원인을 Grafana에서 확인한다. · 2026-12-02
 
