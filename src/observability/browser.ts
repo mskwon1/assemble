@@ -1,4 +1,4 @@
-import { ErrorsInstrumentation, initializeFaro, TransportItemType, type ExceptionEvent, type TransportItem } from '@grafana/faro-web-sdk'
+import { ErrorsInstrumentation, initializeFaro, TransportItemType, VERSION, type ExceptionEvent, type TransportItem } from '@grafana/faro-web-sdk'
 
 const origin = 'https://assemble.mskwon.in'
 const types = new Set(['TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'Error'])
@@ -16,7 +16,7 @@ export function sanitizeException(item: TransportItem, assets: ReadonlySet<strin
   })
   return {
     type: TransportItemType.EXCEPTION,
-    meta: { app: { name: 'assemble', environment: 'production', version: release, bundleId: release, gitHash: release }, session: { id: sessionId } },
+    meta: { sdk: { name: 'faro-web', version: VERSION }, app: { name: 'assemble', environment: 'production', version: release, bundleId: release, gitHash: release }, session: { id: sessionId } },
     payload: { type, value: type, timestamp: new Date().toISOString(), stacktrace: { frames } },
   }
 }

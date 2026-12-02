@@ -21,6 +21,8 @@ it('sends only exception classes and released asset positions', () => {
     ] } },
   }
   const clean = sanitizeException(incoming, assets, release, 'ephemeral')
+  expect(clean?.meta.sdk).toMatchObject({ name: 'faro-web', version: expect.stringMatching(/^\d+\./) })
+  expect(clean?.meta.session).toEqual({ id: 'ephemeral' })
   expect(clean?.payload).toMatchObject({ value: 'Error', stacktrace: { frames: [{ filename: 'https://assemble.mskwon.in/assets/app-digest.js', function: '?', lineno: 2 }] } })
   expect(JSON.stringify(clean)).not.toContain(secret)
   expect(sanitizeException({ ...incoming, type: TransportItemType.LOG }, assets, release, 'ephemeral')).toBeNull()
