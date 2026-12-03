@@ -10,7 +10,7 @@ const halfHour = 1_800_000
 const dayLength = 48 * halfHour
 const weekdays = ['월', '화', '수', '목', '금', '토', '일']
 const kstWeekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'short' })
-const bands = { evening: [36, 60], morning: [0, 12], daytime: [12, 36] } as const
+const bands = { afternoon: [24, 48], evening: [36, 60], morning: [0, 12], daytime: [12, 36] } as const
 type Band = keyof typeof bands
 type Cell = { day: number; slot: number }
 type Stroke = { origin: Cell; end: Cell; erase: boolean; pointer: number; base: readonly AvailabilityRange[] }
@@ -26,10 +26,6 @@ type Props = {
 function dayStart(date: string) { return Date.parse(date + 'T00:00:00+09:00') }
 function dateOf(instant: number) { return toKstDateTime(new Date(instant).toISOString()).slice(0, 10) }
 function clock(slot: number) { return String(Math.floor(slot / 2) % 24).padStart(2, '0') + (slot % 2 ? ':30' : ':00') }
-function containsCell(origin: Cell, end: Cell, cell: Cell) {
-  return cell.day >= Math.min(origin.day, end.day) && cell.day <= Math.max(origin.day, end.day)
-    && cell.slot >= Math.min(origin.slot, end.slot) && cell.slot <= Math.max(origin.slot, end.slot)
-}
 function rootCell(root: HTMLTableElement, element: Element | null): Cell | undefined {
   const button = element?.closest<HTMLButtonElement>('button[data-slot]')
   if (button && root.contains(button)) return { day: Number(button.dataset.day), slot: Number(button.dataset.slot) }
@@ -55,7 +51,7 @@ function positionHint(hint: HTMLDivElement, point: { x: number; y: number }) {
 export function WeeklyAvailability({ ranges, commonWindows, disabled, period, focusedRange, onChange }: Props) {
   const start = Date.parse(period.startsAt), end = Date.parse(period.endsAt)
   const [week, setWeek] = useState(() => dayStart(mondayFor(dateOf(Math.max(start, Math.min(Date.now(), end - 1))))))
-  const [band, setBand] = useState<Band>('evening')
+  const [band, setBand] = useState<Band>('afternoon')
   const [focus, setFocus] = useState<Cell>()
   const [preview, setPreview] = useState<Stroke>()
   const stroke = useRef<Stroke | undefined>(undefined)
@@ -158,6 +154,8 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
     if (valid(next)) e.currentTarget.querySelector<HTMLButtonElement>(`[data-day="${next.day}"][data-slot="${next.slot}"]`)?.focus()
   }
   const lastEdit = history.at(-1)
+  const previewIntervals = preview ? strokeIntervals(preview) : []
+  const displayedRanges = preview ? paintRanges(ranges, previewIntervals, preview.erase) : ranges
   return <section className="week-paint" aria-label="주간 시간 칠하기">
     <div className="week-paint-toolbar">
       <div className="week-paint-week">
@@ -166,6 +164,7 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
         <Button compact variant="ghost" aria-label="다음 주" disabled={week + 7 * dayLength >= end} onClick={() => setWeek(week + 7 * dayLength)}><Icon name="chevron-right" size={16} /></Button>
       </div>
       <label className="week-paint-band">한국 시간 <select className="field-input" aria-label="표시할 시간대" value={band} onChange={e => setBand(e.target.value as Band)}>
+        <option value="afternoon">정오 12:00 – 자정 00:00</option>
         <option value="evening">저녁 18시 – 다음 날 06시</option><option value="morning">새벽 00시 – 06시</option><option value="daytime">낮 06시 – 18시</option>
       </select></label>
     </div>
@@ -179,21 +178,22 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
             const cell = { day, slot }, stamp = new Date(cellStart(cell)).toISOString()
             const mine = includes(ranges, stamp), common = includes(commonWindows, stamp)
             const editable = valid(cell)
-            const painted = preview && editable && containsCell(preview.origin, preview.end, cell) ? !preview.erase : mine
+            const painted = preview ? includes(displayedRanges, stamp) : mine
+            const startsRange = painted && !includes(displayedRanges, new Date(cellStart(cell) - halfHour).toISOString())
             return <td key={day}><button type="button" data-day={day} data-slot={slot} data-painted={painted} data-common={common}
               data-located={disabled && common && focus?.day === day && focus.slot === slot}
               aria-describedby={preview?.origin.day === day && preview.origin.slot === slot ? hintId : undefined}
               aria-label={`${dates[slot >= 48 ? day + 1 : day]} ${clock(slot)}${common ? ' 전원 공통' : ''}`} aria-pressed={mine} disabled={disabled || !editable}
               tabIndex={tabCell.day === day && tabCell.slot === slot ? 0 : -1} onFocus={() => setFocus(cell)} onPointerDown={e => begin(cell, e)}
               onClick={e => { if (e.detail === 0) apply({ origin: cell, end: cell, erase: mine, pointer: -1, base: ranges }) }}
-            >{painted && !includes(ranges, new Date(cellStart(cell) - halfHour).toISOString()) ? '✓' : null}</button></td>
+            >{startsRange ? '✓' : null}</button></td>
           })}</tr>
         </Fragment>)}</tbody>
       </table>
     </div>
     {preview && <div className="week-paint-hint" role="tooltip" ref={hint} id={hintId}>
       {preview.erase && <strong>지울 범위</strong>}
-      {strokeIntervals(preview).map(({ startAt, endAt }) => (
+      {previewIntervals.map(({ startAt, endAt }) => (
         <div key={startAt}>
           {hintTime(startAt)} → {hintTime(endAt)} · {durationLabel((Date.parse(endAt) - Date.parse(startAt)) / 60_000)}
         </div>
