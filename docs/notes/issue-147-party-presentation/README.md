@@ -3,7 +3,7 @@
 - **상태**: 운영
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
-- **브랜치**: feature/issue-147-cover-alignment
+- **브랜치**: fix/party-header-insets
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#147](https://github.com/mskwon1/assemble/issues/147)
 
@@ -24,3 +24,5 @@
 [PR #148](https://github.com/mskwon1/assemble/pull/148)을 병합했다. 2026-12-03 운영 배포본 `95ebaa7`에서 게임 검색·모집 초안·명단·상세·초대 모달을 확인했다.
 
 [후속 PR #149](https://github.com/mskwon1/assemble/pull/149) 배포 후 실제 모집의 표지 정렬과 게임 찾기의 두 카드를 운영에서 확인했다. [검증 결과와 화면](VERIFICATION.md#표지와-관심-카드-후속-검증)에 기록했다.
+
+모집 상세 표지의 위·왼쪽 여백과 진행 바까지의 간격을 맞췄다. [수정 전후 화면](VERIFICATION.md#모집-상세-카드-안쪽-여백)을 비교할 수 있다.
