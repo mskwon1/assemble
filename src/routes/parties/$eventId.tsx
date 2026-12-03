@@ -157,8 +157,8 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
               <div className="party-detail-heading">
                 <h1 className="page-title">{gameName(party.game)}</h1>
                 <div className="party-detail-meta">
-                  <SteamPriceLink appId={party.game.appId} price={party.game.price} />
                   <PartyStatusPair party={party} />
+                  <SteamPriceLink appId={party.game.appId} price={party.game.price} />
                 </div>
                 <CopyPartyLink disabled={!hydrated} eventId={party.id} />
               </div>

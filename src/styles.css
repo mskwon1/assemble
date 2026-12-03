@@ -99,7 +99,7 @@ a { color: inherit; }
 .party-card-heading a, .party-card-link { color: inherit; font-weight: 750; text-decoration: none; }
 .party-card-heading a:hover, .party-card-link:hover { color: var(--selection-foreground); text-decoration: underline; text-underline-offset: 3px; }
 .steam-price { display: inline-flex; width: fit-content; align-items: center; gap: 6px; min-height: var(--size-touch-min); color: var(--muted-foreground); font-size: var(--type-support-font-size); font-weight: 650; text-decoration: none; }
-.steam-price span:first-child { border-radius: 999px; background: var(--surface-muted); padding: 2px 7px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
+.party-card .steam-price span:first-child { border-radius: 999px; background: var(--surface-muted); padding: 2px 7px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .steam-price:hover { color: var(--selection-foreground); text-decoration: underline; text-underline-offset: 3px; }
 .steam-price-sale { color: var(--warning); }
 .party-card-meta, .party-facts { display: flex; flex-wrap: wrap; gap: var(--space-small) var(--space-medium); color: var(--muted-foreground); font-size: var(--type-support-font-size); }
@@ -330,7 +330,9 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .party-detail-art .game-cover-fallback { display: grid; }
 .party-detail-heading { display: grid; grid-template: "title share" auto "meta meta" auto / minmax(0, 1fr) auto; align-self: center; align-items: center; column-gap: var(--space-small); }
 .party-detail-heading .page-title { grid-area: title; overflow-wrap: anywhere; }
-.party-detail-meta { grid-area: meta; display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-medium); min-width: 0; }
+.party-detail-meta { grid-area: meta; display: grid; justify-items: start; min-width: 0; }
+.party-detail-meta .steam-price { font-weight: 500; }
+.party-detail-meta .steam-price span:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .party-detail-heading .share-party { grid-area: share; align-self: start; justify-self: end; gap: 0; }
 .share-party { position: relative; }
 .share-icon.button, .interest-heart.button { width: var(--size-touch-min); min-height: var(--size-touch-min); padding: 0; }
@@ -338,6 +340,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .party-detail-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: var(--type-support-font-size); }
 .detail-description { grid-column: 1 / -1; }
 .detail-description dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.party-schedule { display: grid; gap: var(--space-small); }
+.party-schedule-label { color: var(--muted-foreground); font-size: var(--type-label-font-size); font-weight: 650; }
 .party-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0; margin: 0; list-style: none; }
 .party-progress li { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .progress-track { height: 5px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-muted); border: 1px solid var(--border); }
@@ -397,8 +401,8 @@ select.field-input, select.workspace-picker { appearance: none; padding-inline-e
     grid-template: "cover title members" auto "cover tags tags" auto "cover create create" auto / clamp(5rem, 28%, 9rem) minmax(0, 1fr) auto;
     gap: var(--space-small);
   }
-  .interest-heart.button { grid-area: cover; align-self: start; z-index: 1; margin: 3px; border-radius: var(--radius-full); background: var(--surface); }
-  .interest-heart[aria-pressed="true"] { color: var(--selection-foreground); background: var(--selection); }
+  .interest-heart.button { grid-area: cover; align-self: start; z-index: 1; margin: 3px; border-radius: var(--radius-full); border-color: var(--control-border); background: var(--surface); }
+  .interest-heart[aria-pressed="true"] { color: var(--selection-foreground); background: var(--selection); border-color: var(--selection-foreground); }
 }
 @media (max-width: 520px) {
   .interest-game {
@@ -408,5 +412,7 @@ select.field-input, select.workspace-picker { appearance: none; padding-inline-e
   .interest-game__cover { aspect-ratio: 460 / 215; min-height: 0; }
   .interest-members { align-self: center; }
   .party-detail-header { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-medium); }
+  .party-card-meta { row-gap: var(--space-medium); }
+  .party-card-attendance { flex-basis: 100%; }
   .party-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

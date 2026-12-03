@@ -483,6 +483,27 @@ test('floating suggestions keep the search row and following section stable at b
     if ((await heart.getAttribute('aria-pressed')) !== 'true') await heart.click()
     const friends = page.getByRole('region', { name: '친구들의 관심 게임' })
     await expect(friends.getByRole('button', { name: '관심 게임' })).toHaveAttribute('aria-pressed', 'true')
+    const selectedCard = await selected.locator('.interest-game').boundingBox()
+    const friendsCard = await friends.locator('.interest-game').boundingBox()
+    if (!selectedCard || !friendsCard) throw new Error('Missing interest card')
+    expect(selectedCard.x).toBeCloseTo(friendsCard.x)
+    expect(selectedCard.width).toBeCloseTo(friendsCard.width)
+    if (width === 360) {
+      await page.mouse.move(0, 0)
+      for (const pressed of [false, true]) {
+        await heart.press('Space')
+        await expect(heart).toHaveAttribute('aria-pressed', String(pressed))
+        await expect(heart.locator('svg path')).toHaveAttribute('fill', pressed ? 'currentColor' : 'none')
+        const style = await heart.evaluate(el => {
+          const css = getComputedStyle(el)
+          return { border: css.borderTopColor, width: css.borderTopWidth, background: css.backgroundColor }
+        })
+        expect(style.width).toBe('1px')
+        expect(style.border).toMatch(/^rgb\(/)
+        expect(style.background).toMatch(/^rgb\(/)
+        expect(style.border).not.toBe(style.background)
+      }
+    }
     await expect(selected.getByRole('link', { name: /Steam 상점/ })).toHaveAttribute('href', 'https://store.steampowered.com/app/413150/?cc=kr')
     await expect(friends.getByRole('link', { name: '모집 만들기' })).toHaveAttribute('href', '/parties/new?gameAppId=413150')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
