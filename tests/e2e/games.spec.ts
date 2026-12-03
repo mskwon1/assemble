@@ -332,8 +332,9 @@ test('members discover a tagged game, see which friends are interested, and star
   await page.getByRole('option', { name: /Stardew Valley/ }).click()
   const firstToggle = page.locator('button[aria-pressed]').first()
   await expect(firstToggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.interest-members')).toHaveCount(0)
   await firstToggle.click()
-  await expect(page.getByRole('list', { name: '관심을 표시한 친구' }).first()).toContainText(first.member.displayName)
+  await expect(page.getByRole('list', { name: '관심을 표시한 친구' }).first().getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
   const board = page.getByRole('region', { name: '친구들의 관심 게임' })
   await expect(board.getByText('협동', { exact: true })).toBeVisible()
   await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
@@ -354,20 +355,20 @@ test('members discover a tagged game, see which friends are interested, and star
     await applySessionCookie({ cookie: second.cookie, page: friend })
     await friend.goto('/games')
     const friendBoard = friend.getByRole('region', { name: '친구들의 관심 게임' })
-    await expect(friendBoard).toContainText('1명')
-    await expect(friendBoard.getByRole('list', { name: '관심을 표시한 친구' })).toContainText(first.member.displayName)
+    await expect(friendBoard.locator('.interest-members li')).toHaveCount(1)
+    await expect(friendBoard.getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
     const secondToggle = friendBoard.locator('button[aria-pressed]')
     await expect(secondToggle).toHaveAttribute('aria-pressed', 'false')
     await secondToggle.click()
-    await expect(friendBoard).toContainText('2명')
-    await expect(friendBoard.getByRole('list', { name: '관심을 표시한 친구' })).toContainText(second.member.displayName)
+    await expect(friendBoard.locator('.interest-members li')).toHaveCount(2)
+    await expect(friendBoard.getByRole('img', { name: second.member.displayName + ' 프로필' })).toBeVisible()
     await friendBoard.getByRole('link', { name: /모집/ }).click()
     await expect(friend).toHaveURL(/\/parties\/new\?gameAppId=413150/)
     await expect(friend.locator('.game-choice')).toContainText('Stardew Valley')
     await friend.goto('/games')
     await secondToggle.click()
-    await expect(friendBoard).toContainText('1명')
-    await expect(friendBoard).not.toContainText(second.member.displayName)
+    await expect(friendBoard.locator('.interest-members li')).toHaveCount(1)
+    await expect(friendBoard.getByRole('img', { name: second.member.displayName + ' 프로필' })).toHaveCount(0)
   } finally { await other.close() }
 
   await page.reload()
@@ -409,7 +410,7 @@ test('a late tag refresh keeps the interest just submitted from the selected gam
     release()
     await (await delivered).finished()
     await expect(selected).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('region', { name: '친구들의 관심 게임' })).toContainText('1명')
+    await expect(page.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('img', { name: member.member.displayName + ' 프로필' })).toBeVisible()
   } finally { release() }
 })
 
@@ -434,6 +435,16 @@ test('floating suggestions keep the search row and following section stable at b
     await seedCatalogGame({ appId, imageUrl: null, name })
     await seedSearchMetadata({ aliases: [], appId, currentPlayers: 30000 - rank, koreanName: name })
   }
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    for (const displayName of ['은하', '가온', '다온']) {
+      const friend = await seedAdditionalBrowserMember({ displayName, role: 'member' })
+      await db.query('INSERT INTO game_interests (member_id, app_id) VALUES ($1, 413150)', [friend.member.id])
+    }
+    await db.query('UPDATE steam_games SET community_tags=$1, community_tags_checked_at=now() WHERE app_id=413150',
+      [JSON.stringify([{ id: 1685, name: '협동' }, { id: 492, name: '인디' }])])
+  } finally { await db.end() }
   await applySessionCookie({ cookie: member.cookie, page })
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 880 })
@@ -476,13 +487,63 @@ test('floating suggestions keep the search row and following section stable at b
     await expect(friends.getByRole('link', { name: '모집 만들기' })).toHaveAttribute('href', '/parties/new?gameAppId=413150')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const section of [selected, friends]) {
-      const heartBox = await section.getByRole('button', { name: '관심 게임' }).boundingBox()
-      const createBox = await section.getByRole('link', { name: '모집 만들기' }).boundingBox()
-      expect(Math.abs(heartBox!.y - createBox!.y)).toBeLessThan(1)
+      const card = section.locator('.interest-game')
+      const steam = card.getByRole('link', { name: /Steam 상점/ })
+      await expect(steam).toHaveText('')
+      await expect(card.getByText(/관심 \d+명/)).toHaveCount(0)
+      const avatars = card.locator('.interest-members .avatar')
+      await expect(avatars).toHaveCount(3)
+      const [outer, heartBox, cover, title, store, first, next, last, create] = await Promise.all([
+        card, card.getByRole('button', { name: '관심 게임' }), card.locator('.game-cover'),
+        card.locator('strong'), steam, avatars.nth(0), avatars.nth(1), avatars.nth(2),
+        card.getByRole('link', { name: '모집 만들기' }),
+      ].map(element => element.boundingBox()))
+      if (!outer || !heartBox || !cover || !title || !store || !first || !next || !last || !create) throw new Error('Missing game card element')
+      expect(heartBox.x - outer.x).toBeLessThan(15)
+      expect(store.x - (title.x + title.width)).toBeCloseTo(0)
+      if (width <= 520) {
+        expect(outer.width - cover.width).toBeLessThan(20)
+        expect(Math.abs(cover.height - cover.width * 215 / 460)).toBeLessThan(1)
+        expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
+      } else {
+        expect(outer.height - cover.height).toBeLessThan(20)
+      }
+      expect(next.x).toBeLessThan(first.x + first.width)
+      expect(first.width).toBeLessThanOrEqual(24)
+      expect(Math.abs(last.x + last.width - create.x - create.width)).toBeLessThan(1)
+      expect(outer.y + outer.height - create.y - create.height).toBeLessThan(12)
     }
     if (process.env.CAPTURE_147) {
       if (width === 360) await page.getByRole('heading', { name: '게임 찾기' }).evaluate(el => el.scrollIntoView({ block: 'start' }))
       await page.screenshot({ path: info.outputPath(`games-cards-${width}.png`), fullPage: width > 360 })
     }
+  }
+})
+
+test('narrow interest cards keep a long title, missing cover and recruitment link usable', async ({ page }) => {
+  const viewer = await seedBrowserMember({ displayName: '긴 제목 확인', role: 'member' })
+  const name = '아주긴게임이름'.repeat(9)
+  await seedCatalogGame({ appId: 620, imageUrl: null, name })
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query('INSERT INTO game_interests (member_id, app_id) VALUES ($1, 620)', [viewer.member.id])
+  } finally { await db.end() }
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  await page.route('**/620/header.jpg', route => route.fulfill({ status: 404 }))
+  for (const width of [360, 521, 701]) {
+    await page.setViewportSize({ width, height: 880 })
+    await page.goto('/games')
+    const card = page.locator('.interest-game')
+    await expect(card.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
+    const title = await card.getByText(name, { exact: true }).boundingBox()
+    const steam = await card.getByRole('link', { name: name + ' Steam 상점 (새 창)' }).boundingBox()
+    const member = await card.getByRole('img', { name: '긴 제목 확인 프로필' }).boundingBox()
+    const create = await card.getByRole('link', { name: '모집 만들기' }).boundingBox()
+    if (!title || !steam || !member || !create) throw new Error('Missing narrow card controls')
+    expect(title.x + title.width).toBeLessThanOrEqual(steam.x + 1)
+    expect(steam.x + steam.width).toBeLessThanOrEqual(member.x + 1)
+    expect(member.y + member.height).toBeLessThanOrEqual(create.y)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })

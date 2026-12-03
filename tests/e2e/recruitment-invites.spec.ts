@@ -181,3 +181,70 @@ test('the whole card opens detail and the stacked three avatars open all five pa
   await expect(roster.getByText(/ · 방장$/)).toHaveCount(1)
 
 })
+
+test('detail artwork aligns with the title and keeps its space when the cover fails', async ({ page }, info) => {
+  const host = await seedReadyBrowserMember({ displayName: '하루', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query(`INSERT INTO steam_games (app_id,name) VALUES (322330,$1)
+      ON CONFLICT (app_id) DO UPDATE SET name=excluded.name, image_url=NULL`, ["Don't Starve Together"])
+    await db.query('UPDATE events SET game_app_id=322330 WHERE id=$1', [eventId])
+    await applySessionCookie({ cookie: host.cookie, page })
+    const detail = page.locator('.party-detail')
+    const art = detail.locator('.party-detail-art')
+    const title = detail.getByRole('heading', { level: 1 })
+    const share = detail.getByRole('button', { name: '링크 복사' })
+    const meta = detail.locator('.party-detail-meta')
+    if (!process.env.CAPTURE_PARTY_HEADER) {
+      await page.route('**/322330/header.jpg', route => route.fulfill({
+        contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215"/>',
+      }))
+    }
+    const widths = [816, 521, 360]
+    const sizes = new Map<number, { width: number; height: number }>()
+    for (const fallback of [false, true]) {
+      if (fallback) {
+        await page.route('**/322330/header.jpg', route => route.fulfill({ status: 404 }))
+        await db.query('UPDATE steam_games SET name=$1 WHERE app_id=322330', ['아주긴게임이름'.repeat(10)])
+      }
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`/parties/${eventId}`)
+        await expect(share).toBeEnabled()
+        if (fallback) await expect(art.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
+        else await art.locator('img').evaluate(image => (image as HTMLImageElement).decode())
+        const [card, cover, heading, button, metadata] = await Promise.all([detail, art, title, share, meta].map(el => el.boundingBox()))
+        if (!card || !cover || !heading || !button || !metadata) throw new Error('Missing header element')
+        expect(card.y - cover.y).toBeGreaterThanOrEqual(6)
+        expect(card.y - cover.y).toBeLessThanOrEqual(8)
+        expect(heading.x + heading.width).toBeLessThanOrEqual(button.x)
+        expect(button.width).toBeGreaterThanOrEqual(44)
+        expect(button.height).toBeGreaterThanOrEqual(44)
+        expect(Math.abs(cover.height - cover.width * 215 / 460)).toBeLessThan(1)
+        if (width <= 520) {
+          expect(Math.abs(cover.x - heading.x)).toBeLessThan(1)
+          expect(Math.abs(cover.x + cover.width - (button.x + button.width))).toBeLessThan(1)
+          expect(heading.y).toBeGreaterThanOrEqual(cover.y + cover.height)
+        } else {
+          expect(heading.x).toBeGreaterThan(cover.x + cover.width)
+          if (!fallback && width === 816) {
+            const contentMidpoint = (heading.y + metadata.y + metadata.height) / 2
+            expect(Math.abs(cover.y + cover.height / 2 - contentMidpoint)).toBeLessThan(12)
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const size = { width: cover.width, height: cover.height }
+        if (fallback) expect(size).toEqual(sizes.get(width))
+        else sizes.set(width, size)
+        if (!fallback && process.env.CAPTURE_PARTY_HEADER && width !== 521) {
+          const progress = await detail.getByRole('list', { name: '약속 진행 단계' }).boundingBox()
+          if (!progress) throw new Error('Missing progress indicator')
+          await page.screenshot({ path: info.outputPath(`party-header-${width}.png`), animations: 'disabled',
+            clip: { x: card.x - 8, y: cover.y - 8, width: card.width + 16, height: progress.y + progress.height - cover.y + 20 } })
+        }
+      }
+    }
+  } finally { await db.end() }
+})

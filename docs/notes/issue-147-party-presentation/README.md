@@ -1,9 +1,9 @@
 # issue-147-party-presentation — 모집 목록과 상세
 
-- **상태**: 운영
+- **상태**: 후속 검증 중
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
-- **브랜치**: feature/issue-147-party-detail
+- **브랜치**: feature/issue-147-cover-alignment
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#147](https://github.com/mskwon1/assemble/issues/147)
 
@@ -22,3 +22,5 @@
 ## 진행 / 다음 할 일
 
 [PR #148](https://github.com/mskwon1/assemble/pull/148)을 병합했다. 2026-12-03 운영 배포본 `95ebaa7`에서 게임 검색·모집 초안·명단·상세·초대 모달을 확인했다.
+
+후속 변경에서 모집 상세 표지와 게임 찾기 카드의 배치, 모바일 표지와 관심 프로필을 점검한다.
