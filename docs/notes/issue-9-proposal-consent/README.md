@@ -1,6 +1,6 @@
 # issue-9-proposal-consent — 시간 제안·전원 동의·거절 후 재조율
 
-- **상태**: 완료
+- **상태**: 운영
 - **갱신일**: 2026-12-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: [1d59ca7](https://github.com/mskwon1/assemble/commit/1d59ca7) · **PR**: [#38](https://github.com/mskwon1/assemble/pull/38)
@@ -52,3 +52,5 @@
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
 
 - 병합 근거: 최신 head `6a7587105764f0856e40f8c0c2e02e9aa5fd8d37`, CI [41982974605](https://github.com/mskwon1/assemble/actions/runs/41982974605) SUCCESS, merge `16af3b4f5f89baa0445a2de6244fdcfac0dcbafc` (2026-11-05T06:53:38Z).
+
+2026-12-04에 주간 시간표로 제안하는 화면을 운영에 배포했다. 운영 QA 모집에서 다섯 명의 공통 시간과 방장의 선택·확인·돌아가기를 검증했다. [화면과 검증 기록](VERIFICATION.md#2026-12-04-공통-주간-시간표) · [PR #159](https://github.com/mskwon1/assemble/pull/159)

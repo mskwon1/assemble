@@ -59,7 +59,7 @@
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
 - `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-05
-- `완료` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 전원이 제출한 주간 시간표에서 방장이 시작 칸을 선택해 일정을 제안하고, 전원 동의로 약속을 확정한다. · 2026-12-04
+- `운영` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 전원이 제출한 주간 시간표에서 방장이 시작 칸을 선택해 일정을 제안하고, 전원 동의로 약속을 확정한다. · 2026-12-04
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
