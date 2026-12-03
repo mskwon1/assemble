@@ -1,3 +1,4 @@
+import { durationLabel } from '../../events/availability-duration.js'
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { InteractionAutocompleteRegistry, InteractionCommand, InteractionReceipt, InteractionRegistry } from '../interactions.server.js'
@@ -87,7 +88,7 @@ async function eventPage(command: InteractionCommand, mode: EventPageMode, curso
     const link = canonicalEventUrl(event.id)
     const state = event.phase === 'uncoordinated' ? (event.recruitmentStatus === 'open' ? '모집 중' : '모집 마감') : event.phase === 'availability' ? '가능 시간 입력 중' : event.phase === 'proposed' ? '시간 동의 대기' : event.phase === 'final' ? '일정 확정' : '모집 취소'
     const title = `${cardNumber}. ${event.game.name ?? `Steam #${event.game.appId}`}`.slice(0, maximumEventEmbedTitleLength)
-    const prefix = `${state} · ${recruitmentModeLabel(event.recruitmentMode)}${event.invitationRequired ? ' · 방장이 초대한 회원만 참가할 수 있습니다.' : ''}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${event.durationMinutes}분\n${periodText(event)}\n${priceText(event)}`
+    const prefix = `${state} · ${recruitmentModeLabel(event.recruitmentMode)}${event.invitationRequired ? ' · 방장이 초대한 회원만 참가할 수 있습니다.' : ''}\n${event.host.displayName} · ${event.participantCount}/${event.capacity}명 · ${durationLabel(event.durationMinutes)}\n${periodText(event)}\n${priceText(event)}`
     const buttonHint = actions.buttons.length ? '\n버튼은 15분 뒤 만료됩니다. 만료되면 /약속 목록을 다시 실행하십시오.' : ''
     const suffix = `${schedule}${link ? `\n${link}` : ''}${buttonHint}`
     const descriptionPrefix = event.description ? '\n설명:\n' : ''

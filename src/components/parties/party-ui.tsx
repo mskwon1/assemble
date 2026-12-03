@@ -13,6 +13,7 @@ import { Card } from '../ui/card'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
 import { Icon } from '../ui/icon'
 
+import { durationLabel } from '../../modules/events/availability-duration'
 import { recruitmentModeLabel, type RecruitmentMode } from '../../modules/events/recruitment-mode'
 
 export type Party = {
@@ -54,7 +55,6 @@ export function periodLabel(party: Party): string {
   const end = new Date(endsAt.getTime() - 1)
   return `${korea.format(startsAt)}–${korea.format(end)}`
 }
-export function durationLabel(minutes: number): string { return minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` }
 export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus'>): string {
   if (party.recruitmentStatus === 'closed') return '모집 마감'
   return party.phase === 'final' ? '추가 모집' : '모집 중'

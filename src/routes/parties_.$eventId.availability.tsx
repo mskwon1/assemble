@@ -33,7 +33,7 @@ import {
   updateAvailabilityPeriod,
 } from '../server/availability.functions'
 import { proposeSchedule } from '../server/proposals.functions'
-import { hasSufficientAvailabilityDuration } from '../modules/events/availability-duration'
+import { durationLabel, hasSufficientAvailabilityDuration } from '../modules/events/availability-duration'
 
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -592,7 +592,7 @@ function CurrentAvailability({
     )
   const durationHint =
     hydrated && hasSelectedAvailability && !hasSufficientDuration
-      ? `플레이 ${view.durationMinutes}분 이상 연속으로 가능한 시간을 선택하십시오.`
+      ? `플레이 ${durationLabel(view.durationMinutes)} 이상 연속으로 가능한 시간을 선택하십시오.`
       : undefined
   const canSubmit =
     !locked &&
@@ -629,7 +629,7 @@ function CurrentAvailability({
                   new Date(view.period.endsAt).getTime() - 1,
                 ).toISOString(),
               ).slice(0, 10)}{' '}
-              · 플레이 {view.durationMinutes}분
+              · 플레이 {durationLabel(view.durationMinutes)}
             </p>
             {!view.actions.canSave ? (
               <div className="stack-small">

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { durationLabel } from '../../modules/events/availability-duration'
 import { DatePicker } from './date-picker'
 import { addKstMinutes, isClockTime, isDate, joinDateTime, nextDate, splitDateTime } from './date-utils'
 import { TimePicker } from './time-picker'
@@ -43,7 +44,7 @@ export function TimeRangePicker({ disabled, durationMinutes = 60, end, error, ma
   const duration = isDate(startParts.date) && isDate(endParts.date) && isClockTime(startParts.time) && isClockTime(endParts.time)
     ? Math.round((new Date(`${endParts.date}T${endParts.time}:00.000Z`).getTime() - new Date(`${startParts.date}T${startParts.time}:00.000Z`).getTime()) / 60_000)
     : undefined
-  const durationLabel = duration && duration > 0 ? `${Math.floor(duration / 60) ? `${Math.floor(duration / 60)}시간 ` : ''}${duration % 60 ? `${duration % 60}분` : ''}`.trim() : undefined
+  const rangeDuration = duration && duration > 0 ? durationLabel(duration) : undefined
   return <fieldset className="time-range-picker"><legend>가능한 시간</legend>
     <div className="time-range-picker__controls">
       <DatePicker describedBy={error ? errorId : undefined} disabled={disabled} invalid={Boolean(error)} label="가능한 날짜" max={splitDateTime(max ?? '').date || undefined} min={splitDateTime(min ?? '').date || undefined} onChange={setStartDate} value={startParts.date} />
@@ -55,7 +56,7 @@ export function TimeRangePicker({ disabled, durationMinutes = 60, end, error, ma
       </div>
       <TimePicker describedBy={error ? errorId : undefined} disabled={disabled} invalid={Boolean(error)} label="종료 시각" onChange={setEndTime} value={endParts.time} />
     </div>
-    {durationLabel ? <p className="field-help">{startParts.time} → {inferredEndDay === 'next' ? '다음 날 ' : inferredEndDay === 'other' ? `${endParts.date} ` : ''}{endParts.time} · {durationLabel}</p> : null}
+    {rangeDuration ? <p className="field-help">{startParts.time} → {inferredEndDay === 'next' ? '다음 날 ' : inferredEndDay === 'other' ? `${endParts.date} ` : ''}{endParts.time} · {rangeDuration}</p> : null}
     {error ? <p className="field-error" id={errorId} role="alert">{error}</p> : null}
   </fieldset>
 }

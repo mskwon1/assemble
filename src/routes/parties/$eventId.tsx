@@ -1,6 +1,7 @@
 import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { ConfirmAction, CopyPartyLink, PartyStatusPair, durationLabel, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
+import { durationLabel } from '../../modules/events/availability-duration'
+import { ConfirmAction, CopyPartyLink, PartyStatusPair, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { ParticipantStack } from '../../components/parties/party-roster'
 import { PartyProgress } from '../../components/parties/party-progress'
 import { GameCover } from '../../components/games/game-picker'
