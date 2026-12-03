@@ -22,9 +22,11 @@ test('a host sends one recruitment invitation and sees its delivery status', asy
     await expect(page.getByRole('heading', { name: '친구 초대' })).toBeVisible()
     await page.getByRole('button', { name: '친구 초대하기' }).click()
     const dialog = page.getByRole('dialog', { name: '친구 초대하기' })
-    await expect(dialog.getByLabel('초대할 친구')).toHaveValue(target.member.id)
+    await expect(dialog.getByRole('button', { name: '초대하기', exact: true })).toBeDisabled()
+    await dialog.getByRole('checkbox', { name: '초대받는 친구' }).check()
     if (process.env.CAPTURE_147) await dialog.screenshot({ path: info.outputPath('invite-360.png') })
-    await dialog.getByRole('button', { name: '초대하기', exact: true }).click()
+    await dialog.getByRole('button', { name: '1명 초대하기' }).click()
+    await page.getByRole('dialog', { name: '초대 결과' }).getByRole('button', { name: '닫기' }).click()
     await expect(page.getByText('초대받는 친구', { exact: true })).toBeVisible()
     await expect(page.getByText('발송 대기', { exact: true })).toBeVisible()
     await expect(invitationCount(eventId, target.member.id)).resolves.toBe(1)
@@ -36,7 +38,7 @@ test('a host sends one recruitment invitation and sees its delivery status', asy
   }
 })
 
-test('after candidate refresh, the only remaining friend is selected and can be invited', async ({ page, context }) => {
+test('after candidate refresh, the remaining friend can be explicitly selected without substituting a target', async ({ page, context }) => {
   const host = await seedReadyBrowserMember({ displayName: '호스트', role: 'member' })
   const first = await seedAdditionalReadyBrowserMember({ displayName: 'A', role: 'member' })
   const second = await seedAdditionalReadyBrowserMember({ displayName: 'B', role: 'member' })
@@ -45,13 +47,15 @@ test('after candidate refresh, the only remaining friend is selected and can be 
   await page.goto(`/parties/${eventId}`)
   await page.getByRole('button', { name: '친구 초대하기' }).click()
   const dialog = page.getByRole('dialog', { name: '친구 초대하기' })
-  await expect(dialog.getByRole('combobox')).toHaveValue(first.member.id!)
+  await dialog.getByRole('checkbox', { name: 'A', exact: true }).check()
   await dialog.getByRole('button', { name: '돌아가기' }).click()
 
   const other = await context.newPage()
   await other.goto(`/parties/${eventId}`)
   await other.getByRole('button', { name: '친구 초대하기' }).click()
-  await other.getByRole('dialog').getByRole('button', { name: '초대하기', exact: true }).click()
+  await other.getByRole('checkbox', { name: 'A', exact: true }).check()
+  await other.getByRole('button', { name: '1명 초대하기' }).click()
+  await other.getByRole('dialog', { name: '초대 결과' }).getByRole('button', { name: '닫기' }).click()
   await expect(other.getByText('발송 대기', { exact: true })).toBeVisible()
 
   for (const action of ['모집 마감', '빈자리 모집 열기']) {
@@ -59,11 +63,118 @@ test('after candidate refresh, the only remaining friend is selected and can be 
     await page.getByRole('dialog', { name: action }).getByRole('button', { name: action, exact: true }).click()
   }
   await page.getByRole('button', { name: '친구 초대하기' }).click()
-  await expect(dialog.getByRole('option')).toHaveCount(1)
-  await expect(dialog.getByRole('combobox')).toHaveValue(second.member.id!)
-  await dialog.getByRole('button', { name: '초대하기', exact: true }).click()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(1)
+  await expect(dialog.getByRole('button', { name: '초대하기', exact: true })).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: 'B', exact: true }).check()
+  await dialog.getByRole('button', { name: '1명 초대하기' }).click()
+  await page.getByRole('dialog', { name: '초대 결과' }).getByRole('button', { name: '닫기' }).click()
   await expect(page.getByText('발송 대기', { exact: true })).toHaveCount(2)
   expect(await invitationCount(eventId, second.member.id!)).toBe(1)
+  expect(await invitationCount(eventId, first.member.id!)).toBe(1)
+})
+
+test('a batch retries only the lost response and queues each selected DM exactly once', async ({ page }, info) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  const first = await seedAdditionalReadyBrowserMember({ displayName: '하루', role: 'member' })
+  const second = await seedAdditionalReadyBrowserMember({ displayName: '만두', role: 'member' })
+  const skipped = await seedAdditionalReadyBrowserMember({ displayName: '라온', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`/parties/${eventId}`)
+  await page.getByRole('button', { name: '친구 초대하기' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox', { name: '하루' }).check()
+  await dialog.getByRole('checkbox', { name: '만두' }).check()
+  if (process.env.CAPTURE_MULTI_INVITE) await dialog.screenshot({ path: info.outputPath('selected-360.png') })
+  const requests: string[] = []
+  let firstCalls = 0
+  await page.route('**/_serverFn/**', async route => {
+    const body = route.request().postData() ?? ''
+    if (body.includes(first.member.id!)) firstCalls++
+    if (body.includes(second.member.id!)) {
+      requests.push(body)
+      if (requests.length === 1) {
+        await route.fetch()
+        await route.abort('failed')
+        return
+      }
+    }
+    await route.continue()
+  })
+  await dialog.getByRole('button', { name: '2명 초대하기' }).click()
+  const retry = dialog.getByRole('button', { name: '실패한 1명 다시 시도' })
+  await expect(retry).toBeVisible()
+  await expect(dialog.getByText('DM 발송 요청')).toHaveCount(1)
+  expect(await invitationCount(eventId, second.member.id!)).toBe(1)
+  await retry.click()
+  await expect(dialog.getByText('DM 발송 요청')).toHaveCount(2)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toBe(requests[0])
+  expect(firstCalls).toBe(1)
+  await dialog.getByRole('button', { name: '닫기' }).click()
+  await expect(page.getByText('발송 대기', { exact: true })).toHaveCount(2)
+  expect(await invitationCount(eventId, first.member.id!)).toBe(1)
+  expect(await invitationCount(eventId, second.member.id!)).toBe(1)
+  expect(await invitationCount(eventId, skipped.member.id!)).toBe(0)
+})
+
+test('one selection spans sources and searches, and each directory link can be copied separately', async ({ page, context }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  const friend = await seedAdditionalReadyBrowserMember({ displayName: '등록된 친구', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  const accounts = ['600000000000000151', '600000000000000152', '600000000000000153']
+  const db = new Client({ connectionString })
+  await db.connect()
+  try { await db.query('UPDATE members SET discord_subject=$1 WHERE id=$2', [accounts[0], friend.member.id]) } finally { await db.end() }
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${eventId}`)
+  await page.getByRole('button', { name: '친구 초대하기' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox', { name: '등록된 친구' }).check()
+  // The browser has no live Discord directory. Mock only its search and invite responses.
+  const directoryCalls: string[] = []
+  await page.route('**/_serverFn/**', async route => {
+    const request = route.request()
+    const name = decodeURIComponent(request.url())
+    if (request.method() === 'GET' && name.includes('directory-fixture-')) {
+      const people = name.includes('directory-fixture-one')
+        ? [{ displayName: '등록된 친구', subject: accounts[0] }, { displayName: '동명', subject: accounts[1] }]
+        : [{ displayName: '동명', subject: accounts[2] }]
+      await route.fulfill({ json: { result: { ok: true, value: people } } })
+      return
+    }
+    const subject = accounts.slice(1).find(id => request.postData()?.includes(id!))
+    if (subject) {
+      directoryCalls.push(subject)
+      await route.fulfill({ json: { result: { ok: true, value: { kind: 'link', url: `https://example.invalid/invite/${subject}` } } } })
+      return
+    }
+    await route.continue()
+  })
+  await dialog.getByRole('button', { name: '서버에서 찾기' }).click()
+  const query = dialog.getByLabel('서버 멤버 이름 또는 Discord ID')
+  await query.fill('directory-fixture-one')
+  await query.press('Enter')
+  await expect(dialog.getByRole('checkbox', { name: /등록된 친구/ })).toBeChecked()
+  await dialog.getByRole('checkbox', { name: /동명/ }).check()
+  await query.fill('directory-fixture-two')
+  await query.press('Enter')
+  await dialog.getByRole('checkbox', { name: /동명/ }).check()
+  await dialog.getByRole('button', { name: '친구 목록' }).click()
+  await expect(dialog.getByRole('checkbox', { name: '등록된 친구' })).toBeChecked()
+  await dialog.getByRole('button', { name: '3명 초대하기' }).click()
+  await expect(dialog.getByText('DM 발송 요청')).toHaveCount(1)
+  for (const id of accounts.slice(1)) {
+    const label = `동명 (${id})`
+    const expected = `https://example.invalid/invite/${id}`
+    await expect(dialog.getByRole('textbox', { name: `${label}에게 보낼 초대 링크` })).toHaveValue(expected)
+    await dialog.getByRole('button', { name: `${label} 초대 링크 복사` }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
+  }
+  expect(directoryCalls).toEqual(accounts.slice(1))
+  expect(await invitationCount(eventId, friend.member.id!)).toBe(1)
 })
 
 test('a participant cannot see the host invitation controls', async ({ browser }) => {
