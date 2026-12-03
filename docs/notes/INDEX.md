@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 화면에서 모집 상태와 일정 조율 단계를 구분하고 게임 찾기의 검색·관심 카드를 정렬한다. · 2026-12-03
+- `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 화면에서 모집 상태와 일정 조율 단계를 구분하고 게임 찾기의 검색·관심 카드를 정렬한다. · 2026-12-03
 
 - `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다. · 2026-12-02
 

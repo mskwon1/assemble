@@ -1,6 +1,6 @@
 # issue-147-party-presentation — 모집 목록과 상세
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/issue-147-stitch-review
@@ -21,7 +21,7 @@
 
 ## 진행 / 다음 할 일
 
-Stitch 리뷰를 반영한 후속 화면 세 곳을 로컬에서 검증했다. [PC·모바일 비교](VERIFICATION.md#stitch-화면-검토-후속)에 캡처와 여백 측정 결과를 기록했다.
+[PR #151](https://github.com/mskwon1/assemble/pull/151)의 화면 변경 `9bb811b`를 운영에 배포했다. 한판하자 서버에서 모집 상세·목록과 게임 검색 후 선택 카드를 확인했다. [PC·모바일 비교](VERIFICATION.md#stitch-화면-검토-후속)에 캡처와 여백 측정 결과를 기록했다.
 
 [PR #148](https://github.com/mskwon1/assemble/pull/148)을 병합했다. 2026-12-03 운영 배포본 `95ebaa7`에서 게임 검색·모집 초안·명단·상세·초대 모달을 확인했다.
 
