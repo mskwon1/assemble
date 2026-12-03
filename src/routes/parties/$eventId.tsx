@@ -151,16 +151,20 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       <main className="page stack party-detail-page">
         <Link className="back-link" to="/">모집 목록으로</Link>
         <Card className="party-detail stack">
-          <div className="party-detail-header">
-            <div className="party-detail-art"><GameCover game={party.game} /></div>
-            <h1 className="page-title">{gameName(party.game)}</h1>
-            <div className="party-detail-meta">
-              <SteamPriceLink appId={party.game.appId} price={party.game.price} />
-              <PartyStatusPair party={party} />
-            </div>
-            <CopyPartyLink disabled={!hydrated} eventId={party.id} />
+          <div className="party-detail-intro">
+            <header className="party-detail-header">
+              <div className="party-detail-art"><GameCover game={party.game} /></div>
+              <div className="party-detail-heading">
+                <h1 className="page-title">{gameName(party.game)}</h1>
+                <div className="party-detail-meta">
+                  <SteamPriceLink appId={party.game.appId} price={party.game.price} />
+                  <PartyStatusPair party={party} />
+                </div>
+                <CopyPartyLink disabled={!hydrated} eventId={party.id} />
+              </div>
+            </header>
+            <PartyProgress party={party} />
           </div>
-          <PartyProgress party={party} />
           <dl className="party-detail-facts">
             <div><dt>플레이 기간</dt><dd>{periodLabel(party)}</dd></div>
             <div><dt>플레이 시간</dt><dd>{durationLabel(party.durationMinutes)}</dd></div>

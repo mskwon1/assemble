@@ -45,3 +45,14 @@
 독립 검증에서 관련 브라우저 시험 5개, 타입·린트·디자인 검사가 통과했다. [PR #149](https://github.com/mskwon1/assemble/pull/149)의 [최종 CI](https://github.com/mskwon1/assemble/actions/runs/47010319900)에서 전체 브라우저 시험 171개가 통과했다.
 
 운영에 `6c8964e`를 배포했다. 세 Lambda의 코드 해시와 CloudFront의 게임 JS·CSS·버전 파일을 검증했고 상태 경로는 200을 반환했다. 한판하자 운영 회원으로 2V Hoverbike를 검색·선택한 뒤 두 카드의 왼쪽 하트, 제목 옆 Steam 링크, 오른쪽 실제 프로필과 우측 하단 모집 버튼을 확인했다. 기존 Don't Starve Together 모집에서도 표지와 제목·가격·상태 정렬을 확인했다.
+
+## 모집 상세 카드 안쪽 여백
+
+Don't Starve Together 운영 화면에서 표지의 윗변이 카드보다 7px 위였고 왼쪽 안쪽 여백은 데스크톱 24px, 모바일 20px였다. 헤더 아래에서 진행 바까지는 모두 32px였다.
+
+같은 게임의 수정 화면에서 표지 위와 왼쪽, 헤더 아래에서 진행 바까지의 여백이 각각 데스크톱 24px, 모바일 20px로 같아졌다. 360·520·521·768·816px에서 정상 이미지와 이미지 실패 시의 긴 한글 제목을 검사했다. 공유 버튼은 44px이고, 표지 비율은 460:215이다.
+
+| 너비 | 수정 전 | 수정 후 |
+| --- | --- | --- |
+| 816px | [이전 헤더](screenshots/party-header-816.png) | [현재 헤더](screenshots/party-inset-816.png) |
+| 360px | [이전 헤더](screenshots/party-header-360.png) | [현재 헤더](screenshots/party-inset-360.png) |

@@ -196,13 +196,15 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
     const art = detail.locator('.party-detail-art')
     const title = detail.getByRole('heading', { level: 1 })
     const share = detail.getByRole('button', { name: '링크 복사' })
-    const meta = detail.locator('.party-detail-meta')
     if (!process.env.CAPTURE_PARTY_HEADER) {
       await page.route('**/322330/header.jpg', route => route.fulfill({
         contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215"/>',
       }))
     }
-    const widths = [816, 521, 360]
+    const header = detail.locator('.party-detail-header')
+    const headingGroup = detail.locator('.party-detail-heading')
+    const progressBar = detail.getByRole('list', { name: '약속 진행 단계' })
+    const widths = [816, 768, 521, 520, 360]
     const sizes = new Map<number, { width: number; height: number }>()
     for (const fallback of [false, true]) {
       if (fallback) {
@@ -215,10 +217,15 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
         await expect(share).toBeEnabled()
         if (fallback) await expect(art.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
         else await art.locator('img').evaluate(image => (image as HTMLImageElement).decode())
-        const [card, cover, heading, button, metadata] = await Promise.all([detail, art, title, share, meta].map(el => el.boundingBox()))
-        if (!card || !cover || !heading || !button || !metadata) throw new Error('Missing header element')
-        expect(card.y - cover.y).toBeGreaterThanOrEqual(6)
-        expect(card.y - cover.y).toBeLessThanOrEqual(8)
+        const [card, cover, heading, button, headerBox, group, progress] = await Promise.all(
+          [detail, art, title, share, header, headingGroup, progressBar].map(el => el.boundingBox()),
+        )
+        if (!card || !cover || !heading || !button || !headerBox || !group || !progress) throw new Error('Missing header element')
+        const inset = width >= 768 ? 24 : 20
+        expect(cover.x - card.x - 1).toBeCloseTo(inset)
+        expect(cover.y - card.y - 1).toBeCloseTo(inset)
+        expect(progress.y - headerBox.y - headerBox.height).toBeCloseTo(inset)
+        expect(progress.x).toBeCloseTo(cover.x)
         expect(heading.x + heading.width).toBeLessThanOrEqual(button.x)
         expect(button.width).toBeGreaterThanOrEqual(44)
         expect(button.height).toBeGreaterThanOrEqual(44)
@@ -226,23 +233,20 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
         if (width <= 520) {
           expect(Math.abs(cover.x - heading.x)).toBeLessThan(1)
           expect(Math.abs(cover.x + cover.width - (button.x + button.width))).toBeLessThan(1)
-          expect(heading.y).toBeGreaterThanOrEqual(cover.y + cover.height)
+          expect(group.y - cover.y - cover.height).toBeCloseTo(12)
         } else {
-          expect(heading.x).toBeGreaterThan(cover.x + cover.width)
-          if (!fallback && width === 816) {
-            const contentMidpoint = (heading.y + metadata.y + metadata.height) / 2
-            expect(Math.abs(cover.y + cover.height / 2 - contentMidpoint)).toBeLessThan(12)
+          expect(group.x - cover.x - cover.width).toBeCloseTo(16)
+          if (group.height <= cover.height) {
+            expect(Math.abs(group.y + group.height / 2 - cover.y - cover.height / 2)).toBeLessThan(1)
           }
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         const size = { width: cover.width, height: cover.height }
         if (fallback) expect(size).toEqual(sizes.get(width))
         else sizes.set(width, size)
-        if (!fallback && process.env.CAPTURE_PARTY_HEADER && width !== 521) {
-          const progress = await detail.getByRole('list', { name: '약속 진행 단계' }).boundingBox()
-          if (!progress) throw new Error('Missing progress indicator')
+        if (!fallback && process.env.CAPTURE_PARTY_HEADER && (width === 360 || width === 816)) {
           await page.screenshot({ path: info.outputPath(`party-header-${width}.png`), animations: 'disabled',
-            clip: { x: card.x - 8, y: cover.y - 8, width: card.width + 16, height: progress.y + progress.height - cover.y + 20 } })
+            clip: { x: card.x - 8, y: card.y - 8, width: card.width + 16, height: progress.y + progress.height - card.y + 20 } })
         }
       }
     }
