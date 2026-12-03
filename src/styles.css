@@ -445,3 +445,35 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
   .party-card-attendance { flex-basis: 100%; }
   .party-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.availability-action-summary { display: none; }
+.availability-editor-heading, .week-paint-toolbar, .week-paint-week, .week-paint-band, .week-paint-footer { display: flex; align-items: center; gap: var(--space-small); }
+.availability-editor-heading, .week-paint-toolbar, .week-paint-footer { justify-content: space-between; }
+.week-paint { display: grid; gap: var(--space-small); min-width: 0; }
+.week-paint-week strong { font-variant-numeric: tabular-nums; }
+.week-paint-band { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.week-paint-band select { width: auto; }
+.week-paint-scroll { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: clip; }
+.week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: none; }
+.week-paint th, .week-paint td { padding: 0; text-align: center; }
+.week-paint thead th { height: 36px; background: var(--surface-muted); font-size: var(--type-support-font-size); }
+.week-paint thead th:first-child { width: 64px; }
+.week-paint tbody th[scope="row"] { color: var(--muted-foreground); font-size: var(--type-label-font-size); font-weight: 500; font-variant-numeric: tabular-nums; }
+.week-paint tbody button { display: block; width: 100%; height: 24px; margin: 0; padding: 0 8px; border: 0; border-radius: 0; border-top: 1px solid var(--border); border-left: 1px solid var(--border); background: var(--surface); color: var(--selection-foreground); cursor: crosshair; text-align: left; }
+.week-paint tbody button:disabled { cursor: default; }
+.week-paint tbody button[data-painted="true"] { background: var(--selection); box-shadow: inset 3px 0 0 var(--selection-foreground); }
+.week-paint tbody button[data-common="true"] { border-right: 4px solid var(--success); }
+.week-paint tbody button:disabled[aria-pressed="false"]:not([data-common="true"]) { background: var(--background); }
+.week-paint tbody button:not(:disabled):hover, .week-paint tbody button:focus-visible, .week-paint tbody button[data-located="true"] { outline: 2px solid var(--selection-foreground); outline-offset: -2px; }
+.week-paint-midnight th { height: 24px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
+.availability-editor .availability-range-list { margin-bottom: var(--space-small); }
+@media (min-width: 1024px) {
+  .focus-shell:has(.availability-page) .focus-header { padding-block: var(--space-small); }
+  .focus-shell:has(.availability-page) .focus-header > div { display: flex; align-items: baseline; gap: var(--space-card); }
+  .availability-actions { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+  .availability-actions .button { min-width: 120px; }
+  .availability-action-summary { display: block; color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+  .availability-page.page { padding-top: var(--space-card); gap: var(--space-card); }
+  .availability-summary.card { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-small) var(--space-card); padding: var(--space-medium) var(--space-card); }
+  .availability-summary h1 { font-size: var(--type-section-title-font-size); }
+}

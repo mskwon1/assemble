@@ -1,7 +1,7 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 완료
-- **갱신일**: 2026-11-14
+- **상태**: 진행
+- **갱신일**: 2026-12-03
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/assemble/pull/53); 기존 서버 [#34](https://github.com/mskwon1/assemble/pull/34), 웹 [#35](https://github.com/mskwon1/assemble/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-모집 기간 안의 가능 시간을 받고 방장이 연속 공통 구간을 확인한다.
+PC에서 여러 날의 가능 시간을 한 번에 칠하고 자정 이후까지 이어 입력한다.
 
 ## 문서
 
@@ -53,3 +53,7 @@
 ## 2026-11-14 후속 보완
 
 사용자 실제 시험에서 플레이 시간보다 짧은 구간만 제출되는 문제가 확인돼 이슈 #8을 다시 열었다. 비어 있지 않은 제출에 연속 플레이 시간 이상인 미래 구간을 요구하며 초안과 명시적 없음 응답은 유지한다. [ADR-0003](ADR-0003-submission-duration.md)은 Accepted로 확정됐다. 브랜치 `feature/issue-8-duration-validation`, base main `a8fcf7f`. 계획 R1 지적을 보완한 새 verifier의 R2 PASS 후 구현했다. 작성자 검증은 서버 365개·브라우저 118개와 타입/린트/빌드/production/design 검사를 통과했다. 별도 구현 verifier도 같은 전체 검증을 재실행해 PASS를 판정했다. PR #53 CI 통과와 main `f80f420` 병합을 확인해 완료했다. 검토 근거는 VERIFICATION.md에 둔다.
+
+## PC 주간 시간 입력
+
+2026-12-03에 30분 칸을 마우스로 칠하고 자정 이후까지 같은 날짜 열에서 드래그하는 후속 설계를 시작했다. [요구사항](PRD.md#pc-주간-시간-칠하기)과 [검증 항목](TASKS.md#pc-주간-시간-칠하기)을 참고한다.

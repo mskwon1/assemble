@@ -24,6 +24,8 @@ test('common submitted windows remain visible but do not intercept the availabil
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByRole('button', { name: '2099-11-07 00:30 전원 공통' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: '달력 보기' }).click()
   const common = page.getByTestId('availability-calendar').locator('.availability-calendar__common')
   const mine = page.getByTestId('availability-calendar').locator('.availability-calendar__mine')
   await expect(common).toHaveCount(2)
@@ -53,7 +55,8 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1280, '�
     await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
     const calendar = page.getByTestId('availability-calendar')
     await expect(calendar).toHaveAttribute('aria-busy', 'false')
-    await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
+    if (width === 1280) await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
+    else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
   })
 }
 
@@ -112,6 +115,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   const calendar = page.getByTestId('availability-calendar')
   await expect(calendar).toBeVisible()
+  await page.getByRole('button', { name: '달력 보기' }).click()
   await expect(calendar.getByRole('button', { name: '오늘' })).toBeVisible()
   await expect(calendar.getByText('All-day')).toHaveCount(0)
   await expect(page.getByLabel('달력 범례')).toContainText('전원 공통 시간 (읽기 전용)')
@@ -193,7 +197,87 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await expect(page.getByText('제출함')).toBeVisible()
 })
 
-async function seedAvailabilityEvent(hostMemberId: string): Promise<{ readonly eventId: string; readonly participationId: string; readonly roundId: string }> {
+test('an expired round can locate its common time in the read-only weekly grid', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '마감된 시간표 방장', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!)
+  await seedSubmittedCommonWindow(event)
+  const db = new Client({ connectionString })
+  await db.connect()
+  try { await db.query("UPDATE availability_rounds SET deadline_at=now()-interval '1 minute' WHERE id=$1", [event.roundId]) }
+  finally { await db.end() }
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${event.eventId}/availability`)
+  const target = page.getByRole('button', { name: '2099-11-06 21:30 전원 공통' })
+  await expect(target).toBeDisabled()
+  await page.locator('.common-window-list').getByRole('button').click()
+  await expect(target).toHaveAttribute('data-located', 'true')
+  await expect(target).toBeInViewport()
+})
+
+test('paints and erases several nights in KST and saves real next-day endpoints', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '주간 칠하기 방장', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!, '2100-12-27')
+  const context = await browser.newContext({ viewport: { width: 1280, height: 960 }, timezoneId: 'America/Los_Angeles' })
+  try {
+    const page = await context.newPage()
+    await applySessionCookie({ cookie: host.cookie, page })
+    await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+    const grid = page.getByRole('table', { name: '30분 단위 주간 시간표' })
+    const cell = (local: string) => grid.getByRole('button', { name: local, exact: true })
+    const list = page.getByLabel('입력한 가능 시간')
+    async function drag(from: string, to: string) {
+      await cell(to).scrollIntoViewIfNeeded()
+      const a = await cell(from).boundingBox(), b = await cell(to).boundingBox()
+      if (!a || !b) throw new Error('Missing calendar slot')
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 })
+      await page.mouse.up()
+    }
+    const fri = '2100-12-31', sat = '2101-01-01', sun = '2101-01-02'
+    await setAvailabilityRange(page, fri + 'T19:00', fri + 'T20:00')
+    await expect(cell(fri + ' 23:00')).toHaveCSS('height', '24px')
+    await expect(cell('2101-01-03 00:00')).toBeDisabled()
+    await drag(sun + ' 00:30', fri + ' 23:00')
+    await expect(list.getByRole('listitem')).toHaveCount(2)
+    await expect(list).toContainText(fri + ' 23:00 (금) – ' + sat + ' 01:00 (토)')
+    await expect(list).toContainText(sat + ' 23:00 (토) – ' + sun + ' 01:00 (일)')
+    if (process.env.PAINT_EVIDENCE_PATH) {
+      await page.setViewportSize({ width: 1280, height: 1400 })
+      await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.PAINT_EVIDENCE_PATH })
+      await page.setViewportSize({ width: 1280, height: 960 })
+    }
+    await drag(sat + ' 00:00', sun + ' 00:00')
+    await expect(list.getByRole('listitem')).toHaveCount(4)
+    await page.getByRole('button', { name: '실행 취소' }).click()
+    await expect(list.getByRole('listitem')).toHaveCount(2)
+    await expect(page.getByRole('combobox', { name: '시작 시각', exact: true })).toHaveValue('19:00')
+    await page.getByLabel('표시할 시간대').selectOption('morning')
+    await expect(cell(sat + ' 00:30')).toHaveAttribute('aria-pressed', 'true')
+    const first = cell('2100-12-27 00:00')
+    await first.focus()
+    await page.keyboard.press('Space')
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: '실행 취소' }).click()
+    await page.getByRole('button', { name: '초안 저장' }).click()
+    await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다')
+    await page.reload()
+    await expect(list.getByRole('listitem')).toHaveCount(2)
+    await page.getByRole('button', { name: '제출하기', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('가능한 시간을 제출했습니다.')
+    const db = new Client({ connectionString })
+    await db.connect()
+    try {
+      const actual = (await db.query<{ starts_at: Date; ends_at: Date }>("SELECT starts_at, ends_at FROM availability_ranges r JOIN availability_responses a ON a.id=r.response_id WHERE a.round_id=$1 AND r.kind='submitted' ORDER BY starts_at", [event.roundId])).rows
+      expect(actual.map(r => [r.starts_at.toISOString(), r.ends_at.toISOString()])).toEqual([
+        ['2100-12-31T14:00:00.000Z', '2100-12-31T16:00:00.000Z'],
+        ['2101-01-01T14:00:00.000Z', '2101-01-01T16:00:00.000Z'],
+      ])
+    } finally { await db.end() }
+  } finally { await context.close() }
+})
+
+async function seedAvailabilityEvent(hostMemberId: string, monday = '2099-11-02'): Promise<{ readonly eventId: string; readonly participationId: string; readonly roundId: string }> {
   const eventId = randomUUID()
   const roundId = randomUUID()
   const participationId = randomUUID()
@@ -203,7 +287,7 @@ async function seedAvailabilityEvent(hostMemberId: string): Promise<{ readonly e
     await client.query('INSERT INTO steam_catalog_sync (id) VALUES (1) ON CONFLICT DO NOTHING')
     await client.query('INSERT INTO steam_games (app_id, name, image_url) VALUES (990018, $1, NULL) ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name', ['달력 조작 테스트 게임'])
     await client.query(`INSERT INTO events (id, game_app_id, host_member_id, minimum, capacity, duration_minutes, period_kind, period_starts_at, period_ends_at, recruitment_status, phase, current_round_id)
-      VALUES ($1, 990018, $2, 1, 1, 60, 'week', '2099-11-01T15:00:00.000Z', '2099-11-08T15:00:00.000Z', 'closed', 'availability', $3)`, [eventId, hostMemberId, roundId])
+      VALUES ($1, 990018, $2, 1, 1, 60, 'week', $4::timestamptz, $4::timestamptz + interval '168 hours', 'closed', 'availability', $3)`, [eventId, hostMemberId, roundId, monday + 'T00:00:00+09:00'])
     await client.query('INSERT INTO event_participations (id, event_id, member_id) VALUES ($1, $2, $3)', [participationId, eventId, hostMemberId])
     await client.query("INSERT INTO availability_rounds (id, event_id, deadline_at) VALUES ($1, $2, now() + interval '1 day')", [roundId, eventId])
   } finally { await client.end() }

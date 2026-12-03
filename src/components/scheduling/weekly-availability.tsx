@@ -1,0 +1,169 @@
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { mondayFor, toKstDateTime } from '../inputs/date-utils'
+import { Button } from '../ui/button'
+import { Icon } from '../ui/icon'
+import type { AvailabilityRange } from './availability-editor'
+import { paintRanges } from './paint-ranges'
+
+const halfHour = 1_800_000
+const dayLength = 48 * halfHour
+const weekdays = ['월', '화', '수', '목', '금', '토', '일']
+const bands = { evening: [36, 60], morning: [0, 12], daytime: [12, 36] } as const
+type Band = keyof typeof bands
+type Cell = { day: number; slot: number }
+type Stroke = { origin: Cell; end: Cell; erase: boolean; pointer: number; base: readonly AvailabilityRange[] }
+type Props = {
+  ranges: readonly AvailabilityRange[]
+  commonWindows: readonly AvailabilityRange[]
+  disabled: boolean
+  period: { startsAt: string; endsAt: string }
+  focusedRange?: AvailabilityRange
+  onChange: (next: readonly AvailabilityRange[]) => void
+}
+
+function dayStart(date: string) { return Date.parse(date + 'T00:00:00+09:00') }
+function dateOf(instant: number) { return toKstDateTime(new Date(instant).toISOString()).slice(0, 10) }
+function clock(slot: number) { return String(Math.floor(slot / 2) % 24).padStart(2, '0') + (slot % 2 ? ':30' : ':00') }
+function containsCell(origin: Cell, end: Cell, cell: Cell) {
+  return cell.day >= Math.min(origin.day, end.day) && cell.day <= Math.max(origin.day, end.day)
+    && cell.slot >= Math.min(origin.slot, end.slot) && cell.slot <= Math.max(origin.slot, end.slot)
+}
+function rootCell(root: HTMLTableElement, element: Element | null): Cell | undefined {
+  const button = element?.closest<HTMLButtonElement>('button[data-slot]')
+  if (button && root.contains(button)) return { day: Number(button.dataset.day), slot: Number(button.dataset.slot) }
+}
+
+export function WeeklyAvailability({ ranges, commonWindows, disabled, period, focusedRange, onChange }: Props) {
+  const start = Date.parse(period.startsAt), end = Date.parse(period.endsAt)
+  const [week, setWeek] = useState(() => dayStart(mondayFor(dateOf(Math.max(start, Math.min(Date.now(), end - 1))))))
+  const [band, setBand] = useState<Band>('evening')
+  const [focus, setFocus] = useState<Cell>()
+  const [preview, setPreview] = useState<Stroke>()
+  const stroke = useRef<Stroke | undefined>(undefined)
+  const table = useRef<HTMLTableElement>(null)
+  const [history, setHistory] = useState<readonly { before: readonly AvailabilityRange[]; after: readonly AvailabilityRange[] }[]>([])
+  const [first, limit] = bands[band]
+  const dates = Array.from({ length: 8 }, (_, day) => dateOf(week + day * dayLength))
+  const cellStart = (cell: Cell) => week + cell.day * dayLength + cell.slot * halfHour
+  function valid(cell: Cell) {
+    const anchor = week + cell.day * dayLength
+    return cell.day >= 0 && cell.day < 7 && cell.slot >= first && cell.slot < limit
+      && anchor + dayLength > start && anchor < end && cellStart(cell) >= start && cellStart(cell) + halfHour <= end
+  }
+  const rows = Array.from({ length: limit - first }, (_, i) => first + i)
+  const firstDay = weekdays.findIndex((_, day) => valid({ day, slot: first }))
+  const tabCell = focus && valid(focus) ? focus : { day: firstDay, slot: first }
+  function cancelStroke() { stroke.current = undefined; setPreview(undefined) }
+  useEffect(() => {
+    window.addEventListener('blur', cancelStroke)
+    return () => window.removeEventListener('blur', cancelStroke)
+  }, [])
+  useEffect(() => {
+    cancelStroke()
+    if (disabled) setHistory([])
+  }, [disabled, week, band, ranges])
+  useEffect(() => {
+    if (!focusedRange) return
+    const actual = Date.parse(focusedRange.startAt)
+    const date = dateOf(actual), hour = (actual - dayStart(date)) / (2 * halfHour)
+    const priorEvening = hour < 6 && dayStart(date) - dayLength >= start
+    const anchor = priorEvening ? dateOf(dayStart(date) - dayLength) : date
+    const monday = dayStart(mondayFor(anchor))
+    const cell = { day: (dayStart(anchor) - monday) / dayLength, slot: Math.floor(hour * 2) + (priorEvening ? 48 : 0) }
+    setWeek(monday); setBand(priorEvening || hour >= 18 ? 'evening' : hour < 6 ? 'morning' : 'daytime'); setFocus(cell)
+    const frame = requestAnimationFrame(() => {
+      const target = table.current?.querySelector<HTMLButtonElement>(`[data-day="${cell.day}"][data-slot="${cell.slot}"]`)
+      target?.scrollIntoView({ block: 'center', inline: 'nearest' })
+      if (target && !target.disabled) target.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusedRange, start])
+
+  function includes(list: readonly AvailabilityRange[], iso: string) {
+    return list.some(r => r.startAt <= iso && iso < r.endAt)
+  }
+  function apply(mark: Stroke) {
+    cancelStroke()
+    if (disabled || mark.base !== ranges) return
+    const intervals: AvailabilityRange[] = []
+    for (let day = Math.min(mark.origin.day, mark.end.day); day <= Math.max(mark.origin.day, mark.end.day); day++) {
+      const anchor = week + day * dayLength
+      if (anchor + dayLength <= start || anchor >= end) continue
+      const low = Math.max(start, cellStart({ day, slot: Math.min(mark.origin.slot, mark.end.slot) }))
+      const high = Math.min(end, cellStart({ day, slot: Math.max(mark.origin.slot, mark.end.slot) + 1 }))
+      if (low < high) intervals.push({ startAt: new Date(low).toISOString(), endAt: new Date(high).toISOString() })
+    }
+    const next = paintRanges(ranges, intervals, mark.erase)
+    setHistory(old => [...(old.at(-1)?.after === ranges ? old.slice(-19) : []), { before: ranges, after: next }])
+    onChange(next)
+  }
+  function begin(cell: Cell, e: PointerEvent<HTMLButtonElement>) {
+    if (disabled || !e.isPrimary || e.button !== 0 || !table.current) return
+    e.preventDefault(); e.currentTarget.focus({ preventScroll: true })
+    const mark = { origin: cell, end: cell, pointer: e.pointerId, base: ranges, erase: includes(ranges, new Date(cellStart(cell)).toISOString()) }
+    stroke.current = mark; setPreview(mark); table.current.setPointerCapture(e.pointerId)
+  }
+  function track(e: PointerEvent<HTMLTableElement>, finish = false) {
+    const mark = stroke.current
+    if (!mark || e.pointerId !== mark.pointer) return
+    const over = rootCell(e.currentTarget, document.elementFromPoint(e.clientX, e.clientY))
+    const next = over ? { ...mark, end: over } : mark
+    if (finish) return apply(next)
+    if (next.end.day !== mark.end.day || next.end.slot !== mark.end.slot) { stroke.current = next; setPreview(next) }
+  }
+  function keyMove(e: KeyboardEvent<HTMLTableElement>) {
+    if (e.key === 'Escape') { cancelStroke(); return }
+    const cell = rootCell(e.currentTarget, e.target as Element)
+    if (!cell) return
+    const next = { ...cell }
+    switch (e.key) {
+      case 'ArrowRight': next.day++; break
+      case 'ArrowLeft': next.day--; break
+      case 'ArrowDown': next.slot++; break
+      case 'ArrowUp': next.slot--; break
+      default: return
+    }
+    e.preventDefault()
+    if (valid(next)) e.currentTarget.querySelector<HTMLButtonElement>(`[data-day="${next.day}"][data-slot="${next.slot}"]`)?.focus()
+  }
+  const lastEdit = history.at(-1)
+  return <section className="week-paint" aria-label="주간 시간 칠하기">
+    <div className="week-paint-toolbar">
+      <div className="week-paint-week">
+        <Button compact variant="ghost" aria-label="이전 주" disabled={week <= dayStart(mondayFor(dateOf(start)))} onClick={() => setWeek(week - 7 * dayLength)}><Icon name="chevron-left" size={16} /></Button>
+        <strong>{dates[0]!.slice(5).replace('-', '/')} – {dates[6]!.slice(5).replace('-', '/')}</strong>
+        <Button compact variant="ghost" aria-label="다음 주" disabled={week + 7 * dayLength >= end} onClick={() => setWeek(week + 7 * dayLength)}><Icon name="chevron-right" size={16} /></Button>
+      </div>
+      <label className="week-paint-band">한국 시간 <select className="field-input" aria-label="표시할 시간대" value={band} onChange={e => setBand(e.target.value as Band)}>
+        <option value="evening">저녁 18시 – 다음 날 06시</option><option value="morning">새벽 00시 – 06시</option><option value="daytime">낮 06시 – 18시</option>
+      </select></label>
+    </div>
+    <p className="support-text">여러 날을 드래그해 한 번에 칠할 수 있습니다. 칠한 칸에서 시작하면 지워집니다.</p>
+    <div className="week-paint-scroll">
+      <table ref={table} aria-label="30분 단위 주간 시간표" onPointerMove={e => track(e)} onPointerUp={e => track(e, true)} onLostPointerCapture={cancelStroke} onPointerCancel={cancelStroke} onKeyDown={keyMove}>
+        <thead><tr><th scope="col">시간</th>{weekdays.map((weekday, i) => <th key={weekday} scope="col">{weekday} {Number(dates[i]!.slice(8))}</th>)}</tr></thead>
+        <tbody>{rows.map(slot => <Fragment key={slot}>
+          {slot === 48 ? <tr className="week-paint-midnight"><th colSpan={8}>다음 날 새벽</th></tr> : null}
+          <tr><th scope="row">{clock(slot)}</th>{weekdays.map((_,day) => {
+            const cell = { day, slot }, stamp = new Date(cellStart(cell)).toISOString()
+            const mine = includes(ranges, stamp), common = includes(commonWindows, stamp)
+            const editable = valid(cell)
+            const painted = preview && editable && containsCell(preview.origin, preview.end, cell) ? !preview.erase : mine
+            return <td key={day}><button type="button" data-day={day} data-slot={slot} data-painted={painted} data-common={common}
+              data-located={disabled && common && focus?.day === day && focus.slot === slot}
+              aria-label={`${dates[slot >= 48 ? day + 1 : day]} ${clock(slot)}${common ? ' 전원 공통' : ''}`} aria-pressed={mine} disabled={disabled || !editable}
+              tabIndex={tabCell.day === day && tabCell.slot === slot ? 0 : -1} onFocus={() => setFocus(cell)} onPointerDown={e => begin(cell, e)}
+              onClick={e => { if (e.detail === 0) apply({ origin: cell, end: cell, erase: mine, pointer: -1, base: ranges }) }}
+            >{painted && !includes(ranges, new Date(cellStart(cell) - halfHour).toISOString()) ? '✓' : null}</button></td>
+          })}</tr>
+        </Fragment>)}</tbody>
+      </table>
+    </div>
+    <div className="week-paint-footer"><span className="support-text">한 칸 30분 · 한국 시간</span>
+      <Button compact variant="ghost" disabled={disabled || !lastEdit || lastEdit.after !== ranges} onClick={() => {
+        if (lastEdit?.after !== ranges) return
+        setHistory(history.slice(0, -1)); onChange(lastEdit.before)
+      }}>실행 취소</Button>
+    </div>
+  </section>
+}
