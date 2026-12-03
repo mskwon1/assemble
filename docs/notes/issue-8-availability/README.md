@@ -1,6 +1,6 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/assemble/pull/53); 기존 서버 [#34](https://github.com/mskwon1/assemble/pull/34), 웹 [#35](https://github.com/mskwon1/assemble/pull/35)
@@ -59,3 +59,5 @@ PC에서 여러 날의 가능 시간을 칠하면서 각 구간의 요일·종�
 2026-12-03에 PC 주간 시간표를 운영에 배포했다. 여러 요일의 30분 칸을 한 번에 칠할 수 있고, 저녁 보기에서는 자정을 지나 다음 날 새벽까지 같은 열에서 입력할 수 있다. 운영 QA 모집에서 금요일 밤부터 토요일 새벽까지의 선택과 실행 취소를 확인했다. [PR #155](https://github.com/mskwon1/assemble/pull/155) · [검증 기록](VERIFICATION.md#pc-주간-시간-칠하기)
 
 같은 날 캘린더 아래의 목록과 폼을 상단 ‘직접 입력’으로 옮기고 시간대 문구의 잘림을 수정했다. PC·모바일 회귀 시험과 운영 QA 모집의 패널 열기·닫기를 확인했다. [PR #156](https://github.com/mskwon1/assemble/pull/156) · [검증 화면](screenshots/week-paint-night.png)
+
+2026-12-04에 드래그 중 커서 옆의 시간 안내를 운영에 배포했다. 금요일 밤부터 다음 날 새벽까지의 드래그와 실행 취소를 운영 QA 모집에서 확인했다. [PR #157](https://github.com/mskwon1/assemble/pull/157) · [검증 화면](screenshots/drag-hint.png)
