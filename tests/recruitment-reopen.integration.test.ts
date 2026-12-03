@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { saveAvailabilityDraft } from '../src/modules/events/availability.js'
 import { answerProposal } from '../src/modules/events/proposals.js'
-import { acceptFinalTime, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, reopenRecruitment } from '../src/modules/events/service.js'
+import { acceptFinalTime, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
@@ -33,7 +33,10 @@ describe('recruitment reopen and final refill (real PostgreSQL)', () => {
   })
 
   it('opens a final vacancy without changing the schedule, then records only the new member agreement and notifications', async () => {
-    const host = await person('host'); const newcomer = await person('newcomer'); const fixture = await finalFixture(host); await reopenRecruitment({ commandId: 'reopen-final', eventId: fixture.eventId }, { actorMemberId: host.id })
+    const host = await person('host'); const newcomer = await person('newcomer'); const fixture = await finalFixture(host)
+    expect(await listEvents(newcomer.id, { openOnly: true })).toHaveLength(0)
+    await reopenRecruitment({ commandId: 'reopen-final', eventId: fixture.eventId }, { actorMemberId: host.id })
+    expect(await listEvents(newcomer.id, { openOnly: true })).toEqual([expect.objectContaining({ id: fixture.eventId })])
     const detail = await getEventDetail(newcomer.id, fixture.eventId); expect(detail).toMatchObject({ recruitmentStatus: 'open', phase: 'final', canAcceptFinalTime: true, finalSchedule: { proposalId: fixture.proposalId } })
     await expect(acceptFinalTime({ commandId: 'accept-final', eventId: fixture.eventId, proposalId: fixture.proposalId }, { actorMemberId: newcomer.id })).resolves.toEqual({ eventId: fixture.eventId, phase: 'final', recruitmentStatus: 'open' })
     const rows = await withClient((client) => client.query<{ readonly answer: string; readonly confirmations: string; readonly reminders: string }>(`SELECT (SELECT answer FROM proposal_responses pr JOIN event_participations ep ON ep.id=pr.participation_id WHERE pr.proposal_id=$1 AND ep.member_id=$2) AS answer,(SELECT count(*)::text FROM notification_outbox WHERE kind='event-confirmed.v1' AND payload::jsonb ->> 'proposalId'=$1::text) AS confirmations,(SELECT count(*)::text FROM notification_outbox WHERE kind='schedule-reminder.v1' AND payload::jsonb ->> 'proposalId'=$1::text) AS reminders`, [fixture.proposalId, newcomer.id])); expect(rows.rows[0]).toEqual({ answer: 'agree', confirmations: '1', reminders: '2' })

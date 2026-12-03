@@ -24,7 +24,7 @@ test('a participant saves a short draft, then submits a sufficient range or an e
   await setAvailabilityRange(page, event.startInput, event.firstEndInput)
   await page.getByRole('button', { name: '직접 시간 추가' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.startLabel)
-  await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택하십시오.')).toBeVisible()
+  await expect(page.getByText('플레이 1시간 이상 연속으로 가능한 시간을 선택하십시오.')).toBeVisible()
   await expect(page.getByRole('button', { name: '제출하기' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
   await page.getByRole('button', { name: '초안 저장' }).click()
@@ -39,7 +39,7 @@ test('a participant saves a short draft, then submits a sufficient range or an e
     new Date(`${event.updatedEndInput}:00+09:00`).getTime() + 30 * 60_000,
   )
   await page.getByRole('button', { name: '제출하기' }).click()
-  await expect(page.getByText('플레이 60분 이상 연속으로 가능한 시간을 선택하십시오.')).toBeVisible()
+  await expect(page.getByText('플레이 1시간 이상 연속으로 가능한 시간을 선택하십시오.')).toBeVisible()
   await page.clock.setFixedTime(actualNow)
   await page.getByRole('button', { name: '수정' }).click()
   await setAvailabilityRange(page, event.startInput, event.updatedEndInput)

@@ -203,7 +203,12 @@ async function listWith(client: PoolClient, actorMemberId: string, suffix: strin
   const query = `${eventSelect(true)} ${suffix} GROUP BY e.id,g.app_id,h.id,current.starts_at,final.starts_at,final.ends_at ORDER BY e.created_at DESC`
   return (await client.query(query, [actorMemberId, ...values])).rows.map(row => ({ ...eventDto(row), participantPreview: row.participantPreview as PreviewMember[] }))
 }
-export async function listEvents(actorMemberId: string): Promise<readonly ListedEvent[]> { return withPool((client) => listWith(client, actorMemberId, 'WHERE e.phase <> \'cancelled\'')) }
+export async function listEvents(actorMemberId: string, options: { openOnly?: boolean } = {}): Promise<readonly ListedEvent[]> {
+  const filter = options.openOnly
+    ? "WHERE e.recruitment_status='open' AND (e.phase='uncoordinated' OR (e.phase='final' AND final.starts_at > now()))"
+    : "WHERE e.phase <> 'cancelled'"
+  return withPool(client => listWith(client, actorMemberId, filter))
+}
 export async function listMyEvents(actorMemberId: string): Promise<readonly ListedEvent[]> { return withPool((client) => listWith(client, actorMemberId, 'WHERE EXISTS (SELECT 1 FROM event_participations mine WHERE mine.event_id=e.id AND mine.member_id=$1 AND mine.left_at IS NULL)')) }
 export type EventPageMode = 'all' | 'mine' | 'host-closeable'
 export type EventPage = { readonly events: readonly (EventSummary & { readonly actorParticipationId: string | null })[]; readonly nextCursor: { readonly createdAt: string; readonly id: string } | null }

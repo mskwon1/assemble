@@ -1,3 +1,4 @@
+import { durationLabel } from './availability-duration.js'
 import type { NotificationActionDescriptor, NotificationHandler } from '../notifications/service.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null }
@@ -144,7 +145,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const expiresAt = new Date(Math.min(value.deadlineAt.getTime(), value.startsAt.getTime()))
-      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속을 이 시간에 잡으시겠습니까?\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${value.durationMinutes}분)\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
+      return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속을 이 시간에 잡으시겠습니까?\n일정(한국 시간): ${proposalKst(value.startsAt)} ~ ${proposalKst(value.endsAt)} (${durationLabel(value.durationMinutes)})\n응답 기한(한국 시간): ${proposalKst(value.deadlineAt)}\n${proposalUrl(origin, payload.eventId, payload.proposalId)}`, actions: proposalActions({ eventId: payload.eventId, proposalId: payload.proposalId, participationId: payload.participationId, expiresAt }) }
     },
   },
   {

@@ -3,6 +3,7 @@ export const retryPurpose = 'recruitment.retry.v1'
 export type CreateDraft = {
   game: string; minimum: string; capacity: string; duration: string; period: string; description: string
   recruitmentMode: 'open' | 'invite'
+  durationUnit?: 'hours'
   legacyPeriodError?: 'week' | 'month'
 }
 
@@ -30,7 +31,7 @@ export function correctionModal(binding: DraftBinding, key: string, messageId: s
     type: 9 as const, data: {
       custom_id: 'fix:' + key + ':' + messageId, title: field.label,
       components: field.keys.map(name => ({
-        type: 18, label: labels[name],
+        type: 18, label: name === 'duration' && binding.draft.durationUnit === 'hours' ? '플레이 시간 (시간 단위)' : labels[name],
         component: { type: 4, custom_id: name, style: name === 'description' ? 2 : 1,
           required: name !== 'description' && name !== 'period',
           max_length: name === 'description' ? 1000 : 100,

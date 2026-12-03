@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { GameCover, type GameChoice } from '../games/game-picker'
-import { SteamPriceLink } from '../games/steam-price'
+import { GamePrice, SteamStoreLink } from '../games/steam-price'
 import type { SteamPrice } from '../../modules/games/store-price'
 import { RosterPreview, type RosterMember } from './party-roster'
 import { PartyProgress } from './party-progress'
@@ -13,6 +13,7 @@ import { Card } from '../ui/card'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
 import { Icon } from '../ui/icon'
 
+import { durationLabel } from '../../modules/events/availability-duration'
 import { recruitmentModeLabel, type RecruitmentMode } from '../../modules/events/recruitment-mode'
 
 export type Party = {
@@ -54,7 +55,6 @@ export function periodLabel(party: Party): string {
   const end = new Date(endsAt.getTime() - 1)
   return `${korea.format(startsAt)}–${korea.format(end)}`
 }
-export function durationLabel(minutes: number): string { return minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` }
 export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus'>): string {
   if (party.recruitmentStatus === 'closed') return '모집 마감'
   return party.phase === 'final' ? '추가 모집' : '모집 중'
@@ -72,10 +72,10 @@ export function PartyCard({ party }: { readonly party: Party }) {
         <div className="party-card-media"><GameCover game={party.game} /></div>
         <div className="party-card-main">
           <div className="party-card-heading">
-            <h2 className="section-title"><Link className="card-detail-link" to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2>
+            <div className="game-title-row"><h2 className="section-title"><Link className="card-detail-link" to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2><SteamStoreLink appId={party.game.appId} name={gameName(party.game)} /></div>
             <PartyStatusPair party={party} />
           </div>
-          <SteamPriceLink appId={party.game.appId} price={party.game.price} />
+          <GamePrice price={party.game.price} />
           <div className="party-card-meta">
             <span className="party-card-meta-item"><Icon name="calendar" size={17} />{periodLabel(party)}</span>
             <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>

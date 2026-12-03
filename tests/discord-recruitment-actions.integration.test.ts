@@ -54,7 +54,10 @@ describe('Discord recruitment actions', () => {
       else process.env.BETTER_AUTH_URL = previous
     }
   })
-  it('retains a Steam selection across corrections and creates only once from the modal', async () => {
+  it.each([
+    { option: '플레이시간', invalid: 45, corrected: '90', minutes: 90, label: '플레이 시간 (분, 30분 단위)' },
+    { option: '소요시간', invalid: 169, corrected: '2', minutes: 120, label: '플레이 시간 (시간 단위)' },
+  ])('retains the Steam selection and the unit of $option across corrections', async ({ option, invalid, corrected, minutes, label }) => {
     await member('host')
     await member('guest')
     await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (84,'Modal fixture')"))
@@ -69,7 +72,7 @@ describe('Discord recruitment actions', () => {
     })
     await receive(slash('bad-counts', 'host', { name: '만들기', options: [
       { name: '게임', value: '84' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 3 },
-      { name: '플레이시간', value: 45 }, { name: '모집방식', value: 'invite' }, { name: '설명', value: '회차 2' }, { name: '모집기간', value: '2099-01-08' },
+      { name: option, value: invalid }, { name: '모집방식', value: 'invite' }, { name: '설명', value: '회차 2' }, { name: '모집기간', value: '2099-01-08' },
     ] }))
     await work()
     const key = await binding()
@@ -90,15 +93,15 @@ describe('Discord recruitment actions', () => {
     expect(await (await dispatch(counts)).json()).toEqual({ type: 5, data: { flags: 64 } })
     expect((await dispatch(submit('correct-counts', first.data.custom_id, [['minimum','4'],['capacity','6']]))).status).toBe(409)
     const duration = await open('open-duration', await binding())
-    expect(duration.data.components[0].component).toMatchObject({ custom_id: 'duration', value: '45' })
-    const final = submit('fix-time', duration.data.custom_id, [['duration','60']])
+    expect(duration.data.components[0]).toMatchObject({ label, component: { custom_id: 'duration', value: String(invalid) } })
+    const final = submit('fix-time', duration.data.custom_id, [['duration',corrected]])
     await receive(final)
     await receive({ ...final, id: id('fix-time-again'), message: { id: message } })
     await work()
     expect(await open('stale', key)).toMatchObject({ type: 4, data: { flags: 64 } })
     await db(async client => {
       expect((await client.query("SELECT game_app_id,minimum,capacity,duration_minutes,description,recruitment_mode,period_starts_at FROM events")).rows).toEqual([
-        { game_app_id: 84, minimum: 4, capacity: 5, duration_minutes: 60, description: '회차 2', recruitment_mode: 'invite', period_starts_at: new Date('2099-01-05T00:00:00+09:00') },
+        { game_app_id: 84, minimum: 4, capacity: 5, duration_minutes: minutes, description: '회차 2', recruitment_mode: 'invite', period_starts_at: new Date('2099-01-05T00:00:00+09:00') },
       ])
       expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(1)
       expect((await client.query("SELECT 1 FROM discord_interaction_inbox WHERE state <> 'completed'")).rowCount).toBe(0)
@@ -164,10 +167,10 @@ describe('Discord recruitment actions', () => {
     const previous = process.env.BETTER_AUTH_URL
     try {
       process.env.BETTER_AUTH_URL = 'https://cards.fixture/'
-      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '설명', value: '  같이 합니다\r\n`편하게`  ' }] }))
+      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '소요시간', value: 2 }, { name: '설명', value: '  같이 합니다\r\n`편하게`  ' }] }))
       await work()
       await db(async (client) => {
-        expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 합니다\n`편하게`' }])
+        expect((await client.query('SELECT duration_minutes,period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ duration_minutes: 120, period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 합니다\n`편하게`' }])
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('undecided-create')])
         const content = JSON.parse(receipt.rows[0]!.receipt).content as string
         expect(content).toContain('일정은 아직 정하지 않았습니다.')

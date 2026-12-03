@@ -520,19 +520,20 @@ test('floating suggestions keep the search row and following section stable at b
         card.getByRole('link', { name: '모집 만들기' }),
       ].map(element => element.boundingBox()))
       if (!outer || !heartBox || !cover || !title || !store || !first || !next || !last || !create) throw new Error('Missing game card element')
-      expect(heartBox.x - outer.x).toBeLessThan(15)
+      const padding = width <= 700 ? 16 : 20
+      expect(heartBox.x - outer.x).toBeCloseTo(padding + 1 + (width <= 700 ? 3 : 0))
       expect(store.x - (title.x + title.width)).toBeCloseTo(0)
       if (width <= 520) {
-        expect(outer.width - cover.width).toBeLessThan(20)
+        expect(outer.width - cover.width).toBeCloseTo(2 * (padding + 1), 0)
         expect(Math.abs(cover.height - cover.width * 215 / 460)).toBeLessThan(1)
         expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
       } else {
-        expect(outer.height - cover.height).toBeLessThan(20)
+        expect(outer.height - cover.height).toBeCloseTo(2 * (padding + 1), 0)
       }
       expect(next.x).toBeLessThan(first.x + first.width)
       expect(first.width).toBeLessThanOrEqual(24)
       expect(Math.abs(last.x + last.width - create.x - create.width)).toBeLessThan(1)
-      expect(outer.y + outer.height - create.y - create.height).toBeLessThan(12)
+      expect(outer.y + outer.height - create.y - create.height).toBeCloseTo(padding + 1)
     }
     if (process.env.CAPTURE_147) {
       if (width === 360) await page.getByRole('heading', { name: '게임 찾기' }).evaluate(el => el.scrollIntoView({ block: 'start' }))

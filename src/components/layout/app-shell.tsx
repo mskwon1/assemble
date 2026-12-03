@@ -79,7 +79,7 @@ export function AppShell({ children, showNavigation = true, viewer }: { readonly
               <div className="viewer-account-copy">
                 <strong>{viewer.displayName}</strong>
                 {viewer.workspaces && viewer.workspaces.length > 1
-                  ? <select aria-label="현재 Discord 서버" className="workspace-picker" value={viewer.workspaceId} disabled={!hydrated || isSwitching} onChange={event => void changeWorkspace(Number(event.target.value))}>
+                  ? <select aria-label="현재 Discord 서버" className="field-input workspace-picker" value={viewer.workspaceId} disabled={!hydrated || isSwitching} onChange={event => void changeWorkspace(Number(event.target.value))}>
                       {viewer.workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
                     </select>
                   : <p className="support-text">{viewer.workspaces?.[0]?.name || 'Discord 계정'}</p>}

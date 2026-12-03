@@ -7,6 +7,7 @@ import {
 import { DatePicker } from '../inputs/date-picker'
 import { halfHourTimes } from '../inputs/date-utils'
 import { TimePicker } from '../inputs/time-picker'
+import { durationLabel } from '../../modules/events/availability-duration'
 import { Button } from '../ui/button'
 
 export type ProposalSchedule = {
@@ -46,7 +47,7 @@ export function ScheduleTimeFacts({
   return <>
     <div><dt>시작</dt><dd>{scheduleDateTimeLabel(startsAt)}</dd></div>
     <div><dt>종료</dt><dd>{scheduleDateTimeLabel(endsAt)}</dd></div>
-    <div><dt>플레이 시간</dt><dd>{durationMinutes}분</dd></div>
+    <div><dt>플레이 시간</dt><dd>{durationLabel(durationMinutes)}</dd></div>
   </>
 }
 
@@ -154,7 +155,7 @@ export function ProposalCandidateForm({
     <section className="proposal-candidate-form stack-small">
       <h2 className="section-title">일정 제안</h2>
       <p className="support-text">
-        전원 공통 시간 안에서 시작을 고르면 플레이 시간은 {durationMinutes}분으로
+        전원 공통 시간 안에서 시작을 고르면 플레이 시간은 {durationLabel(durationMinutes)}으로
         고정됩니다.
       </p>
       {commonWindows.length === 0 ? (

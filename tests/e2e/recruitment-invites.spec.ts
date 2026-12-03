@@ -325,7 +325,8 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
     const scheduleLabel = detail.getByText('일정 조율', { exact: true })
     const progressBar = detail.getByRole('list', { name: '일정 조율' })
     const recruitment = header.locator('.party-status-pair')
-    const price = header.getByRole('link', { name: /Steam 한국 상점/ })
+    const price = header.locator('.steam-price')
+    const steam = header.getByRole('link', { name: /Steam 상점/ })
     const widths = [816, 768, 521, 520, 360]
     const sizes = new Map<number, { width: number; height: number }>()
     for (const fallback of [false, true]) {
@@ -339,10 +340,10 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
         await expect(share).toBeEnabled()
         if (fallback) await expect(art.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
         else await art.locator('img').evaluate(image => (image as HTMLImageElement).decode())
-        const [card, cover, heading, button, headerBox, group, caption, progress, badges, store] = await Promise.all(
-          [detail, art, title, share, header, headingGroup, scheduleLabel, progressBar, recruitment, price].map(el => el.boundingBox()),
+        const [card, cover, heading, button, headerBox, group, caption, progress, badges, store, icon] = await Promise.all(
+          [detail, art, title, share, header, headingGroup, scheduleLabel, progressBar, recruitment, price, steam].map(el => el.boundingBox()),
         )
-        if (!card || !cover || !heading || !button || !headerBox || !group || !caption || !progress || !badges || !store) throw new Error('Missing header element')
+        if (!card || !cover || !heading || !button || !headerBox || !group || !caption || !progress || !badges || !store || !icon) throw new Error('Missing header element')
         const inset = width >= 768 ? 24 : 20
         expect(cover.x - card.x - 1).toBeCloseTo(inset)
         expect(cover.y - card.y - 1).toBeCloseTo(inset)
@@ -351,7 +352,9 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
         expect(progress.x).toBeCloseTo(cover.x)
         expect(badges.y).toBeGreaterThanOrEqual(heading.y + heading.height)
         expect(store.y).toBeGreaterThanOrEqual(badges.y + badges.height)
-        expect(store.height).toBeGreaterThanOrEqual(44)
+        expect(icon.height).toBeGreaterThanOrEqual(44)
+        expect(icon.x).toBeCloseTo(heading.x + heading.width)
+        expect(icon.x + icon.width).toBeLessThanOrEqual(button.x + 1)
         expect(heading.x + heading.width).toBeLessThanOrEqual(button.x)
         expect(button.width).toBeGreaterThanOrEqual(44)
         expect(button.height).toBeGreaterThanOrEqual(44)

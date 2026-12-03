@@ -4,7 +4,7 @@ import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { GameCover, GamePicker, type GameChoice } from '../components/games/game-picker'
 import { Avatar } from '../components/ui/avatar'
 import { Icon } from '../components/ui/icon'
-import { steamStoreUrl } from '../modules/games/store-price'
+import { SteamStoreLink } from '../components/games/steam-price'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import type { InterestGame, SteamCommunityTag } from '../modules/games/interests'
@@ -38,7 +38,7 @@ function InterestCard({ ready, changing, error, game, onToggle }: { readonly rea
     <div className="interest-game__cover"><GameCover game={game} /></div>
     <div className="interest-game__title">
       <strong>{name}</strong>
-      <a className="interest-steam" href={steamStoreUrl(game.appId)} target="_blank" rel="noreferrer" aria-label={`${name} Steam 상점 (새 창)`} title="Steam 상점"><Icon name="steam" size={17} /></a>
+      <SteamStoreLink appId={game.appId} name={name} />
     </div>
     <TagList tags={game.tags} />
     {game.interestedMembers.length > 0 && <ul aria-label="관심을 표시한 친구" className="interest-members">

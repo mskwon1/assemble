@@ -194,7 +194,7 @@ function Home() {
           <Card className="state-panel">
             <h2 className="section-title">열린 모집이 없습니다</h2>
             <p className="support-text">
-              첫 약속을 만들고 친구에게 링크를 보내십시오.
+              새 약속을 만들고 친구에게 링크를 보내십시오.
             </p>
             <Link className="button button-secondary" to="/parties/new">
               모집 만들기

@@ -15,17 +15,17 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await applySessionCookie({ cookie: host.cookie, page })
 
   const eventId = await createParty(page, { capacity: 2 })
-  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+  await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible()
   await expect(page.getByText('1/2명 · 최소 2명')).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+  await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible()
   await capture(page, 't07-web-desktop-detail.png')
 
   await page.getByRole('link', { name: '모집 목록으로' }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('link', { name: game.name }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: game.name, exact: true }).first()).toBeVisible()
   await capture(page, 't07-web-desktop-home.png')
-  await page.getByRole('link', { name: game.name }).first().click()
+  await page.getByRole('link', { name: game.name, exact: true }).first().click()
   await expect(page).toHaveURL(`/parties/${eventId}`)
 })
 
@@ -57,7 +57,7 @@ test('members can see invite recruitment and can join after the host invites the
   }
 })
 
-test('recruitment consistently shows the Korean Steam price and sale state', async ({ page }) => {
+test('recruitment consistently shows the Korean Steam price and sale state', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 800 })
   const host = await seedReadyBrowserMember({ displayName: '가격 확인 방장', role: 'member' })
   await seedCatalogGame()
@@ -65,28 +65,47 @@ test('recruitment consistently shows the Korean Steam price and sale state', asy
 
   await setCatalogPrice({ kind: 'paid', currentWon: 8_000, originalWon: 16_000, discountPercent: 50 })
   const eventId = await createParty(page, { capacity: 2 })
-  const saleLink = page.getByRole('link', { name: 'Steam 한국 상점 8,000원 · 50% 할인 (정가 16,000원)' })
+  const saleLink = page.getByRole('link', { name: game.name + ' Steam 상점 (새 창)', exact: true })
+  const price = page.locator('.steam-price')
+  await expect(price.locator('del')).toHaveText('16,000원')
+  await expect(price.locator('strong')).toHaveText('8,000원')
+  await expect(price.getByText('−50%', { exact: true })).toBeVisible()
   await expect(saleLink).toHaveAttribute('href', `https://store.steampowered.com/app/${game.appId}/?cc=kr`)
   await expect(saleLink).toHaveAttribute('target', '_blank')
+  if (process.env.CAPTURE_147) await page.locator('.party-detail-header').screenshot({ path: testInfo.outputPath('sale-price-360.png') })
 
   await page.getByRole('link', { name: '모집 목록으로' }).click()
-  await expect(page.getByRole('link', { name: 'Steam 한국 상점 8,000원 · 50% 할인 (정가 16,000원)' })).toBeVisible()
+  await expect(price.locator('del')).toHaveCSS('text-decoration-line', 'line-through')
+  await expect(price.locator('strong')).toHaveText('8,000원')
+  await expect(saleLink).toHaveText('')
+  await page.context().route('https://store.steampowered.com/**', route => route.fulfill({ body: 'Steam' }))
+  const popup = page.waitForEvent('popup')
+  await saleLink.click()
+  const store = await popup
+  await expect(store).toHaveURL(`https://store.steampowered.com/app/${game.appId}/?cc=kr`)
+  await store.close()
+  await expect(page).toHaveURL('/')
 
   await setCatalogPrice({ kind: 'paid', currentWon: 16_000, originalWon: 16_000, discountPercent: 0 })
   await page.goto(`/parties/${eventId}`)
-  await expect(page.getByRole('link', { name: 'Steam 한국 상점 16,000원' })).toBeVisible()
+  await expect(price).toHaveText('16,000원')
+
+  await setCatalogPrice({ kind: 'paid', currentWon: 0, originalWon: 16_000, discountPercent: 100 })
+  await page.reload()
+  await expect(price.locator('strong')).toHaveText('0원')
+  await expect(price.getByText('−100%', { exact: true })).toBeVisible()
 
   await setCatalogPrice({ kind: 'free' })
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Steam 한국 상점 무료' })).toBeVisible()
+  await expect(price).toHaveText('무료')
 
   await setCatalogPrice(null)
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Steam 한국 상점 가격 확인 불가' })).toBeVisible()
+  await expect(price).toHaveText('가격 확인 불가')
 
   await setCatalogPrice({ kind: 'paid', currentWon: 8_000, originalWon: 16_000, discountPercent: 50 }, new Date(Date.now() - 60 * 60 * 1_000))
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Steam 한국 상점 가격 확인 불가' })).toBeVisible()
+  await expect(price).toHaveText('가격 확인 불가')
 })
 
 test('host creates a month recruitment with period, people, and duration presets', async ({ page }) => {
@@ -101,7 +120,9 @@ test('host creates a month recruitment with period, people, and duration presets
   await page.getByRole('button', { name: '다음 달' }).click()
   await page.getByRole('button', { name: '희망 최소 인원 늘리기' }).click()
   await page.getByRole('button', { name: '최대 인원 늘리기' }).click()
+  await expect(page.getByLabel('직접 입력 (시간)')).toHaveValue('2')
   await page.getByRole('button', { name: '3시간' }).click()
+  await expect(page.getByLabel('직접 입력 (시간)')).toHaveValue('3')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
 
@@ -347,7 +368,7 @@ test('guest cancellation notifies the host and a host can close below minimum th
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   await page.getByRole('link', { name: '내 약속' }).click()
   await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
-  await expect(page.getByRole('link', { name: game.name })).toBeVisible()
+  await expect(page.getByRole('link', { name: game.name, exact: true })).toBeVisible()
 })
 
 test('anonymous user is redirected and unready creation preserves the selected draft', async ({ page }) => {
@@ -440,7 +461,7 @@ test('a real detail query failure shows a safe error and retry succeeds after th
   expect(restoredTableName).toBe('events')
 
   await page.getByRole('link', { name: '다시 시도' }).click()
-  await expect(page.getByRole('heading', { name: game.name })).toBeVisible()
+  await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible()
 })
 
 test('mobile detail keeps actions and the manual copy fallback exposes a selectable link', async ({ page }) => {

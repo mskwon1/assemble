@@ -15,7 +15,7 @@ import { searchGames } from '../../server/games.functions'
 import { getViewer } from '../../server/identity.functions'
 import { getInterestGame } from '../../server/game-interests.functions'
 
-type FormErrors = Partial<Record<'capacity' | 'description' | 'durationMinutes' | 'game' | 'minimum' | 'month' | 'monday', string>>
+type FormErrors = Partial<Record<'capacity' | 'description' | 'durationHours' | 'game' | 'minimum' | 'month' | 'monday', string>>
 type NewPartySearch = { readonly gameAppId?: number }
 
 function appIdSearch(value: unknown): number | undefined {
@@ -60,7 +60,7 @@ function NewParty() {
   const [monthValue, setMonthValue] = useState(`${defaults.year}-${String(defaults.month).padStart(2, '0')}`)
   const [minimum, setMinimum] = useState<number | ''>(2)
   const [capacity, setCapacity] = useState<number | ''>(4)
-  const [durationMinutes, setDurationMinutes] = useState<number | ''>(120)
+  const [durationHours, setDurationHours] = useState<number | ''>(2)
   const [description, setDescription] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -75,7 +75,7 @@ function NewParty() {
     const values = new FormData(event.currentTarget)
     const nextMinimum = Number(values.get('minimum'))
     const nextCapacity = Number(values.get('capacity'))
-    const nextDurationMinutes = Number(values.get('durationMinutes'))
+    const nextDurationHours = Number(values.get('durationHours'))
     const monday = weekValue
     const [year = Number.NaN, month = Number.NaN] = monthValue.split('-').map(Number)
     const next: FormErrors = {}
@@ -83,7 +83,7 @@ function NewParty() {
     if (!Number.isInteger(nextMinimum) || nextMinimum < 1) next.minimum = '최소 인원은 1명 이상으로 입력하십시오.'
     if (!Number.isInteger(nextCapacity) || nextCapacity < 1) next.capacity = '최대 인원은 1명 이상으로 입력하십시오.'
     else if (Number.isInteger(nextMinimum) && nextCapacity < nextMinimum) next.capacity = '최대 인원은 최소 인원보다 적을 수 없습니다.'
-    if (!Number.isInteger(nextDurationMinutes) || nextDurationMinutes < 30 || nextDurationMinutes % 30 !== 0) next.durationMinutes = '플레이 시간은 30분 단위로 입력하십시오.'
+    if (!Number.isSafeInteger(nextDurationHours) || nextDurationHours < 1) next.durationHours = '플레이 시간은 1시간 단위로 입력하십시오.'
     let normalizedDescription: string | null = null
     try { normalizedDescription = normalizeDescription(description) } catch { next.description = `모집 설명은 ${maximumEventDescriptionLength}자 이내의 일반 텍스트로 입력하십시오.` }
     if (periodKind === 'week' && !mondayIsValid(monday, defaults.monday)) next.monday = `이번 주 또는 이후의 월요일을 선택하십시오. 기준일은 ${defaults.monday}입니다.`
@@ -96,7 +96,7 @@ function NewParty() {
     setPending(true); setMessage(undefined)
     const period = periodKind === 'undecided' ? { kind: 'undecided' as const } : periodKind === 'week' ? { kind: 'week' as const, monday } : { kind: 'month' as const, year, month }
     try {
-      const result = await createRecruitmentEvent({ data: { commandId: identifier.current, gameAppId: selected!.appId, recruitmentMode, minimum: nextMinimum, capacity: nextCapacity, durationMinutes: nextDurationMinutes, period, description: normalizedDescription } })
+      const result = await createRecruitmentEvent({ data: { commandId: identifier.current, gameAppId: selected!.appId, recruitmentMode, minimum: nextMinimum, capacity: nextCapacity, durationMinutes: nextDurationHours * 60, period, description: normalizedDescription } })
       if (!result.ok) { setMessage(result.message); return }
       await navigate({ to: '/parties/$eventId', params: { eventId: result.value.eventId } })
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.') } finally { setPending(false) }
@@ -111,5 +111,5 @@ function NewParty() {
         </div>
         <p className="field-help">{recruitmentMode === 'invite' ? '모든 회원이 모집을 볼 수 있습니다. 참가할 친구는 모집을 만든 뒤 초대하십시오.' : '수신 준비를 마친 회원이 선착순으로 참가할 수 있습니다.'}</p>
       </fieldset>
-      <fieldset className="party-fieldset"><legend>플레이 기간</legend><div className="segment-control"><label><input checked={periodKind === 'undecided'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('undecided'); changed() }} type="radio" value="undecided" /> 일정 미정</label><label><input checked={periodKind === 'week'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('week'); changed() }} type="radio" value="week" /> 주 단위</label><label><input checked={periodKind === 'month'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('month'); changed() }} type="radio" value="month" /> 월 단위</label></div>{periodKind === 'undecided' ? <p className="field-help">참가자를 먼저 모은 뒤 방장이 시간 입력 범위를 정합니다.</p> : periodKind === 'week' ? <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={(value) => { setWeekValue(value); changed() }} value={weekValue} /> : <PeriodPicker disabled={pending} error={errors.month} kind="month" label="플레이 월" min={`${defaults.year}-${String(defaults.month).padStart(2, '0')}-01`} onChange={(value) => { setMonthValue(value.slice(0, 7)); changed() }} value={monthValue} />}</fieldset><fieldset className="party-fieldset"><legend>인원과 플레이 시간</legend><div className="field-grid"><ParticipantCountField disabled={pending} error={errors.minimum} label="희망 최소 인원" name="minimum" onChange={(value) => { setMinimum(value); changed() }} value={minimum} /><ParticipantCountField disabled={pending} error={errors.capacity} label="최대 인원" name="capacity" onChange={(value) => { setCapacity(value); changed() }} value={capacity} /></div><DurationPicker disabled={pending} error={errors.durationMinutes} label="필요한 플레이 시간" name="durationMinutes" onChange={(value) => { setDurationMinutes(value); changed() }} value={durationMinutes} /></fieldset><TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자 · 줄바꿈 가능`} label="모집 설명 (선택)" onChange={(event) => { setDescription(event.target.value); changed(); setErrors((current) => ({ ...current, description: undefined })) }} placeholder="예: 처음 하는 사람도 환영합니다. 음성 채팅은 Discord에서 합니다." rows={4} value={description} />{Object.values(errors).some(Boolean) ? <p className="field-error" role="alert">입력한 내용을 확인하십시오.</p> : null}{message ? <p className="field-error" role="alert">{message}{message.includes('Discord') ? <> <Link to="/settings">Discord 수신 설정 확인</Link></> : null}</p> : null}<div className="form-actions"><Link className="button button-secondary" to="/">취소</Link><Button disabled={!hydrated || pending} type="submit">{pending ? '만드는 중' : '모집 만들기'}</Button></div></form></Card></main></AppShell>
+      <fieldset className="party-fieldset"><legend>플레이 기간</legend><div className="segment-control"><label><input checked={periodKind === 'undecided'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('undecided'); changed() }} type="radio" value="undecided" /> 일정 미정</label><label><input checked={periodKind === 'week'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('week'); changed() }} type="radio" value="week" /> 주 단위</label><label><input checked={periodKind === 'month'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('month'); changed() }} type="radio" value="month" /> 월 단위</label></div>{periodKind === 'undecided' ? <p className="field-help">참가자를 먼저 모은 뒤 방장이 시간 입력 범위를 정합니다.</p> : periodKind === 'week' ? <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={(value) => { setWeekValue(value); changed() }} value={weekValue} /> : <PeriodPicker disabled={pending} error={errors.month} kind="month" label="플레이 월" min={`${defaults.year}-${String(defaults.month).padStart(2, '0')}-01`} onChange={(value) => { setMonthValue(value.slice(0, 7)); changed() }} value={monthValue} />}</fieldset><fieldset className="party-fieldset"><legend>인원과 플레이 시간</legend><div className="field-grid"><ParticipantCountField disabled={pending} error={errors.minimum} label="희망 최소 인원" name="minimum" onChange={(value) => { setMinimum(value); changed() }} value={minimum} /><ParticipantCountField disabled={pending} error={errors.capacity} label="최대 인원" name="capacity" onChange={(value) => { setCapacity(value); changed() }} value={capacity} /></div><DurationPicker disabled={pending} error={errors.durationHours} label="필요한 플레이 시간" name="durationHours" onChange={(value) => { setDurationHours(value); changed() }} value={durationHours} /></fieldset><TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자 · 줄바꿈 가능`} label="모집 설명 (선택)" onChange={(event) => { setDescription(event.target.value); changed(); setErrors((current) => ({ ...current, description: undefined })) }} placeholder="예: 처음 하는 사람도 환영합니다. 음성 채팅은 Discord에서 합니다." rows={4} value={description} />{Object.values(errors).some(Boolean) ? <p className="field-error" role="alert">입력한 내용을 확인하십시오.</p> : null}{message ? <p className="field-error" role="alert">{message}{message.includes('Discord') ? <> <Link to="/settings">Discord 수신 설정 확인</Link></> : null}</p> : null}<div className="form-actions"><Link className="button button-secondary" to="/">취소</Link><Button disabled={!hydrated || pending} type="submit">{pending ? '만드는 중' : '모집 만들기'}</Button></div></form></Card></main></AppShell>
 }
