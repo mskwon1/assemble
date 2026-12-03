@@ -78,8 +78,13 @@ describe('Steam catalog synchronization', () => {
     await resetSteam()
     let release: ((response: Response) => void) | undefined
     const delayed = new Promise<Response>((resolve) => { release = resolve })
-    const first = synchronizeSteamCatalogPage({ fetcher: async () => delayed })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    let beginFetch!: () => void
+    const fetchStarted = new Promise<void>((resolve) => { beginFetch = resolve })
+    const first = synchronizeSteamCatalogPage({ fetcher: async () => {
+      beginFetch()
+      return delayed
+    } })
+    await fetchStarted
     await expect(synchronizeSteamCatalogPage({ fetcher: async () => page([]) })).resolves.toBe('complete')
     release?.(page([{ appid: 99, name: 'Stale' }]))
     await expect(first).rejects.toThrow('state changed')
