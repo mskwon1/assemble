@@ -1,7 +1,7 @@
 # issue-9-proposal-consent — 시간 제안·전원 동의·거절 후 재조율
 
 - **상태**: 완료
-- **갱신일**: 2026-11-05
+- **갱신일**: 2026-12-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-9-proposal-resume` (base `main` `de1c488`) · **커밋**: [1d59ca7](https://github.com/mskwon1/assemble/commit/1d59ca7) · **PR**: [#38](https://github.com/mskwon1/assemble/pull/38)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-방장이 제안한 정확한 시간에 현재 참가자 전원이 동의해야 약속을 확정한다.
+전원이 제출한 주간 시간표에서 방장이 시작 칸을 선택해 일정을 제안하고, 전원 동의로 약속을 확정한다.
 
 ## 문서
 

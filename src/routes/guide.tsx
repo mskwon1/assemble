@@ -138,7 +138,7 @@ function Guide() {
             </Card></li>
             <li><Card className="stack-small">
               <h2 className="section-title">제안에 동의하고 캘린더에서 확인하기</h2>
-              <p>모두 시간을 제출하면 방장이 겹치는 구간에서 시작 시간을 제안합니다. 방장은 따로 동의 버튼을 누를 필요가 없습니다. 다른 참가자 모두가 웹이나 Discord DM에서 동의하면 일정이 확정됩니다.</p>
+              <p>모두 시간을 제출하면 전원 공통 시간표가 열립니다. 방장은 원하는 시작 칸을 누르고 종료 시각을 확인한 뒤 ‘일정 제안’을 누릅니다. 방장은 따로 동의 버튼을 누를 필요가 없습니다. 다른 참가자 모두가 웹이나 Discord DM에서 동의하면 일정이 확정됩니다.</p>
               <p>확정 시간은 회원용 캘린더에서 볼 수 있습니다. 알림은 약속 하루 전과 1시간 전에 DM으로 옵니다. 약속을 확정할 때 이미 알림 시각이 지났다면 그 알림은 건너뜁니다.</p>
               <GuideImages examples={[examples.agree, examples.calendar]} />
               <Link className="guide-link" to="/calendar">캘린더 보기</Link>
