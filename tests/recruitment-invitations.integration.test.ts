@@ -16,7 +16,7 @@ import { inviteRecruitmentMember, listRecruitmentInvites } from '../src/modules/
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
 
-type Member = { readonly id: string; readonly name: string }
+type Member = { readonly id: string; readonly name: string; readonly subject: string }
 
 async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
   const pool = new Pool({ connectionString }); const client = await pool.connect()
@@ -29,7 +29,7 @@ async function member(name: string, options: { readonly ready?: boolean; readonl
     await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, name, `${userId}@fixture.invalid`])
     const row = await client.query<{ readonly id: string }>("INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,$4) RETURNING id", [userId, `subject-${userId}`, name, options.active === false ? 'inactive' : 'active'])
     if (options.ready !== false) await client.query('INSERT INTO discord_delivery_preferences (member_id,generation,consent_at,confirmed_at) VALUES ($1,1,now(),now())', [row.rows[0]!.id])
-    return { id: row.rows[0]!.id, name }
+    return { id: row.rows[0]!.id, name, subject: `subject-${userId}` }
   })
 }
 
@@ -71,6 +71,14 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       if (first.kind !== 'link') throw Error('Expected a targeted invitation')
       const intent = await beginEnrollment(first.path.split('/').pop()!)
       expect(intent.eventId).toBe(eventId)
+      const other = { subject: '123456789012345680', displayName: person.displayName }
+      const otherLink = await inviteGuildPerson({ eventId, commandId: randomUUID(), subject: other.subject }, context, async () => other)
+      if (otherLink.kind !== 'link') throw Error('Expected a second targeted invitation')
+      expect(otherLink.path).not.toBe(first.path)
+      const otherIntent = await beginEnrollment(otherLink.path.slice('/invite/'.length))
+      await assertEnrollmentIntent(otherIntent.intentId, other.subject)
+      await expect(assertEnrollmentIntent(otherIntent.intentId, subject)).rejects.toThrow('unavailable')
+      await expect(assertEnrollmentIntent(intent.intentId, other.subject)).rejects.toThrow('unavailable')
       await expect(assertEnrollmentIntent(intent.intentId, '999999999999999999')).rejects.toThrow('unavailable')
       await assertEnrollmentIntent(intent.intentId, subject)
       const authUserId = randomUUID()
@@ -200,7 +208,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     await member('not-ready', { ready: false }); await member('inactive', { active: false })
     const made = await event(host)
     await joinEvent({ commandId: 'join', eventId: made.eventId }, { actorMemberId: joined.id })
-    expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [{ memberId: candidate.id, displayName: candidate.name }], invitations: [] })
+    expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [{ memberId: candidate.id, displayName: candidate.name, subject: candidate.subject }], invitations: [] })
     await inviteRecruitmentMember({ commandId: 'invite', eventId: made.eventId, targetMemberId: candidate.id }, { actorMemberId: host.id })
     expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [], invitations: [{ memberId: candidate.id, displayName: candidate.name, state: 'pending' }] })
   })
@@ -243,7 +251,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       await client.query("UPDATE events SET phase='final',current_proposal_id=$2 WHERE id=$1", [eventId, id])
       return id
     })
-    expect((await listRecruitmentInvites(eventId, context)).candidates).toEqual([{ memberId: target.id, displayName: target.name }])
+    expect((await listRecruitmentInvites(eventId, context)).candidates).toEqual([{ memberId: target.id, displayName: target.name, subject: target.subject }])
     await inviteRecruitmentMember({ eventId, targetMemberId: target.id, commandId: randomUUID() }, context)
     await db((client) => client.query("UPDATE event_schedule_proposals SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour',deadline_at=now()-interval '3 hours' WHERE id=$1", [proposalId]))
     const late = await member('late')

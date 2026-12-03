@@ -359,6 +359,20 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .invite-sources { display: inline-flex; width: fit-content; padding: 3px; border-radius: var(--radius-control); background: var(--surface-muted); gap: 2px; }
 .invite-sources button { min-height: var(--size-touch-min); padding-inline: var(--space-medium); border-radius: inherit; color: var(--muted-foreground); }
 .invite-sources [aria-pressed="true"] { color: var(--selection-foreground); background: var(--surface); }
+.invite-options { min-width: 0; margin: 0; padding: 0; border: 0; }
+.invite-options legend { margin-bottom: var(--space-small); }
+.invite-people { display: grid; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.invite-person { display: flex; align-items: center; gap: var(--space-medium); min-height: var(--size-touch-min); padding: 4px var(--space-small); border-radius: var(--radius-control); overflow-wrap: anywhere; cursor: pointer; }
+.invite-person:has(:checked) { background: var(--selection); }
+.invite-person:focus-within { outline: 2px solid var(--selection-foreground); outline-offset: -2px; }
+.invite-person input { accent-color: var(--primary); width: 18px; height: 18px; flex: none; }
+.invite-person small { display: block; color: var(--muted-foreground); }
+.invite-selection { display: flex; flex-wrap: wrap; gap: 4px; }
+.invite-selection button { min-height: var(--size-touch-min); max-width: 100%; overflow-wrap: anywhere; padding-inline: var(--space-small); border-radius: var(--radius-control); color: var(--selection-foreground); background: var(--selection); }
+.invite-results { display: grid; gap: var(--space-small); list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
+.invite-results li { display: grid; gap: 4px; }
+.invite-link { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--space-small); }
+.invite-link .support-text { grid-column: 1 / -1; }
 select.field-input, select.workspace-picker { appearance: none; padding-inline-end: 2.55rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c7cad0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right .8rem center; background-repeat: no-repeat; background-size: 16px; }
 @media (forced-colors: active) { select.field-input, select.workspace-picker { appearance: auto; background-image: none; } }
 
