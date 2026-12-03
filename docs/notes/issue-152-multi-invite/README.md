@@ -1,6 +1,6 @@
 # issue-152-multi-invite — 한 번에 여러 명 초대
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/issue-152-multi-invite
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-모바일에서 친구 두 명을 선택하고 계정별 결과를 확인했다. [선택 화면](selected-360.png)과 [검증 기록](VERIFICATION.md)을 참고한다.
+[PR #153](https://github.com/mskwon1/assemble/pull/153)을 운영에 배포했다. 테스트 환경에서 두 명 초대와 실패한 사람 재시도를 확인했고, 운영에서는 방장 계정으로 초대 창과 서버 멤버 검색을 확인했다. [모바일 선택 화면](selected-360.png) · [검증 기록](VERIFICATION.md)

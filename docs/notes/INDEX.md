@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
+- `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
 
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 화면에서 모집 상태와 일정 조율 단계를 구분하고 게임 찾기의 검색·관심 카드를 정렬한다. · 2026-12-03
 
