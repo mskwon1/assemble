@@ -1,6 +1,6 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
-- **상태**: 진행
+- **상태**: 완료
 - **갱신일**: 2026-12-03
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/assemble/pull/53); 기존 서버 [#34](https://github.com/mskwon1/assemble/pull/34), 웹 [#35](https://github.com/mskwon1/assemble/pull/35)
@@ -56,4 +56,4 @@ PC에서 여러 날의 가능 시간을 한 번에 칠하고 자정 이후까지
 
 ## PC 주간 시간 입력
 
-2026-12-03에 30분 칸을 마우스로 칠하고 자정 이후까지 같은 날짜 열에서 드래그하는 후속 설계를 시작했다. [요구사항](PRD.md#pc-주간-시간-칠하기)과 [검증 항목](TASKS.md#pc-주간-시간-칠하기)을 참고한다.
+2026-12-03에 PC 주간 시간표를 운영에 배포했다. 여러 요일의 30분 칸을 한 번에 칠할 수 있고, 저녁 보기에서는 자정을 지나 다음 날 새벽까지 같은 열에서 입력할 수 있다. 운영 QA 모집에서 금요일 밤부터 토요일 새벽까지의 선택과 실행 취소를 확인했다. [PR #155](https://github.com/mskwon1/assemble/pull/155) · [검증 기록](VERIFICATION.md#pc-주간-시간-칠하기)
