@@ -23,6 +23,7 @@ test('common submitted windows remain visible but do not intercept the availabil
   })
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  await page.getByRole('button', { name: '내 시간표 보기' }).click()
   await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
   await page.getByLabel('표시할 시간대').selectOption('evening')
   await expect(page.getByRole('button', { name: '2099-11-07 00:30 전원 공통' })).toHaveAttribute('aria-pressed', 'true')
@@ -133,7 +134,7 @@ test('keyboard-only direct input edits, deletes, and submits through the real av
   await page.keyboard.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByText('제출함')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '전원 공통 시간' })).toBeVisible()
   await expect.poll(() => submissionRecorded(event.roundId)).toBe(true)
 })
 
@@ -223,7 +224,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   await page.keyboard.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByText('제출함')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '전원 공통 시간' })).toBeVisible()
 })
 
 test('an expired round can locate its common time in the read-only weekly grid', async ({ page }) => {
@@ -236,9 +237,12 @@ test('an expired round can locate its common time in the read-only weekly grid',
   finally { await db.end() }
   await applySessionCookie({ cookie: host.cookie, page })
   await page.goto(`/parties/${event.eventId}/availability`)
+  await page.getByRole('button', { name: '2099-11-06 21:30 시작' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', {name: '일정 제안'})).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '내 시간표 보기' }).click()
   const target = page.getByRole('button', { name: '2099-11-06 21:30 전원 공통' })
   await expect(target).toBeDisabled()
-  await page.locator('.common-window-list').getByRole('button').click()
   await expect(target).toHaveAttribute('data-located', 'true')
   await expect(target).toBeInViewport()
 })
@@ -351,7 +355,7 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     await openAvailabilityInput(page)
     await expect(list.getByRole('listitem')).toHaveCount(2)
     await page.getByRole('button', { name: '제출하기', exact: true }).click()
-    await expect(page.getByRole('alert')).toContainText('가능한 시간을 제출했습니다.')
+    await expect(page.getByText('가능한 시간을 제출했습니다.', { exact: true })).toBeVisible()
     const db = new Client({ connectionString })
     await db.connect()
     try {

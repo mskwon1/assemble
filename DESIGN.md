@@ -196,7 +196,7 @@ AppShell은 같은 링크/계정 조작을 유지하며 작은 게임 브랜드�
 | --- | --- | --- |
 | 기본 UI | Button, Input, Field, Badge, Avatar, Dialog/Sheet, Tabs, Skeleton, Alert | `src/components/ui/` |
 | 제품 공통 UI | 모집 카드, 상태 쌍, 일정 요약, 참가자, 응답 진행, 기한, 행동 영역 | `src/components/parties/` |
-| 캘린더 연결 | AvailabilityEditor, TimeRangeField, AvailabilityLegend, CommonWindowList | `src/components/scheduling/` |
+| 캘린더 연결 | AvailabilityEditor, TimeRangeField, AvailabilityLegend, CommonWeek | `src/components/scheduling/` |
 | 페이지 조합 | 데이터 로딩과 현재 상태에 맞는 컴포넌트 조합 | `src/routes/` |
 
 기본 UI는 T02에서 검증한 로컬 Button/Field/Card/Badge/Avatar/Dialog와 프로젝트 토큰을 재사용한다. 제품 공통 UI가 원시 데이터나 서버 권한을 결정하지 않도록 한다. React props는 표시 데이터와 동작 콜백으로 구성하고, 불가능한 상태를 만드는 여러 boolean 대신 의미 있는 variant를 사용한다. 같은 상태 문구와 표시 매핑은 한 모듈이 소유한다.

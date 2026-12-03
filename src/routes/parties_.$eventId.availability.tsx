@@ -12,7 +12,7 @@ import {
   toKstDateTime,
   type AvailabilityRange,
 } from '../components/scheduling/availability-editor'
-import { ProposalCandidateForm, ProposalScheduleSummary } from '../components/scheduling/proposal-ui'
+import { CommonWeek, ProposedTime } from '../components/scheduling/common-week'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
 import { PeriodPicker } from '../components/inputs/period-picker'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
@@ -50,7 +50,7 @@ type View =
       readonly eventId: string
     }
 type Current = Extract<NonNullable<ServerView>, { readonly status: 'current' }>
-type Pending = 'save' | 'submit' | 'deadline' | 'period' | 'cancel' | 'propose' | undefined
+type Pending = 'save' | 'submit' | 'deadline' | 'period' | 'cancel' | 'propose' | 'refresh' | undefined
 
 export const Route = createFileRoute('/parties_/$eventId/availability')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -336,6 +336,9 @@ function CurrentAvailability({
   const [managementError, setManagementError] = useState<string>()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [proposalStart, setProposalStart] = useState<string>()
+  const [personal, setPersonal] = useState(false)
+  const [visitedEditor, setVisitedEditor] = useState(false)
+  const [proposalError, setProposalError] = useState<string>()
   const [proposalOpen, setProposalOpen] = useState(false)
   const [focusedRange, setFocusedRange] = useState<AvailabilityRange>()
   const attempts = useRef(
@@ -347,6 +350,7 @@ function CurrentAvailability({
     setDeadlineMinimum(toKstDateTime(new Date().toISOString()))
   }, [])
   const updateDraft = (ranges: readonly AvailabilityRange[]) => {
+    setPersonal(true)
     attempts.current.delete('save')
     attempts.current.delete('submit')
     setDraft(ranges)
@@ -405,6 +409,7 @@ function CurrentAvailability({
       if (!result.ok) setMessage(result.message)
       else {
         setEmptyOpen(false)
+        if (kind === 'submit') setPersonal(false)
         await afterSuccess(
           kind,
           kind === 'save' ? '초안을 저장했습니다.' : '가능한 시간을 제출했습니다.',
@@ -542,21 +547,33 @@ function CurrentAvailability({
     }
   }
   async function propose() {
-    if (!proposalStart) return
+    if (!view.actions.canPropose || pending || !proposalStart) return
     const payload = { eventId: view.eventId, roundId: view.roundId, startAt: proposalStart }
     setPending('propose')
-    setMessage(undefined)
+    setProposalError(undefined)
     try {
       const result = await proposeSchedule({ data: { ...payload, commandId: commandId('propose', payload) } })
-      if (!result.ok) setMessage(result.message)
-      else if (result.value.phase === 'availability') setMessage('새 시간 입력 회차가 열렸습니다. 최신 상태를 확인하십시오.')
+      if (!result.ok) setProposalError(result.message)
+      else if (result.value.phase === 'availability') setProposalError('새 시간 입력 회차가 열렸습니다. 최신 상태를 확인하십시오.')
       else {
-        setProposalOpen(false)
         await navigate({ params: { eventId: view.eventId, proposalId: result.value.proposalId }, to: '/parties/$eventId/proposals/$proposalId' })
       }
     } catch {
-      setMessage('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.')
+      setProposalError('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.')
     } finally { setPending(undefined) }
+  }
+  async function refreshCommon() {
+    setPending('refresh')
+    const updated = await onRefresh(view.eventId, view.roundId)
+    setPending(undefined)
+    if (!updated) setMessage('최신 공통 시간을 불러오지 못했습니다.')
+    return updated
+  }
+  function openPeriod() {
+    setPeriodError(undefined)
+    setManagementError(undefined)
+    setPeriodConfirm(false)
+    setPeriodOpen(true)
   }
   const locked = !hydrated || Boolean(pending) || !view.actions.canSave
   const normalizedDraft = normalizeRanges(draft)
@@ -579,6 +596,15 @@ function CurrentAvailability({
     (!hasSelectedAvailability || hasSufficientDuration) &&
     (!sameRanges(draft, view.submittedRanges) || !view.submittedAt)
   const dialogLocked = Boolean(pending)
+  const complete = view.respondedCount === view.requiredCount
+  const hasCommon = complete && view.commonWindows.length > 0
+  const reviewing = hasCommon && !personal
+  useEffect(() => { if (!reviewing) setVisitedEditor(true) }, [reviewing])
+  function openPersonal() {
+    const picked = view.commonWindows.find(w => proposalStart && w.startAt <= proposalStart && proposalStart < w.endAt)
+    setFocusedRange(picked && proposalStart ? { ...picked, startAt: proposalStart } : view.commonWindows[0])
+    setPersonal(true)
+  }
   return (
     <AppShell showNavigation={false} viewer={viewer}>
       <div className="focus-shell">
@@ -592,15 +618,21 @@ function CurrentAvailability({
           </Link>
           <div>
             <strong>{view.game.name ?? '게임 약속'}</strong>
-            <p className="support-text">
+            {!reviewing && <p className="support-text">
               {view.requiredCount}명 중 {view.respondedCount}명 제출 · 기한{' '}
               {toKstDateTime(view.deadlineAt).replace('T', ' ')}
-            </p>
+            </p>}
           </div>
         </header>
         <main className="page stack availability-page">
-          <Card className="availability-summary">
-            <h1 className="page-title">가능한 시간 선택</h1>
+          {hasCommon && <div hidden={!reviewing}><CommonWeek windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
+            canPropose={view.actions.canPropose} disabled={!hydrated || Boolean(pending)} selected={proposalStart}
+            onPersonal={openPersonal} onPick={start => { setProposalStart(start); setProposalError(undefined); setProposalOpen(true) }} /></div>}
+          {!reviewing && <Card className="availability-summary">
+            <div className="availability-editor-heading">
+              <h1 className="page-title">가능한 시간 선택</h1>
+              {hasCommon && <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={() => setPersonal(false)}>공통 시간표 보기</Button>}
+            </div>
             <p className="support-text">
               플레이 기간: {toKstDateTime(view.period.startsAt).slice(0, 10)}–
               {toKstDateTime(
@@ -635,8 +667,8 @@ function CurrentAvailability({
             ) : (
               <p className="support-text">아직 제출하지 않았습니다.</p>
             )}
-          </Card>
-          {message ? (
+          </Card>}
+          {reviewing && message === '가능한 시간을 제출했습니다.' ? <p className="support-text" role="status">{message}</p> : message ? (
             <p className="field-error" role="alert">
               {message}
               {view.actions.canSave ? (
@@ -654,12 +686,12 @@ function CurrentAvailability({
               ) : null}
             </p>
           ) : null}
-          {durationHint ? (
+          {!reviewing && durationHint ? (
             <p className="field-error" role="alert">
               {durationHint}
             </p>
           ) : null}
-          <AvailabilityEditor
+          {(!reviewing || visitedEditor) && <div hidden={reviewing}><AvailabilityEditor
             commonWindows={view.commonWindows}
             disabled={locked}
             durationMinutes={view.durationMinutes}
@@ -667,23 +699,17 @@ function CurrentAvailability({
             onChange={updateDraft}
             period={view.period}
             ranges={draft}
-          />
-          <CommonWindows
-            complete={view.respondedCount === view.requiredCount}
-            onSelect={(range) => setFocusedRange({ ...range })}
-            windows={view.commonWindows}
-          />
-          {view.actions.canPropose ? (
-            <ProposalCandidateForm
-              commonWindows={view.commonWindows}
-              disabled={!hydrated || Boolean(pending)}
-              durationMinutes={view.durationMinutes}
-              onPropose={(startAt) => { setProposalStart(startAt); setProposalOpen(true) }}
-            />
-          ) : null}
+          /></div>}
+          {!hasCommon && <section className="common-status" aria-label="공통 시간 현황">
+            <div><h2 className="section-title">전원 공통 시간</h2>
+              <p className="support-text">{complete
+                ? `모두 ${durationLabel(view.durationMinutes)} 연속으로 플레이할 수 있는 시간이 없습니다.`
+                : `${view.requiredCount - view.respondedCount}명이 더 제출하면 공통 시간이 표시됩니다.`}</p></div>
+            {view.actions.canChangePeriod ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={openPeriod}>기간 변경</Button>
+              : !complete && view.submittedAt && <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={refreshCommon}>{pending === 'refresh' ? '확인 중' : '공통 시간 확인'}</Button>}
+          </section>}
           {view.isHost ? (
-            <HostControls
-              canPeriod={view.actions.canChangePeriod}
+            <HostControls compact={reviewing}
               disabled={!hydrated || Boolean(pending)}
               onCancel={() => {
                 setManagementError(undefined)
@@ -695,16 +721,10 @@ function CurrentAvailability({
                 setDeadlineConfirm(false)
                 setDeadlineOpen(true)
               }}
-              onPeriod={() => {
-                setPeriodError(undefined)
-                setManagementError(undefined)
-                setPeriodConfirm(false)
-                setPeriodOpen(true)
-              }}
             />
           ) : null}
         </main>
-        <div className="focus-action-bar">
+        {!reviewing && <div className="focus-action-bar">
           <div className="availability-actions">
             <span className="availability-action-summary" role="status">{normalizedDraft.length ? `선택한 구간 ${normalizedDraft.length}개` : `필요한 플레이 시간 ${durationLabel(view.durationMinutes)}`}</span>
             <Button
@@ -723,7 +743,7 @@ function CurrentAvailability({
               {pending === 'submit' ? '제출 중' : hasSelectedAvailability ? '제출하기' : '가능한 시간 없음으로 제출하기'}
             </Button>
           </div>
-        </div>
+        </div>}
       </div>
       <Dialog
         onOpenChange={(open) => {
@@ -799,11 +819,25 @@ function CurrentAvailability({
       />
       <Dialog onOpenChange={(open) => { if (!dialogLocked) setProposalOpen(open) }} open={proposalOpen}>
         <DialogContent>
-          <DialogTitle className="section-title">이 시간으로 제안하시겠습니까?</DialogTitle>
-          {proposalStart ? <ProposalScheduleSummary durationMinutes={view.durationMinutes} schedule={{ startsAt: proposalStart, endsAt: new Date(new Date(proposalStart).getTime() + view.durationMinutes * 60_000).toISOString(), deadlineAt: new Date(Math.min(Date.now() + 86_400_000, new Date(proposalStart).getTime())).toISOString() }} /> : null}
-          <DialogDescription className="support-text">방장의 동의가 함께 기록됩니다. 현재 참가자 전원이 동의하면 확정됩니다.</DialogDescription>
-          {proposalStart && new Date(proposalStart).getTime() - Date.now() < 86_400_000 ? <p className="support-text">시작까지 24시간이 남지 않아 응답 기한을 시작 시각으로 맞췄습니다.</p> : null}
-          <div className="dialog-actions"><Button disabled={dialogLocked} onClick={() => setProposalOpen(false)} variant="secondary">돌아가기</Button><Button disabled={dialogLocked} onClick={propose}>{pending === 'propose' ? '제안 중' : '일정 제안'}</Button></div>
+          <DialogTitle className="section-title">{view.actions.canPropose ? '이 시간으로 제안하시겠습니까?' : '공통 시간 확인'}</DialogTitle>
+          {proposalStart && <ProposedTime start={proposalStart} duration={view.durationMinutes} />}
+          {view.actions.canPropose && proposalStart && <p className="proposal-deadline"><span>응답 기한{Date.parse(proposalStart) - Date.now() < 86_400_000 && ' · 플레이 시작까지'}</span><strong>{toKstDateTime(new Date(Math.min(Date.now() + 86_400_000, Date.parse(proposalStart))).toISOString()).replace('T', ' ')}</strong></p>}
+          <DialogDescription className="support-text">{view.actions.canPropose ? '방장의 동의가 함께 기록됩니다. 전원 동의 후 확정됩니다.' : '방장이 일정을 제안하면 동의 요청을 받습니다.'}</DialogDescription>
+          {proposalError && <div className="stack-small">
+            <p className="field-error" role="alert">{proposalError}</p>
+            <Button compact variant="secondary" disabled={dialogLocked} onClick={async () => {
+              setPending('refresh')
+              if (await onRefresh(view.eventId, view.roundId)) {
+                setProposalOpen(false)
+                setProposalStart(undefined)
+              } else setProposalError('최신 공통 시간을 불러오지 못했습니다.')
+              setPending(undefined)
+            }}>최신 공통 시간 확인</Button>
+          </div>}
+          <div className="dialog-actions">
+            <Button disabled={dialogLocked} onClick={() => setProposalOpen(false)} variant="secondary">{view.actions.canPropose ? '다시 선택' : '닫기'}</Button>
+            {view.actions.canPropose && <Button disabled={dialogLocked} onClick={propose}>{pending === 'propose' ? '제안 중' : '일정 제안'}</Button>}
+          </div>
         </DialogContent>
       </Dialog>
     </AppShell>
@@ -1027,77 +1061,26 @@ function CancelDialog({
     </Dialog>
   )
 }
-function CommonWindows({
-  complete,
-  onSelect,
-  windows,
-}: {
-  readonly complete: boolean
-  readonly onSelect: (range: AvailabilityRange) => void
-  readonly windows: readonly AvailabilityRange[]
-}) {
-  return (
-    <Card className="stack-small">
-      <h2 className="section-title">전원 공통 시간</h2>
-      {!complete ? (
-        <p className="support-text">모두 제출할 때까지 기다리고 있습니다.</p>
-      ) : windows.length === 0 ? (
-        <p className="support-text">
-          필요한 연속 플레이 시간의 공통 시간이 없습니다.
-        </p>
-      ) : (
-        <>
-          <p className="support-text">
-            초안을 수정해도 여기에는 반영되지 않습니다. 다시 제출하십시오.
-          </p>
-          <ul className="common-window-list">
-            {windows.map((range) => (
-              <li key={range.startAt}>
-                <Button
-                  compact
-                  onClick={() => onSelect({ ...range })}
-                  variant="ghost"
-                >
-                  {toKstDateTime(range.startAt).replace('T', ' ')}–
-                  {toKstDateTime(range.endAt).replace('T', ' ')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Card>
-  )
-}
 function HostControls({
-  canPeriod,
+  compact,
   disabled,
   onCancel,
   onDeadline,
-  onPeriod,
 }: {
-  readonly canPeriod: boolean
+  readonly compact: boolean
   readonly disabled: boolean
   readonly onCancel: () => void
   readonly onDeadline: () => void
-  readonly onPeriod: () => void
 }) {
-  return (
-    <Card className="stack-small">
-      <h2 className="section-title">방장 관리</h2>
+  const actions = (
       <div className="party-actions">
         <Button disabled={disabled} onClick={onDeadline} variant="secondary">
           기한 변경
         </Button>
-        {canPeriod ? (
-          <Button disabled={disabled} onClick={onPeriod} variant="secondary">
-            기간 변경
-          </Button>
-        ) : null}
         <Button disabled={disabled} onClick={onCancel} variant="destructive">
           모집 취소
         </Button>
       </div>
-    </Card>
   )
+  return compact ? <details className="common-management"><summary>방장 관리</summary>{actions}</details> : <Card className="stack-small"><h2 className="section-title">방장 관리</h2>{actions}</Card>
 }
