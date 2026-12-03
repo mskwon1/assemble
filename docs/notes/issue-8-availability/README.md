@@ -61,3 +61,5 @@ PC에서 여러 날의 가능 시간을 칠하면서 각 구간의 요일·종�
 같은 날 캘린더 아래의 목록과 폼을 상단 ‘직접 입력’으로 옮기고 시간대 문구의 잘림을 수정했다. PC·모바일 회귀 시험과 운영 QA 모집의 패널 열기·닫기를 확인했다. [PR #156](https://github.com/mskwon1/assemble/pull/156) · [검증 화면](screenshots/week-paint-night.png)
 
 2026-12-04에 드래그 중 커서 옆의 시간 안내를 운영에 배포했다. 금요일 밤부터 다음 날 새벽까지의 드래그와 실행 취소를 운영 QA 모집에서 확인했다. [PR #157](https://github.com/mskwon1/assemble/pull/157) · [검증 화면](screenshots/drag-hint.png)
+
+PC 시간표의 기본 표시 구간을 한국 시간 정오부터 자정까지로 바꿨다. 연속된 선택은 구간 시작 칸에만 체크를 표시한다. 운영 QA 모집에서 금·토의 각 두 시간을 드래그하고 실행 취소로 복원했다. [PR #158](https://github.com/mskwon1/assemble/pull/158) · [기본 화면](screenshots/week-noon.png)
