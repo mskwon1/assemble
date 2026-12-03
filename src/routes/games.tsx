@@ -32,24 +32,21 @@ function TagList({ tags }: { readonly tags: readonly SteamCommunityTag[] }) {
 }
 
 function InterestCard({ ready, changing, error, game, onToggle }: { readonly ready: boolean; readonly changing: boolean; readonly error?: string; readonly game: InterestGame; readonly onToggle: (game: InterestGame) => void }) {
+  const name = selectedName(game)
   return <li className="interest-game">
-    <GameCover game={game} />
-    <div className="interest-game__body">
-      <strong className="interest-game__title">{selectedName(game)}</strong>
-      <div className="interest-game__meta"><span>관심 {game.interestCount}명</span></div>
-      {game.interestedMembers.length > 0 && <ul aria-label="관심을 표시한 친구" className="participant-list interest-members">
-        {game.interestedMembers.map((member, index) => <li key={index}>
-          <Avatar name={member.displayName} src={member.profileImageUrl ?? undefined} />
-          <span>{member.displayName}</span>
-        </li>)}
-      </ul>}
-      <TagList tags={game.tags} />
+    <Button className="interest-heart" aria-label="관심 게임" title={game.interested ? '관심 해제' : '관심 추가'} aria-pressed={game.interested} aria-busy={changing} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant="ghost"><Icon name="heart" size={19} fill={game.interested ? 'currentColor' : 'none'} /></Button>
+    <div className="interest-game__cover"><GameCover game={game} /></div>
+    <div className="interest-game__title">
+      <strong>{name}</strong>
+      <a className="interest-steam" href={steamStoreUrl(game.appId)} target="_blank" rel="noreferrer" aria-label={`${name} Steam 상점 (새 창)`} title="Steam 상점"><Icon name="steam" size={17} /></a>
     </div>
-    <div className="interest-game__actions">
-      <a className="interest-steam" href={steamStoreUrl(game.appId)} target="_blank" rel="noreferrer" aria-label={`${selectedName(game)} Steam 상점 (새 창)`}><Icon name="steam" size={19} /><span className="steam-link-text">Steam</span></a>
-      <Button className="interest-heart" aria-label="관심 게임" title={game.interested ? '관심 해제' : '관심 추가'} aria-pressed={game.interested} aria-busy={changing} disabled={!ready || changing} onClick={() => onToggle(game)} type="button" variant="secondary"><Icon name="heart" size={19} fill={game.interested ? 'currentColor' : 'none'} /></Button>
-      <Link className="button button-primary" search={{ gameAppId: game.appId }} to="/parties/new"><Icon name="plus" size={17} />모집 만들기</Link>
-    </div>
+    <TagList tags={game.tags} />
+    {game.interestedMembers.length > 0 && <ul aria-label="관심을 표시한 친구" className="interest-members">
+      {game.interestedMembers.slice(0, 3).map((member, index) => <li key={index} title={member.displayName}>
+        <Avatar initialCount={1} name={member.displayName} src={member.profileImageUrl ?? undefined} />
+      </li>)}
+    </ul>}
+    <Link className="interest-create button button-primary" search={{ gameAppId: game.appId }} to="/parties/new"><Icon name="plus" size={17} />모집 만들기</Link>
     {error ? <p className="field-error" role="alert">{error}</p> : null}
   </li>
 }
