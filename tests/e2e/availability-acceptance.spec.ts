@@ -26,7 +26,7 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
     tableRenamed = true
     await page.goto(baseURL)
     await expect(page.getByRole('heading', { name: '시간 입력 요청을 불러오지 못했습니다' })).toBeVisible()
-    await expect(page.getByRole('link', { name: '모집 유지 테스트 게임' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '모집 유지 테스트 게임', exact: true })).toBeVisible()
     await restoreAvailabilityRoundsAfterHomeFailure()
     tableRenamed = false
 
@@ -57,7 +57,7 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
     await expect(page.getByRole('heading', { name: '시간 입력 요청을 불러오지 못했습니다' })).toHaveCount(0)
     const requestLink = page.getByRole('link', { name: '가능한 시간 입력' })
     await expect(requestLink).toHaveAttribute('href', `/parties/${request.eventId}/availability?roundId=${request.roundId}`)
-    await expect(page.getByRole('link', { name: '모집 유지 테스트 게임' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '모집 유지 테스트 게임', exact: true })).toBeVisible()
   } finally {
     if (tableRenamed) await restoreAvailabilityRoundsAfterHomeFailure()
     await context.close()

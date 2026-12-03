@@ -107,7 +107,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     return { version: 1, content: content([
       '**어셈블 명령어**',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
-      '`/약속 만들기` — 게임, 인원, 플레이 시간을 정해 모집을 엽니다. 모집기간은 `다음 주` 또는 `12/9`처럼 입력할 수 있습니다. 오류가 나오면 수정 버튼을 누르십시오.',
+      '`/약속 만들기` — 게임, 인원, 소요시간(예: 2는 2시간)을 정해 모집을 엽니다. 모집기간은 `다음 주` 또는 `12/9`처럼 입력할 수 있습니다. 오류가 나오면 수정 버튼을 누르십시오.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
       '`/약속 마감` — 방장인 내가 마감할 수 있는 모집을 확인합니다.',
       origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
@@ -122,10 +122,12 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
   if (mode !== 'open' && mode !== 'invite') return { version: 1, content: '모집 방식을 다시 선택하십시오.' }
   const oldKind = stringOption(input, '기간')
   const period = stringOption(input, '모집기간')
+  const hours = integerOption(input, '소요시간')
   const rawDescription = optionValue(input, '설명')
   const draft: CreateDraft = {
     game: stringOption(input, '게임') ?? '', minimum: String(integerOption(input, '최소인원') ?? ''),
-    capacity: String(integerOption(input, '최대인원') ?? ''), duration: String(integerOption(input, '플레이시간') ?? ''),
+    capacity: String(integerOption(input, '최대인원') ?? ''), duration: String(hours ?? integerOption(input, '플레이시간') ?? ''),
+    ...(hours === undefined ? {} : { durationUnit: 'hours' as const }),
     period: period ?? 'undecided', description: typeof rawDescription === 'string' ? rawDescription : rawDescription == null ? '' : '\0',
     recruitmentMode: mode,
   }
@@ -159,11 +161,13 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   const gameAppId = positiveInteger(draft.game)
   const minimum = positiveInteger(draft.minimum)
   const capacity = positiveInteger(draft.capacity)
-  const durationMinutes = positiveInteger(draft.duration)
+  const duration = positiveInteger(draft.duration)
+  const inHours = draft.durationUnit === 'hours'
+  const durationMinutes = duration && (inHours ? duration * 60 : duration)
   if (!gameAppId) return correct('game', 'Steam 게임을 확인할 수 없습니다. 게임 수정에서 상점 주소에 있는 앱 ID를 입력하십시오.')
   if (!minimum || !capacity) return correct('counts', '최소 인원과 최대 인원은 양의 정수로 입력하십시오.')
   if (capacity < minimum) return correct('counts', `최대 인원은 ${minimum}명 이상이어야 합니다.`)
-  if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', '플레이 시간은 30분 단위로 입력하십시오.')
+  if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', inHours ? '플레이 시간은 1시간 이상의 정수로 입력하십시오.' : '플레이 시간은 30분 단위로 입력하십시오.')
   if (draft.legacyPeriodError) return correct('period', periodGuidance(draft.legacyPeriodError))
   if (!selectedPeriod) return correct('period', '모집 기간에 다음 주, 12/9, YYYY-MM-DD 또는 YYYY-MM을 입력하십시오.')
   const period = selectedPeriod === 'undecided' ? { kind: 'undecided' as const }
@@ -176,7 +180,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   }
   if (interval && Date.parse(interval.endsAt) <= Date.now()) return correct('period', '이미 끝난 모집 기간입니다. 현재 또는 앞으로의 기간을 선택하십시오.')
   const availableMinutes = interval ? (Date.parse(interval.endsAt) - Date.parse(interval.startsAt)) / 60_000 : 31 * 24 * 60
-  if (durationMinutes > availableMinutes) return correct('duration', `플레이 시간은 모집 기간 안에 들어가야 합니다. 최대 ${availableMinutes}분입니다.`)
+  if (durationMinutes > availableMinutes) return correct('duration', `플레이 시간은 모집 기간 안에 들어가야 합니다. 최대 ${availableMinutes / 60}시간입니다.`)
   const recruitmentMode = draft.recruitmentMode
   let description: string | null
   try { description = normalizeDescription(draft.description) } catch { return correct('description', '모집 설명은 500자 이내의 일반 텍스트로 입력하십시오.') }

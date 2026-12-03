@@ -56,7 +56,7 @@ test('starts each invitation with its own workspace and retries the correct tab 
   }
 })
 
-test('keeps old-tab mutations in A and opens an A party link after switching to B', async ({ page, context }) => {
+test('keeps old-tab mutations in A and opens an A party link after switching to B', async ({ page, context }, testInfo) => {
   const client = new Client({ connectionString: testDatabaseUrl })
   const seeded = await seedBrowserMember({ displayName: '두 서버 회원', role: 'admin' })
   await client.connect()
@@ -72,6 +72,12 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
     await applySessionCookie({ page, cookie: seeded.cookie })
     await page.goto('/admin/invitations')
     await expect(page.getByLabel('현재 Discord 서버')).toHaveValue('1')
+    const picker = page.getByLabel('현재 Discord 서버')
+    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect(picker).toBeEnabled()
+    await picker.focus()
+    await expect(picker).toBeFocused()
+    if (process.env.CAPTURE_147) await page.locator('.viewer-account').screenshot({ path: testInfo.outputPath('server-picker.png') })
     const other = await context.newPage()
     await other.goto('/')
     await other.getByLabel('현재 Discord 서버').selectOption(String(second))

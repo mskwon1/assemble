@@ -88,7 +88,7 @@ async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: t
 export const listRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {
   const id = await memberId()
   const { listEvents } = await eventModule()
-  return execute(() => listEvents(id))
+  return execute(() => listEvents(id, { openOnly: true }))
 })
 
 export const listMyRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {

@@ -11,12 +11,14 @@ export function freshSteamPrice(price: SteamPrice | null, checkedAt: Date | null
 
 const won = new Intl.NumberFormat('ko-KR')
 
+export function formatWon(amount: number): string { return `${won.format(amount)}원` }
+
 export function formatSteamPrice(price: SteamPrice | null): string {
   if (!price) return '가격 확인 불가'
   if (price.kind === 'free') return '무료'
-  const current = `${won.format(price.currentWon)}원`
+  const current = formatWon(price.currentWon)
   if (price.discountPercent === 0) return current
-  return `${current} · ${price.discountPercent}% 할인 (정가 ${won.format(price.originalWon)}원)`
+  return `${current} · ${price.discountPercent}% 할인 (정가 ${formatWon(price.originalWon)})`
 }
 
 export function steamStoreUrl(appId: number): string {

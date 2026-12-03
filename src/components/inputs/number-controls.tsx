@@ -35,9 +35,9 @@ export function DurationPicker({ disabled = false, error, label = '필요한 플
   const errorId = error ? `${id}-error` : undefined
   return <fieldset className="duration-picker"><legend>{label}</legend>
     <div className="preset-list" aria-label={`${label} 빠른 선택`}>
-      {[60, 90, 120, 180].map((minutes) => <Button aria-pressed={value === minutes} compact disabled={disabled} key={minutes} onClick={() => onChange(minutes)} variant={value === minutes ? 'primary' : 'secondary'}>{minutes < 60 ? `${minutes}분` : minutes % 60 === 0 ? `${minutes / 60}시간` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`}</Button>)}
+      {[1, 2, 3, 4].map((hours) => <Button aria-pressed={value === hours} compact disabled={disabled} key={hours} onClick={() => onChange(hours)} variant={value === hours ? 'primary' : 'secondary'}>{hours}시간</Button>)}
     </div>
-    <label className="field" htmlFor={id}><span className="field-label">직접 입력 (분)</span><input aria-describedby={errorId} aria-invalid={Boolean(error)} className="field-input" disabled={disabled} id={id} min="30" name={name} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} step="30" type="number" value={value} /></label>
-    {error ? <p className="field-error" id={errorId}>{error}</p> : <p className="field-help">30분 단위로 입력하십시오.</p>}
+    <label className="field" htmlFor={id}><span className="field-label">직접 입력 (시간)</span><input aria-describedby={errorId} aria-invalid={Boolean(error)} className="field-input" disabled={disabled} id={id} min="1" name={name} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} step="1" type="number" value={value} /></label>
+    {error ? <p className="field-error" id={errorId}>{error}</p> : <p className="field-help">1시간 단위로 입력하십시오.</p>}
   </fieldset>
 }

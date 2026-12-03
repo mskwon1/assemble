@@ -74,3 +74,11 @@ Don't Starve Together 운영 화면에서 표지의 윗변이 카드보다 7px �
 | --- | --- | --- |
 | 816px | [이전 헤더](screenshots/party-header-816.png) | [현재 헤더](screenshots/party-inset-816.png) |
 | 360px | [이전 헤더](screenshots/party-header-360.png) | [현재 헤더](screenshots/party-inset-360.png) |
+
+## 게임 카드와 모집 입력 후속
+
+독립 설계 검토에서 A10–A12와 T9–T10을 대조해 PASS 판정을 받았다. 새 Discord 옵션과 수정 폼, 이전 명령과 분 단위 폼의 해석, 같은 참가자로 이어서 만드는 약속, 100% 할인과 무료의 구분, 웹에서만 적용하는 열린 모집 필터를 확인했다.
+
+데스크톱 20px·휴대폰 16px 패딩을 측정했다. 모바일 모집 카드의 Steam 아이콘은 별도 창으로 이동하고, 모집 상세의 할인율·정가·현재가와 무료·가격 미확인 상태를 확인했다. 새 Discord 소요시간 2는 120분, 이전 플레이시간 90은 90분으로 저장됐고 각각 수정 모달에서 같은 단위로 재시도했다. 확정 모집이 마감되면 열린 모집에서 사라지고 빈자리를 열면 다시 표시되는 조회를 검증했다. 서버 전환 뒤 다른 탭의 기존 모집 링크도 원래 서버에 연결됐다.
+
+[데스크톱 게임 카드](screenshots/games-padded-1280.png) · [휴대폰 게임 카드](screenshots/games-padded-360.png) · [할인 표시](screenshots/sale-price-360.png) · [서버 선택](screenshots/server-picker.png)
