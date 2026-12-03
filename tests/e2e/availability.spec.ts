@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { expectDatePickerVisible, setAvailabilityRange } from './input-form-helpers'
+import { expectDatePickerVisible, openAvailabilityInput, setAvailabilityRange } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 
@@ -18,9 +18,10 @@ test('a participant saves a short draft, then submits a sufficient range or an e
 
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   await expect(page.getByRole('heading', { name: '가능한 시간 선택' })).toBeVisible()
-  await expectDatePickerVisible(page, '가능한 날짜')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeDisabled()
   await expect(page.getByTestId('availability-calendar')).toBeVisible()
+  await openAvailabilityInput(page)
+  await expectDatePickerVisible(page, '가능한 날짜')
   await setAvailabilityRange(page, event.startInput, event.firstEndInput)
   await page.getByRole('button', { name: '직접 시간 추가' }).click()
   await expect(page.getByLabel('입력한 가능 시간')).toContainText(event.startLabel)
