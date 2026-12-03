@@ -468,6 +468,8 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .week-paint tbody button:disabled[aria-pressed="false"]:not([data-common="true"]) { background: var(--background); }
 .week-paint tbody button:not(:disabled):hover, .week-paint tbody button:focus-visible, .week-paint tbody button[data-located="true"] { outline: 2px solid var(--selection-foreground); outline-offset: -2px; }
 .week-paint-midnight th { height: 24px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
+.week-paint-hint { position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; padding: var(--space-small) var(--space-medium); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--background); color: var(--foreground); font-size: var(--type-support-font-size); line-height: var(--type-support-line-height); font-variant-numeric: tabular-nums; }
+.week-paint-hint strong { color: var(--destructive); }
 .availability-editor .availability-range-list { margin-bottom: var(--space-small); }
 @media (min-width: 1024px) {
   .focus-shell:has(.availability-page) .focus-header { padding-block: var(--space-small); }

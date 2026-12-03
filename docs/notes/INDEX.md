@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-8-availability](issue-8-availability/README.md) — PC에서 여러 날의 가능 시간을 칠하면서 각 구간의 요일·종료 시각·길이를 확인한다. · 2026-12-04
+
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
 
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 화면에서 모집 상태와 일정 조율 단계를 구분하고 게임 찾기의 검색·관심 카드를 정렬한다. · 2026-12-03
@@ -47,7 +49,6 @@
 
 - `완료` [issue-55-soft-design](issue-55-soft-design/README.md) — Discord를 닮은 어두운 테마와 Steam 커버, 둥근 공통 UI와 일관된 여백으로 게임 약속 화면을 정리한다. · 2026-11-16
 
-- `완료` [issue-8-availability](issue-8-availability/README.md) — PC에서 여러 날의 가능 시간을 한 번에 칠하고 자정 이후까지 이어 입력한다. · 2026-12-03
 - `구현중` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-14
 - `구현중` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-14
 - `완료` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-13

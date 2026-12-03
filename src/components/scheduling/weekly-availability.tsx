@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { durationLabel } from '../../modules/events/availability-duration'
 import { mondayFor, toKstDateTime } from '../inputs/date-utils'
 import { Button } from '../ui/button'
 import { Icon } from '../ui/icon'
@@ -8,6 +9,7 @@ import { paintRanges } from './paint-ranges'
 const halfHour = 1_800_000
 const dayLength = 48 * halfHour
 const weekdays = ['월', '화', '수', '목', '금', '토', '일']
+const kstWeekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'short' })
 const bands = { evening: [36, 60], morning: [0, 12], daytime: [12, 36] } as const
 type Band = keyof typeof bands
 type Cell = { day: number; slot: number }
@@ -33,6 +35,23 @@ function rootCell(root: HTMLTableElement, element: Element | null): Cell | undef
   if (button && root.contains(button)) return { day: Number(button.dataset.day), slot: Number(button.dataset.slot) }
 }
 
+function hintTime(iso: string) {
+  return kstWeekday.format(new Date(iso)) + ' ' + toKstDateTime(iso).slice(11)
+}
+
+function positionHint(hint: HTMLDivElement, point: { x: number; y: number }) {
+  const { clientWidth, clientHeight } = document.documentElement
+  const { offsetWidth, offsetHeight } = hint
+  const gap = 12
+  const inset = 8
+  function offset(cursor: number, size: number, limit: number) {
+    const fitsAfter = cursor + gap + size <= limit - inset
+    const preferred = fitsAfter ? cursor + gap : cursor - gap - size
+    return Math.max(inset, Math.min(preferred, limit - inset - size))
+  }
+  hint.style.transform = `translate(${offset(point.x, offsetWidth, clientWidth)}px, ${offset(point.y, offsetHeight, clientHeight)}px)`
+}
+
 export function WeeklyAvailability({ ranges, commonWindows, disabled, period, focusedRange, onChange }: Props) {
   const start = Date.parse(period.startsAt), end = Date.parse(period.endsAt)
   const [week, setWeek] = useState(() => dayStart(mondayFor(dateOf(Math.max(start, Math.min(Date.now(), end - 1))))))
@@ -41,6 +60,12 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   const [preview, setPreview] = useState<Stroke>()
   const stroke = useRef<Stroke | undefined>(undefined)
   const table = useRef<HTMLTableElement>(null)
+  const hint = useRef<HTMLDivElement>(null)
+  const hintId = useId()
+  const cursor = useRef({ x: 0, y: 0 })
+  useLayoutEffect(() => {
+    if (hint.current) positionHint(hint.current, cursor.current)
+  }, [preview])
   const [history, setHistory] = useState<readonly { before: readonly AvailabilityRange[]; after: readonly AvailabilityRange[] }[]>([])
   const [first, limit] = bands[band]
   const dates = Array.from({ length: 8 }, (_, day) => dateOf(week + day * dayLength))
@@ -82,9 +107,7 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   function includes(list: readonly AvailabilityRange[], iso: string) {
     return list.some(r => r.startAt <= iso && iso < r.endAt)
   }
-  function apply(mark: Stroke) {
-    cancelStroke()
-    if (disabled || mark.base !== ranges) return
+  function strokeIntervals(mark: Stroke) {
     const intervals: AvailabilityRange[] = []
     for (let day = Math.min(mark.origin.day, mark.end.day); day <= Math.max(mark.origin.day, mark.end.day); day++) {
       const anchor = week + day * dayLength
@@ -93,13 +116,19 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
       const high = Math.min(end, cellStart({ day, slot: Math.max(mark.origin.slot, mark.end.slot) + 1 }))
       if (low < high) intervals.push({ startAt: new Date(low).toISOString(), endAt: new Date(high).toISOString() })
     }
-    const next = paintRanges(ranges, intervals, mark.erase)
+    return intervals
+  }
+  function apply(mark: Stroke) {
+    cancelStroke()
+    if (disabled || mark.base !== ranges) return
+    const next = paintRanges(ranges, strokeIntervals(mark), mark.erase)
     setHistory(old => [...(old.at(-1)?.after === ranges ? old.slice(-19) : []), { before: ranges, after: next }])
     onChange(next)
   }
   function begin(cell: Cell, e: PointerEvent<HTMLButtonElement>) {
     if (disabled || !e.isPrimary || e.button !== 0 || !table.current) return
     e.preventDefault(); e.currentTarget.focus({ preventScroll: true })
+    cursor.current = { x: e.clientX, y: e.clientY }
     const mark = { origin: cell, end: cell, pointer: e.pointerId, base: ranges, erase: includes(ranges, new Date(cellStart(cell)).toISOString()) }
     stroke.current = mark; setPreview(mark); table.current.setPointerCapture(e.pointerId)
   }
@@ -109,7 +138,9 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
     const over = rootCell(e.currentTarget, document.elementFromPoint(e.clientX, e.clientY))
     const next = over ? { ...mark, end: over } : mark
     if (finish) return apply(next)
+    cursor.current = { x: e.clientX, y: e.clientY }
     if (next.end.day !== mark.end.day || next.end.slot !== mark.end.slot) { stroke.current = next; setPreview(next) }
+    else if (hint.current) positionHint(hint.current, cursor.current)
   }
   function keyMove(e: KeyboardEvent<HTMLTableElement>) {
     if (e.key === 'Escape') { cancelStroke(); return }
@@ -151,6 +182,7 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
             const painted = preview && editable && containsCell(preview.origin, preview.end, cell) ? !preview.erase : mine
             return <td key={day}><button type="button" data-day={day} data-slot={slot} data-painted={painted} data-common={common}
               data-located={disabled && common && focus?.day === day && focus.slot === slot}
+              aria-describedby={preview?.origin.day === day && preview.origin.slot === slot ? hintId : undefined}
               aria-label={`${dates[slot >= 48 ? day + 1 : day]} ${clock(slot)}${common ? ' 전원 공통' : ''}`} aria-pressed={mine} disabled={disabled || !editable}
               tabIndex={tabCell.day === day && tabCell.slot === slot ? 0 : -1} onFocus={() => setFocus(cell)} onPointerDown={e => begin(cell, e)}
               onClick={e => { if (e.detail === 0) apply({ origin: cell, end: cell, erase: mine, pointer: -1, base: ranges }) }}
@@ -159,6 +191,14 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
         </Fragment>)}</tbody>
       </table>
     </div>
+    {preview && <div className="week-paint-hint" role="tooltip" ref={hint} id={hintId}>
+      {preview.erase && <strong>지울 범위</strong>}
+      {strokeIntervals(preview).map(({ startAt, endAt }) => (
+        <div key={startAt}>
+          {hintTime(startAt)} → {hintTime(endAt)} · {durationLabel((Date.parse(endAt) - Date.parse(startAt)) / 60_000)}
+        </div>
+      ))}
+    </div>}
     <div className="week-paint-footer"><span className="support-text">한 칸 30분 · 한국 시간</span>
       <Button compact variant="ghost" disabled={disabled || !lastEdit || lastEdit.after !== ranges} onClick={() => {
         if (lastEdit?.after !== ranges) return
