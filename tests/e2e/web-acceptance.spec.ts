@@ -77,6 +77,7 @@ for (const width of viewports) {
     const availabilityCalendar = page.getByTestId('availability-calendar')
     await expect(availabilityCalendar).toHaveAttribute('aria-busy', 'false')
     await assertPageFitsViewport(page)
+    if (width >= 1024) await page.getByRole('button', { name: '달력 보기' }).click()
     await assertTouchTargets(page, [availabilityCalendar.getByRole('button', { name: '이전' }), availabilityCalendar.getByRole('button', { name: '다음' }), availabilityCalendar.getByRole('button', { name: '오늘' })], { enabled: 'optional' })
     await assertTouchTargets(page, [availabilityCalendar.getByRole('tab', { name: '일' }), availabilityCalendar.getByRole('tab', { name: '주' })])
     await assertTouchTargets(page, [page.getByRole('combobox', { name: '시작 시각', exact: true }), page.getByRole('combobox', { name: '종료 시각', exact: true }), page.getByRole('button', { name: '직접 시간 추가' }), page.getByRole('button', { name: '기한 변경' }), page.getByRole('button', { name: '기간 변경' }), page.getByRole('button', { name: '모집 취소' }), page.getByRole('button', { name: '초안 저장' })])

@@ -1,3 +1,4 @@
+import { normalizeRanges } from '../components/scheduling/paint-ranges'
 import {
   Link,
   createFileRoute,
@@ -102,28 +103,6 @@ export const Route = createFileRoute('/parties_/$eventId/availability')({
   component: AvailabilityPage,
 })
 
-function normalizeRanges(
-  ranges: readonly AvailabilityRange[],
-): readonly AvailabilityRange[] {
-  const sorted = ranges
-    .map((range) => ({
-      end: new Date(range.endAt).getTime(),
-      start: new Date(range.startAt).getTime(),
-    }))
-    .filter((range) => Number.isFinite(range.start) && range.start < range.end)
-    .sort((a, b) => a.start - b.start || a.end - b.end)
-  const merged: { start: number; end: number }[] = []
-  for (const range of sorted) {
-    const prior = merged.at(-1)
-    if (prior && range.start <= prior.end)
-      prior.end = Math.max(prior.end, range.end)
-    else merged.push({ ...range })
-  }
-  return merged.map((range) => ({
-    startAt: new Date(range.start).toISOString(),
-    endAt: new Date(range.end).toISOString(),
-  }))
-}
 function sameRanges(
   a: readonly AvailabilityRange[],
   b: readonly AvailabilityRange[],
@@ -727,6 +706,7 @@ function CurrentAvailability({
         </main>
         <div className="focus-action-bar">
           <div className="availability-actions">
+            <span className="availability-action-summary" role="status">{normalizedDraft.length ? `선택한 구간 ${normalizedDraft.length}개` : `필요한 플레이 시간 ${durationLabel(view.durationMinutes)}`}</span>
             <Button
               disabled={locked}
               onClick={() => mutate('save')}
@@ -740,7 +720,7 @@ function CurrentAvailability({
                 !hasSelectedAvailability ? setEmptyOpen(true) : mutate('submit')
               }
             >
-              {pending === 'submit' ? '제출 중' : '제출하기'}
+              {pending === 'submit' ? '제출 중' : hasSelectedAvailability ? '제출하기' : '가능한 시간 없음으로 제출하기'}
             </Button>
           </div>
         </div>

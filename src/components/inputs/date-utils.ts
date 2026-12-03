@@ -62,3 +62,19 @@ export function weekRange(value: string): { readonly monday: string; readonly su
   for (let index = 0; index < 6; index += 1) sunday = nextDate(sunday)
   return { monday, sunday }
 }
+
+const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+export function toKstDateTime(value: string): string {
+  const parts = Object.fromEntries(kst.formatToParts(new Date(value)).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+}
+export function fromKstDateTime(value: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
+  if (!match) return undefined
+  const [year, month, day, hour, minute] = match.slice(1).map(Number)
+  if ([year, month, day, hour, minute].some((part) => Number.isNaN(part)) || month! < 1 || month! > 12 || day! < 1 || hour! > 23 || minute! > 59) return undefined
+  const wallClock = new Date(Date.UTC(year!, month! - 1, day!, hour!, minute!))
+  if (wallClock.getUTCFullYear() !== year || wallClock.getUTCMonth() !== month! - 1 || wallClock.getUTCDate() !== day || wallClock.getUTCHours() !== hour || wallClock.getUTCMinutes() !== minute) return undefined
+  return new Date(wallClock.getTime() - 9 * 60 * 60 * 1_000).toISOString()
+}
