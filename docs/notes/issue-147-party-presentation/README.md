@@ -3,7 +3,7 @@
 - **상태**: 운영
 - **갱신일**: 2026-12-03
 - **대상 레포**: assemble (개인 github.com)
-- **브랜치**: feature/issue-147-stitch-review
+- **브랜치**: feature/issue-147-card-price-hours
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#147](https://github.com/mskwon1/assemble/issues/147)
 
@@ -21,7 +21,7 @@
 
 ## 진행 / 다음 할 일
 
-게임 찾기 카드의 안쪽 여백, 모집 제목 옆 Steam 아이콘·할인 표시, 서버 선택, 열린 모집 필터와 정수 시간 입력을 갱신했다. [후속 검증과 화면](VERIFICATION.md#게임-카드와-모집-입력-후속)을 참고한다.
+[PR #154](https://github.com/mskwon1/assemble/pull/154)를 운영에 배포했다. 게임 찾기 카드 여백, 모집 제목 옆 Steam 아이콘과 가격, 서버 선택, 열린 모집 필터, 웹과 Discord의 시간 단위 입력을 확인했다. [후속 검증과 화면](VERIFICATION.md#게임-카드와-모집-입력-후속)을 참고한다.
 
 [PR #151](https://github.com/mskwon1/assemble/pull/151)의 화면 변경 `9bb811b`를 운영에 배포했다. 한판하자 서버에서 모집 상세·목록과 게임 검색 후 선택 카드를 확인했다. [PC·모바일 비교](VERIFICATION.md#stitch-화면-검토-후속)에 캡처와 여백 측정 결과를 기록했다.
 

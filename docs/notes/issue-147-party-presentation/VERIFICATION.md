@@ -84,3 +84,7 @@ Don't Starve Together 운영 화면에서 표지의 윗변이 카드보다 7px �
 [데스크톱 게임 카드](screenshots/games-padded-1280.png) · [휴대폰 게임 카드](screenshots/games-padded-360.png) · [할인 표시](screenshots/sale-price-360.png) · [서버 선택](screenshots/server-picker.png)
 
 운영 시간 입력 화면에서 플레이 시간이 분으로 남아 있는 것을 확인해 모집 카드·일정 제안·Discord 목록과 제안 DM까지 같은 단위를 사용하도록 맞췄다. 기존 30분·90분 약속은 각각 30분·1시간 30분으로 표시한다.
+
+[PR #154](https://github.com/mskwon1/assemble/pull/154)의 [최종 CI](https://github.com/mskwon1/assemble/actions/runs/47112714212)에서 단위·통합 543개, 브라우저 173개, 운영 빌드 브라우저 1개가 통과했다. 운영 릴리스 `e29fba6`의 세 Lambda 코드 해시와 CloudFront 배포 파일을 대조했고 HTTPS 상태 페이지가 200을 반환했다.
+
+로그인한 QA 서버의 열린 모집 목록에 Project Zomboid, Rust, Valheim 세 건이 표시됐다. 각 카드의 제목 옆 Steam 링크와 원화 가격, 별도 시간 입력 요청을 확인했다. 새 모집의 기본값은 2시간이며 1~4시간 선택과 정수 직접 입력이 보였다. 기존 모집의 방장 계정으로 시간 입력 화면을 열어 5명 중 4명 제출, 방장 미제출, 플레이 2시간을 확인했다. Discord API에서도 기존 전역 명령 ID를 유지한 채 새 정수 옵션 ‘소요시간’이 등록됐음을 조회했다.
