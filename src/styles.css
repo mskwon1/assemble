@@ -449,10 +449,12 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .availability-action-summary { display: none; }
 .availability-editor-heading, .week-paint-toolbar, .week-paint-week, .week-paint-band, .week-paint-footer { display: flex; align-items: center; gap: var(--space-small); }
 .availability-editor-heading, .week-paint-toolbar, .week-paint-footer { justify-content: space-between; }
+.availability-editor-heading, .week-paint-toolbar { flex-wrap: wrap; }
+.availability-editor-tools { display: flex; align-items: center; gap: var(--space-small); }
 .week-paint { display: grid; gap: var(--space-small); min-width: 0; }
 .week-paint-week strong { font-variant-numeric: tabular-nums; }
 .week-paint-band { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
-.week-paint-band select { width: auto; }
+.week-paint-band select { width: auto; min-inline-size: 16em; flex-shrink: 0; }
 .week-paint-scroll { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: clip; }
 .week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: none; }
 .week-paint th, .week-paint td { padding: 0; text-align: center; }

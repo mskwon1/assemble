@@ -18,6 +18,7 @@ export async function setKstDateTime(page: Page, labels: { readonly date: string
 }
 
 export async function setAvailabilityRange(page: Page, start: string, end: string): Promise<void> {
+  await openAvailabilityInput(page)
   const [startDate, startTime] = start.split('T')
   const [endDate, endTime] = end.split('T')
   await setDate(page, '가능한 날짜', startDate!)
@@ -34,6 +35,12 @@ export async function setAvailabilityRange(page: Page, start: string, end: strin
   }
   await page.getByRole('combobox', { name: '종료 시각' }).fill(endTime!)
   await page.keyboard.press('Tab')
+}
+
+export async function openAvailabilityInput(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: '직접 입력', exact: true })
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  await expect(page.getByRole('region', { name: '직접 입력', exact: true })).toBeVisible()
 }
 
 export async function expectDatePickerVisible(page: Page, label: string): Promise<Locator> {

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { setAvailabilityRange, setDate, setKstDateTime } from './input-form-helpers'
+import { openAvailabilityInput, setAvailabilityRange, setDate, setKstDateTime } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 const baseURL = 'http://127.0.0.1:3100'
@@ -307,6 +307,7 @@ test('expired input remains blocked until the host extends the current round', a
     await applySessionCookie({ cookie: host.cookie, page: hostPage })
     await applySessionCookie({ cookie: guest.cookie, page: guestPage })
     await openAvailability(guestPage, event)
+    await openAvailabilityInput(guestPage)
     await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeDisabled()
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeDisabled()
 
@@ -319,6 +320,7 @@ test('expired input remains blocked until the host extends the current round', a
     await expect(deadlineDialog).toBeHidden()
     await expect(hostPage.getByRole('alert')).toContainText('입력 기한을 변경했습니다.')
     await guestPage.reload()
+    await openAvailabilityInput(guestPage)
     await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeEnabled()
     await addRange(guestPage, kstDateTime(event.period, 0, '21:00'), kstDateTime(event.period, 0, '22:00'))
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeEnabled()

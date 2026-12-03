@@ -6,7 +6,7 @@ import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import '@fullcalendar/react/themes/classic/palette.css'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '../ui/button'
 import { DatePicker } from '../inputs/date-picker'
 import { fromKstDateTime, toKstDateTime } from '../inputs/date-utils'
@@ -43,6 +43,12 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
   const [calendarReady, setCalendarReady] = useState(false)
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false)
   const [classic, setClassic] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const manualId = useId()
+  const manualPanel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (manualOpen && editing !== undefined) manualPanel.current?.focus()
+  }, [editing, manualOpen])
   const showPaint = calendarReady && desktop && !classic
   const calendar = useRef<CalendarRef>(null)
   const calendarDateRef = useRef(calendarDate)
@@ -81,7 +87,7 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
     const range = { startAt: fromKstDateTime(start)!, endAt: fromKstDateTime(end)! }
     update(editing === undefined ? [...ranges, range] : ranges.map((current, index) => index === editing ? range : current)); clearForm()
   }
-  function edit(index: number) { const range = ranges[index]!; setEditing(index); setStart(toKstDateTime(range.startAt)); setEnd(toKstDateTime(range.endAt)); setError(undefined) }
+  function edit(index: number) { const range = ranges[index]!; setManualOpen(true); setEditing(index); setStart(toKstDateTime(range.startAt)); setEnd(toKstDateTime(range.endAt)); setError(undefined) }
   function calendarChange(index: number, startAt: string, endAt: string): boolean {
     const nextRange = { startAt, endAt }
     if (!validRange(nextRange, period)) return false
@@ -91,7 +97,28 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
   const events = useMemo(() => [...commonWindows.map((range, index) => ({ id: `common-${index}`, start: range.startAt, end: range.endAt, title: '전원 공통', className: 'availability-calendar__common', durationEditable: false, editable: false, startEditable: false })), ...ranges.map((range, index) => ({ id: `mine-${index}`, start: range.startAt, end: range.endAt, title: '내 가능 시간', editable: !disabled, className: 'availability-calendar__mine' }))], [commonWindows, disabled, ranges])
   return <section aria-label="내 가능한 시간" className="availability-editor stack-small">
     <div className="availability-editor-heading"><h2 className="section-title">내 가능한 시간</h2>
-      {desktop && calendarReady ? <Button compact variant="ghost" onClick={() => setClassic(!classic)}>{showPaint ? '달력 보기' : '주간 칠하기'}</Button> : null}
+      <div className="availability-editor-tools">
+        <Button compact variant="ghost" disabled={!calendarReady} aria-controls={manualId} aria-expanded={manualOpen} onClick={() => setManualOpen(!manualOpen)}>직접 입력</Button>
+        {desktop && calendarReady ? <Button compact variant="ghost" onClick={() => setClassic(!classic)}>{showPaint ? '달력 보기' : '주간 칠하기'}</Button> : null}
+      </div>
+    </div>
+    <div id={manualId} hidden={!manualOpen} ref={manualPanel} role="region" aria-label="직접 입력" tabIndex={-1}>
+      <div className="stack-small">
+        <h3 className="field-label">내가 선택한 시간</h3>
+        {ranges.length === 0 ? <p className="support-text">아직 선택한 시간이 없습니다.</p> : null}
+        <ul aria-label="입력한 가능 시간" className="availability-range-list">{ranges.map((range, index) => <li key={`${range.startAt}-${range.endAt}`}><span><time dateTime={range.startAt}>{rangeLabel(range.startAt)}</time> – <time dateTime={range.endAt}>{rangeLabel(range.endAt)}</time></span><span className="availability-range-actions"><Button compact disabled={disabled} onClick={() => edit(index)} variant="ghost">수정</Button><Button compact disabled={disabled} onClick={() => { update(ranges.filter((_, current) => current !== index)); if (editing === index) clearForm() }} variant="ghost">삭제</Button></span></li>)}</ul>
+        <TimeRangePicker
+          disabled={disabled}
+          durationMinutes={durationMinutes}
+          end={end}
+          error={error}
+          max={toKstDateTime(period.endsAt)}
+          min={toKstDateTime(period.startsAt)}
+          onChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); setError(undefined) }}
+          start={start}
+        />
+        <div className="form-actions"><Button disabled={disabled} onClick={addOrUpdate} variant="secondary">{editing === undefined ? '직접 시간 추가' : '시간 수정'}</Button>{editing === undefined ? null : <Button disabled={disabled} onClick={clearForm} variant="ghost">수정 취소</Button>}</div>
+      </div>
     </div>
     {!showPaint ? <p className="support-text">한국 시간 기준 30분 단위입니다. 달력과 직접 입력은 같은 초안을 편집합니다.</p> : null}
     {!showPaint || commonWindows.length ? <ul aria-label="달력 범례" className="availability-legend"><li className="availability-legend__mine">내 가능 시간 (편집 가능)</li><li className="availability-legend__common">전원 공통 시간 (읽기 전용)</li></ul> : null}
@@ -99,20 +126,5 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
     <DatePicker disabled={disabled} label="달력 날짜로 이동" max={toKstDateTime(new Date(new Date(period.endsAt).getTime() - 1).toISOString()).slice(0, 10)} min={toKstDateTime(period.startsAt).slice(0, 10)} onChange={(next) => { const instant = fromKstDateTime(`${next}T00:00`); if (!instant || instant < period.startsAt || instant >= period.endsAt) return; calendarDateRef.current = next; setCalendarDate(next); calendar.current?.getApi().gotoDate(next) }} value={calendarDate} />
     <div aria-busy={!calendarReady} className="availability-calendar" data-testid="availability-calendar">{calendarReady ? <FullCalendar allDaySlot={false} datesSet={({ start }) => syncCalendarDate(start)} editable={!disabled} eventOverlap events={events} firstDay={1} headerToolbar={{ left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }} headerToolbarClass="availability-calendar__toolbar" height={528} initialDate={period.startsAt} initialView="timeGridWeek" views={{ timeGridWeek: { displayEventEnd: false, eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false } } }} locale="ko" locales={[koLocale]} plugins={[timeGridPlugin, interactionPlugin, classicTheme]} ref={calendar} scrollTime="18:00:00" select={(selection) => { if (!disabled) calendarChange(-1, selection.start.toISOString(), selection.end.toISOString()); selection.view.calendar.unselect() }} selectable={!disabled} selectAllow={(selection) => !disabled && validRange({ startAt: selection.start.toISOString(), endAt: selection.end.toISOString() }, period)} eventClick={(click) => { if (!disabled && click.event.id.startsWith('mine-')) edit(Number(click.event.id.slice(5))) }} eventDrop={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} eventResize={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} slotDuration="00:30:00" snapDuration="00:30:00" timeZone="Asia/Seoul" validRange={{ start: period.startsAt, end: period.endsAt }} /> : <p className="availability-calendar-loading" role="status">달력을 준비하고 있습니다.</p>}</div>
     </>}
-    <h3 className="field-label">내가 선택한 시간</h3>
-    {ranges.length === 0 ? <p className="support-text">아직 선택한 시간이 없습니다.</p> : null}
-    <ul aria-label="입력한 가능 시간" className="availability-range-list">{ranges.map((range, index) => <li key={`${range.startAt}-${range.endAt}`}><span><time dateTime={range.startAt}>{rangeLabel(range.startAt)}</time> – <time dateTime={range.endAt}>{rangeLabel(range.endAt)}</time></span><span className="availability-range-actions"><Button compact disabled={disabled} onClick={() => edit(index)} variant="ghost">수정</Button><Button compact disabled={disabled} onClick={() => { update(ranges.filter((_, current) => current !== index)); if (editing === index) clearForm() }} variant="ghost">삭제</Button></span></li>)}</ul>
-    <TimeRangePicker
-      disabled={disabled}
-      durationMinutes={durationMinutes}
-      end={end}
-      error={error}
-      max={toKstDateTime(period.endsAt)}
-      min={toKstDateTime(period.startsAt)}
-      onChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); setError(undefined) }}
-      start={start}
-    />
-    <div className="form-actions"><Button disabled={disabled} onClick={addOrUpdate} variant="secondary">{editing === undefined ? '직접 시간 추가' : '시간 수정'}</Button>{editing === undefined ? null : <Button disabled={disabled} onClick={clearForm} variant="ghost">수정 취소</Button>}</div>
-
   </section>
 }

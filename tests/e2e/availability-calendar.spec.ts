@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { setAvailabilityRange, setDate } from './input-form-helpers'
+import { openAvailabilityInput, setAvailabilityRange, setDate } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 
@@ -44,7 +44,7 @@ test('common submitted windows remain visible but do not intercept the availabil
   await capture(page, 't08-calendar-hydrated-360.png')
 })
 
-for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1280, '주']] as const) {
+for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '주'], [1280, '주']] as const) {
   test(`the initial ${width}px availability calendar applies the responsive view after client mount`, async ({ page }) => {
     const host = await seedReadyBrowserMember({ displayName: `${width}px 초기 달력 방장`, role: 'member' })
     if (!host.member.id) throw new Error('Host member is required.')
@@ -55,8 +55,27 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1280, '�
     await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
     const calendar = page.getByTestId('availability-calendar')
     await expect(calendar).toHaveAttribute('aria-busy', 'false')
-    if (width === 1280) await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
-    else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
+    const toggle = page.getByRole('button', { name: '직접 입력', exact: true })
+    const panel = page.getByRole('region', { name: '직접 입력', exact: true })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('heading', { name: '내가 선택한 시간' })).toBeHidden()
+    await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeHidden()
+    if (view === '주') {
+      await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
+      const select = page.getByLabel('표시할 시간대')
+      const freeWidth = await select.evaluate((el: HTMLSelectElement) => {
+        const style = getComputedStyle(el)
+        const canvas = document.createElement('canvas').getContext('2d')!
+        canvas.font = style.font
+        const longest = Math.max(...Array.from(el.options, option => canvas.measureText(option.text).width))
+        return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - longest
+      })
+      expect(freeWidth).toBeGreaterThan(6)
+    } else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
+    await toggle.press('Enter')
+    await expect(panel.getByRole('combobox', { name: '시작 시각' })).toBeVisible()
+    await toggle.press('Enter')
+    await expect(panel).toBeHidden()
   })
 }
 
@@ -179,9 +198,7 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   expect(afterResize?.startAt).toEqual(afterMove.startAt)
   expect(afterResize?.endAt).not.toEqual(afterMove.endAt)
 
-  const editButton = page.getByRole('button', { name: '수정' })
-  await editButton.focus()
-  await page.keyboard.press('Enter')
+  await mine.click()
   await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
   await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-08T00:30')
   await page.getByRole('button', { name: '시간 수정' }).focus()
@@ -262,6 +279,7 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다')
     await page.reload()
+    await openAvailabilityInput(page)
     await expect(list.getByRole('listitem')).toHaveCount(2)
     await page.getByRole('button', { name: '제출하기', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('가능한 시간을 제출했습니다.')

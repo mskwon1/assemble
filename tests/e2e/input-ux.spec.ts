@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { setDate } from './input-form-helpers'
+import { openAvailabilityInput, setDate } from './input-form-helpers'
 
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
@@ -119,6 +119,7 @@ test('overnight defaults and long multi-day availability keep the complete range
   const event = await seedInputEvent(host.member.id)
   await applySessionCookie({ cookie: host.cookie, page })
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+  await openAvailabilityInput(page)
   await setDate(page, '가능한 날짜', '2099-01-30')
   const start = page.getByRole('combobox', { name: '시작 시각', exact: true })
   const end = page.getByRole('combobox', { name: '종료 시각', exact: true })
@@ -147,6 +148,7 @@ test('overnight defaults and long multi-day availability keep the complete range
   await page.getByRole('button', { name: '초안 저장', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
   await page.reload()
+  await openAvailabilityInput(page)
   await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-01-30 23:30 (금) – 2099-02-01 00:00 (일)')
   await page.getByRole('button', { name: '수정', exact: true }).click()
   await expect(page.getByRole('radio', { name: '다른 날짜', exact: true })).toBeChecked()
