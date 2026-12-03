@@ -231,6 +231,42 @@ test('an expired round can locate its common time in the read-only weekly grid',
   await expect(target).toBeInViewport()
 })
 
+test('the drag hint follows the pointer, clips at the period boundary and cancels without editing', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '드래그 안내 방장', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!, '2100-12-27')
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 1024, height: 850 })
+  await page.goto(`/parties/${event.eventId}/availability`)
+  const grid = page.getByRole('table', { name: '30분 단위 주간 시간표' })
+  const cell = (name: string) => grid.getByRole('button', { name, exact: true })
+  const hint = page.getByRole('tooltip')
+  const start = cell('2101-01-01 23:00')
+  await start.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  await start.hover()
+  await expect(hint).toBeHidden()
+  await page.mouse.down()
+  await expect(hint).toHaveText('토 23:00 → 토 23:30 · 30분')
+  const last = cell('2101-01-03 00:30')
+  await expect(last).toBeDisabled()
+  const box = (await last.boundingBox())!
+  const x = box.x + box.width - 5, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await expect(hint.getByText('토 23:00 → 일 01:00 · 2시간', { exact: true })).toBeVisible()
+  await expect(hint.getByText('일 23:00 → 월 00:00 · 1시간', { exact: true })).toBeVisible()
+  const rect = (await hint.boundingBox())!
+  expect(rect.x + rect.width).toBeLessThan(x)
+  await page.mouse.move(x - 5, y)
+  await expect.poll(async () => (await hint.boundingBox())?.x).toBeCloseTo(rect.x - 5)
+  await page.mouse.move(1022, 847)
+  const edge = (await hint.boundingBox())!
+  expect(edge.y + edge.height).toBeLessThan(847)
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await page.mouse.up()
+  await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: '실행 취소' })).toBeDisabled()
+})
+
 test('paints and erases several nights in KST and saves real next-day endpoints', async ({ browser }) => {
   const host = await seedReadyBrowserMember({ displayName: '주간 칠하기 방장', role: 'member' })
   const event = await seedAvailabilityEvent(host.member.id!, '2100-12-27')
@@ -242,20 +278,27 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     const grid = page.getByRole('table', { name: '30분 단위 주간 시간표' })
     const cell = (local: string) => grid.getByRole('button', { name: local, exact: true })
     const list = page.getByLabel('입력한 가능 시간')
-    async function drag(from: string, to: string) {
+    const hint = page.getByRole('tooltip')
+    async function drag(from: string, to: string, expected: string[]) {
       await cell(to).scrollIntoViewIfNeeded()
       const a = await cell(from).boundingBox(), b = await cell(to).boundingBox()
       if (!a || !b) throw new Error('Missing calendar slot')
       await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
       await page.mouse.down()
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 })
+      for (const text of expected) await expect(hint.getByText(text, { exact: true })).toBeVisible()
+      await expect(hint).toHaveCSS('pointer-events', 'none')
+      if (process.env.DRAG_HINT_EVIDENCE_PATH && !expected.includes('지울 범위')) {
+        await grid.screenshot({ path: process.env.DRAG_HINT_EVIDENCE_PATH })
+      }
       await page.mouse.up()
+      await expect(hint).toBeHidden()
     }
     const fri = '2100-12-31', sat = '2101-01-01', sun = '2101-01-02'
     await setAvailabilityRange(page, fri + 'T19:00', fri + 'T20:00')
     await expect(cell(fri + ' 23:00')).toHaveCSS('height', '24px')
     await expect(cell('2101-01-03 00:00')).toBeDisabled()
-    await drag(sun + ' 00:30', fri + ' 23:00')
+    await drag(sun + ' 00:30', fri + ' 23:00', ['금 23:00 → 토 01:00 · 2시간', '토 23:00 → 일 01:00 · 2시간'])
     await expect(list.getByRole('listitem')).toHaveCount(2)
     await expect(list).toContainText(fri + ' 23:00 (금) – ' + sat + ' 01:00 (토)')
     await expect(list).toContainText(sat + ' 23:00 (토) – ' + sun + ' 01:00 (일)')
@@ -264,7 +307,7 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
       await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.PAINT_EVIDENCE_PATH })
       await page.setViewportSize({ width: 1280, height: 960 })
     }
-    await drag(sat + ' 00:00', sun + ' 00:00')
+    await drag(sat + ' 00:00', sun + ' 00:00', ['지울 범위', '토 00:00 → 토 00:30 · 30분', '일 00:00 → 일 00:30 · 30분'])
     await expect(list.getByRole('listitem')).toHaveCount(4)
     await page.getByRole('button', { name: '실행 취소' }).click()
     await expect(list.getByRole('listitem')).toHaveCount(2)
