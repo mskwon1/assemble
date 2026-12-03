@@ -130,13 +130,13 @@ function Games() {
       <h1 className="page-title">게임 찾기</h1>
       <p className="support-text">함께 해보고 싶은 게임에 관심을 표시하면 초대된 친구들이 내 이름과 프로필 사진을 볼 수 있습니다.</p>
     </header>
-    <Card className="stack-small">
+    <div className="stack-small">
       <GamePicker onSearch={(query) => searchGames({ data: { query } })} onSelect={(game) => { void select(game) }} />
       {selectionError ? <p className="field-error" role="alert">{selectionError}</p> : null}
       {selected ? <section aria-label="선택한 게임" aria-live="polite">
         <ul className="interest-game-list"><InterestCard ready={ready} changing={saving.has(selected.appId)} error={interestErrors.get(selected.appId)} game={selected} onToggle={(game) => { void toggleInterest(game) }} /></ul>
       </section> : null}
-    </Card>
+    </div>
     <section aria-labelledby="interest-games-title" className="stack">
       <header className="stack-small"><h2 className="section-title" id="interest-games-title">친구들의 관심 게임</h2><p className="support-text">관심을 표시한 친구가 많은 순서입니다.</p></header>
       {games.length ? <ul className="interest-game-list">{games.map((game) => <InterestCard ready={ready} changing={saving.has(game.appId)} error={interestErrors.get(game.appId)} game={game} key={game.appId} onToggle={(game) => { void toggleInterest(game) }} />)}</ul> : <Card><p className="support-text">아직 관심을 남긴 게임이 없습니다. 위에서 게임을 찾아 첫 관심을 남기십시오.</p></Card>}

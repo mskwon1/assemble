@@ -143,7 +143,15 @@ test('the whole card opens detail and the stacked three avatars open all five pa
     const people = card.getByRole('button', { name: '참가자 5명 전체 보기' })
     await expect(people.locator('.avatar')).toHaveCount(3)
     await expect(people).toHaveText(/\+1/)
-    await expect(card.locator('[aria-current="step"]')).toHaveText('조율 전')
+    await expect(card.getByRole('list', { name: '일정 조율' }).locator('[aria-current="step"]')).toHaveText('조율 전')
+    if (width === 360) {
+      const [date, duration, attendance] = await card.locator('.party-card-meta-item').evaluateAll(items =>
+        items.map(item => ({ top: item.getBoundingClientRect().top, bottom: item.getBoundingClientRect().bottom })),
+      )
+      if (!date || !duration || !attendance) throw new Error('Missing recruitment metadata')
+      expect(date.top).toBeCloseTo(duration.top)
+      expect(attendance.top - duration.bottom).toBeGreaterThanOrEqual(12)
+    }
     await card.evaluate(el => el.scrollIntoView({ block: 'start' }))
     if (process.env.CAPTURE_147) await card.screenshot({ path: info.outputPath(`party-card-${width}.png`) })
     await people.click()
@@ -203,7 +211,10 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
     }
     const header = detail.locator('.party-detail-header')
     const headingGroup = detail.locator('.party-detail-heading')
-    const progressBar = detail.getByRole('list', { name: '약속 진행 단계' })
+    const scheduleLabel = detail.getByText('일정 조율', { exact: true })
+    const progressBar = detail.getByRole('list', { name: '일정 조율' })
+    const recruitment = header.locator('.party-status-pair')
+    const price = header.getByRole('link', { name: /Steam 한국 상점/ })
     const widths = [816, 768, 521, 520, 360]
     const sizes = new Map<number, { width: number; height: number }>()
     for (const fallback of [false, true]) {
@@ -217,15 +228,19 @@ test('detail artwork aligns with the title and keeps its space when the cover fa
         await expect(share).toBeEnabled()
         if (fallback) await expect(art.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
         else await art.locator('img').evaluate(image => (image as HTMLImageElement).decode())
-        const [card, cover, heading, button, headerBox, group, progress] = await Promise.all(
-          [detail, art, title, share, header, headingGroup, progressBar].map(el => el.boundingBox()),
+        const [card, cover, heading, button, headerBox, group, caption, progress, badges, store] = await Promise.all(
+          [detail, art, title, share, header, headingGroup, scheduleLabel, progressBar, recruitment, price].map(el => el.boundingBox()),
         )
-        if (!card || !cover || !heading || !button || !headerBox || !group || !progress) throw new Error('Missing header element')
+        if (!card || !cover || !heading || !button || !headerBox || !group || !caption || !progress || !badges || !store) throw new Error('Missing header element')
         const inset = width >= 768 ? 24 : 20
         expect(cover.x - card.x - 1).toBeCloseTo(inset)
         expect(cover.y - card.y - 1).toBeCloseTo(inset)
-        expect(progress.y - headerBox.y - headerBox.height).toBeCloseTo(inset)
+        expect(caption.y - headerBox.y - headerBox.height).toBeCloseTo(inset)
+        expect(progress.y - caption.y - caption.height).toBeCloseTo(8)
         expect(progress.x).toBeCloseTo(cover.x)
+        expect(badges.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+        expect(store.y).toBeGreaterThanOrEqual(badges.y + badges.height)
+        expect(store.height).toBeGreaterThanOrEqual(44)
         expect(heading.x + heading.width).toBeLessThanOrEqual(button.x)
         expect(button.width).toBeGreaterThanOrEqual(44)
         expect(button.height).toBeGreaterThanOrEqual(44)

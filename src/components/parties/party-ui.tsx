@@ -79,7 +79,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
           <div className="party-card-meta">
             <span className="party-card-meta-item"><Icon name="calendar" size={17} />{periodLabel(party)}</span>
             <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>
-            <span className="party-card-meta-item"><Icon name="people" size={17} />{party.participantCount}/{party.capacity}명 참여 · 최소 {party.minimum}명</span>
+            <span className="party-card-meta-item party-card-attendance"><Icon name="people" size={17} />{party.participantCount}/{party.capacity}명 참여 · 최소 {party.minimum}명</span>
           </div>
           {party.description ? <p className="party-card-description">{party.description}</p> : null}
         </div>
