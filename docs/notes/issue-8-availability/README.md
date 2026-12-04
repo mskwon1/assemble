@@ -66,4 +66,4 @@ PC 시간표의 기본 표시 구간을 한국 시간 정오부터 자정까지�
 
 ## 개인 시간 입력 화면
 
-[Stitch 시안](https://stitch.google.com/projects/9723984342428622658)을 바탕으로 개인 입력 화면을 재구성했다. [PR #160](https://github.com/mskwon1/assemble/pull/160)에서 5명 중 4명이 제출한 모집을 기준으로 PC와 모바일에서 제목, 시간표, 제출 현황과 하단 조작부의 배치를 검증했다. [실제 화면 비교](VERIFICATION.md#개인-시간-입력-화면)
+[Stitch 시안](https://stitch.google.com/projects/9723984342428622658)을 바탕으로 개인 입력 화면을 재구성했다. [PR #160](https://github.com/mskwon1/assemble/pull/160)을 12월 4일 운영에 배포했다. 5명 중 4명이 제출한 로컬 모집과 5명 전원이 제출한 운영 QA 모집에서 PC·모바일 배치를 확인했다. [실제 화면 비교](VERIFICATION.md#개인-시간-입력-화면)
