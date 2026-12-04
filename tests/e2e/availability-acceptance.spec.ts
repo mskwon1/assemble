@@ -113,6 +113,53 @@ test('personal time entry keeps the calendar first and account, status and submi
   }
 })
 
+test('host can expand and refresh the submission roster without losing edits, while guests see only counts', async ({ page, browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '별빛', role: 'member' })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '단풍', role: 'member' })
+  const event = await seedAvailabilityEvent({ hostMemberId: host.member.id!, participantMemberIds: [guest.member.id!] })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await openAvailability(page, event)
+  const panel = page.getByRole('region', { name: '제출 현황', exact: true })
+  const toggle = panel.getByText('참가자별 제출 현황', { exact: true })
+  const waiting = panel.getByRole('region', { name: '미제출', exact: true })
+  const done = panel.getByRole('region', { name: '제출 완료', exact: true })
+  await expect(waiting).toBeHidden()
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(waiting.getByRole('listitem')).toHaveCount(2)
+  await expect(done.getByRole('heading')).toContainText('0명')
+  await addRange(page, kstDateTime(event.period, 0, '19:00'), kstDateTime(event.period, 0, '20:00'))
+  const guestContext = await browser.newContext()
+  try {
+    const guestPage = await guestContext.newPage()
+    await applySessionCookie({ cookie: guest.cookie, page: guestPage })
+    await openAvailability(guestPage, event)
+    await expect(guestPage.getByRole('progressbar')).toHaveAttribute('value', '0')
+    await expect(guestPage.getByText('참가자별 제출 현황')).toHaveCount(0)
+    await guestPage.getByRole('button', { name: '시간 없음으로 제출하기' }).click()
+    await guestPage.getByRole('dialog').getByRole('button', { name: '제출하기' }).click()
+    await expect(guestPage.getByText('제출함', { exact: true })).toBeVisible()
+  } finally { await guestContext.close() }
+  await panel.getByRole('button', { name: '현황 새로고침' }).click()
+  await expect(done.getByRole('listitem')).toHaveCount(1)
+  await expect(done.locator('.submission-member-name')).toHaveText('단풍')
+  await expect(waiting.getByRole('listitem')).toHaveCount(1)
+  await expect(waiting.locator('.submission-member-name')).toHaveText('별빛')
+  await expect(panel.getByRole('progressbar')).toHaveAttribute('value', '1')
+  await expect(page.getByRole('button', { name: '제출하기', exact: true })).toBeEnabled()
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(done).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.CAPTURE_HOST_ROSTER === 'true') {
+      await panel.getByRole('button', { name: '현황 새로고침' }).blur()
+      await page.getByRole('complementary', { name: '제출 현황 및 관리' }).screenshot({ path: `docs/notes/issue-8-availability/screenshots/host-submission-roster-${width}.png` })
+    }
+  }
+  await toggle.click()
+  await expect(waiting).toBeHidden()
+})
+
 test('save A then B then A persists the final normalized draft instead of reusing an earlier receipt', async ({ browser }) => {
   const host = await seedReadyBrowserMember({ displayName: '초안 왕복 방장', role: 'member' })
   if (!host.member.id) throw new Error('Host member is required.')
@@ -269,6 +316,10 @@ test('an explicit empty submission is a response, while an unsubmitted edit does
     await expect.poll(() => submittedCount(event.roundId)).toBe(2)
     await hostPage.reload()
     await expect(hostPage.getByRole('heading', { name: '전원 공통 시간' })).toBeVisible()
+    const rosterToggle = hostPage.getByText('참가자별 제출 현황', { exact: true })
+    await rosterToggle.click()
+    await expect(hostPage.getByRole('region', { name: '제출 완료', exact: true }).getByRole('listitem')).toHaveCount(2)
+    await expect(hostPage.getByRole('region', { name: '미제출', exact: true }).getByRole('heading')).toContainText('0명')
     const commonStart = kstDateTime(event.period, 0, '22:00').replace('T', ' ') + ' 시작'
     const startCell = hostPage.getByRole('button', { name: commonStart })
     await expect(startCell).toBeVisible()

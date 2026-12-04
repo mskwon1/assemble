@@ -13,6 +13,7 @@ import {
   toKstDateTime,
   type AvailabilityRange,
 } from '../components/scheduling/availability-editor'
+import { SubmissionRoster } from '../components/scheduling/submission-roster'
 import { CommonWeek, ProposedTime } from '../components/scheduling/common-week'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
 import { PeriodPicker } from '../components/inputs/period-picker'
@@ -135,20 +136,29 @@ function isKstMonday(value: string) {
 
 function AvailabilityPage() {
   const loaded = Route.useLoaderData()
+  return <AvailabilitySession key={`${loaded.viewer.id}:${loaded.view.eventId}`} loaded={loaded} />
+}
+
+function AvailabilitySession({ loaded }: { loaded: ReturnType<typeof Route.useLoaderData> }) {
   const navigate = useNavigate()
   const [view, setView] = useState<View>(loaded.view)
   const [drafts, setDrafts] = useState<
     Record<string, readonly AvailabilityRange[]>
   >({})
-  useEffect(() => setView(loaded.view), [loaded.view])
+  const refreshVersion = useRef(0)
+  useEffect(() => {
+    setView(loaded.view)
+    return () => { refreshVersion.current++ }
+  }, [loaded.view, loaded.requestedRoundId])
   const refresh = async (eventId: string, roundId?: string) => {
     if (!uuid.test(eventId) || (roundId !== undefined && !uuid.test(roundId)))
       return false
+    const version = ++refreshVersion.current
     try {
       const result = await getAvailabilityView({
         data: { eventId, ...(roundId ? { roundId } : {}) },
       })
-      if (!result.ok) return false
+      if (!result.ok || refreshVersion.current !== version) return false
       setView(result.value ?? { eventId, status: 'unavailable' })
       return true
     } catch {
@@ -669,19 +679,24 @@ function CurrentAvailability({
             ranges={draft}
           /></div>}
           <aside className={reviewing ? undefined : 'input-sidebar'} aria-label={reviewing ? '모집 관리' : '제출 현황 및 관리'} hidden={reviewing && !view.isHost}>
-            {!reviewing && <section className="input-progress" aria-label="제출 현황">
-              <div className="input-progress-heading"><h2>제출 현황</h2><span>{view.respondedCount}<span> / {view.requiredCount}명</span></span></div>
-              <progress aria-label="참가자 제출 현황" value={view.respondedCount} max={view.requiredCount} />
-              <div className="input-deadline"><span>입력 마감 · 한국 시간</span><time dateTime={view.deadlineAt}>{deadlineLabel}</time></div>
-              {hasCommon ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={() => setPersonal(false)}>공통 시간표 보기<Icon name="arrow-right" size={16} /></Button> :
-                <div id="common-times" className="input-common" aria-label="공통 시간 현황">
-                  <h3 className="input-common-title">전원 공통 시간</h3>
-                  <p className="support-text">{complete
-                    ? `모두 ${durationLabel(view.durationMinutes)} 연속으로 플레이할 수 있는 시간이 없습니다.`
-                    : '모두 제출하면 공통 시간을 확인할 수 있습니다.'}</p>
-                  {view.actions.canChangePeriod ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={openPeriod}>기간 변경</Button>
-                    : !complete && view.submittedAt && <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={refreshCommon}>{pending === 'refresh' ? '확인 중' : '공통 시간 확인'}</Button>}
-                </div>}
+            {(!reviewing || view.isHost) && <section className="input-progress" aria-label="제출 현황">
+              {!reviewing && <>
+                <div className="input-progress-heading"><h2>제출 현황</h2><span>{view.respondedCount}<span> / {view.requiredCount}명</span></span></div>
+                <progress aria-label="참가자 제출 현황" value={view.respondedCount} max={view.requiredCount} />
+              </>}
+              {view.isHost && <SubmissionRoster participants={view.participants} disabled={!hydrated || Boolean(pending)} onRefresh={refreshInput} />}
+              {!reviewing && <>
+                <div className="input-deadline"><span>입력 마감 · 한국 시간</span><time dateTime={view.deadlineAt}>{deadlineLabel}</time></div>
+                {hasCommon ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={() => setPersonal(false)}>공통 시간표 보기<Icon name="arrow-right" size={16} /></Button> :
+                  <div id="common-times" className="input-common" aria-label="공통 시간 현황">
+                    <h3 className="input-common-title">전원 공통 시간</h3>
+                    <p className="support-text">{complete
+                      ? `모두 ${durationLabel(view.durationMinutes)} 연속으로 플레이할 수 있는 시간이 없습니다.`
+                      : '모두 제출하면 공통 시간을 확인할 수 있습니다.'}</p>
+                    {view.actions.canChangePeriod ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={openPeriod}>기간 변경</Button>
+                      : !complete && view.submittedAt && <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={refreshCommon}>{pending === 'refresh' ? '확인 중' : '공통 시간 확인'}</Button>}
+                  </div>}
+              </>}
             </section>}
             {view.isHost && <HostControls
               disabled={!hydrated || Boolean(pending)}
