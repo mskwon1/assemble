@@ -93,3 +93,9 @@ main의 staged diff 검사에서 Discord `retry_after=2.5`를 정수 DB 열에 �
 별도 debugger의 읽기 전용 재확인에서는 active 1·consented 1·confirmed 0, 현재 동의 세대의 미소비 challenge 1·유효 challenge 0으로 나타났다. 수신 준비 판정과 확인 POST의 원자적 저장 코드는 이 상태와 일치하며 코드 결함은 입증되지 않았다.
 
 사용자가 설정에서 새 테스트 DM을 보내고 “새 DM 수신 확인 완료”라고 답했다. main은 기존 로컬 개발 DB만 가리키는지 host/port/database를 검사한 뒤 READ ONLY transaction으로 집계했다. 결과는 **active 1·consented 1·confirmed 1**이다. 따라서 재동의 후 최신 확인 저장까지 현재 DB에서 확인됐다. 원문 token·회원 식별값·환경 파일은 출력하거나 기록하지 않았다. 실제 차단/거부 안내는 아직 미실행이며 전체 T04b는 완료로 바꾸지 않는다.
+
+## 2026-12-04 · 선택적 DM 알림
+
+1차 독립 검토에서 후속 모집은 웹에만 진입점이 있다는 점을 확인했다. PRD N1의 적용 범위를 바로잡고, 새 검토자가 기존 권한·수신 세대와 웹·Discord 완료 경로를 다시 대조하여 구현 전 PASS를 기록했다.
+
+구현 독립 검토는 완료 제안의 상태 조회가 일시 실패할 때 같은 화면에서 재시도할 수 있도록 보완한 뒤 PASS를 기록했다. 비공개 Discord 버튼의 actor/guild/channel/message 바인딩, 발송 동의와 세대, 서버 전환과 기존 철회 처리를 확인했다.

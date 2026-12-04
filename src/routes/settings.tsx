@@ -31,10 +31,9 @@ function failureMessage(code: FailureCode, retryAfterSeconds?: number): string {
 
 function presentation(readiness: SettingsData['readiness']): { readonly description: string; readonly label: string; readonly tone: 'error' | 'success' | 'warning' } {
   switch (readiness.status) {
-    case 'awaiting-consent': return { description: '테스트 DM을 보내려면 Discord 알림 수신에 동의하십시오.', label: '수신 동의 필요', tone: 'warning' }
-    case 'awaiting-confirmation': return { description: 'Discord DM에서 받은 링크를 열어 수신을 확인하십시오.', label: '수신 확인 필요', tone: 'warning' }
+    case 'awaiting-consent': return { description: '이 서버의 모집 초대와 일정 알림을 DM으로 받을 수 있습니다.', label: '꺼짐', tone: 'warning' }
     case 'delivery-failed': return { description: readiness.deliveryFailure ? failureMessage(readiness.deliveryFailure.code, readiness.deliveryFailure.retryAfterSeconds) : '테스트 DM을 보내지 못했습니다.', label: '테스트 DM 실패', tone: 'error' }
-    case 'ready': return { description: 'Discord 테스트 DM 수신을 확인했습니다.', label: '수신 준비 완료', tone: 'success' }
+    case 'ready': return { description: readiness.confirmedAt ? '테스트 DM 수신을 확인했습니다.' : '이 서버의 모집 초대와 일정 알림을 DM으로 받습니다.', label: '켜짐', tone: 'success' }
   }
 }
 
@@ -89,8 +88,8 @@ function Settings() {
     setMessage(undefined)
     setPendingAction('consent')
     try {
-      setReadiness(await setDiscordConsent({ data: { consented: next } }))
-      setMessage(next ? 'Discord 알림 수신에 동의했습니다. 이제 테스트 DM을 보낼 수 있습니다.' : 'Discord 알림 수신 동의를 철회했습니다.')
+      setReadiness(await setDiscordConsent({ data: { memberId: initial.viewer.id, consented: next } }))
+      setMessage(next ? '이 서버의 DM 알림을 켰습니다.' : 'Discord 알림 수신 동의를 철회했습니다.')
     } catch {
       setError(next ? '수신 동의를 저장하지 못했습니다. 다시 시도하십시오.' : '수신 동의를 철회하지 못했습니다. 다시 시도하십시오.')
     } finally {
@@ -132,13 +131,13 @@ function Settings() {
           <Badge tone="success">Discord 로그인 연결됨</Badge>
         </Card>
         <Card aria-labelledby="discord-delivery-title" className="stack-small">
-          <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-delivery-title">Discord 수신 준비</h2><Badge tone={current.tone}>{current.label}</Badge></div><p className="support-text">{current.description}</p></CardHeader>
+          <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-delivery-title">이 서버의 DM 알림</h2><Badge tone={current.tone}>{current.label}</Badge></div><p className="support-text">{current.description}</p></CardHeader>
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
           {message ? <p aria-live="polite" className="support-text">{message}</p> : null}
           <div className="settings-actions">
             {!consented ? <Button disabled={pendingAction !== undefined} onClick={() => changeConsent(true)}>{pendingAction === 'consent' ? '동의 저장 중' : 'DM 수신에 동의'}</Button> : null}
             {consented ? <Button disabled={pendingAction !== undefined} onClick={() => changeConsent(false)} variant="secondary">{pendingAction === 'consent' ? '철회 중' : '수신 동의 철회'}</Button> : null}
-            {consented ? <Button disabled={pendingAction !== undefined} onClick={requestTest} variant="secondary">{pendingAction === 'test' ? '테스트 DM 요청 중' : readiness.status === 'delivery-failed' ? '테스트 DM 재시도' : readiness.status === 'ready' ? '테스트 DM 다시 보내기' : '테스트 DM 보내기'}</Button> : null}
+            {consented ? <Button disabled={pendingAction !== undefined} onClick={requestTest} variant="secondary">{pendingAction === 'test' ? '테스트 DM 요청 중' : readiness.status === 'delivery-failed' ? '테스트 DM 재시도' : readiness.confirmedAt ? '테스트 DM 다시 보내기' : '테스트 DM 보내기'}</Button> : null}
           </div>
         </Card>
         {initial.recentNotificationFailure ? <Card aria-labelledby="notification-failure-title" className="stack-small">

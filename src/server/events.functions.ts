@@ -55,7 +55,6 @@ async function memberId(): Promise<string> {
 
 function publicError(error: unknown): string {
   if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도하십시오.'
-  if (error.message === 'Discord delivery readiness is required.') return '설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인하십시오.'
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인하십시오.'
   if (error.message === 'Event is full.') return '방금 정원이 찼습니다. 최신 모집 상태를 확인하십시오.'
   if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있습니다.'
@@ -71,7 +70,7 @@ function publicError(error: unknown): string {
   if (error.message === 'Only the host can invite members.') return '방장만 친구를 초대할 수 있습니다.'
   if (error.message === 'Recruitment invitation is unavailable.' || error.message === 'Event is not accepting invitations.' || error.message === 'Event is full.') return '이 모집은 지금 친구를 초대할 수 없습니다. 최신 상태를 확인하십시오.'
   if (error.message === 'Guild directory unavailable.') return 'Discord 서버 멤버를 확인할 수 없습니다. 잠시 후 다시 검색하십시오.'
-  if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없습니다. Discord 수신 준비와 참가 상태를 확인하십시오.'
+  if (error.message === 'Invitation target is unavailable.') return '선택한 친구는 지금 초대할 수 없습니다. Discord 알림 설정과 참가 상태를 확인하십시오.'
   if (error.message === 'Invitation was already sent.') return '이 친구에게는 이미 초대를 보냈습니다. 최신 상태를 확인하십시오.'
   return '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.'
 }

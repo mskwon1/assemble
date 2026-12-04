@@ -41,7 +41,7 @@ export async function finalizeProposalIfUnanimous(client: PoolClient, eventId: s
   await recordFinalPublicationIntent(client, { eventId, proposalId: proposal.id })
   await cancelRequests(client, proposal.id, 'proposal_finalized')
   await enqueueScheduleReminders(client, { eventId, proposalId: proposal.id, now })
-  const recipients = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p JOIN discord_delivery_preferences d ON d.member_id=p.member_id WHERE p.event_id=$1 AND p.left_at IS NULL`, [eventId])
+  const recipients = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p JOIN discord_delivery_preferences d ON d.member_id=p.member_id AND d.consent_at IS NOT NULL WHERE p.event_id=$1 AND p.left_at IS NULL`, [eventId])
   for (const recipient of recipients.rows) await enqueueNotification(client, { kind: 'event-confirmed.v1', payloadVersion: 1, payload: { eventId, proposalId: proposal.id, participationId: recipient.participationId }, semanticKey: `proposal:${proposal.id}:participation:${recipient.participationId}`, recipientKey: `member:${recipient.memberId}`, recipientMemberId: recipient.memberId, deliveryGeneration: recipient.generation, scheduledAt: new Date(), expiresAt: new Date(Math.min(proposal.startsAt.getTime(), Date.now() + 24 * 60 * 60 * 1000)) })
   return proposalResult(proposal, 'final')
 }

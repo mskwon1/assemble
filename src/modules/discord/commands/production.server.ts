@@ -1,3 +1,4 @@
+import { changeDiscordConsent } from '../../identity/discord-delivery.js'
 import { durationLabel } from '../../events/availability-duration.js'
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
@@ -20,7 +21,9 @@ const eventPageSize = 4
 const maximumEventEmbedTitleLength = 256
 const maximumEventEmbedDescriptionLength = Math.floor(discordEmbedTextLimit / eventPageSize) - maximumEventEmbedTitleLength
 const rootCommand = '약속'
-const purposes = [editPurpose, retryPurpose, 'event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
+const enableDm = 'notifications.enable.v1'
+const skipDm = 'notifications.later.v1'
+const purposes = [enableDm, skipDm, editPurpose, retryPurpose, 'event.join.v1', 'event.leave.v1', 'event.close.v1', 'event.accept-final.v1', 'event.page.v1', ...proposalActionPurposes] as const
 export const productionInteractionCommands: ReadonlySet<string> = new Set([rootCommand])
 export const productionComponentPurposes: ReadonlySet<string> = new Set(purposes)
 export const productionStatusComponentPurposes: ReadonlySet<string> = new Set(proposalActionPurposes)
@@ -54,7 +57,6 @@ async function priceForGame(client: PoolClient, appId: number): Promise<SteamPri
   const game = result.rows[0]
   return game ? freshSteamPrice(game.price, game.checkedAt) : null
 }
-function readinessGuidance(retry: string): string { const origin = webOrigin(); return content(['Discord 수신 준비가 필요합니다. 설정에서 DM 수신에 동의한 뒤 테스트 DM을 보내십시오. 받은 링크에서 수신을 확인하면 됩니다.', origin ? new URL('/settings', origin).toString() : '', retry]) }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
 async function pendingBinding(client: PoolClient, command: InteractionCommand, purpose: Purpose, value: BindingPayload | DraftBinding): Promise<{ readonly id: string; readonly actionKey: string }> {
@@ -67,6 +69,19 @@ async function pendingBinding(client: PoolClient, command: InteractionCommand, p
 
 type Button = { readonly type: 2; readonly style: 1 | 2 | 4; readonly label: string; readonly custom_id: string }
 function actionLabel(action: string, event: EventSummary, cardNumber: number): string { return `${action} · ${cardNumber}번 ${(event.game.name ?? `Steam #${event.game.appId}`).slice(0, 64)}`.slice(0, 80) }
+async function withDmNudge(command: InteractionCommand, receipt: InteractionReceipt & { content: string }, show?: boolean): Promise<InteractionReceipt> {
+  if (!show) return receipt
+  const on = await pendingBinding(command.client, command, enableDm, { v: 1 })
+  const later = await pendingBinding(command.client, command, skipDm, { v: 1 })
+  return {
+    ...receipt, content: content([receipt.content, '', '이 서버의 모집 초대와 일정 알림을 DM으로 받으시겠습니까?']),
+    components: [{ type: 1, components: [
+      { type: 2, style: 1, label: '이 서버의 DM 알림 켜기', custom_id: on.actionKey },
+      { type: 2, style: 2, label: '나중에', custom_id: later.actionKey },
+    ] }], bindingTransition: { activateBindingIds: [on.id, later.id], retireSource: Boolean(command.actionBindingId) },
+  }
+}
+
 async function eventButtons(command: InteractionCommand, event: EventSummary & { readonly actorParticipationId: string | null }, cardNumber: number): Promise<{ readonly buttons: readonly Button[]; readonly bindingIds: readonly string[] }> {
   const actions: { readonly purpose: Purpose; readonly label: string; readonly style: 1 | 2 | 4; readonly value: BindingPayload }[] = []
   if (event.canJoin) actions.push({ purpose: 'event.join.v1', label: actionLabel('참가', event, cardNumber), style: 1, value: { v: 1, eventId: event.id } })
@@ -194,7 +209,6 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
     await command.client.query('RELEASE SAVEPOINT discord_business')
     if (error instanceof EventError) {
-      if (error.message === 'Discord delivery readiness is required.') return correct('retry', readinessGuidance('준비를 마친 뒤 아래 버튼으로 같은 모집을 다시 시도하십시오.'))
       if (error.message === 'Game is unavailable.') return correct('game', '목록에서 게임을 찾을 수 없습니다. Steam 앱 ID를 확인하십시오.')
       if (error.message === 'Event period is unavailable.') return correct('period', '모집 기간이 지났습니다. 새 기간을 선택하십시오.')
       return { version: 1, content: '요청을 처리할 수 없습니다. 최신 모집 상태를 확인하십시오.' }
@@ -205,25 +219,31 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   const price = await priceForGame(command.client, gameAppId)
   // Discord can otherwise append a second Steam price from its own locale.
   const storeLink = `<${steamStoreUrl(gameAppId)}>`
-  return { version: 1, content: content([
+  return withDmNudge(command, { version: 1, content: content([
     '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, storeLink,
     description ? `설명: ${escapedDescription(description)}` : '',
     period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',
     link ?? '웹 주소 설정이 필요합니다.',
-  ]) }
+  ]) }, result.dmNudge)
 }
 
 async function component(command: InteractionCommand): Promise<InteractionReceipt> {
   if (command.bindingPurpose === editPurpose || command.bindingPurpose === retryPurpose) return createFromDraft(command, (command.payload as { draft: CreateDraft }).draft)
   const input = payload(command.payload); if (!input || !command.bindingPurpose) return { version: 1, content: '이 버튼은 더 이상 사용할 수 없습니다.' }
   if (command.bindingPurpose === 'event.page.v1') return eventPage(command, input.mode ?? 'all', input.cursor)
+  if (command.bindingPurpose === enableDm || command.bindingPurpose === skipDm) {
+    const result = await changeDiscordConsent(command.client, command.actorMemberId, command.bindingPurpose === enableDm, true)
+    return { version: 1, content: result.consentedAt ? '이 서버의 DM 알림이 켜져 있습니다.' : 'DM 알림은 내 약속이나 설정에서 켤 수 있습니다.',
+      bindingTransition: { activateBindingIds: [], retireSource: true } }
+  }
   if (!input.eventId) return { version: 1, content: '모집 정보를 찾을 수 없습니다.' }
   await command.client.query('SAVEPOINT discord_business')
+  let joined
   try {
-    if (command.bindingPurpose === 'event.join.v1') await joinEvent({ commandId: command.commandId, eventId: input.eventId }, { actorMemberId: command.actorMemberId, client: command.client })
+    if (command.bindingPurpose === 'event.join.v1') joined = await joinEvent({ commandId: command.commandId, eventId: input.eventId }, { actorMemberId: command.actorMemberId, client: command.client })
     else if (command.bindingPurpose === 'event.leave.v1' && input.participationId) await leaveEvent({ commandId: command.commandId, eventId: input.eventId, expectedParticipationId: input.participationId }, { actorMemberId: command.actorMemberId, client: command.client })
     else if (command.bindingPurpose === 'event.close.v1') await closeEvent({ commandId: command.commandId, eventId: input.eventId }, { actorMemberId: command.actorMemberId, client: command.client })
-    else if (command.bindingPurpose === 'event.accept-final.v1' && input.proposalId) await acceptFinalTime({ commandId: command.commandId, eventId: input.eventId, proposalId: input.proposalId }, { actorMemberId: command.actorMemberId, client: command.client })
+    else if (command.bindingPurpose === 'event.accept-final.v1' && input.proposalId) joined = await acceptFinalTime({ commandId: command.commandId, eventId: input.eventId, proposalId: input.proposalId }, { actorMemberId: command.actorMemberId, client: command.client })
     else return { version: 1, content: '이 버튼은 더 이상 사용할 수 없습니다.' }
     await command.client.query('RELEASE SAVEPOINT discord_business')
   } catch (error) {
@@ -232,10 +252,10 @@ async function component(command: InteractionCommand): Promise<InteractionReceip
     if (!(error instanceof EventError)) throw error
     if (command.actionBindingId) await command.client.query('UPDATE discord_interaction_action_bindings SET consumed_at=clock_timestamp() WHERE id=$1 AND consumed_at IS NULL', [command.actionBindingId])
     if (error.message === 'Recruitment invitation required.') return { version: 1, content: '방장이 초대한 회원만 참가할 수 있습니다.' }
-    return { version: 1, content: error.message === 'Discord delivery readiness is required.' ? readinessGuidance('이 버튼은 다시 사용할 수 없습니다. 준비를 마친 뒤 /약속 목록에서 새 버튼을 받아 다시 시도하십시오.') : '요청을 처리할 수 없습니다. 최신 모집 상태를 확인한 뒤 /약속 목록에서 새 버튼을 받아 다시 시도하십시오.', bindingTransition: { activateBindingIds: [], retireSource: false } }
+    return { version: 1, content: '요청을 처리할 수 없습니다. 최신 모집 상태를 확인한 뒤 /약속 목록에서 새 버튼을 받아 다시 시도하십시오.', bindingTransition: { activateBindingIds: [], retireSource: false } }
   }
   const link = canonicalEventUrl(input.eventId)
-  return { version: 1, content: content(['처리했습니다.', link ?? '웹 주소 설정이 필요합니다.']), bindingTransition: { activateBindingIds: [], retireSource: true } }
+  return withDmNudge(command, { version: 1, content: content([joined ? '모집에 참가했습니다.' : '처리했습니다.', link ?? '웹 주소 설정이 필요합니다.']), bindingTransition: { activateBindingIds: [], retireSource: true } }, joined?.dmNudge)
 }
 
 async function handle(command: InteractionCommand): Promise<InteractionReceipt> { return command.sourceKind === 'guild_command' ? slash(command) : component(command) }

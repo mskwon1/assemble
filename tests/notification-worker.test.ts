@@ -467,7 +467,7 @@ describe('notification worker', () => {
       await enqueueNotification(client, { kind: 'test', payload: {}, payloadVersion: 1, semanticKey: 'requeue-late-reconfirm', recipientKey: `member:${memberId}`, recipientMemberId: memberId, deliveryGeneration: 1, scheduledAt: new Date(Date.now() - 60_000), expiresAt: new Date(Date.now() + 60_000) })
       return (await client.query<{ readonly id: string }>("UPDATE notification_outbox SET state='blocked_unsupported_kind' WHERE semantic_key='requeue-late-reconfirm' RETURNING id")).rows[0]!.id
     })
-    await withClient((client) => client.query('UPDATE discord_delivery_preferences SET generation=2,confirmed_at=now() WHERE member_id=$1', [memberId]))
+    await withClient((client) => client.query('UPDATE discord_delivery_preferences SET generation=2,consent_at=now(),confirmed_at=NULL WHERE member_id=$1', [memberId]))
     expect(await withClient((client) => requeueBlockedNotification(client, 1, id, registry))).toBe(false)
   })
 })

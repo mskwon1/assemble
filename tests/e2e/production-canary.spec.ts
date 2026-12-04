@@ -33,7 +33,7 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
   expect(documentNavigations).toBe(1)
 
   await page.getByRole('button', { name: 'DM 수신에 동의' }).click()
-  await expect(page.getByText('Discord 알림 수신에 동의했습니다. 이제 테스트 DM을 보낼 수 있습니다.')).toBeVisible()
+  await expect(page.getByText('이 서버의 DM 알림을 켰습니다.')).toBeVisible()
 
   const client = new Client({ connectionString: testDatabaseUrl })
   await client.connect()

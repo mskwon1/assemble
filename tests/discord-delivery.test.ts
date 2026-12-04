@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { Client } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { confirmDiscordTestMessage, getDiscordReadiness, requireDiscordReady, sendDiscordTestMessage, setDiscordConsent } from '../src/modules/identity/discord-delivery.js'
+import { confirmDiscordTestMessage, getDiscordReadiness, sendDiscordTestMessage, setDiscordConsent } from '../src/modules/identity/discord-delivery.js'
 import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
 import { IdentityError } from '../src/modules/identity/service.js'
 
@@ -43,7 +43,7 @@ describe('Discord delivery readiness', () => {
     const memberId = await activeMember('delivery-subject')
     const otherMemberId = await activeMember('other-subject')
     expect(await getDiscordReadiness(memberId)).toEqual({ status: 'awaiting-consent' })
-    await expect(requireDiscordReady(memberId)).rejects.toBeInstanceOf(IdentityError)
+    expect((await getDiscordReadiness(memberId)).consentedAt).toBeUndefined()
 
     await setDiscordConsent(memberId, true)
     await setDiscordConsent(memberId, true)
@@ -58,7 +58,7 @@ describe('Discord delivery readiness', () => {
       return Response.json({ id: 'message' })
     })
     try {
-      expect(await sendDiscordTestMessage({ memberId, confirmationUrl: (token) => `http://localhost:3000/notifications/confirm?token=${token}` })).toMatchObject({ status: 'awaiting-confirmation' })
+      expect(await sendDiscordTestMessage({ memberId, confirmationUrl: (token) => `http://localhost:3000/notifications/confirm?token=${token}` })).toMatchObject({ status: 'ready' })
     } finally {
       fetchSpy.mockRestore()
     }
@@ -70,7 +70,7 @@ describe('Discord delivery readiness', () => {
     await expect(confirmDiscordTestMessage({ memberId: otherMemberId, token })).rejects.toBeInstanceOf(IdentityError)
     expect(await confirmDiscordTestMessage({ memberId, token })).toMatchObject({ status: 'ready' })
     await expect(confirmDiscordTestMessage({ memberId, token })).rejects.toBeInstanceOf(IdentityError)
-    await expect(requireDiscordReady(memberId)).resolves.toBeUndefined()
+    expect((await getDiscordReadiness(memberId)).confirmedAt).toBeTruthy()
 
     await setDiscordConsent(memberId, false)
     await setDiscordConsent(memberId, true)
@@ -106,7 +106,7 @@ describe('Discord delivery readiness', () => {
     }
     await Promise.allSettled([confirmDiscordTestMessage({ memberId, token: raceToken }), setDiscordConsent(memberId, false)])
     expect(await getDiscordReadiness(memberId)).toEqual({ status: 'awaiting-consent' })
-    await expect(requireDiscordReady(memberId)).rejects.toBeInstanceOf(IdentityError)
+    expect((await getDiscordReadiness(memberId)).consentedAt).toBeUndefined()
   })
 
   it('returns a classified failure while a later successful retry remains unconfirmed', async () => {
@@ -121,7 +121,7 @@ describe('Discord delivery readiness', () => {
     }
     const successfulFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ id: 'dm-channel' })).mockResolvedValueOnce(Response.json({ id: 'message' }))
     try {
-      expect(await sendDiscordTestMessage({ memberId, confirmationUrl: (token) => `http://localhost:3000/notifications/confirm?token=${token}` })).toMatchObject({ status: 'awaiting-confirmation' })
+      expect(await sendDiscordTestMessage({ memberId, confirmationUrl: (token) => `http://localhost:3000/notifications/confirm?token=${token}` })).toMatchObject({ status: 'ready' })
     } finally {
       successfulFetch.mockRestore()
     }
@@ -145,7 +145,7 @@ describe('Discord delivery readiness', () => {
   it('does not let a late delivery failure overwrite a newer consent generation', async () => {
     const memberId = await activeMember('stale-failure-subject')
     await setDiscordConsent(memberId, true)
-    expect(await getDiscordReadiness(memberId)).toMatchObject({ status: 'awaiting-confirmation' })
+    expect(await getDiscordReadiness(memberId)).toMatchObject({ status: 'ready' })
     process.env.DISCORD_BOT_TOKEN = 'test-bot-token'
     let completeFetch: ((response: Response) => void) | undefined
     let markStarted: (() => void) | undefined
@@ -165,7 +165,7 @@ describe('Discord delivery readiness', () => {
     } finally {
       fetchSpy.mockRestore()
     }
-    expect(await getDiscordReadiness(memberId)).toMatchObject({ status: 'awaiting-confirmation' })
+    expect(await getDiscordReadiness(memberId)).toMatchObject({ status: 'ready' })
   })
 
   it('supersedes an earlier test token in the same consent generation', async () => {

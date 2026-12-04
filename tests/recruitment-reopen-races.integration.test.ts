@@ -206,8 +206,6 @@ describe('recruitment reopen causal races (real PostgreSQL)', () => {
       await c.query("UPDATE event_schedule_proposals SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',deadline_at=now()-interval '4 hours' WHERE id=$1",[proposalId])
       await c.query('UPDATE discord_delivery_preferences SET confirmed_at=NULL WHERE member_id=$1',[host.id])
     })
-    await expect(next()).rejects.toThrow('readiness')
-    await withClient(c=>c.query('UPDATE discord_delivery_preferences SET confirmed_at=now() WHERE member_id=$1',[host.id]))
     const child = await next()
     await expect(createFollowUpEvent({eventId:child.eventId,commandId:'too-soon'},{actorMemberId:host.id})).rejects.toThrow('final schedule')
     await withClient(c=>c.query("UPDATE event_schedule_proposals SET status='cancelled' WHERE id=$1",[proposalId]))

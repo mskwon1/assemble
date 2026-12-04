@@ -19,7 +19,7 @@ test('settings shows only the signed-in member’s safe recent notification fail
   await page.goto('/settings')
 
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
-  await expect(page.getByText('수신 준비 완료')).toBeVisible()
+  await expect(page.getByText('켜짐')).toBeVisible()
   await expect(page.getByRole('heading', { name: '최근 Discord 알림 실패' })).toBeVisible()
   await expect(page.getByText('Discord에서 이 앱의 DM을 받을 수 없습니다. 개인정보와 서버 DM 설정을 확인하십시오.')).toBeVisible()
   await expect(page.getByText(/발생 시각: 2026\. 11\. 5\./)).toBeVisible()

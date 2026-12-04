@@ -30,8 +30,8 @@ type GuideImage = {
 }
 
 const examples = {
-  consent: { src: consentImage, width: 720, height: 364, title: 'DM 수신 동의', alt: 'Discord 수신 준비에서 ‘DM 수신에 동의’ 버튼이 표시된 화면' },
-  dm: { src: dmImage, width: 720, height: 476, title: '테스트 DM 보내기', alt: '수신에 동의한 뒤 ‘테스트 DM 보내기’ 버튼이 활성화된 화면' },
+  consent: { src: consentImage, width: 768, height: 166, title: '모집 완료 후 DM 알림 선택', alt: '모집 완료 메시지 아래에 이 서버의 DM 알림 켜기와 나중에 버튼이 표시된 화면' },
+  dm: { src: dmImage, width: 768, height: 170, title: '내 설정에서 DM 알림 관리', alt: 'DM 알림이 켜진 서버의 설정에서 수신 동의를 철회하거나 테스트 DM을 보낼 수 있는 화면' },
   join: { src: joinImage, width: 636, height: 716, title: '열린 모집에 참가', alt: '모집 인원 2명 중 1명이 참가한 상태에서 ‘참가하기’ 버튼이 보이는 화면' },
   create: { src: createImage, width: 636, height: 756, title: '모집 방식과 기간 선택', alt: '자유 모집과 초대 모집 중 하나를 고르고 기간을 미정·주·월 단위로 정하는 화면' },
   timeEntry: { src: timeEntryImage, width: 720, height: 1000, title: '가능한 시간 추가', alt: '12월 17일 시작 시각을 20시, 종료 시각을 22시로 입력하고 ‘직접 시간 추가’를 누르는 화면' },
@@ -112,7 +112,7 @@ function Guide() {
           <ol className="guide-steps" role="list" aria-label="약속을 잡는 순서">
             <li><Card className="stack-small">
               <h2 className="section-title">Discord DM 받을 준비하기</h2>
-              <p>처음 이용한다면 관리자의 가입 초대나 모집 방장이 보낸 내 계정 전용 링크를 열고 Discord로 로그인합니다. 방장에게 받은 링크는 가입 후 해당 모집으로 연결됩니다. 모집을 만들거나 참가하려면 내 설정에서 DM 수신에 동의하고 테스트 DM을 보내십시오. 받은 링크를 열어 ‘수신 확인 완료’를 누르면 준비가 끝납니다.</p>
+              <p>처음 이용한다면 관리자의 가입 초대나 모집 방장이 보낸 내 계정 전용 링크를 열고 Discord로 로그인합니다. 방장에게 받은 링크는 가입 후 해당 모집으로 연결됩니다. 첫 모집을 만들거나 참가한 뒤 이 서버의 DM 알림을 켤 수 있습니다. 나중에 받으려면 내 약속이나 설정에서 켜십시오. 테스트 DM은 메시지가 도착하는지 확인하고 싶을 때 보낼 수 있습니다.</p>
               <GuideImages examples={[examples.consent, examples.dm]} />
               <Link className="guide-link" to="/settings">DM 수신 설정</Link>
             </Card></li>
@@ -121,7 +121,7 @@ function Guide() {
               <p>친구가 연 모집에서 게임과 플레이 시간을 보고 참가하십시오. 자리는 선착순입니다. Discord 명령 채널에서도 <code>/약속 목록</code>으로 모집을 찾을 수 있습니다.</p>
               <p>직접 모집하려면 Steam 게임, 최소·최대 인원, 연속 플레이 시간을 정하십시오. 웹과 Discord 모두 시간 단위로 입력합니다. 예를 들어 2는 2시간입니다. 방장도 인원에 포함됩니다. 기간은 주나 달로 고르거나 미정으로 둘 수 있습니다.</p>
               <GuideImages examples={[examples.join, examples.create]} />
-              <p>자유 모집에는 수신 준비를 마친 회원이 참가할 수 있습니다. 초대 모집도 모든 회원이 볼 수 있고, 방장이 초대한 친구만 참가할 수 있습니다. 방장은 모집 상세에서 Discord 서버 멤버를 찾습니다. DM 수신을 확인한 친구에게는 봇이 초대를 보내고, 다른 친구에게는 방장이 링크를 전달합니다. 초대를 받은 친구가 모집 링크를 열고 참가하면 자리가 찹니다.</p>
+              <p>자유 모집에는 서버 회원이 참가할 수 있습니다. 초대 모집도 모든 회원이 볼 수 있고, 방장이 초대한 친구만 참가할 수 있습니다. 방장은 모집 상세에서 Discord 서버 멤버를 찾습니다. DM 알림을 켠 친구에게는 봇이 초대를 보내고, 다른 친구에게는 방장이 링크를 전달합니다. 초대를 받은 친구가 모집 링크를 열고 참가하면 자리가 찹니다.</p>
               <p>정원이 차면 모집이 자동으로 마감됩니다. 희망 최소 인원을 못 채워도 방장이 먼저 마감할 수 있습니다. 날짜를 미정으로 두고 모집을 마감했다면 방장이 주나 달을 정한 뒤에 시간을 입력합니다.</p>
               <div className="guide-links">
                 <Link className="guide-link" to="/">열린 모집 보기</Link>

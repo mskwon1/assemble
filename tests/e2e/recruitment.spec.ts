@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
-import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
+import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalBrowserMember, seedAdditionalReadyBrowserMember, seedBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
 
 const connectionString = testDatabaseUrl
@@ -314,6 +314,27 @@ test('second ready member fills the last place once and the host sees time colle
   await expect(countAvailabilityRoundAndRequests(eventId)).resolves.toEqual({ requests: 2, rounds: 1 })
 })
 
+test('a new guest can opt into this server directly after joining an open party', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장',role:'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie:host.cookie,page })
+  const eventId = await createParty(page, { capacity:3 })
+  const guest = await seedAdditionalBrowserMember({ displayName:'첫 참가자',role:'member' })
+  await applySessionCookie({ cookie:guest.cookie,page })
+  await page.goto('/parties/'+eventId)
+  await waitForApplication(page)
+  await expect(page.getByLabel('Discord 알림 선택')).toHaveCount(0)
+  await page.getByRole('button',{ name:'참가하기' }).click()
+  const nudge = page.getByLabel('Discord 알림 선택')
+  await expect(nudge.getByText('모집에 참가했습니다.')).toBeVisible()
+  await nudge.getByRole('button',{ name:'이 서버의 DM 알림 켜기' }).click()
+  await expect(page.getByText('이 서버의 DM 알림을 켰습니다.')).toBeVisible()
+  await page.reload()
+  await expect(nudge).toHaveCount(0)
+  await page.goto('/settings')
+  await expect(page.getByText('켜짐',{ exact:true })).toBeVisible()
+})
+
 test('guest cancellation notifies the host and a host can close below minimum then cancel from my parties', async ({ browser, page }) => {
   const host = await seedReadyBrowserMember({ displayName: '알림 방장', role: 'member' })
   await seedCatalogGame()
@@ -376,7 +397,7 @@ test('guest cancellation notifies the host and a host can close below minimum th
   await expect(page.getByRole('link', { name: game.name, exact: true })).toBeVisible()
 })
 
-test('anonymous user is redirected and unready creation preserves the selected draft', async ({ page }) => {
+test('a new member can create, dismiss the private DM offer, and opt in later from My Parties', async ({ page }, testInfo) => {
   await page.goto('/parties/new')
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fparties%2Fnew$/)
 
@@ -399,11 +420,19 @@ test('anonymous user is redirected and unready creation preserves the selected d
   await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('3')
   await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('설정에서 Discord 알림 수신에 동의한 뒤, 테스트 DM에 있는 링크를 열어 수신을 확인하십시오.')
-  await expect(page.getByText('Discord 수신 설정 확인')).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true })).toHaveValue('3')
-  await expect(page.getByRole('spinbutton', { name: '최대 인원', exact: true })).toHaveValue('5')
-  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+  const nudge = page.getByLabel('Discord 알림 선택')
+  await expect(nudge.getByText('모집을 만들었습니다.')).toBeVisible()
+  await nudge.screenshot({ path: testInfo.outputPath('dm-nudge.png') })
+  await nudge.getByRole('button', { name: '나중에' }).click()
+  await expect(nudge).toHaveCount(0)
+  await page.reload()
+  await expect(nudge).toHaveCount(0)
+  await page.goto('/me/parties')
+  await page.getByRole('button', { name: '이 서버의 DM 알림 켜기' }).click()
+  await expect(page.getByRole('status')).toContainText('DM 알림을 켰습니다.')
+  await page.goto('/settings')
+  await expect(page.getByText('켜짐',{ exact:true })).toBeVisible()
+  await page.locator('[aria-labelledby="discord-delivery-title"]').screenshot({ path: testInfo.outputPath('dm-settings.png') })
 })
 
 test('malformed party link shows not found, and a stale join can refresh to the current state', async ({ browser, page }) => {

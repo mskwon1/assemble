@@ -30,7 +30,7 @@ async function submittedWindows(client: PoolClient, eventId: string, roundId: st
   return { complete: true, windows: commonAvailabilityWindows({ ranges: ranges.rows, participationIds: people, durationMinutes }) }
 }
 async function enqueueProposalRequests(client: PoolClient, proposal: Proposal): Promise<void> {
-  const people = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p JOIN discord_delivery_preferences d ON d.member_id=p.member_id WHERE p.event_id=$1 AND p.left_at IS NULL AND p.id <> (SELECT proposer_participation_id FROM event_schedule_proposals WHERE id=$2)`, [proposal.eventId, proposal.id])
+  const people = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p JOIN discord_delivery_preferences d ON d.member_id=p.member_id AND d.consent_at IS NOT NULL WHERE p.event_id=$1 AND p.left_at IS NULL AND p.id <> (SELECT proposer_participation_id FROM event_schedule_proposals WHERE id=$2)`, [proposal.eventId, proposal.id])
   for (const person of people.rows) await enqueueNotification(client, { kind: 'proposal-request.v1', payloadVersion: 1, payload: { eventId: proposal.eventId, proposalId: proposal.id, participationId: person.participationId }, semanticKey: `proposal:${proposal.id}:participation:${person.participationId}`, recipientKey: `member:${person.memberId}`, recipientMemberId: person.memberId, deliveryGeneration: person.generation, scheduledAt: new Date(), expiresAt: proposal.deadlineAt })
 }
 
@@ -90,7 +90,7 @@ async function reopen(client: PoolClient, proposal: Proposal): Promise<ProposalC
 export async function answerProposal(input: ProposalAnswerInput, context: EventCommandContext): Promise<ProposalCommandResult> { return withEventTransaction(context, async (client) => {
   await activeMember(client, context.actorMemberId); const event = await lockedEvent(client, input.eventId, context.actorMemberId)
   if (input.expectedDeliveryGeneration !== undefined) {
-    const preference = await client.query<{ readonly generation: number }>('SELECT generation FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL AND confirmed_at IS NOT NULL FOR SHARE', [context.actorMemberId])
+    const preference = await client.query<{ readonly generation: number }>('SELECT generation FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL FOR SHARE', [context.actorMemberId])
     if (preference.rows[0]?.generation !== input.expectedDeliveryGeneration) throw new EventError('Proposal is no longer current.')
   }
   const replay = await existingCommand<ProposalCommandResult>(client, context, input.commandId, 'proposal-answer', stablePayload({ answer: input.answer, eventId: input.eventId, participationId: input.participationId, proposalId: input.proposalId, ...(input.expectedDeliveryGeneration === undefined ? {} : { expectedDeliveryGeneration: input.expectedDeliveryGeneration }) })); if (replay) return replay

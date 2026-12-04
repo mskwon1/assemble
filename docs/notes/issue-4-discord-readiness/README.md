@@ -1,15 +1,15 @@
 # issue-4-discord-readiness — Discord 수신 동의·DM 확인
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-05
+- **갱신일**: 2026-12-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
-- **브랜치**: `feature/issue-4-discord-delivery` (base `main`) · **커밋**: [d8f6e82](https://github.com/mskwon1/assemble/commit/d8f6e823b9f5331f57f5088f86fb66215e09cfc5) · **PR**: [#28](https://github.com/mskwon1/assemble/pull/28)
+- **브랜치**: `feature/issue-4-optional-dm` (base `main`)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
 ## 한 줄 요약
 
-Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다.
+서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다.
 
 ## 문서
 
@@ -21,13 +21,16 @@ Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | 과거 연결 계약 (Superseded) |
 | [ADR-0002-link-finalization.md](ADR-0002-link-finalization.md) | 과거 연결 확정 계약 (Superseded) |
 | [API-RESEARCH.md](API-RESEARCH.md) | 공식 Discord HTTP와 Better Auth 배포 소스 근거 |
-| [ADR-0003-consent-generation.md](ADR-0003-consent-generation.md) | 현재 단일 Discord 계약 |
+| [ADR-0003-consent-generation.md](ADR-0003-consent-generation.md) | 과거 DM 준비 계약 |
+| [ADR-0004](ADR-0004-optional-dm.md) | 모집 이후 선택적 DM 알림 |
 
 ## 핵심 결정 (요약)
 
-- **ADR-0003** — 별도 연결을 제거하고 현재 Discord 회원의 동의 generation과 일회용 DM 확인을 관리한다.
+- **ADR-0003** — 초기 DM 준비 계약. ADR-0004에서 모집 이후의 선택 동의로 변경한다.
 
 ## 진행 / 다음 할 일
+
+- 2026-12-04 · 웹·Discord의 첫 모집 완료 응답에서 선택 동의를 제공한다. 설정과 내 약속에서 수신을 켤 수 있으며, 가이드의 관련 이미지는 새 화면을 캡처했다.
 
 - 사용자 재개 요청에 따라 PR #27이 병합된 main `6974298`에서 현재 Discord 단일 신원 기준 T04a를 구현한다.
 - T04a는 429 저장 경계를 포함한 새 독립 verifier의 2라운드 PASS와 코드 리뷰 재확인 APPROVE를 받았다. 실제 본인 DM과 철회/재동의 후 새 DM 확인도 2026-11-05 사용자 응답과 개발 DB 집계로 확인했다. T04b의 실제 DM 차단 안내는 추가 확인하며 전체 이슈를 열어 둔다.

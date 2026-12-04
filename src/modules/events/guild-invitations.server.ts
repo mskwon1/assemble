@@ -49,7 +49,7 @@ export async function inviteGuildPerson(input: { eventId: string; commandId: str
     await assertRecruitmentCanInvite(client, event)
     const target = (await client.query<{ id: string; authUserId: string; status: string; participating: boolean; ready: boolean; dmRequested: boolean }>(`SELECT m.id,m.auth_user_id AS "authUserId",m.status,
       EXISTS(SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL) AS participating,
-      EXISTS(SELECT 1 FROM discord_delivery_preferences d WHERE d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL) AS ready,
+      EXISTS(SELECT 1 FROM discord_delivery_preferences d WHERE d.member_id=m.id AND d.consent_at IS NOT NULL) AS ready,
       EXISTS(SELECT 1 FROM notification_outbox n WHERE n.kind='recruitment-invitation.v1' AND n.semantic_key='event:'||$1::text AND n.recipient_key='member:'||m.id::text) AS "dmRequested"
       FROM members m WHERE m.discord_subject=$2 AND m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) FOR UPDATE OF m`, [event.id, person.subject])).rows[0]
     if (target && (target.status !== 'active' || target.participating)) throw new EventError('Invitation target is unavailable.')

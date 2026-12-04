@@ -90,7 +90,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), joined.id)).toBe(eventId)
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), host.id)).toBeUndefined()
       expect(await getEventDetail(joined.id,eventId)).toMatchObject({ invitationRequired:false, joined:false, participantCount:1 })
-      await expect(joinEvent({ eventId,commandId:randomUUID() },{ actorMemberId:joined.id })).rejects.toThrow('readiness')
+      await expect(joinEvent({ eventId,commandId:randomUUID() },{ actorMemberId:joined.id })).resolves.toMatchObject({ eventId, dmNudge: true })
       await db(async client => {
         const count = await client.query("SELECT count(*)::int AS n FROM notification_outbox WHERE kind='recruitment-invitation.v1' AND semantic_key=$1", ['event:'+eventId])
         expect(count.rows[0].n).toBe(0)
