@@ -164,3 +164,5 @@ Chromium과 로컬 PostgreSQL로 시간표 시험 12개를 통과했다. PC 화�
 | --- | --- | --- |
 | 1280px | [이전 PC](screenshots/input-before-1280.png) | [새 PC](screenshots/input-after-1280.png) |
 | 360px | [이전 모바일](screenshots/input-before-360.png) | [새 모바일](screenshots/input-after-360.png) |
+
+로컬 PostgreSQL·Chromium에서 관련 브라우저 시험 65개를 재시도 없이 통과했다. 1280px에서는 5명 중 4명이 제출한 진행률을 시간표 옆에, 1024px와 360px에서는 시간표 다음에 표시했다. 360px에서 실제 일간 달력 셀과 제출 버튼이 첫 화면에 보였고 계정 메뉴 열기와 Escape 복귀를 확인했다. 마감된 회차, 빈 제출, 공통 시간 왕복, 초안 저장 및 기한 연장도 검증했다.
