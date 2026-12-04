@@ -178,7 +178,7 @@ Reusable product pieces: PartyCard, PartyStatusPair, ScheduleSummary, Participan
 
 ### 5. Layout Principles
 
-Use a 4px rhythm: 4/8/12/16/20/24/32/48/64px. Related items use 8px, small groups 12px, fields 16px, card padding/gaps 24px, sections 32px and desktop page edges 48px. Mobile gutters and card padding are 20px; mobile card gaps 16px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1120px; use a narrower 720–800px reading width for single forms/settings/long detail flows instead of stretching controls across the page. Recruitment uses two balanced columns when space permits. Content pages use bottom navigation; focused input/approval uses back navigation and a bottom action area, never stacked navigation plus action bars. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
+Use a 4px rhythm: 4/8/12/16/20/24/32/48/64px. Related items use 8px, small groups 12px, fields 16px, card padding/gaps 24px, sections 32px and desktop page edges 48px. Mobile gutters and card padding are 20px; mobile card gaps 16px. Start from 390px mobile width and support 360–430px without horizontal page scrolling. Desktop content max-width 1120px; use a narrower 720–800px reading width for single forms/settings/long detail flows instead of stretching controls across the page. Recruitment uses two balanced columns when space permits. Content pages use one top bar with the brand, three labeled navigation icons and a profile disclosure. Focused input and approval pages pair a back link with the profile disclosure and reserve the bottom action area for the task. Reserve space for sticky actions and device safe areas. Motion is brief and optional; reduced-motion disables movement.
 <!-- stitch:end -->
 
 
@@ -186,7 +186,7 @@ Use a 4px rhythm: 4/8/12/16/20/24/32/48/64px. Related items use 8px, small group
 
 공통 여백은 `unit` 4, `small` 8, `medium` 12, `compact` 16, `gutter-mobile` 20, `card` 24, `section` 32, `large` 48, `xlarge` 64px다. 본문 p/목록의 기본 margin을 명시해 grid gap과 브라우저 기본 margin이 겹치지 않게 한다. 카드 속 정보/구분선/하단 행동은 동일한 간격을 사용한다. 아이콘 stroke·border·FullCalendar 내부 좌표는 geometry 예외다.
 
-AppShell은 같은 링크/계정 조작을 유지하며 작은 게임 브랜드와 탐색의 정렬을 정리한다. 회원 이름은 줄바꿈하고 관리자 링크를 숨기지 않는다. 모바일 하단 nav와 focused action bar가 동시에 표시되지 않으며 고정 영역은 충분한 하단 여백을 예약한다. 모집 카드의 이미지/제목/상태는 상단, 기간·플레이 시간·참여 인원은 중간, 방장/열기 행동은 하단에 배치한다. 미구현 일정 패널이나 작동하지 않는 필터는 장식으로 추가하지 않는다.
+AppShell은 상단 한 줄에 브랜드, 모집·게임·캘린더, 프로필 사진을 둔다. 프로필 드롭다운에서 서버·내 약속·설정·권한별 관리·로그아웃을 제공한다. 집중 화면은 복귀 링크와 프로필을 같은 행에 두고 하단 행동 영역에 안전 여백을 예약한다. 모집 카드의 이미지/제목/상태는 상단, 기간·플레이 시간·참여 인원은 중간, 방장/열기 행동은 하단에 배치한다. 미구현 일정 패널이나 작동하지 않는 필터는 장식으로 추가하지 않는다.
 
 ## Components
 

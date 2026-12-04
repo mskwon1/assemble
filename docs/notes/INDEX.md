@@ -1,5 +1,6 @@
 # 작업 기록
 
+- `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 모집·게임·캘린더를 한 줄로 탐색하고, 프로필에서 내 약속과 계정·서버 메뉴를 연다. · 2026-12-04
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
 - `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
 
@@ -66,6 +67,5 @@
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
 - `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — Discord 초대 가입과 서버별 회원 이름·사진의 자동 갱신을 관리한다. · 2026-12-04
 - `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
-- `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 첫 사용자 흐름에 필요한 기본 UI와 일관된 탐색을 제공한다. · 2026-11-04
 - `완료` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04

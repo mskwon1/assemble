@@ -26,7 +26,7 @@ DESIGN.md → design/tokens.css → 공통 UI → 앱 셸 / 집중 입력 셸 �
 | 모듈 / 파일 | 책임 | 비고 |
 | --- | --- | --- |
 | `src/components/ui/` | Button/Field/Card/Badge/Avatar/Dialog | 여섯 기본 요소의 로컬 소스 |
-| `src/components/layout/app-shell.tsx` | 앱 탐색과 집중 입력 셸 | 모바일 하단 탭과 행동 영역을 분리 |
+| `src/components/layout/app-shell.tsx` | 앱 탐색과 집중 입력 셸 | 주요 탐색과 집중 화면의 복귀·행동 영역을 분리 |
 | `src/routes/ui.tsx`, `src/routes/focus-demo.tsx` | 기본 상태와 집중 입력 검토 | 회원 데이터 없는 검토 화면 |
 | `src/styles.css` | 생성 토큰·Tailwind 연결, 공통 스타일 | 화면별 팔레트 복제 금지 |
 | `tests/e2e/ui.spec.ts` | 반응형·키보드·상태 브라우저 시험 | 실제 Chromium |
@@ -58,3 +58,7 @@ UI 상태는 loading/error/empty/disabled를 명시한다. 임시 검토 화면�
 
 1. **클라이언트 상태를 진실로 사용** — 새로고침·동시 요청·재시작에서 일관성을 잃으므로 서버/DB의 현재 상태로 확인한다.
 2. **미래 기능 전체를 미리 구현** — 이 작업의 AC에 필요한 범위만 만들고 제품 조합은 첫 사용 작업에서 추가한다.
+
+## 2026-12-04 단일 상단 탐색
+
+공통 AppShell에서 주요 링크 세 개와 기존 Outline Icon, 실제 Avatar를 사용한다. 360px에서도 아이콘과 짧은 탭 이름, 44px 타깃을 유지한다. 상세·작성은 모집 탭의 하위 위치로 표시한다. 공개 셸에는 계정 조작을 렌더하지 않는다. 네이티브 details 드롭다운에 기존 서버 선택·로그아웃 명령의 hydration·오류·pending 처리와 서버별 관리자 조건을 보존한다. Escape 복귀·바깥 클릭·포커스 이탈·페이지 이동 닫기를 제공한다. 시간 입력·공통 시간·동의·양도의 복귀 링크와 게임 정보를 같은 헤더에 묶는다.

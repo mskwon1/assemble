@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalBrowserMember, seedAdditionalReadyBrowserMember, seedBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
@@ -392,6 +393,7 @@ test('guest cancellation notifies the host and a host can close below minimum th
   await page.getByRole('dialog', { name: '전체 취소' }).getByRole('button', { name: '전체 취소', exact: true }).click()
   await expect(page.getByText('이 모집은 전체 취소되었습니다. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  await openAccountMenu(page)
   await page.getByRole('link', { name: '내 약속' }).click()
   await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
   await expect(page.getByRole('link', { name: game.name, exact: true })).toBeVisible()

@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { Client } from 'pg'
@@ -41,6 +42,7 @@ test('returning from the guide shows consent revoked in another tab', async ({ p
   await editor.getByRole('button', { name: '수신 동의 철회' }).click()
   await expect(editor.getByText('꺼짐', { exact: true })).toBeVisible()
 
+  await openAccountMenu(page)
   await page.getByRole('link', { name: '내 설정', exact: true }).click()
   await expect(page.getByText('꺼짐', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'DM 수신에 동의' })).toBeVisible()
