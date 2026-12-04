@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-개인 시간표에서 가능한 시간을 입력하고, 같은 화면에서 제출 기한과 팀의 제출 현황을 확인한다.
+개인 시간표에서 가능한 시간을 입력하고, 방장은 참가자별 제출 여부를 확인한다.
 
 ## 문서
 
@@ -30,6 +30,8 @@
 - **ADR-0001** — 30분 구간을 서버에서 정규화하고 모든 현재 참가자의 제출 후 연속 공통 구간만 계산한다.
 
 ## 진행 / 다음 할 일
+
+시간 입력과 공통 시간표에서 현재 방장이 참가자별 제출 현황을 확인한다. [역할별 검증과 PC·모바일 화면](VERIFICATION.md#방장의-참가자별-제출-현황)을 기록했다.
 
 - T08b 웹과 실제 수용시험 구현을 마쳤다. 독립 소스 리뷰 [APPROVE](findings/web-source-review.md), 새 [구현 verifier PASS](findings/web-verification.md)다. main과 verifier가 각각 전체 단위/PG **117개**, Chromium **49개** 및 타입·린트·빌드·production/migration·bundle 경계를 통과했다. PR #35의 정확한 head `72f1aa3` CI가 성공했고 main `0a4c4bba1a67c975bc9e1691583d70960c71b1c7`에 병합됐다. T08과 이슈 #8을 완료 처리하고 T09로 이어간다.
 - [GitHub #8](https://github.com/mskwon1/assemble/issues/8) · T08 · 선행 이슈 #7.

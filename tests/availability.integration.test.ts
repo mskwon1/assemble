@@ -5,6 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { EventError, cancelEvent, createEvent, joinEvent, leaveEvent } from '../src/modules/events/service.js'
 import { changeAvailabilityPeriod, getAvailability, saveAvailabilityDraft, setAvailabilityDeadline, submitAvailability } from '../src/modules/events/availability.js'
+import { requestHostTransfer, respondHostTransfer } from '../src/modules/events/transfers.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
@@ -147,6 +148,26 @@ describe('availability commands (real PostgreSQL)', () => {
       JOIN availability_responses a ON a.id=r.response_id WHERE a.round_id=$1 AND a.participation_id=$2 AND r.kind='submitted'`, [fixture.roundId, fixture.hostParticipationId])).rows)).resolves.toEqual([{ startsAt: new Date('2099-01-06T01:00:00.000Z'), endsAt: new Date('2099-01-06T02:00:00.000Z') }])
   })
 
+  it('shares the current named submission roster only with the current host, including after expiry and transfer', async () => {
+    const f = await availabilityEvent()
+    const round = { eventId: f.eventId, roundId: f.roundId }
+    const host = { actorMemberId: f.host.id }
+    const guest = { actorMemberId: f.guest.id }
+    await saveAvailabilityDraft({ ...round, commandId: randomUUID(), participationId: f.hostParticipationId, ranges: hostRange }, host)
+    await submitAvailability({ ...round, commandId: randomUUID(), participationId: f.guestParticipationId, ranges: [] }, guest)
+    const people = [
+      { participationId: f.hostParticipationId, submitted: false, isHost: true },
+      { participationId: f.guestParticipationId, submitted: true, isHost: false },
+    ]
+    await expect(getAvailability(f.host.id, round)).resolves.toMatchObject({ participants: people, requiredCount: 2, respondedCount: 1 })
+    await expect(getAvailability(f.guest.id, round)).resolves.toMatchObject({ participants: [], requiredCount: 2, respondedCount: 1 })
+    await withClient(client => client.query("UPDATE availability_rounds SET deadline_at=now() - interval '1 minute' WHERE id=$1", [f.roundId]))
+    const transfer = await requestHostTransfer({ eventId: f.eventId, targetParticipationId: f.guestParticipationId, commandId: randomUUID() }, host)
+    await respondHostTransfer({ eventId: f.eventId, transferId: transfer.transferId, answer: 'accept', commandId: randomUUID() }, guest)
+    await expect(getAvailability(f.host.id, round)).resolves.toMatchObject({ isHost: false, participants: [] })
+    await expect(getAvailability(f.guest.id, round)).resolves.toMatchObject({ isHost: true, participants: people.map(person => ({ ...person, isHost: !person.isHost })), actions: { canSave: false } })
+  })
+
   it('serializes concurrent identical submissions into one response, range set, and receipt', async () => {
     const fixture = await availabilityEvent()
     const input = { commandId: 'concurrent-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: hostRange }
@@ -180,6 +201,8 @@ describe('availability commands (real PostgreSQL)', () => {
     expect(changed.roundId).not.toBe(fixture.roundId)
     await expect(submitAvailability({ commandId: 'host-submit', eventId: fixture.eventId, roundId: fixture.roundId, participationId: fixture.hostParticipationId, ranges: hostRange }, { actorMemberId: fixture.host.id })).resolves.toMatchObject({ eventId: fixture.eventId, roundId: fixture.roundId })
     const stale = await getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: fixture.roundId })
+    expect(stale).not.toHaveProperty('participants')
+    await expect(getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: changed.roundId })).resolves.toMatchObject({ participants: [{ submitted: false }, { submitted: false }] })
     expect(stale).toMatchObject({ eventId: fixture.eventId, currentRoundId: changed.roundId, requestedRoundId: fixture.roundId, status: 'stale', participant: false })
     const next = await getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: changed.roundId }) as { readonly submittedAt: string | null; readonly submittedRanges: readonly unknown[]; readonly draftRanges: readonly unknown[] }
     expect(next.submittedAt).toBeNull()
@@ -198,6 +221,7 @@ describe('availability commands (real PostgreSQL)', () => {
     await leaveEvent({ commandId: 'guest-leave', eventId: fixture.eventId }, { actorMemberId: fixture.guest.id })
     const host = await getAvailability(fixture.host.id, { eventId: fixture.eventId, roundId: fixture.roundId }) as { readonly respondedCount: number; readonly requiredCount: number; readonly commonWindows: readonly unknown[] }
     expect(host.respondedCount).toBe(1)
+    expect(host).toMatchObject({ participants: [{ participationId: fixture.hostParticipationId, submitted: true }] })
     expect(host.requiredCount).toBe(1)
     expect(host.commonWindows).toHaveLength(1)
   })

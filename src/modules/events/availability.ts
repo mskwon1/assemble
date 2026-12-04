@@ -168,6 +168,16 @@ export async function changeAvailabilityPeriod(input: { readonly commandId: stri
   })
 }
 
+async function submissionRoster(client: PoolClient, eventId: string, roundId: string, hostId: string) {
+  const { rows } = await client.query<AvailabilityParticipantStatus>(`
+    SELECT p.id AS "participationId", p.member_id=$3 AS "isHost", a.submitted_at IS NOT NULL AS submitted,
+      json_build_object('id', m.id, 'displayName', m.display_name, 'profileImageUrl', m.profile_image_url) AS member
+    FROM event_participations p JOIN members m ON m.id=p.member_id
+    LEFT JOIN availability_responses a ON a.participation_id=p.id AND a.round_id=$2
+    WHERE p.event_id=$1 AND p.left_at IS NULL ORDER BY p.joined_at, p.id`, [eventId, roundId, hostId])
+  return rows
+}
+
 export async function getAvailability(actorMemberId: string, input: { readonly eventId: string; readonly roundId?: string }): Promise<AvailabilityView | undefined> {
   return read(async (client) => {
     await activeMember(client, actorMemberId)
@@ -180,10 +190,9 @@ export async function getAvailability(actorMemberId: string, input: { readonly e
     const mine = await client.query<{ readonly participationId: string; readonly submittedAt: Date | null }>('SELECT p.id AS "participationId",a.submitted_at AS "submittedAt" FROM event_participations p LEFT JOIN availability_responses a ON a.participation_id=p.id AND a.round_id=$2 WHERE p.event_id=$1 AND p.member_id=$3 AND p.left_at IS NULL', [input.eventId, value.roundId, actorMemberId])
     if (!mine.rows[0]) return { ...summary, status: 'forbidden', currentRoundId: value.roundId, participant: false }
     const ranges = await client.query<{ readonly kind: string; readonly startAt: Date; readonly endAt: Date }>('SELECT r.kind,r.starts_at AS "startAt",r.ends_at AS "endAt" FROM availability_responses a JOIN availability_ranges r ON r.response_id=a.id WHERE a.round_id=$1 AND a.participation_id=$2 ORDER BY r.starts_at', [value.roundId, mine.rows[0].participationId])
-    const statuses = await client.query<{ readonly participationId: string; readonly memberId: string; readonly displayName: string; readonly profileImageUrl: string | null; readonly isHost: boolean; readonly submitted: boolean }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",m.display_name AS "displayName",m.profile_image_url AS "profileImageUrl",(p.member_id=$3) AS "isHost",(a.submitted_at IS NOT NULL) AS submitted FROM event_participations p JOIN members m ON m.id=p.member_id LEFT JOIN availability_responses a ON a.participation_id=p.id AND a.round_id=$2 WHERE p.event_id=$1 AND p.left_at IS NULL ORDER BY p.joined_at`, [input.eventId, value.roundId, value.hostMemberId])
     const state = await submittedState(client, input.eventId, value.roundId, value.durationMinutes)
     const allSubmittedWithoutCandidate = state.complete && state.windows.length === 0
-    const participants = statuses.rows.map((status) => ({ participationId: status.participationId, member: { id: status.memberId, displayName: status.displayName, profileImageUrl: status.profileImageUrl }, isHost: status.isHost, submitted: status.submitted }))
+    const participants = summary.isHost ? await submissionRoster(client, input.eventId, value.roundId, actorMemberId) : []
     const requestOpen = value.deadlineAt > new Date()
     return { ...summary, status: 'current', roundId: value.roundId, deadlineAt: value.deadlineAt.toISOString(), participationId: mine.rows[0].participationId, participant: true, submittedAt: mine.rows[0].submittedAt?.toISOString() ?? null, draftRanges: ranges.rows.filter((row) => row.kind === 'draft').map((row) => ({ startAt: row.startAt.toISOString(), endAt: row.endAt.toISOString() })), submittedRanges: ranges.rows.filter((row) => row.kind === 'submitted').map((row) => ({ startAt: row.startAt.toISOString(), endAt: row.endAt.toISOString() })), participants, respondedCount: state.submittedCount, requiredCount: state.participationIds.length, commonWindows: state.complete ? state.windows : [], actions: { canSave: requestOpen, canSubmit: requestOpen, canCancel: summary.isHost, canChangeDeadline: summary.isHost, canChangePeriod: summary.isHost && allSubmittedWithoutCandidate, canPropose: summary.isHost && state.complete && state.windows.length > 0 } }
   })

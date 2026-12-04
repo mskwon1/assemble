@@ -588,6 +588,21 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .input-progress progress::-webkit-progress-bar { background: var(--surface-muted); }
 .input-progress progress::-webkit-progress-value { background: var(--selection-foreground); }
 .input-progress progress::-moz-progress-bar { background: var(--selection-foreground); }
+.submission-roster { min-width: 0; border-block: 1px solid var(--border); }
+.submission-roster summary { display: flex; align-items: center; gap: var(--space-small); min-height: var(--size-touch-min); color: var(--foreground); font-weight: 600; cursor: pointer; list-style: none; }
+.submission-roster summary::-webkit-details-marker { display: none; }
+.submission-roster summary svg:last-child { margin-inline-start: auto; color: var(--muted-foreground); }
+.submission-roster[open] summary svg:last-child { transform: rotate(180deg); }
+.submission-roster-body { display: grid; gap: var(--space-medium); padding-block: var(--space-small) var(--space-medium); }
+.submission-roster-body h3 { display: flex; align-items: baseline; gap: var(--space-small); font-size: var(--type-support-font-size); }
+.submission-roster-body h3 span, .submission-roster-body small { font-size: var(--type-label-font-size); color: var(--muted-foreground); }
+.submission-roster-body ul { display: grid; gap: var(--space-small); list-style: none; margin: var(--space-small) 0 0; padding: 0; }
+.submission-roster-body li { display: flex; align-items: center; gap: var(--space-small); min-width: 0; }
+.submission-roster-body li > :first-child { display: flex; flex: none; }
+.submission-roster-body .avatar { width: 24px; height: 24px; font-size: 10px; }
+.submission-member-name { overflow-wrap: anywhere; }
+.submission-roster-body small { white-space: nowrap; }
+.submission-roster-body .button { justify-self: start; }
 .input-deadline { display: grid; gap: 2px; font-size: var(--type-support-font-size); }
 .input-deadline > span { color: var(--muted-foreground); }
 .input-deadline time { font-variant-numeric: tabular-nums; font-weight: 600; }
