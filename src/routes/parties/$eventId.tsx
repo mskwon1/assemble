@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { durationLabel } from '../../modules/events/availability-duration'
 import { ConfirmAction, CopyPartyLink, PartyStatusPair, gameName, periodLabel, type Party } from '../../components/parties/party-ui'
 import { ParticipantStack } from '../../components/parties/party-roster'
+import { PartyNextActions } from '../../components/parties/party-next-actions'
 import { PartyProgress } from '../../components/parties/party-progress'
 import { GameCover } from '../../components/games/game-picker'
 import { GamePrice, SteamStoreLink } from '../../components/games/steam-price'
@@ -98,6 +99,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
   const schedule = party.finalSchedule
   const scheduleText = schedule ? `시작 ${scheduleDateTimeLabel(schedule.startsAt)} · 종료 ${scheduleDateTimeLabel(schedule.endsAt)} · ${durationLabel(party.durationMinutes)}` : undefined
   const canUseProposalPage = party.joined && Boolean(party.currentProposalId)
+  const hasScheduleTask = party.nextActions?.some(action => action.kind !== 'transfer')
   const hostTransferCandidates = party.host.id === viewer.id
     ? party.participants.filter((participant) => participant.member.id !== viewer.id).map((participant) => ({
       participationId: participant.id,
@@ -166,6 +168,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             </header>
             <PartyProgress party={party} />
           </div>
+          <PartyNextActions eventId={party.id} actions={party.nextActions} defaults={defaults} disabled={busy} />
           <dl className="party-detail-facts">
             <div><dt>플레이 기간</dt><dd>{periodLabel(party)}</dd></div>
             <div><dt>플레이 시간</dt><dd>{durationLabel(party.durationMinutes)}</dd></div>
@@ -176,7 +179,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             {party.previousEventId ? <Link className="button button-ghost" to="/parties/$eventId" params={{ eventId: party.previousEventId }}>이전 약속 보기</Link> : null}
             {party.nextEventId ? <Link className="button button-secondary" to="/parties/$eventId" params={{ eventId: party.nextEventId }}>다음 약속 보기</Link> : null}
           </nav> : null}
-          <ScheduleStatus party={party} schedule={schedule} scheduleText={scheduleText} canUseProposalPage={canUseProposalPage} />
+          {!hasScheduleTask && <ScheduleStatus party={party} schedule={schedule} scheduleText={scheduleText} canUseProposalPage={canUseProposalPage} />}
           {party.phase === 'final' && publication ? <DiscordEventPublication publication={publication} onRefresh={() => window.location.reload()} pending={!hydrated} /> : null}
           {party.phase === 'final' && publicationError ? <Card aria-labelledby="discord-event-publication-error" className="state-panel state-panel-error"><h2 className="section-title" id="discord-event-publication-error">Discord 예약 이벤트 상태를 불러오지 못했습니다</h2><p className="support-text">{publicationError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></Card> : null}
           {party.phase === 'cancelled' ? <p className="state-panel state-panel-error">이 모집은 전체 취소되었습니다. 새 참가나 시간 입력은 할 수 없습니다.</p> : null}
@@ -188,7 +191,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
           {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites openForInvites={party.recruitmentStatus === 'open'} disabled={busy} eventId={party.id} invites={invites} /> : null}
           {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했습니다</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}
           <section aria-label="모집 행동" className="party-actions">
-            {party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-primary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">가능한 시간 입력</Link> : null}
+            {!hasScheduleTask && party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-secondary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">내 시간표 보기</Link> : null}
             {party.canJoin ? <Button disabled={busy} onClick={() => void perform('join')}>{pending === 'join' ? '참가 처리 중' : '참가하기'}</Button> : null}
             {party.canAcceptFinalTime && schedule ? <ConfirmAction action={acceptFinal} description={`${scheduleText}에 참가하고 일정 동의를 기록합니다. 현재 참여 인원은 ${party.participantCount}/${party.capacity}명입니다. 이미 확정한 시간은 바뀌지 않습니다.`} disabled={busy} error={message} title="이 시간에 동의하고 참가">이 시간에 동의하고 참가</ConfirmAction> : null}
             {party.canLeave ? <ConfirmAction action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않습니다." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
@@ -198,7 +201,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
               title="같은 멤버로 다음 약속 만들기" disabled={busy} error={message} action={followUp}
               description="같은 게임과 플레이 시간으로 새 약속을 만듭니다. 현재 참가 중인 활성 멤버는 모두 참가한 상태로 시작하고, 이번에 쉬는 사람은 새 약속에서 불참할 수 있습니다. 다음 화면에서 기간을 정하면 시간 조율을 시작합니다."
             >같은 멤버로 다음 약속 만들기</ConfirmAction> : null}
-            {party.canSetPeriod ? <SetPeriodDialog closed={party.recruitmentStatus === 'closed'} defaults={defaults} disabled={busy} eventId={party.id} /> : null}
+            {party.canSetPeriod && !hasScheduleTask ? <SetPeriodDialog closed={party.recruitmentStatus === 'closed'} defaults={defaults} disabled={busy} eventId={party.id} /> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && party.period.kind !== 'undecided' ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
             {party.host.id === viewer.id && party.phase !== 'cancelled' && hostTransferCandidates.length > 0 ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}
             {party.canCancel ? <ConfirmAction action={() => perform('cancel')} hint={hostTransferCandidates.length ? undefined : '방장을 넘길 참가자가 없습니다.'} description="현재 참가자 모두에게 전체 취소 안내를 보냅니다. 전체 취소 후에는 다시 모집을 열 수 없습니다." disabled={busy} error={message} title="전체 취소">전체 취소</ConfirmAction> : null}
@@ -213,7 +216,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
 function ScheduleStatus({ party, schedule, scheduleText, canUseProposalPage }: { readonly party: DetailParty; readonly schedule: Party['finalSchedule']; readonly scheduleText: string | undefined; readonly canUseProposalPage: boolean }) {
   if (party.period.kind === 'undecided' && party.recruitmentStatus === 'closed' && party.phase === 'uncoordinated') return <p className="state-panel state-panel-loading">모집이 마감되었습니다. 방장이 시간 입력 기간을 정하면 조율을 시작합니다.</p>
   if (party.phase === 'availability') return <p className="state-panel state-panel-loading">모집이 마감되었습니다. 현재 일정은 시간 조율 중입니다.</p>
-  if (party.phase === 'proposed' && party.currentProposalId) return <section className="state-panel state-panel-loading"><p>현재 제안에 동의하십시오.</p>{canUseProposalPage ? <Link className="button button-primary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 보기</Link> : <p className="support-text">참가한 뒤 현재 제안에 응답할 수 있습니다.</p>}</section>
+  if (party.phase === 'proposed' && party.currentProposalId) return <section className="state-panel state-panel-loading"><p>참가자들의 일정 동의를 기다리고 있습니다.</p>{canUseProposalPage ? <Link className="button button-primary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 보기</Link> : <p className="support-text">현재 참가자들이 제안된 시간을 확인하고 있습니다.</p>}</section>
   if (party.phase === 'final' && scheduleText && schedule) return <section className="state-panel state-panel-loading"><p>시간이 정해졌습니다.</p><dl className="proposal-summary"><ScheduleTimeFacts durationMinutes={party.durationMinutes} endsAt={schedule.endsAt} startsAt={schedule.startsAt} /></dl>{canUseProposalPage && party.currentProposalId ? <Link className="button button-secondary" params={{ eventId: party.id, proposalId: party.currentProposalId }} to="/parties/$eventId/proposals/$proposalId">확정 일정 보기</Link> : null}</section>
   return null
 }

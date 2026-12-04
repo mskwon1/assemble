@@ -4,6 +4,7 @@ import { GameCover, type GameChoice } from '../games/game-picker'
 import { GamePrice, SteamStoreLink } from '../games/steam-price'
 import type { SteamPrice } from '../../modules/games/store-price'
 import { RosterPreview, type RosterMember } from './party-roster'
+import type { PartyAction } from '../../modules/events/member-actions'
 import { PartyProgress } from './party-progress'
 export { scheduleLabel } from './party-progress'
 import { Avatar } from '../ui/avatar'
@@ -29,6 +30,7 @@ export type Party = {
   readonly durationMinutes: number
   readonly recruitmentStatus: 'open' | 'closed'
   readonly phase: 'uncoordinated' | 'availability' | 'proposed' | 'final' | 'cancelled'
+  readonly nextActions?: readonly PartyAction[]
   readonly participantPreview?: readonly RosterMember[]
   readonly participantCount: number
   readonly joined: boolean
@@ -65,7 +67,7 @@ export function PartyStatusPair({ party }: { readonly party: Party }) {
   return <span className="party-status-pair"><Badge>{recruitmentModeLabel(party.recruitmentMode)}</Badge>{party.phase !== 'cancelled' && <Badge tone={tone}>{recruitmentLabel(party)}</Badge>}</span>
 }
 
-export function PartyCard({ party }: { readonly party: Party }) {
+export function PartyCard({ party, children }: { readonly party: Party; readonly children?: ReactNode }) {
   return (
     <Card className="party-card">
       <div className="party-card-top">
@@ -85,6 +87,7 @@ export function PartyCard({ party }: { readonly party: Party }) {
         </div>
       </div>
       <PartyProgress compact party={party} />
+      {children}
       <footer className="party-card-footer">
         <div className="party-host party-card-host"><Avatar name={party.host.displayName} src={party.host.profileImageUrl ?? undefined} /><span>방장 {party.host.displayName}</span></div>
         <RosterPreview eventId={party.id} count={party.participantCount} preview={party.participantPreview ?? []} />

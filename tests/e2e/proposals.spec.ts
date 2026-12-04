@@ -362,10 +362,69 @@ test('proposal route supports direct SSR access, reload, and client navigation',
     await page.reload()
     await expect(page.getByRole('heading', { name: '이 시간에 동의하십니까?' })).toBeVisible()
     await page.goto(`/parties/${event.eventId}`)
-    await page.getByRole('link', { name: '일정 동의 보기' }).click()
+    await expect(page.getByRole('link', { name: '제안된 일정 확인' })).toHaveAttribute('href', `/parties/${event.eventId}/proposals/${proposalId}`)
+    await page.goto('/me/parties')
+    await page.getByRole('link', { name: '제안된 일정 확인' }).click()
     await expect(page).toHaveURL(`/parties/${event.eventId}/proposals/${proposalId}`)
     await expect(page.getByRole('heading', { name: '이 시간에 동의하십니까?' })).toBeVisible()
   } finally { await context.close() }
+})
+
+test('personal tasks track the current member, deadlines and concurrent transfer in both party views', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '별빛', role: 'member' })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '보리', role: 'member' })
+  const outsider = await seedAdditionalReadyBrowserMember({ displayName: '달빛', role: 'member' })
+  const event = await seedSubmittedEvent(host.member.id!, [guest.member.id!])
+  const detail = `/parties/${event.eventId}`
+  const tasks = page.getByRole('region', { name: '내가 할 일' })
+  const db = new Client({ connectionString })
+  await db.connect()
+  const checkBoth = async (labels: string[]) => {
+    for (const path of [detail, '/me/parties']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(tasks).toHaveCount(labels.length ? 1 : 0)
+      if (labels.length) {
+        await expect(tasks.getByRole('link')).toHaveCount(labels.length)
+        for (const name of labels) await expect(tasks.getByRole('link', { name, exact: true })).toBeVisible()
+      }
+    }
+  }
+  try {
+    await applySessionCookie({ cookie: host.cookie, page })
+    await checkBoth(['공통 시간 확인'])
+    const capture = process.env.CAPTURE_MEMBER_ACTIONS === 'true'
+    const evidence = 'docs/notes/issue-147-party-presentation/findings/'
+    if (capture) await page.locator('.party-card').screenshot({ path: evidence + 'member-action-list.png' })
+    await tasks.getByRole('link').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('table', { name: '전원 공통 주간 시간표' })).toBeVisible()
+    expect(await proposalCount(event.eventId)).toBe(0)
+    await applySessionCookie({ cookie: outsider.cookie, page })
+    await checkBoth([])
+    await applySessionCookie({ cookie: guest.cookie, page })
+    await checkBoth([])
+    await db.query('UPDATE availability_responses SET submitted_at=NULL WHERE round_id=$1 AND participation_id IN (SELECT id FROM event_participations WHERE member_id=$2)', [event.roundId, guest.member.id])
+    const transfer = await db.query<{ id: string }>(`INSERT INTO event_host_transfers (event_id,from_member_id,to_participation_id)
+      SELECT event_id,$2,id FROM event_participations WHERE event_id=$1 AND member_id=$3 RETURNING id`, [event.eventId, host.member.id, guest.member.id])
+    await page.setViewportSize({ width: 360, height: 800 })
+    await checkBoth(['가능한 시간 입력', '방장 양도 요청 확인'])
+    await page.goto(detail)
+    await expect(page.locator('body').evaluate(body => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
+    if (capture) {
+      await tasks.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await page.screenshot({ path: evidence + 'member-action-detail-mobile.png' })
+    }
+    await tasks.getByRole('link', { name: '방장 양도 요청 확인' }).click()
+    await expect(page).toHaveURL(detail + '/transfers/' + transfer.rows[0]!.id)
+    await expect(page.getByRole('button', { name: '방장 맡기' })).toBeEnabled()
+    await db.query("UPDATE availability_rounds SET deadline_at=now()-interval '1 minute' WHERE id=$1", [event.roundId])
+    await checkBoth(['방장 양도 요청 확인'])
+    await applySessionCookie({ cookie: host.cookie, page })
+    await checkBoth(['입력 기한 변경'])
+    await tasks.getByRole('link').click()
+    await expect(page.getByRole('button', { name: '기한 변경' })).toBeVisible()
+  } finally { await db.end() }
 })
 
 async function createProposal(page: import('@playwright/test').Page, event: { readonly eventId: string; readonly roundId: string }, startAt?: string): Promise<string> {

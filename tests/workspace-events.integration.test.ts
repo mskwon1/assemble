@@ -3,7 +3,7 @@ import { Pool } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { createEvent, getEventDetail, joinEvent, listEvents } from '../src/modules/events/service.js'
+import { createEvent, getEventDetail, joinEvent, listEvents, listMyEvents } from '../src/modules/events/service.js'
 import { inviteRecruitmentMember, listRecruitmentInvites } from '../src/modules/events/invitations.server.js'
 import { getAvailability } from '../src/modules/events/availability.js'
 import { getProposal } from '../src/modules/events/proposals.js'
@@ -48,6 +48,7 @@ describe('the same Discord account participates separately in two servers', () =
     expect((await listEvents(b)).map(e=>e.id)).toContain(eventId)
     expect((await listEvents(a)).map(e=>e.id)).not.toContain(eventId)
     expect(await getEventDetail(a,eventId)).toBeUndefined()
+    expect((await listMyEvents(a)).map(event => event.id)).not.toContain(eventId)
     expect(await getAvailability(a,{eventId})).toBeUndefined()
     expect(await getProposal(a,{eventId,proposalId:randomUUID()})).toBeUndefined()
     await expect(joinEvent({eventId,commandId:randomUUID()},{actorMemberId:a})).rejects.toThrow('Event is unavailable')

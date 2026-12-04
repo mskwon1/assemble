@@ -157,7 +157,12 @@ test('host can create an undecided recruitment with a description, then choose i
   await page.getByRole('button', { name: '모집 마감', exact: true }).click()
   await page.getByRole('dialog', { name: '모집 마감' }).getByRole('button', { name: '모집 마감', exact: true }).click()
   await expect(page.getByText('기간 지정 대기', { exact: true })).toBeVisible()
-  await expect(page.getByText('방장이 시간 입력 기간을 정하면 조율을 시작합니다.')).toBeVisible()
+  await expect(page.getByRole('region', { name: '내가 할 일' }).getByRole('button', { name: '기간 정하기' })).toBeVisible()
+  await page.goto('/me/parties')
+  await page.getByRole('button', { name: '기간 정하기', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '시간 입력 기간 정하기' })).toBeVisible()
+  await page.getByRole('button', { name: '돌아가기' }).click()
+  await page.goto(`/parties/${eventId}`)
   await expect(countAvailabilityRoundAndRequests(eventId)).resolves.toEqual({ requests: 0, rounds: 0 })
 
   await page.setViewportSize({ width: 390, height: 844 })
