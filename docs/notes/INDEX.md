@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `운영` [issue-8-availability](issue-8-availability/README.md) — PC에서 여러 날의 가능 시간을 칠하면서 각 구간의 요일·종료 시각·길이를 확인한다. · 2026-12-04
+- `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 가능한 시간을 입력하고, 같은 화면에서 제출 기한과 팀의 제출 현황을 확인한다. · 2026-12-04
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
 

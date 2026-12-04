@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-16",
+  "updatedAt": "2026-12-04",
   "projectId": "9723984342428622658",
   "projectUrl": "https://stitch.withgoogle.com/projects/9723984342428622658",
   "visibility": "PRIVATE",
@@ -104,6 +104,13 @@
       "updateError": "Request contains an invalid argument"
     }
   ],
+  "personalAvailabilityLayout": {
+    "date": "2026-12-04",
+    "projectUrl": "https://stitch.google.com/projects/9723984342428622658",
+    "screens": ["어셈블 개인 시간 입력 (데스크톱 1280px)", "어셈블 개인 시간 입력 (모바일 360px)"],
+    "adopted": ["Combined context header", "Desktop status rail", "Mobile single column", "Collapsed host controls", "Persistent save and submit"],
+    "evidence": "docs/notes/issue-8-availability/screenshots/"
+  },
   "designRefresh": {
     "issue": 55,
     "screenId": "6cf5d4d7cf32481e8291bf2b33675448",
