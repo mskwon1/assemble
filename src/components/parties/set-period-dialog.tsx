@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { PeriodPicker } from '../inputs/period-picker'
 import { kstPeriodDefaults } from './party-date'
 import { setRecruitmentPeriod } from '../../server/events.functions'
@@ -8,11 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dia
 type Defaults = ReturnType<typeof kstPeriodDefaults>
 
 export function SetPeriodDialog({
+  trigger,
   closed,
   defaults,
   disabled,
   eventId,
 }: {
+  readonly trigger?: ReactNode
   readonly closed: boolean
   readonly defaults: Defaults
   readonly disabled: boolean
@@ -61,7 +63,8 @@ export function SetPeriodDialog({
   }
 
   return <Dialog onOpenChange={close} open={open}>
-    <Button disabled={disabled} onClick={() => setOpen(true)} variant="secondary">기간 정하기</Button>
+    {trigger ? <button aria-label="기간 정하기" className="party-task-row" type="button" disabled={disabled} onClick={() => setOpen(true)}>{trigger}</button>
+      : <Button disabled={disabled} onClick={() => setOpen(true)} variant="secondary">기간 정하기</Button>}
     {open ? <DialogContent>
       <DialogTitle className="section-title">시간 입력 기간 정하기</DialogTitle>
       <DialogDescription className="support-text">

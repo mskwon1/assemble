@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { submitAvailability } from '../src/modules/events/availability.js'
 import { answerProposal, proposeSchedule, setProposalDeadline } from '../src/modules/events/proposals.js'
-import { EventError, cancelEvent, createEvent, joinEvent, leaveEvent } from '../src/modules/events/service.js'
+import { EventError, cancelEvent, createEvent, joinEvent, leaveEvent, getEventDetail, listMyEvents } from '../src/modules/events/service.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
@@ -63,6 +63,34 @@ describe('proposal boundaries (real PostgreSQL)', () => {
     await setProposalDeadline({ commandId: 'extend-only-current-unanswered', eventId: value.eventId, proposalId: proposal.proposalId, deadlineAt: deadline }, { actorMemberId: value.host.id })
     expect(await jobSnapshot(excludedIds)).toEqual(before)
     await expect(withClient(async (client) => (await client.query<{ readonly state: string; readonly failure: string | null; readonly expires: Date; readonly cycles: number }>('SELECT state,failure_code AS failure,expires_at AS expires,delivery_cycle_count AS cycles FROM notification_outbox WHERE id=$1', [revivable.id])).rows[0]!)).resolves.toEqual({ state: 'scheduled', failure: null, expires: new Date(deadline), cycles: 7 })
+  })
+
+  it('offers only an outstanding reply, then only host recovery at the deadline and start boundaries', async () => {
+    const { value, proposal } = await fakeDateOnly('2099-01-04T01:00:00Z', async () => {
+      const value = await fixture(3)
+      return { value, proposal: await pending(value) }
+    })
+    const check = async (actor: Member, kind?: string) => {
+      const expected = kind ? [{ kind, proposalId: proposal.proposalId }] : []
+      expect((await getEventDetail(actor.id, value.eventId))?.nextActions).toEqual(expected)
+      expect((await listMyEvents(actor.id)).find(event => event.id === value.eventId)?.nextActions).toEqual(expected)
+    }
+    await fakeDateOnly('2099-01-04T02:00:00Z', async () => {
+      await check(value.host)
+      const guest = value.guests[0]!
+      await check(guest, 'respond')
+      await answerProposal({ commandId: randomUUID(), eventId: value.eventId, proposalId: proposal.proposalId, participationId: value.participation[1]!, answer: 'agree' }, { actorMemberId: guest.id })
+      await check(guest)
+      await check(value.guests[1]!, 'respond')
+    })
+    await fakeDateOnly(proposal.deadlineAt, async () => {
+      await check(value.host, 'manage-proposal')
+      await check(value.guests[1]!)
+    })
+    await fakeDateOnly(slot[0]!.startAt, async () => {
+      await check(value.host, 'recoordinate')
+      await check(value.guests[1]!)
+    })
   })
 
   it('keeps proposal start and deadline caps strict at equality, but host reject reopens after either boundary', async () => {

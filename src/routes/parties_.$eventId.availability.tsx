@@ -4,6 +4,7 @@ import {
   createFileRoute,
   redirect,
   useNavigate,
+  useRouterState,
 } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -639,7 +640,7 @@ function CurrentAvailability({
           <div><strong>{view.game.name ?? '게임 약속'}</strong></div>
         </header>}
         <main className={reviewing ? 'page stack availability-page' : 'page availability-page input-workspace'}>
-          {hasCommon && <div hidden={!reviewing}><CommonWeek windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
+          {hasCommon && <div id="common-times" hidden={!reviewing}><CommonWeek windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
             canPropose={view.actions.canPropose} disabled={!hydrated || Boolean(pending)} selected={proposalStart}
             onPersonal={openPersonal} onPick={start => { setProposalStart(start); setProposalError(undefined); setProposalOpen(true) }} /></div>}
           {!reviewing && <header className="input-intro">
@@ -673,7 +674,7 @@ function CurrentAvailability({
               <progress aria-label="참가자 제출 현황" value={view.respondedCount} max={view.requiredCount} />
               <div className="input-deadline"><span>입력 마감 · 한국 시간</span><time dateTime={view.deadlineAt}>{deadlineLabel}</time></div>
               {hasCommon ? <Button compact variant="secondary" disabled={!hydrated || Boolean(pending)} onClick={() => setPersonal(false)}>공통 시간표 보기<Icon name="arrow-right" size={16} /></Button> :
-                <div className="input-common" aria-label="공통 시간 현황">
+                <div id="common-times" className="input-common" aria-label="공통 시간 현황">
                   <h3 className="input-common-title">전원 공통 시간</h3>
                   <p className="support-text">{complete
                     ? `모두 ${durationLabel(view.durationMinutes)} 연속으로 플레이할 수 있는 시간이 없습니다.`
@@ -1047,6 +1048,11 @@ function HostControls({
   readonly onCancel: () => void
   readonly onDeadline: () => void
 }) {
+  const showManagement = useRouterState({ select: state => state.location.hash === 'availability-management' })
+  const controls = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (showManagement && controls.current) controls.current.open = true
+  }, [showManagement])
   const actions = (
       <div className="party-actions">
         <Button disabled={disabled} onClick={onDeadline} variant="secondary">
@@ -1057,5 +1063,5 @@ function HostControls({
         </Button>
       </div>
   )
-  return <details className="common-management"><summary>방장 관리</summary>{actions}</details>
+  return <details className="common-management" id="availability-management" ref={controls}><summary>방장 관리</summary>{actions}</details>
 }
