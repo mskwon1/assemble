@@ -111,6 +111,7 @@ export const members = pgTable('members', {
 export const discordDeliveryPreferences = pgTable('discord_delivery_preferences', {
   memberId: uuid('member_id').primaryKey().references(() => members.id, { onDelete: 'cascade' }),
   generation: integer().notNull().default(0),
+  nudgePending: boolean('nudge_pending').notNull().default(false),
   consentAt: timestamp('consent_at', { withTimezone: true }),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   deliveryFailureCode: text('delivery_failure_code'),

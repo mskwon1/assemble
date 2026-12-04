@@ -35,7 +35,7 @@ export async function requestHostTransfer(input: { readonly commandId: string; r
     if (event.phase === 'cancelled') throw new EventError('Cancelled events cannot transfer host.')
     if (event.hostMemberId !== context.actorMemberId) throw new EventError('Only the host can transfer the event.')
     const target = await client.query<{ readonly memberId: string; readonly generation: number | null }>(`SELECT p.member_id AS "memberId",d.generation FROM event_participations p
-      JOIN members m ON m.id=p.member_id AND m.status='active' LEFT JOIN discord_delivery_preferences d ON d.member_id=p.member_id
+      JOIN members m ON m.id=p.member_id AND m.status='active' LEFT JOIN discord_delivery_preferences d ON d.member_id=p.member_id AND d.consent_at IS NOT NULL
       WHERE p.id=$1 AND p.event_id=$2 AND p.left_at IS NULL FOR KEY SHARE OF p,m`, [input.targetParticipationId, event.id])
     if (target.rowCount !== 1 || target.rows[0]!.memberId === context.actorMemberId) throw new EventError('Transfer target must be another current participant.')
     const replaced = await client.query<{ readonly id: string }>("UPDATE event_host_transfers SET status='superseded',resolved_at=now() WHERE event_id=$1 AND status='pending' RETURNING id", [event.id])
@@ -67,7 +67,7 @@ export async function respondHostTransfer(input: { readonly commandId: string; r
       await client.query('UPDATE events SET host_member_id=$2,updated_at=now() WHERE id=$1', [event.id, context.actorMemberId])
       await fenceOlderHostChangedJobs(client, event.id, input.transferId)
       const recipients = await client.query<{ readonly participationId: string; readonly memberId: string; readonly generation: number }>(`SELECT p.id AS "participationId",p.member_id AS "memberId",d.generation FROM event_participations p
-        JOIN discord_delivery_preferences d ON d.member_id=p.member_id WHERE p.event_id=$1 AND p.left_at IS NULL`, [event.id])
+        JOIN discord_delivery_preferences d ON d.member_id=p.member_id AND d.consent_at IS NOT NULL WHERE p.event_id=$1 AND p.left_at IS NULL`, [event.id])
       for (const recipient of recipients.rows) await enqueueNotification(client, { kind: 'host-changed.v1', payloadVersion: 1, payload: { eventId: event.id, transferId: input.transferId, recipientParticipationId: recipient.participationId }, semanticKey: `transfer:${input.transferId}:participation:${recipient.participationId}`, recipientKey: `member:${recipient.memberId}`, recipientMemberId: recipient.memberId, deliveryGeneration: recipient.generation, scheduledAt: new Date(), expiresAt: new Date(Date.now() + noticeLifetimeMilliseconds) })
     }
     const result = { eventId: event.id, transferId: input.transferId, status: input.answer === 'accept' ? 'accepted' as const : 'rejected' as const }

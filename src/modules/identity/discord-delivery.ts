@@ -11,7 +11,8 @@ const challengeLifetimeMilliseconds = 30 * 60 * 1000
 export type { DiscordDeliveryFailure } from '../notifications/discord-client.js'
 
 export type DiscordReadiness = {
-  readonly status: 'awaiting-consent' | 'awaiting-confirmation' | 'ready' | 'delivery-failed'
+  readonly status: 'awaiting-consent' | 'ready' | 'delivery-failed'
+  readonly nudgePending?: boolean
   readonly consentedAt?: string
   readonly confirmedAt?: string
   readonly deliveryFailure?: DiscordDeliveryFailure
@@ -62,19 +63,34 @@ async function assertActiveMember(client: PoolClient, memberId: string): Promise
 }
 
 export async function setDiscordConsent(memberId: string, consented: boolean): Promise<DiscordReadiness> {
-  return transaction(async (client) => {
-    await assertActiveMember(client, memberId)
-    const current = await client.query<{ readonly consentAt: Date | null }>('SELECT consent_at AS "consentAt" FROM discord_delivery_preferences WHERE member_id = $1 FOR UPDATE', [memberId])
-    const currentValue = current.rowCount === 1 && current.rows[0]!.consentAt !== null
-    if (currentValue === consented) return readinessWithClient(client, memberId)
-    if (current.rowCount === 0) {
-      await client.query('INSERT INTO discord_delivery_preferences (member_id, generation, consent_at) VALUES ($1, 1, CASE WHEN $2 THEN now() ELSE NULL END)', [memberId, consented])
-    } else {
-      await client.query('UPDATE discord_delivery_preferences SET generation = generation + 1, consent_at = CASE WHEN $2 THEN now() ELSE NULL END, confirmed_at = NULL, delivery_failure_code = NULL, delivery_failure_retry_after_seconds = NULL, delivery_attempted_at = NULL, updated_at = now() WHERE member_id = $1', [memberId, consented])
-    }
-    await client.query('UPDATE discord_delivery_challenges SET consumed_at = now() WHERE member_id = $1 AND consumed_at IS NULL', [memberId])
-    return readinessWithClient(client, memberId)
-  })
+  return transaction(client => changeDiscordConsent(client, memberId, consented))
+}
+
+export async function offerDiscordConsent(client: PoolClient, memberId: string): Promise<{ dmNudge?: true }> {
+  const row = await client.query(`INSERT INTO discord_delivery_preferences(member_id,nudge_pending)
+    VALUES ($1,true) ON CONFLICT(member_id) DO NOTHING RETURNING member_id`, [memberId])
+  return row.rowCount ? { dmNudge: true } : {}
+}
+
+export async function answerDiscordNudge(memberId: string, enable: boolean): Promise<DiscordReadiness> {
+  return transaction(client => changeDiscordConsent(client, memberId, enable, true))
+}
+
+export async function changeDiscordConsent(client: PoolClient, memberId: string, consented: boolean, pendingOnly = false): Promise<DiscordReadiness> {
+  await assertActiveMember(client, memberId)
+  const current = (await client.query<{ consent_at: Date | null; nudge_pending: boolean }>(
+    'SELECT consent_at,nudge_pending FROM discord_delivery_preferences WHERE member_id=$1 FOR UPDATE', [memberId])).rows[0]
+  if (pendingOnly && !current?.nudge_pending) return readinessWithClient(client, memberId)
+  if (Boolean(current?.consent_at) !== consented) {
+    await client.query(`INSERT INTO discord_delivery_preferences(member_id,generation,consent_at) VALUES ($1,1,CASE WHEN $2 THEN now() END)
+      ON CONFLICT(member_id) DO UPDATE SET generation=discord_delivery_preferences.generation+1,consent_at=EXCLUDED.consent_at,
+      confirmed_at=NULL,nudge_pending=false,delivery_failure_code=NULL,delivery_failure_retry_after_seconds=NULL,delivery_attempted_at=NULL,updated_at=now()`,
+    [memberId, consented])
+    await client.query('UPDATE discord_delivery_challenges SET consumed_at=now() WHERE member_id=$1 AND consumed_at IS NULL', [memberId])
+  } else if (current?.nudge_pending) {
+    await client.query('UPDATE discord_delivery_preferences SET nudge_pending=false,updated_at=now() WHERE member_id=$1', [memberId])
+  }
+  return readinessWithClient(client, memberId)
 }
 
 export async function getDiscordReadiness(memberId: string): Promise<DiscordReadiness> {
@@ -85,15 +101,14 @@ export async function getDiscordReadiness(memberId: string): Promise<DiscordRead
 }
 
 async function readinessWithClient(client: PoolClient, memberId: string): Promise<DiscordReadiness> {
-  const preference = await client.query<{ readonly consentAt: Date | null; readonly confirmedAt: Date | null; readonly failureCode: DiscordDeliveryFailure['code'] | null; readonly retryAfterSeconds: number | null }>('SELECT consent_at AS "consentAt", confirmed_at AS "confirmedAt", delivery_failure_code AS "failureCode", delivery_failure_retry_after_seconds AS "retryAfterSeconds" FROM discord_delivery_preferences WHERE member_id = $1', [memberId])
+  const preference = await client.query<{ nudgePending: boolean; readonly consentAt: Date | null; readonly confirmedAt: Date | null; readonly failureCode: DiscordDeliveryFailure['code'] | null; readonly retryAfterSeconds: number | null }>('SELECT nudge_pending AS "nudgePending", consent_at AS "consentAt", confirmed_at AS "confirmedAt", delivery_failure_code AS "failureCode", delivery_failure_retry_after_seconds AS "retryAfterSeconds" FROM discord_delivery_preferences WHERE member_id = $1', [memberId])
   if (preference.rowCount === 0) return { status: 'awaiting-consent' }
   const row = preference.rows[0]!
   const consentAt = row.consentAt
-  if (!consentAt) return { status: 'awaiting-consent' }
+  if (!consentAt) return { status: 'awaiting-consent', ...(row.nudgePending ? { nudgePending: true } : {}) }
   const consentedAt = consentAt.toISOString()
-  if (row.confirmedAt) return { status: 'ready', consentedAt, confirmedAt: row.confirmedAt.toISOString() }
   if (row.failureCode) return { status: 'delivery-failed', consentedAt, deliveryFailure: { code: row.failureCode, ...(row.retryAfterSeconds === null ? {} : { retryAfterSeconds: row.retryAfterSeconds }) } }
-  return { status: 'awaiting-confirmation', consentedAt }
+  return { status: 'ready', consentedAt, ...(row.confirmedAt ? { confirmedAt: row.confirmedAt.toISOString() } : {}) }
 }
 
 export async function sendDiscordTestMessage(input: { readonly confirmationUrl: (token: string) => string; readonly memberId: string }): Promise<DiscordReadiness> {
@@ -138,8 +153,4 @@ export async function confirmDiscordTestMessage(input: { readonly memberId: stri
     await client.query('UPDATE discord_delivery_challenges SET consumed_at = now() WHERE member_id = $1 AND generation = $2 AND token_hash = $3 AND consumed_at IS NULL', [input.memberId, preference.rows[0]!.generation, hashToken(input.token)])
     return readinessWithClient(client, input.memberId)
   })
-}
-
-export async function requireDiscordReady(memberId: string): Promise<void> {
-  if ((await getDiscordReadiness(memberId)).status !== 'ready') throw new IdentityError('Discord delivery readiness is required.')
 }

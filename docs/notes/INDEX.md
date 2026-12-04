@@ -1,5 +1,6 @@
 # 작업 기록
 
+- `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
 - `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 가능한 시간을 입력하고, 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
@@ -63,7 +64,6 @@
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
-- `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — Discord 로그인 회원이 수신 동의와 본인 DM 확인을 마쳐 모집·참가를 준비하도록 한다. · 2026-11-05
 - `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — Discord 초대 가입과 서버별 회원 이름·사진의 자동 갱신을 관리한다. · 2026-12-04
 - `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 첫 사용자 흐름에 필요한 기본 UI와 일관된 탐색을 제공한다. · 2026-11-04

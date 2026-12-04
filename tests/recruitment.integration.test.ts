@@ -1,3 +1,4 @@
+import { answerDiscordNudge, getDiscordReadiness, setDiscordConsent } from '../src/modules/identity/discord-delivery.js'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
@@ -81,7 +82,7 @@ describe('recruitment commands (real PostgreSQL)', () => {
     expect((await getEventDetail(guest.id, first.eventId))?.joined).toBe(true)
   })
 
-  it('creates for an active Discord-ready host and strictly validates KST periods, limits, catalog, and command IDs', async () => {
+  it('creates for an active host and strictly validates KST periods, limits, catalog, and command IDs', async () => {
     const host = await member('host')
     const created = await create(host)
     const detail = await getEventDetail(host.id, created.eventId)
@@ -103,8 +104,39 @@ describe('recruitment commands (real PostgreSQL)', () => {
     const inactive = await member('inactive', { active: false })
     const notReady = await member('not-ready', { ready: false })
     await expect(create(inactive)).rejects.toBeInstanceOf(EventError)
-    await expect(create(notReady)).rejects.toBeInstanceOf(EventError)
-    await expect(joinEvent({ eventId: created.eventId, commandId: 'not-ready-join' }, { actorMemberId: notReady.id })).rejects.toBeInstanceOf(EventError)
+    await expect(create(notReady)).resolves.toMatchObject({ dmNudge: true })
+    const joined = await joinEvent({ eventId: created.eventId, commandId: 'opt-out-join' }, { actorMemberId: notReady.id })
+    expect(joined.eventId).toBe(created.eventId)
+    expect(joined.dmNudge).toBeUndefined()
+  })
+
+  it('offers once across concurrent successes, preserves dismissal and scopes the choice to one server', async () => {
+    const first = await member('new-host', { ready: false })
+    const make = (commandId: string) => createEvent({ ...baseCreate(), commandId }, { actorMemberId: first.id })
+    const attempts = await Promise.all([make('first'), make('second')])
+    expect(attempts.filter(result => result.dmNudge)).toHaveLength(1)
+    const other = await withClient(async client => {
+      const workspace = (await client.query("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('800000000000011191','800000000000011192','Nudge scope') RETURNING id")).rows[0].id
+      return (await client.query(`INSERT INTO members(auth_user_id,discord_subject,workspace_id,display_name)
+        SELECT auth_user_id,discord_subject,$2,display_name FROM members WHERE id=$1 RETURNING id`,[first.id,workspace])).rows[0].id as string
+    })
+    try {
+      await answerDiscordNudge(first.id, false)
+      expect(await getDiscordReadiness(first.id)).toEqual({ status: 'awaiting-consent' })
+      expect((await make('third')).dmNudge).toBeUndefined()
+      expect((await answerDiscordNudge(first.id, true)).consentedAt).toBeUndefined()
+      const created = await createEvent({ ...baseCreate(), commandId:'other' },{ actorMemberId:other })
+      expect(created.dmNudge).toBe(true)
+      const enabled = await answerDiscordNudge(other,true)
+      expect(enabled.consentedAt).toBeTruthy()
+      expect(enabled.confirmedAt).toBeUndefined()
+      expect((await getDiscordReadiness(first.id)).consentedAt).toBeUndefined()
+      await setDiscordConsent(other,false)
+      expect((await answerDiscordNudge(other,true)).consentedAt).toBeUndefined()
+    } finally {
+      await reset()
+      await withClient(client => client.query("DELETE FROM guild_workspaces WHERE guild_id='800000000000011191'"))
+    }
   })
 
   it('deduplicates concurrent create retries but rejects changed kind/payload and scopes receipts to the actor', async () => {

@@ -9,7 +9,8 @@ type DiscordDeliveryFailure = {
 }
 
 type DiscordReadiness = {
-  readonly status: 'awaiting-consent' | 'awaiting-confirmation' | 'delivery-failed' | 'ready'
+  readonly status: 'awaiting-consent' | 'delivery-failed' | 'ready'
+  readonly nudgePending?: boolean
   readonly consentedAt?: string
   readonly confirmedAt?: string
   readonly deliveryFailure?: DiscordDeliveryFailure
@@ -42,17 +43,33 @@ export const getDiscordReadiness = createServerFn({ method: 'GET' }).handler(asy
   return read(memberId)
 })
 
-export const setDiscordConsent = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => {
-    if (!data || typeof data !== 'object' || !('consented' in data) || typeof data.consented !== 'boolean') throw new Error('Discord consent is required.')
-    return { consented: data.consented }
-  })
-  .handler(async ({ data }): Promise<DiscordReadiness> => {
-    const memberId = await currentMemberId()
-    const { getDiscordReadiness: read, setDiscordConsent: setConsent } = await discordDeliveryModule()
-    await setConsent(memberId, data.consented)
-    return read(memberId)
-  })
+function consentInput(data: unknown) {
+  if (!data || typeof data !== 'object' || !('consented' in data) || typeof data.consented !== 'boolean' ||
+    !('memberId' in data) || typeof data.memberId !== 'string') throw new Error('Invalid Discord notification preference.')
+  return { consented: data.consented, memberId: data.memberId }
+}
+
+async function verifyCurrentMember(expected: string): Promise<string> {
+  const id = await currentMemberId()
+  if (id !== expected) throw new Error('The selected server has changed.')
+  return id
+}
+
+export const setDiscordConsent = createServerFn({ method: 'POST' }).validator(consentInput).handler(async ({ data }): Promise<DiscordReadiness> => {
+  const memberId = await verifyCurrentMember(data.memberId)
+  return (await discordDeliveryModule()).setDiscordConsent(memberId, data.consented)
+})
+
+export const getDiscordNudgePending = createServerFn({ method: 'GET' }).validator((id: string) => id).handler(async ({ data }) => {
+  const id = await currentMemberId()
+  if (id !== data) return false
+  return Boolean((await (await discordDeliveryModule()).getDiscordReadiness(id)).nudgePending)
+})
+
+export const answerDiscordNudge = createServerFn({ method: 'POST' }).validator(consentInput).handler(async ({ data }): Promise<DiscordReadiness> => {
+  const memberId = await verifyCurrentMember(data.memberId)
+  return (await discordDeliveryModule()).answerDiscordNudge(memberId, data.consented)
+})
 
 export const sendDiscordTest = createServerFn({ method: 'POST' }).handler(async (): Promise<DiscordReadiness> => {
   const memberId = await currentMemberId()

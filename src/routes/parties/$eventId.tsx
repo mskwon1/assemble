@@ -1,3 +1,4 @@
+import { DmNudge, rememberCreatedOffer, takeCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { durationLabel } from '../../modules/events/availability-duration'
@@ -84,7 +85,7 @@ function PartyDetail() {
   const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
   if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
-  return <PartyDetailBody key={party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
+  return <PartyDetailBody key={viewer.id + party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
 function PartyDetailBody({ defaults, invites, invitesError, party, publication, publicationError, viewer }: { readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly invites?: RecruitmentInvitesData; readonly invitesError?: string; readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
@@ -92,6 +93,8 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
   const command = useRef<Partial<Record<ActionKind, string>>>({})
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
+  const [offer, setOffer] = useState<'created' | 'joined'>()
+  useEffect(() => { if (takeCreatedOffer(viewer.id, party.id)) setOffer('created') }, [viewer.id, party.id])
   const [pending, setPending] = useState<ActionKind>()
   useEffect(() => setHydrated(true), [])
   const id = (kind: ActionKind) => command.current[kind] ??= crypto.randomUUID()
@@ -116,6 +119,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       const response = kind === 'join' ? await joinRecruitmentEvent({ data }) : kind === 'leave' ? await leaveRecruitmentEvent({ data }) : kind === 'close' ? await closeRecruitmentEvent({ data }) : kind === 'reopen' ? await reopenRecruitmentEvent({ data }) : await cancelRecruitmentEvent({ data })
       if (!response.ok) { setMessage(response.message); return false }
       await router.invalidate({ sync: true })
+      if (kind === 'join' && response.value.dmNudge) setOffer('joined')
       delete command.current[kind]
       return true
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
@@ -126,6 +130,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
       const response = await createFollowUp({ data: { commandId: id('follow-up'), eventId: party.id } })
       if (!response.ok) { setMessage(response.message); return false }
       await router.invalidate({ sync: true })
+      if (response.value.dmNudge) rememberCreatedOffer(viewer.id, response.value.eventId)
       await router.navigate({ to: '/parties/$eventId', params: { eventId: response.value.eventId } })
       return true
     } catch { setMessage('다음 약속을 열지 못했습니다. 같은 버튼으로 다시 시도하십시오.'); return false }
@@ -137,7 +142,9 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
     try {
       const response = await acceptRecruitmentFinalTime({ data: { commandId: id('accept-final'), eventId: party.id, proposalId: schedule.proposalId } })
       if (!response.ok) { setMessage(response.message); return false }
-      window.location.reload(); return true
+      await router.invalidate({ sync: true })
+      if (response.value.dmNudge) setOffer('joined')
+      return true
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.'); return false } finally { setPending(undefined) }
   }
   async function requestTransfer(targetParticipationId: string, commandId: string): Promise<true | string> {
@@ -153,6 +160,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
     <AppShell viewer={viewer}>
       <main className="page stack party-detail-page">
         <Link className="back-link" to="/">모집 목록으로</Link>
+        {offer ? <DmNudge memberId={viewer.id} created={offer === 'created'} /> : null}
         <Card className="party-detail stack">
           <div className="party-detail-intro">
             <header className="party-detail-header">

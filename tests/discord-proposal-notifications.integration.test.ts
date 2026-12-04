@@ -79,7 +79,7 @@ describe('proposal notification action delivery', () => {
     expect((await bindings('stable'))[0]!.expires.getTime()).toBe(beforeExpiry.getTime())
   })
 
-  it('fences an in-flight completion after consent or confirmation changes', async () => {
+  it('fences in-flight delivery after consent changes and keeps it valid when only a diagnostic is cleared', async () => {
     for (const field of ['consent_at', 'confirmed_at'] as const) {
       const memberId = await member(`fenced-${field}`); const key = `fenced-${field}`; await enqueue(memberId, key)
       let entered!: () => void; const enteredProvider = new Promise<void>((resolve) => { entered = resolve })
@@ -89,8 +89,10 @@ describe('proposal notification action delivery', () => {
       await enteredProvider
       await withClient((client) => client.query(`UPDATE discord_delivery_preferences SET ${field}=NULL${field === 'consent_at' ? ',generation=2' : ''} WHERE member_id=$1`, [memberId]))
       release(); await running
-      expect(sends).toBe(1); expect((await bindings(key)).every((row) => row.active === null)).toBe(true)
-      expect(await outbox(key)).toMatchObject({ state: 'retry_wait', failure: 'completion_fenced' })
+      expect(sends).toBe(1)
+      const revoked = field === 'consent_at'
+      expect((await bindings(key)).every(row => (row.active === null) === revoked)).toBe(true)
+      expect(await outbox(key)).toMatchObject(revoked ? { state: 'retry_wait', failure: 'completion_fenced' } : { state: 'delivered' })
     }
   })
 

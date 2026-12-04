@@ -77,7 +77,7 @@ export async function listRecruitmentInvites(eventId: string, context: EventComm
       ORDER BY "displayName","memberId"`, [`event:${event.id}`, invitationKind, event.id])
     if (await invitationEligibility(client, event) !== 'available') return { candidates: [], invitations: invitationViews(invitationRows.rows) }
     const candidateRows = await client.query<RecruitmentInviteList['candidates'][number]>(`SELECT m.id AS "memberId",m.display_name AS "displayName",m.discord_subject AS subject FROM members m
-        JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL
+        JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL
         WHERE m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL)
           AND NOT EXISTS (SELECT 1 FROM guild_recruitment_invites g WHERE g.event_id=$1 AND g.subject=m.discord_subject)
           AND NOT EXISTS (SELECT 1 FROM notification_outbox n WHERE n.kind=$3 AND n.semantic_key=$2 AND n.recipient_key='member:' || m.id::text)
@@ -95,7 +95,7 @@ export async function inviteRecruitmentMember(input: { readonly commandId: strin
     if (replay) return replay
     await assertRecruitmentCanInvite(client, event)
     const target = await client.query<{ readonly generation: number }>(`SELECT d.generation FROM members m
-      JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL AND d.confirmed_at IS NOT NULL
+      JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL
       WHERE m.id=$1 AND m.workspace_id=(SELECT workspace_id FROM events WHERE id=$2) AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$2 AND p.member_id=m.id AND p.left_at IS NULL)
       FOR NO KEY UPDATE OF m,d`, [input.targetMemberId, event.id])
     if (target.rowCount !== 1) throw new EventError('Invitation target is unavailable.')

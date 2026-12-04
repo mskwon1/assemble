@@ -17,9 +17,9 @@ test('member can save Discord DM consent and receives a clear missing-bot result
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await expect(page.getByRole('heading', { name: '내 설정' })).toBeVisible()
   await expect(page.getByText('Discord 로그인 연결됨')).toBeVisible()
-  await expect(page.getByText('수신 동의 필요')).toBeVisible()
+  await expect(page.getByText('꺼짐')).toBeVisible()
   await page.getByRole('button', { name: 'DM 수신에 동의' }).click()
-  await expect(page.getByText('수신 확인 필요')).toBeVisible()
+  await expect(page.getByText('켜짐')).toBeVisible()
   await expect(page.getByRole('button', { name: '테스트 DM 보내기' })).toBeVisible()
 
   await page.getByRole('button', { name: '테스트 DM 보내기' }).click()
@@ -31,7 +31,7 @@ test('returning from the guide shows consent revoked in another tab', async ({ p
   await applySessionCookie({ cookie: member.cookie, page })
   await page.goto('/settings')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
-  await expect(page.getByText('수신 준비 완료', { exact: true })).toBeVisible()
+  await expect(page.getByText('켜짐', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: '이용 가이드' }).click()
   await expect(page).toHaveURL('/guide')
 
@@ -39,10 +39,10 @@ test('returning from the guide shows consent revoked in another tab', async ({ p
   await editor.goto('/settings')
   await expect(editor.locator('[data-app-ready="true"]')).toBeAttached()
   await editor.getByRole('button', { name: '수신 동의 철회' }).click()
-  await expect(editor.getByText('수신 동의 필요', { exact: true })).toBeVisible()
+  await expect(editor.getByText('꺼짐', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: '내 설정', exact: true }).click()
-  await expect(page.getByText('수신 동의 필요', { exact: true })).toBeVisible()
+  await expect(page.getByText('꺼짐', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'DM 수신에 동의' })).toBeVisible()
 })
 

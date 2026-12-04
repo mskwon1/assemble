@@ -52,7 +52,7 @@ async function fresh(command: InteractionCommand): Promise<InteractionReceipt> {
 async function status(command: InteractionCommand): Promise<InteractionReceipt> {
   const value = payload(command.payload)
   if (!value || !purpose(command.bindingPurpose)) return { version: 1, content: '이 버튼은 더 이상 사용할 수 없습니다.' }
-  const preference = await command.client.query<{ readonly generation: number }>('SELECT generation FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL AND confirmed_at IS NOT NULL', [command.actorMemberId])
+  const preference = await command.client.query<{ readonly generation: number }>('SELECT generation FROM discord_delivery_preferences WHERE member_id=$1 AND consent_at IS NOT NULL', [command.actorMemberId])
   if (preference.rows[0]?.generation !== value.deliveryGeneration) return ended(value)
   const current = await getProposalWith(command.client, command.actorMemberId, { eventId: value.eventId, proposalId: value.proposalId })
   if (!current || current.status !== 'current' || current.participationId !== value.participationId) return ended(value)

@@ -1,6 +1,6 @@
 # ADR-0003: 단일 Discord 회원의 수신 동의와 확인 세대를 관리한다
 
-- **상태**: Accepted
+- **상태**: Superseded by ADR-0004
 - **날짜**: 2026-11-04
 - **작업**: issue-4-discord-readiness · 브랜치 `docs/discord-first-plan`
 - **관련**: [계획 변경 #20](https://github.com/mskwon1/game-schedule-arrange/issues/20)
