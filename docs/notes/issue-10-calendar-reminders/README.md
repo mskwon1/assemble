@@ -1,7 +1,7 @@
 # issue-10-calendar-reminders — 확정 캘린더·예약 리마인더
 
 - **상태**: 구현중
-- **갱신일**: 2026-12-04
+- **갱신일**: 2026-12-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-10-calendar-reminders` (base main `16af3b4`) · **커밋**: `031d488` · **PR**: [#39](https://github.com/mskwon1/assemble/pull/39)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-같은 높이의 월간 달력에서 확정 약속을 찾아보고 시작 전 개인 DM을 받는다.
+월·주간 캘린더에서 약속을 누르면 요약을 열고, 겹치는 일정도 각각 확인한다.
 
 ## 문서
 
@@ -23,6 +23,8 @@
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | 확정 캘린더는 현재 일정 상태를 읽고 알림은 미래만 예약한다 |
 
 [ADR-0003 월간 일정 밀도와 기본 보기](ADR-0003-month-calendar.md)
+
+[ADR-0004 개별 모집 요약과 주간 일정 밀도](ADR-0004-event-popover.md)
 
 ## 핵심 결정 (요약)
 

@@ -87,3 +87,13 @@ T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agre
 실제 PostgreSQL 테스트 일정과 로그인 세션으로 날짜별 0·1·2·6·20건, 방장 프로필 이미지와 대체 표시, 처음 두 건과 나머지 개수, 날짜 전체 목록의 순서, 상세 링크, 키보드 복귀를 확인했다. 미국 브라우저에서 한국 시간 새해 첫날과 월요일 0시 시작, 월말 밤샘과 자정 종료를 검증했다. 320px에서 20건 시트가 내부 스크롤되고 360px과 1280px에서 마지막 주까지 달력 안에 들어오는지 확인했다.
 
 [PC 월간](screenshots/compact-month-desktop.png) · [PC 날짜 목록](screenshots/compact-month-agenda.png) · [모바일 월간](screenshots/compact-month-mobile-grid.png) · [모바일 하단 시트](screenshots/compact-month-mobile.png)
+
+## 2026-12-05 모집 요약과 주간 겹침
+
+[겹침 재현 이슈 #168](https://github.com/mskwon1/assemble/issues/168). 기존 화면에서 30분씩 시차를 둔 네 모집의 글자가 카드의 아래 경계를 넘어가는 것을 브라우저에서 확인했다. 독립 사전 설계 검토를 통과한 뒤 같은 데이터로 재검증했다.
+
+1280px에서 월간·주간의 단일 일정은 누른 항목 옆에 같은 요약을 열었고, 오른쪽 끝의 주간 일정에서는 요약이 왼쪽으로 열렸다. 같은 시간에 시작하는 두 모집의 화면 좌표가 겹치지 않았으며, 시차가 있는 네 모집은 한 목록에서 각각 원래 상세 링크로 이어졌다. 묶음에서 마지막으로 본 모집과 원래 블록으로 키보드 포커스가 돌아왔다. 360px에서는 두 모집이 하단 시트로 열리고 상세 링크를 눌러 해당 모집으로 이동했다. 자정에 끝나는 일정, 밤샘 일정, 앞 일정이 끝날 때 시작하는 다음 일정도 검사했다.
+
+시간축에서 09시 위치에 다른 시각이 나오는 현상도 확인해 각 슬롯의 자정 기준 경과 시간으로 표시했다. 08:00·09:00·10:00의 위치와 레이블이 일치한다. 로컬 회귀 브라우저 37건, 단위·통합 테스트 561건 및 최종 시간축 수정 후 캘린더 브라우저 10건이 통과했다.
+
+[수정 전 주간](screenshots/week-overlaps-before.png) · [수정 후 주간](screenshots/week-overlaps.png) · [월간 모집 요약](screenshots/month-event-popover.png) · [주간 모집 요약](screenshots/week-event-popover.png)
