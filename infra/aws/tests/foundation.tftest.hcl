@@ -42,7 +42,7 @@ run "operational" {
   command = plan
   variables { enable_processing = true }
   assert {
-    condition     = aws_lambda_event_source_mapping.wake.enabled && aws_scheduler_schedule.jobs["sweep"].schedule_expression == "rate(1 minute)" && aws_scheduler_schedule.jobs["steam"].state == "ENABLED"
+    condition     = aws_lambda_event_source_mapping.wake.enabled && aws_scheduler_schedule.jobs["sweep"].schedule_expression == "rate(1 minute)" && aws_scheduler_schedule.jobs["steam"].state == "ENABLED" && aws_scheduler_schedule.jobs["profiles"].schedule_expression == "cron(0 4 * * ? *)" && aws_scheduler_schedule.jobs["profiles"].schedule_expression_timezone == "Asia/Seoul" && aws_scheduler_schedule.jobs["profiles"].state == "ENABLED"
     error_message = "Enable the queue, minute recovery and separate Steam schedule together."
   }
   assert {

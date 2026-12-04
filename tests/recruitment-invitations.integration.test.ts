@@ -86,7 +86,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
         await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [authUserId, person.displayName, authUserId+'@fixture.invalid'])
         await client.query("INSERT INTO account(id,account_id,provider_id,user_id) VALUES ($1,$2,'discord',$3)", [randomUUID(),subject,authUserId])
       })
-      const joined = await activateMember({ authUserId, discordSubject: subject, displayName: person.displayName, intentId: intent.intentId }, async () => person)
+      const joined = await activateMember({ authUserId, discordSubject: subject, intentId: intent.intentId }, async () => ({ ...person, profileImageUrl: '/avatar.png' }))
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), joined.id)).toBe(eventId)
       expect(await redeemedRecruitmentForMember(first.path.slice('/invite/'.length), host.id)).toBeUndefined()
       expect(await getEventDetail(joined.id,eventId)).toMatchObject({ invitationRequired:false, joined:false, participantCount:1 })

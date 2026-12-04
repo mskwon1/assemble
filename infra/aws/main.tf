@@ -28,7 +28,7 @@ variable "enable_workspace_registration" {
 variable "enable_processing" {
   type        = bool
   default     = false
-  description = "Enable the queue consumer, web wake signals and both schedules after DB migration."
+  description = "Enable the queue consumer, web wake signals and scheduled jobs after DB migration."
 }
 
 variable "config_version" {
@@ -153,7 +153,7 @@ resource "aws_iam_role_policy" "lambda" {
     ], each.key == "steam" ? [] : [{
       Effect   = "Allow"
       Resource = aws_sqs_queue.wake.arn
-      Action   = each.key == "web" ? ["sqs:SendMessage"] : ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
+      Action   = each.key == "web" ? ["sqs:SendMessage"] : ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SendMessage"]
   }]) })
 }
 
@@ -175,7 +175,7 @@ resource "aws_lambda_function" "app" {
       BETTER_AUTH_URL                        = local.origin
       DISCORD_EVENTS_PUBLIC_ORIGIN           = local.origin
       DISCORD_WORKSPACE_REGISTRATION_ENABLED = tostring(var.enable_workspace_registration)
-      WAKE_QUEUE_URL                         = each.key == "web" && var.enable_processing ? aws_sqs_queue.wake.url : ""
+      WAKE_QUEUE_URL                         = each.key != "steam" && var.enable_processing ? aws_sqs_queue.wake.url : ""
       NODE_ENV                               = "production"
     }
   }
@@ -206,13 +206,14 @@ resource "aws_iam_role_policy" "scheduler" {
 }
 
 resource "aws_scheduler_schedule" "jobs" {
-  for_each            = { sweep = "rate(1 minute)", steam = "rate(5 minutes)" }
-  name                = "${local.app}-${each.key}"
-  schedule_expression = each.value
-  state               = var.enable_processing ? "ENABLED" : "DISABLED"
+  for_each                     = { sweep = "rate(1 minute)", steam = "rate(5 minutes)", profiles = "cron(0 4 * * ? *)" }
+  name                         = "${local.app}-${each.key}"
+  schedule_expression          = each.value
+  schedule_expression_timezone = each.key == "profiles" ? "Asia/Seoul" : "UTC"
+  state                        = var.enable_processing ? "ENABLED" : "DISABLED"
   flexible_time_window { mode = "OFF" }
   target {
-    arn      = aws_lambda_function.app[each.key == "sweep" ? "worker" : "steam"].arn
+    arn      = aws_lambda_function.app[each.key == "steam" ? "steam" : "worker"].arn
     role_arn = aws_iam_role.scheduler.arn
     input    = jsonencode({ task = each.key })
     retry_policy {

@@ -81,7 +81,7 @@ export async function completeDiscordOAuth(start: OAuthStart, discordSubject: st
     const url = input instanceof Request ? input.url : String(input)
     if (url.includes('/guilds/') && membershipStatus !== 200) return Response.json({ code: discordErrorCode }, { status: membershipStatus })
     const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
-    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
+    if (guildMember) return Response.json({ nick: 'Guild ' + guildMember[1], user: { id: guildMember[1], username: 'fixture-member', avatar: null, discriminator: '0' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       const body = input instanceof Request ? await input.clone().text() : String(init?.body)
       const verifier = new URLSearchParams(body).get('code_verifier') ?? ''
@@ -107,7 +107,7 @@ export async function completeDiscordOAuthConcurrently(callbacks: readonly { rea
     const request = input instanceof Request ? input : undefined
     const url = request?.url ?? String(input)
     const guildMember = /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/members\/(\d+)$/.exec(url)
-    if (guildMember) return Response.json({ user: { id: guildMember[1], username: 'fixture-member' } })
+    if (guildMember) return Response.json({ nick: 'Guild ' + guildMember[1], user: { id: guildMember[1], username: 'fixture-member', avatar: null, discriminator: '0' } })
     if (url === 'https://discord.com/api/oauth2/token') {
       const body = request ? await request.clone().text() : String(init?.body ?? '')
       const code = new URLSearchParams(body).get('code')

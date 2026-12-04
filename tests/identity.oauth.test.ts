@@ -143,7 +143,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     const activation = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000002')
     const firstCookie = sessionCookie(activation)
 
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: firstCookie } }))).toMatchObject({ displayName: 'Discord 100000000000000002' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: firstCookie } }))).toMatchObject({ displayName: 'Guild 100000000000000002' })
     expect((await query<{ readonly email: string; readonly email_verified: boolean }>('SELECT email, email_verified FROM "user"'))[0]).toEqual({
       email: '100000000000000002@discord.placeholder.invalid',
       email_verified: false,
@@ -152,7 +152,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     const returning = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000002')
 
     expect(returning.status).toBeGreaterThanOrEqual(300)
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(returning) } }))).toMatchObject({ displayName: 'Discord 100000000000000002' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(returning) } }))).toMatchObject({ displayName: 'Guild 100000000000000002' })
     await expectCounts({ accounts: 1, members: 1, sessions: 2 })
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [spareInvitation.id]))[0]?.consumed_at).toBeNull()
   })
@@ -227,7 +227,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(new URL(callback.headers.get('location')!, 'http://localhost:3000').searchParams.getAll('error')).toContain(discordMembershipRequiredCode)
     expect((await query<{ consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id=$1', [invitation.id]))[0]?.consumed_at).toBeNull()
     await expectCounts({ accounts: 1, members: 1, sessions: 1 })
-    await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(login) } }))).resolves.toMatchObject({ workspaceId: 1, displayName: 'Discord ' + subject })
+    await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(login) } }))).resolves.toMatchObject({ workspaceId: 1, displayName: 'Guild ' + subject })
   })
 
   it('deletes the current app session on sign-out', async () => {
@@ -287,7 +287,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     const secondIntent = await beginEnrollment(secondInvitation.token)
     const recovered = await completeDiscordOAuth(await startDiscordOAuth(secondIntent.intentId), '100000000000000005')
     expect(recovered.status).toBeGreaterThanOrEqual(300)
-    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(recovered) } }))).toMatchObject({ displayName: 'Discord 100000000000000005' })
+    expect(await getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(recovered) } }))).toMatchObject({ displayName: 'Guild 100000000000000005' })
     await expectCounts({ accounts: 1, members: 1, sessions: 1 })
   })
 

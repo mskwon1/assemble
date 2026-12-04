@@ -1,38 +1,62 @@
+import { failureFromResponse, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
 import type { PoolClient } from 'pg'
 
 export type GuildPerson = { readonly subject: string; readonly displayName: string }
 
-type GuildRecord = { readonly nick?: string | null; readonly user?: { readonly id: string; readonly username: string; readonly global_name?: string | null; readonly bot?: boolean; readonly system?: boolean } }
+export type GuildProfile = GuildPerson & { readonly profileImageUrl: string }
 
-function person(record: GuildRecord): GuildPerson | undefined {
-  const user = record.user
-  if (!user || !/^\d{17,20}$/.test(user.id) || user.bot || user.system) return undefined
-  return { subject: user.id, displayName: record.nick || user.global_name || user.username }
+type GuildRecord = {
+  readonly nick?: string | null
+  readonly avatar?: string | null
+  readonly user?: {
+    readonly id: string; readonly username: string; readonly global_name?: string | null; readonly avatar: string | null
+    readonly discriminator: string; readonly bot?: boolean; readonly system?: boolean
+  }
 }
 
-async function readGuild(guildId: string, path: string): Promise<unknown> {
+export class GuildDirectoryError extends Error {
+  constructor(readonly failure: DiscordDeliveryFailure) { super('Guild directory unavailable.') }
+}
+
+function person(record: GuildRecord, guildId: string): GuildProfile | undefined {
+  const user = record.user
+  if (!user || typeof user.id !== 'string' || !/^\d{17,20}$/.test(user.id) || user.bot || user.system) return undefined
+  if (typeof user.username !== 'string' || !user.username.trim() || !/^\d{1,4}$/.test(user.discriminator)
+    || [record.nick, user.global_name].some(value => value != null && typeof value !== 'string')
+    || user.avatar === undefined || [record.avatar, user.avatar].some(hash => hash != null && (typeof hash !== 'string' || !/^[a-z0-9_-]+$/i.test(hash)))) {
+    throw new Error('Guild directory returned an invalid profile.')
+  }
+  const cdn = 'https://cdn.discordapp.com'
+  const hash = record.avatar || user.avatar
+  const avatarBase = record.avatar ? `guilds/${guildId}/users/${user.id}/avatars` : `avatars/${user.id}`
+  const defaultIndex = user.discriminator === '0' ? Number((BigInt(user.id) >> 22n) % 6n) : Number(user.discriminator) % 5
+  const profileImageUrl = hash ? `${cdn}/${avatarBase}/${hash}.${hash.startsWith('a_') ? 'gif' : 'webp'}?size=128` : `${cdn}/embed/avatars/${defaultIndex}.png`
+  return { subject: user.id, displayName: record.nick?.trim() || user.global_name?.trim() || user.username, profileImageUrl }
+}
+
+async function readGuild(guildId: string, path: string, signal?: AbortSignal): Promise<unknown> {
   if (!/^\d{17,20}$/.test(guildId) || !process.env.DISCORD_BOT_TOKEN) throw new Error('Guild directory unavailable.')
   const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members${path}`, {
     headers: { authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
-    signal: AbortSignal.timeout(3500),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(3500)]) : AbortSignal.timeout(3500),
   })
   if (response.status === 404) {
-    const reason = await response.json().catch(() => null)
+    const reason = await response.clone().json().catch(() => null)
     if (reason?.code === 10007) return null
   }
-  if (!response.ok) throw new Error('Guild directory unavailable.')
+  if (!response.ok) throw new GuildDirectoryError(await failureFromResponse(response))
   const data: unknown = await response.json()
   if (!data || typeof data !== 'object') throw new Error('Guild directory returned an invalid response.')
   return data
 }
 
 // Only Discord's Unknown Member response confirms that this account is outside the guild.
-export async function lookupGuildPerson(subject: string, guildId: string): Promise<GuildPerson | null | undefined> {
+export async function lookupGuildPerson(subject: string, guildId: string, signal?: AbortSignal): Promise<GuildProfile | null | undefined> {
   if (!/^\d{17,20}$/.test(subject)) return undefined
-  const record = await readGuild(guildId, '/' + subject) as GuildRecord | null
+  const record = await readGuild(guildId, '/' + subject, signal) as GuildRecord | null
   if (record === null) return null
   if (record.user?.id !== subject) throw new Error('Guild directory returned an unexpected member.')
-  return person(record)
+  return person(record, guildId)
 }
 
 export async function findGuildPerson(subject: string, guildId: string): Promise<GuildPerson | undefined> {
@@ -47,7 +71,7 @@ export async function searchGuildPeople(query: string, guildId: string): Promise
     return entry ? [entry] : []
   }
   const rows = await readGuild(guildId, '/search?' + new URLSearchParams({ query: name, limit: '50' })) as GuildRecord[] | null
-  return (rows ?? []).flatMap((row) => person(row) ?? [])
+  return (rows ?? []).flatMap((row) => person(row, guildId) ?? [])
 }
 
 export async function refreshWorkspaceName(client: PoolClient, signal?: AbortSignal): Promise<void> {

@@ -1,3 +1,4 @@
+import { nextDiscordProfileDay } from '../discord/member-profile-day.server.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -135,27 +136,18 @@ export async function assertDiscordAccountBinding(authUserId: string, discordSub
   })
 }
 
-export async function authUserProfile(authUserId: string): Promise<{ displayName: string; profileImageUrl?: string }> {
-  return withPool(async client => {
-    const row = (await client.query<{ name: string; image: string | null }>('SELECT name,image FROM "user" WHERE id=$1', [authUserId])).rows[0]
-    if (!row) throw new IdentityError('Authentication user is unavailable.')
-    return { displayName: row.name, profileImageUrl: row.image ?? undefined }
-  })
-}
+type Activation = { authUserId: string; intentId: string; discordSubject: string }
 
-type Activation = { authUserId: string; displayName: string; intentId: string; discordSubject: string; profileImageUrl?: string }
-type MembershipLookup = (subject: string, guildId: string) => Promise<{ subject: string } | null | undefined>
-
-export async function verifyEnrollmentGuild(intentId: string, subject: string, lookup: MembershipLookup = lookupGuildPerson): Promise<Enrollment> {
+export async function verifyEnrollmentGuild(intentId: string, subject: string, lookup = lookupGuildPerson) {
   const scope = await withPool(client => readEnrollment(client, intentId, subject))
   if (!scope.guildId) throw new IdentityError('Discord server configuration is unavailable.')
   const guildMember = await lookup(subject, scope.guildId)
   if (guildMember === null) throw new DiscordMembershipRequired('Discord server membership is required.')
   if (guildMember?.subject !== subject) throw new IdentityError('Discord member identity does not match.')
-  return scope
+  return { ...scope, profile: guildMember }
 }
 
-export async function activateMember(input: Activation, lookup: MembershipLookup = lookupGuildPerson): Promise<ActiveMember> {
+export async function activateMember(input: Activation, lookup = lookupGuildPerson): Promise<ActiveMember> {
   const scope = await verifyEnrollmentGuild(input.intentId, input.discordSubject, lookup)
   return transaction(async client => {
     const workspace = await client.query('SELECT 1 FROM guild_workspaces WHERE id=$1 AND guild_id=$2 FOR SHARE', [scope.workspaceId, scope.guildId])
@@ -175,10 +167,12 @@ export async function activateMember(input: Activation, lookup: MembershipLookup
     if (existing.rows[0] && existing.rows[0].status !== 'active') throw new IdentityError('Inactive members cannot be enrolled again.')
     if (!memberId) {
       memberId = (await client.query<{ id: string }>(
-        `INSERT INTO members (workspace_id,auth_user_id,discord_subject,display_name,profile_image_url,status,role)
-         VALUES ($1,$2,$3,$4,$5,'active',$6) RETURNING id`, [scope.workspaceId, input.authUserId, input.discordSubject, input.displayName, input.profileImageUrl ?? null, invitation.adminSubject ? 'admin' : 'member'])).rows[0]!.id
-    } else if (invitation.adminSubject) {
-      await client.query("UPDATE members SET role='admin',updated_at=now() WHERE id=$1 AND workspace_id=$2", [memberId, scope.workspaceId])
+        `INSERT INTO members (workspace_id,auth_user_id,discord_subject,display_name,profile_image_url,status,role,discord_profile_sync_after)
+         VALUES ($1,$2,$3,$4,$5,'active',$6,${nextDiscordProfileDay}) RETURNING id`, [scope.workspaceId, input.authUserId, input.discordSubject, scope.profile.displayName, scope.profile.profileImageUrl, invitation.adminSubject ? 'admin' : 'member'])).rows[0]!.id
+    } else {
+      await client.query(`UPDATE members SET display_name=$3,profile_image_url=$4,discord_profile_sync_after=${nextDiscordProfileDay},
+        role=CASE WHEN $5 THEN 'admin' ELSE role END,updated_at=now() WHERE id=$1 AND workspace_id=$2`,
+      [memberId, scope.workspaceId, scope.profile.displayName, scope.profile.profileImageUrl, Boolean(invitation.adminSubject)])
     }
     if (invitation.eventId) await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [invitation.eventId, memberId])
     // A current member following a general invite leaves the single-use link available to its recipient.
