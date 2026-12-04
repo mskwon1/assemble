@@ -24,7 +24,7 @@ function configuredToken(): string | undefined {
 
 export function hasDiscordBotToken(): boolean { return configuredToken() !== undefined }
 
-async function failureFromResponse(response: Response): Promise<DiscordDeliveryFailure> {
+export async function failureFromResponse(response: Response): Promise<DiscordDeliveryFailure> {
   const payload = await response.clone().json().catch(() => undefined) as { readonly code?: unknown; readonly global?: unknown; readonly retry_after?: unknown } | undefined
   if (response.status === 429) {
     const retryAfterSeconds = typeof payload?.retry_after === 'number' ? payload.retry_after : Number(response.headers.get('retry-after') ?? 0)

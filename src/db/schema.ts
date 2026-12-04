@@ -96,12 +96,14 @@ export const members = pgTable('members', {
   discordSubject: text('discord_subject').notNull(),
   displayName: text('display_name').notNull(),
   profileImageUrl: text('profile_image_url'),
+  discordProfileSyncAfter: timestamp('discord_profile_sync_after', { withTimezone: true }),
   status: text().notNull().default('active'),
   role: text().notNull().default('member'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('members_auth_user_unique').on(table.workspaceId, table.authUserId),
+  index('members_discord_profile_due').on(table.discordProfileSyncAfter.asc().nullsFirst(), table.id).where(sql`status='active'`),
   index('members_account_memberships').on(table.authUserId, table.status),
   uniqueIndex('members_discord_subject_unique').on(table.workspaceId, table.discordSubject),
 ])

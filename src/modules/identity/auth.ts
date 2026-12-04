@@ -12,7 +12,7 @@ import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../../lib/e
 import { boundEnrollmentIntent } from './enrollment-flow.server.js'
 import { handleOAuthCookies } from './oauth-cookies.server.js'
 import { discordOAuthSecurity } from './discord-oauth.server.js'
-import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, authUserProfile, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
+import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
 
 type Auth = {
   readonly api: {
@@ -34,10 +34,6 @@ function discordSubject(source: unknown): string | undefined {
   const profile = oauth.profile
   if (!profile || typeof profile !== 'object' || !('id' in profile)) return undefined
   return typeof profile.id === 'string' || typeof profile.id === 'number' ? String(profile.id) : undefined
-}
-
-function profileName(user: Record<string, unknown>): string {
-  return typeof user.name === 'string' && user.name.trim() ? user.name : 'Discord 친구'
 }
 
 function oauthAction(source: unknown): string | undefined {
@@ -123,7 +119,7 @@ export function getAuth(): Auth {
             if ((await membershipsForAuthUser(authUserId)).length) return
             return { error: 'An active membership or invitation is required.' }
           }
-          await activateMember({ authUserId, discordSubject: subject, intentId, displayName: profileName(user), profileImageUrl: typeof user.image === 'string' ? user.image : undefined })
+          await activateMember({ authUserId, discordSubject: subject, intentId })
         } catch (error) {
           if (error instanceof DiscordMembershipRequired) return { error: discordMembershipRequiredCode }
           throw error
@@ -142,8 +138,7 @@ export function getAuth(): Auth {
             const intentValue = state?.serverContext?.enrollmentIntentId
             const intentId = typeof intentValue === 'string' ? intentValue : undefined
             if (!intentId) throw new IdentityError('An invitation is required.')
-            const profile = await authUserProfile(authUserId)
-            await activateMember({ authUserId, discordSubject: subject, intentId, ...profile })
+            await activateMember({ authUserId, discordSubject: subject, intentId })
           },
         },
       },

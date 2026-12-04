@@ -156,11 +156,20 @@ try {
   assert.equal(await web.serve(ping, context, async () => ack, send), ack)
   assert.deepEqual(wakeDelays, [0, 1])
   const jobs = []
-  const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam')]
-  await worker.run({ Records: [{ eventSource: 'aws:sqs', body: 'wake' }, { eventSource: 'aws:sqs', body: 'wake' }] }, context, ...fake)
+  const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam'), async () => { jobs.push('profiles') }]
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())
+  const message = body => ({ eventSource: 'aws:sqs', body })
+  await worker.run({ Records: [message('wake'),message('wake')] }, context, ...fake)
   await worker.run({ task: 'sweep' }, context, ...fake)
   await worker.run({ task: 'steam' }, context, ...fake)
-  assert.deepEqual(jobs, ['wake', 'sweep', 'steam'])
+  await worker.run({ task: 'profiles' }, context, ...fake)
+  await worker.run({ Records: [message('wake'),message('profiles:'+date),message('profiles:'+date)] }, context, ...fake)
+  await worker.run({ Records: [message('profiles:2001-01-01')] }, context, ...fake)
+  assert.deepEqual(jobs, ['wake','sweep','steam','profiles','wake','profiles'])
+  const delays = []
+  await worker.run({ task: 'profiles' }, context, ...fake.slice(0,3), async () => 301, async (day,delay) => { assert.equal(day,date); delays.push(delay) })
+  assert.deepEqual(delays,[301])
+  await assert.rejects(worker.run({ Records: [message('unrecognized')] },context,...fake))
   await assert.rejects(worker.run({ task: 'other' }, context, ...fake))
   console.log('Passed packaged SSR/assets, signed base64 PING, SSM cache, commit/queue deadline, cookies and worker dispatch')
 } finally {

@@ -1,3 +1,4 @@
+import { pollMemberProfiles } from '../modules/discord/member-profile-sync.server.js'
 import { Client, DatabaseError } from 'pg'
 import { fileURLToPath } from 'node:url'
 import { databaseUrlFromEnvironment } from '../db/database-url.js'
@@ -58,6 +59,7 @@ export type WorkerDependencies = {
   readonly pollDiscordChannelStatus?: () => Promise<number>
   readonly pollDiscordInteractions?: () => Promise<number>
   readonly interactionPollIntervalMilliseconds?: number
+  readonly pollMemberProfiles?: () => Promise<number | undefined>
   readonly pollNotifications?: () => Promise<number>
   readonly runSteamOnce?: () => Promise<string>
   readonly runSteamPopularityOnce?: () => Promise<string>
@@ -112,6 +114,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
   const once = input.once ?? false
   const signal = input.signal
   const isRunning = () => !signal?.aborted
+  const refreshProfile = input.pollMemberProfiles ?? (() => pollMemberProfiles(signal))
   const pollNotifications = input.pollNotifications ?? (() => pollNotificationsAndCards(signal))
   const pollDiscordEvents = input.pollDiscordEvents ?? (() => import('../modules/discord-events/worker.server.js').then(async ({ runDiscordEventSyncBatch }) => runDiscordEventSyncBatch({ signal })))
   const pollDiscordChannelStatus = input.pollDiscordChannelStatus ?? (() => import('../modules/discord-channel-status/worker.server.js').then(async ({ runDiscordChannelStatusBatch }) => runDiscordChannelStatusBatch({ signal })))
@@ -134,11 +137,17 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
       : Promise.resolve('not configured')
     const popularity = steamConfigured ? runSteamPopularityOnce() : Promise.resolve('not configured')
     const price = steamPriceConfigured ? runSteamPriceOnce() : Promise.resolve('not configured')
-    const [count, eventCount, channelStatusCount, interactionCount, result, popularityResult, priceResult] = await Promise.all([notifications, events, channelStatus, interactions, steam, popularity, price])
+    const [count, eventCount, channelStatusCount, interactionCount, result, popularityResult, priceResult] = await Promise.all([notifications, events, channelStatus, interactions, steam, popularity, price, refreshProfile()])
     process.stdout.write(`Notification batch: ${count}.\nDiscord event batch: ${eventCount}.\nDiscord channel status batch: ${channelStatusCount}.\nDiscord interaction batch: ${interactionCount}.\nSteam catalog synchronization: ${result}.\nSteam popularity refresh: ${popularityResult}.\nSteam Korean price refresh: ${priceResult}.\n`)
     return
   }
 
+  const profiles = (async () => {
+    while (isRunning()) {
+      const delaySeconds = await refreshProfile().catch((error: unknown) => { reportPollingFailure('Discord member profile', error); return undefined })
+      await sleep((delaySeconds ?? 86_400) * 1000, signal)
+    }
+  })()
   const notifications = (async () => {
     while (isRunning()) {
       await pollNotifications().catch((error: unknown) => reportPollingFailure('Notification', error))
@@ -167,7 +176,7 @@ export async function runWorker(input: WorkerDependencies = {}): Promise<void> {
     }
   })()
   if (!steamConfigured) process.stdout.write('Steam catalog synchronization is not configured.\n')
-  await Promise.all([notifications, discordEvents, channelStatus, interactions, steam, popularity, prices])
+  await Promise.all([profiles, notifications, discordEvents, channelStatus, interactions, steam, popularity, prices])
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

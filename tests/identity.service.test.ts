@@ -10,7 +10,7 @@ import { IdentityError, activateMember as activateWithLookup, beginEnrollment, c
 import { getViewerForRequest } from '../src/server/identity.functions'
 import { handleInvitationRequest } from '../src/routes/invite/$token'
 
-const activateMember = (input: Parameters<typeof activateWithLookup>[0]) => activateWithLookup(input, async subject => ({ subject }))
+const activateMember = (input: Parameters<typeof activateWithLookup>[0]) => activateWithLookup(input, async subject => ({ subject, displayName: subject, profileImageUrl: 'https://cdn.discordapp.com/embed/avatars/0.png' }))
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
@@ -74,7 +74,7 @@ describe('invitation activation', () => {
     globalThis.fetch = async (input) => {
       const url = input instanceof Request ? input.url : String(input)
       if (url.includes('/api/oauth2/token')) return Response.json({ access_token: 'test-token', token_type: 'bearer' })
-      if (url.includes('/members/100000000000000051')) return Response.json({ user: { id: '100000000000000051', username: 'discord-user' } })
+      if (url.includes('/members/100000000000000051')) return Response.json({ nick: '서버 친구', user: { id: '100000000000000051', username: 'discord-user', avatar: null, discriminator: '0' } })
       if (url.includes('/users/%40me')) return Response.json({ id: '100000000000000051', username: 'discord-user', global_name: 'Discord 친구', avatar: null, discriminator: '0' })
       throw new Error(`Unexpected provider request: ${url}`)
     }
@@ -89,7 +89,7 @@ describe('invitation activation', () => {
       expect(sessionCookies).not.toHaveLength(0)
       const cookieHeader = sessionCookies.map((cookie) => cookie.slice(0, cookie.indexOf(';'))).join('; ')
       const viewerRequest = new Request('http://localhost:3000/', { headers: { cookie: cookieHeader } })
-      await expect(getViewerForRequest(viewerRequest)).resolves.toMatchObject({ displayName: 'Discord 친구', role: 'member' })
+      await expect(getViewerForRequest(viewerRequest)).resolves.toMatchObject({ displayName: '서버 친구', role: 'member' })
       await deleteSessionsForDiscordSubject('100000000000000051')
       await expect(getViewerForRequest(viewerRequest)).resolves.toBeNull()
     } finally {
@@ -102,7 +102,7 @@ describe('invitation activation', () => {
     const invitation = await createInvitation({ workspaceId: 1 })
     const intent = await beginEnrollment(invitation.token)
     await createAuthUser('user-1', 'discord-1')
-    const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, discordSubject: 'discord-1', displayName: '친구' })
+    const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, discordSubject: 'discord-1' })
     expect(member.role).toBe('member')
     await expect(beginEnrollment(invitation.token)).rejects.toBeInstanceOf(IdentityError)
     await expect(promoteAdministrator('other-subject', 1)).rejects.toBeInstanceOf(IdentityError)
@@ -115,15 +115,15 @@ describe('invitation activation', () => {
     const revokedIntent = await beginEnrollment(revoked.token)
     await revokeInvitation(await invitationId(revokedIntent.intentId), 1)
     await createAuthUser('user-2', 'discord-2')
-    await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, discordSubject: 'discord-2', displayName: '친구' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, discordSubject: 'discord-2' })).rejects.toBeInstanceOf(IdentityError)
 
     const invitation = await createInvitation({ workspaceId: 1 })
     const first = await beginEnrollment(invitation.token)
     const second = await beginEnrollment(invitation.token)
     await Promise.all([createAuthUser('user-3', 'discord-3'), createAuthUser('user-4', 'discord-4')])
     const results = await Promise.allSettled([
-      activateMember({ authUserId: 'user-3', intentId: first.intentId, discordSubject: 'discord-3', displayName: '첫째' }),
-      activateMember({ authUserId: 'user-4', intentId: second.intentId, discordSubject: 'discord-4', displayName: '둘째' }),
+      activateMember({ authUserId: 'user-3', intentId: first.intentId, discordSubject: 'discord-3' }),
+      activateMember({ authUserId: 'user-4', intentId: second.intentId, discordSubject: 'discord-4' }),
     ])
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
   })
@@ -133,18 +133,18 @@ describe('invitation activation', () => {
     const expiredIntent = await beginEnrollment(expired.token)
     await createAuthUser('expired-user', 'expired-subject')
     await expireIntent(expiredIntent.intentId)
-    await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, discordSubject: 'expired-subject', displayName: '만료' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, discordSubject: 'expired-subject' })).rejects.toBeInstanceOf(IdentityError)
 
     const inactive = await createInvitation({ workspaceId: 1 })
     const inactiveIntent = await beginEnrollment(inactive.token)
     await createAuthUser('inactive-user', 'inactive-subject')
     await createInactiveMember('inactive-user', 'inactive-subject')
-    await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, discordSubject: 'inactive-subject', displayName: '비활성' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, discordSubject: 'inactive-subject' })).rejects.toBeInstanceOf(IdentityError)
 
     const mismatched = await createInvitation({ workspaceId: 1 })
     const mismatchedIntent = await beginEnrollment(mismatched.token)
     await createAuthUser('mismatch-user', 'stored-subject')
-    await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, discordSubject: 'callback-subject', displayName: '불일치' })).rejects.toBeInstanceOf(IdentityError)
+    await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, discordSubject: 'callback-subject' })).rejects.toBeInstanceOf(IdentityError)
   })
 
   it('ignores a stale enrollment cookie when starting OAuth for a returning member', async () => {

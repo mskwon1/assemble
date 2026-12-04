@@ -1,15 +1,15 @@
 # issue-3-invited-kakao-members — 관리자 초대·Discord 단일 로그인
 
 - **상태**: 구현중
-- **갱신일**: 2026-11-05
+- **갱신일**: 2026-12-04
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
-- **브랜치**: `fix/issue-3-session-recovery` (base `main`) · **커밋**: [a40b5b5](https://github.com/mskwon1/assemble/commit/a40b5b55cea14c05a857902f681a42f91f238a49) · **PR**: [#29](https://github.com/mskwon1/assemble/pull/29)
+- **브랜치**: `feature/issue-3-discord-profile-sync` (base `main`)
 - **FE 업무**: — (—) · **마일스톤**: —
 - **기획 업무**: — (—)
 
 ## 한 줄 요약
 
-관리자가 초대한 사람만 Discord로 가입하고 동일한 프로필로 식별되도록 한다.
+Discord 초대 가입과 서버별 회원 이름·사진의 자동 갱신을 관리한다.
 
 ## 문서
 
@@ -20,12 +20,15 @@
 | [TASKS.md](TASKS.md) | 구현 계약과 진행 체크 |
 | [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md) | 과거 계약 (Superseded) |
 | [ADR-0002-discord-only-identity.md](ADR-0002-discord-only-identity.md) | 현재 단일 Discord 계약 |
+| [ADR-0003](ADR-0003-guild-display-profile.md) | 서버별 표시 프로필과 예약 갱신 |
 
 ## 핵심 결정 (요약)
 
 - **ADR-0002** — Discord 단일 identify 신원과 초대 회원 경계를 사용하며 과거 Kakao 구현은 별도 이력으로 남긴다.
 
 ## 진행 / 다음 할 일
+
+- 2026-12-04 · 독립 설계 검증을 거쳐 매일 한국 시간 04:00 서버 프로필 동기화를 구현했다. OAuth·회원 분리·속도 제한·KST 경계와 기존 워커 관련 테스트 76건이 통과했다. 운영 배포 후 QA 서버의 실제 표시 값을 대조한다.
 
 - [계획 변경 #20](https://github.com/mskwon1/assemble/issues/20)에 따라 새 목표를 정의했고, 사용자 재개 요청에 따라 T03a 로컬 구현을 시작했다.
 - T03a는 독립 검증 1라운드 PASS·코드 리뷰 APPROVE·CI 성공 후 PR #27로 병합했다. 실제 초대 가입·identify-only callback·프로필·세션 및 SSR/클라이언트 이동도 확인했다. PR #29의 복귀 보완 이후 실제 로그아웃·Discord 승인 취소 복귀도 사용자가 확인했다. T03b의 동일 계정 재로그인 확인은 남아 있어 전체 이슈를 열어 둔다.
