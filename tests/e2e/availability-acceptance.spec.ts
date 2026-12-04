@@ -64,6 +64,55 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
   }
 })
 
+test('personal time entry keeps the calendar first and account, status and submit actions reachable', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '별빛', role: 'admin' })
+  const guestIds = []
+  for (const name of ['단풍', '여울', '노을', '달빛']) {
+    const guest = await seedAdditionalReadyBrowserMember({ displayName: name, role: 'member' })
+    guestIds.push(guest.member.id!)
+  }
+  const event = await seedAvailabilityEvent({ hostMemberId: host.member.id!, participantMemberIds: guestIds, durationMinutes: 120 })
+  await withClient(async client => {
+    await client.query("UPDATE steam_games SET name = '스타듀 밸리 (Stardew Valley)' WHERE app_id = 990081")
+    await client.query(`INSERT INTO availability_responses (round_id, participation_id, submitted_at)
+      SELECT $1, id, CASE WHEN member_id = $2 THEN NULL ELSE now() END FROM event_participations WHERE event_id = $3`, [event.roundId, host.member.id, event.eventId])
+    for (const day of [0, 4, 5]) {
+      await client.query(`INSERT INTO availability_ranges (response_id, kind, starts_at, ends_at)
+        SELECT a.id, CASE WHEN p.member_id = $2 THEN 'draft' ELSE 'submitted' END, $3, $4
+        FROM availability_responses a JOIN event_participations p ON p.id = a.participation_id WHERE round_id = $1`,
+      [event.roundId, host.member.id, kstInstant(kstDateTime(event.period, day, '18:00')), kstInstant(kstDateTime(event.period, day, '20:00'))])
+    }
+  })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await openAvailability(page, event)
+  const editor = page.getByRole('region', { name: '내 가능한 시간' })
+  const status = page.getByRole('region', { name: '제출 현황' })
+  for (const width of [1280, 1024, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
+    if (width >= 1024) await expect(editor.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
+    else await expect(editor.getByRole('tab', { name: '일' })).toHaveAttribute('aria-selected', 'true')
+    await expect(status.getByRole('progressbar')).toHaveAttribute('value', '4')
+    const boardBox = (await editor.boundingBox())!
+    const statusBox = (await status.boundingBox())!
+    if (width >= 1200) expect(statusBox.x).toBeGreaterThan(boardBox.x + boardBox.width)
+    else expect(statusBox.y).toBeGreaterThan(boardBox.y + boardBox.height)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await expect(page.getByRole('button', { name: '제출하기', exact: true })).toBeInViewport()
+    const account = page.getByLabel('계정 및 서버 메뉴, 별빛', { exact: true })
+    await account.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('link', { name: '초대 관리' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(account).toBeFocused()
+    await expect(page.getByRole('link', { name: '초대 관리' })).toBeHidden()
+    if (process.env.CAPTURE_INPUT_LAYOUT === 'true' && width !== 1024) {
+      await account.blur()
+      await page.screenshot({ path: `docs/notes/issue-8-availability/screenshots/input-after-${width}.png` })
+    }
+  }
+})
+
 test('save A then B then A persists the final normalized draft instead of reusing an earlier receipt', async ({ browser }) => {
   const host = await seedReadyBrowserMember({ displayName: '초안 왕복 방장', role: 'member' })
   if (!host.member.id) throw new Error('Host member is required.')
@@ -77,15 +126,15 @@ test('save A then B then A persists the final normalized draft instead of reusin
     const b = { start: kstDateTime(event.period, 1, '20:00'), end: kstDateTime(event.period, 1, '21:00') }
     await addRange(page, a.start, a.end)
     await page.getByRole('button', { name: '초안 저장' }).click()
-    await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
+    await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(a.start), endAt: kstInstant(a.end) }])
     await addRange(page, b.start, b.end)
     await page.getByRole('button', { name: '초안 저장' }).click()
-    await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
+    await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toHaveLength(2)
     await page.getByRole('button', { name: '삭제' }).nth(1).click()
     await page.getByRole('button', { name: '초안 저장' }).click()
-    await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
+    await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(a.start), endAt: kstInstant(a.end) }])
   } finally { await context.close() }
 })
@@ -110,7 +159,7 @@ test('an aborted save keeps the visible draft and retries the identical command 
     await expect(page.getByLabel('입력한 가능 시간')).toContainText(start.replace('T', ' '))
     page.on('request', (request) => { if (request.method() === 'POST') postBodies.push(request.postData() ?? '') })
     await page.getByRole('button', { name: '초안 저장' }).click()
-    await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다.')
+    await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     expect(postBodies).toHaveLength(2)
     expect(postBodies[1]).toBe(postBodies[0])
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(start), endAt: kstInstant(end) }])
@@ -159,6 +208,8 @@ test('a persisted save reports success separately when its post-mutation refresh
     await page.route('**/*', failRefresh)
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('alert')).toContainText('초안을 저장했습니다. 최신 화면을 불러오지 못했습니다.')
+    await page.getByRole('button', { name: '최신 상태 확인' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(start), endAt: kstInstant(end) }])
   } finally { await context.close() }
 })
@@ -186,7 +237,7 @@ test('UTC and Los Angeles browsers persist the same Korean manual range and host
       await dialog.getByRole('button', { name: '다음', exact: true }).click()
       await dialog.getByRole('button', { name: '기한 변경 확인' }).click()
       await expect(dialog).toBeHidden()
-      await expect(page.getByRole('alert')).toContainText('입력 기한을 변경했습니다.')
+      await expect(page.getByRole('status').filter({ hasText: '입력 기한을 변경했습니다.' })).toBeVisible()
 
       await expect(readPersistedRange(event.roundId, host.member.id, 'submitted')).resolves.toEqual([{ startAt: kstInstant(rangeStart), endAt: kstInstant(rangeEnd) }])
       await expect(readDeadline(event.roundId)).resolves.toBe(kstInstant(deadline))
@@ -317,13 +368,14 @@ test('expired input remains blocked until the host extends the current round', a
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeDisabled()
 
     await openAvailability(hostPage, event)
+    await hostPage.getByText('방장 관리', { exact: true }).click()
     await hostPage.getByRole('button', { name: '기한 변경' }).click()
     const deadlineDialog = hostPage.getByRole('dialog', { name: '입력 기한 변경' })
     await setKstDateTime(hostPage, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, kstDateTime(event.period, 5, '22:00'))
     await deadlineDialog.getByRole('button', { name: '다음', exact: true }).click()
     await deadlineDialog.getByRole('button', { name: '기한 변경 확인' }).click()
     await expect(deadlineDialog).toBeHidden()
-    await expect(hostPage.getByRole('alert')).toContainText('입력 기한을 변경했습니다.')
+    await expect(hostPage.getByRole('status').filter({ hasText: '입력 기한을 변경했습니다.' })).toBeVisible()
     await guestPage.reload()
     await openAvailabilityInput(guestPage)
     await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeEnabled()
@@ -352,6 +404,7 @@ test('failed host deadline and period forms retain entered values, and a pending
     await hostPage.reload()
 
     const deadlineValue = kstDateTime(event.period, 5, '22:00')
+    await hostPage.getByText('방장 관리', { exact: true }).click()
     await hostPage.getByRole('button', { name: '기한 변경' }).click()
     const deadlineDialog = hostPage.getByRole('dialog', { name: '입력 기한 변경' })
     await setKstDateTime(hostPage, { date: '새 기한 (한국 시간) 날짜', time: '새 기한 (한국 시간) 시각' }, deadlineValue)
@@ -456,7 +509,7 @@ async function submitRange(page: Page, event: { readonly eventId: string; readon
   await openAvailability(page, event)
   await addRange(page, start, end)
   await page.getByRole('button', { name: '제출하기' }).click()
-  await expect(page.getByRole('alert')).toContainText('가능한 시간을 제출했습니다.')
+  await expect(page.getByRole('status').filter({ hasText: '가능한 시간을 제출했습니다.' })).toBeVisible()
   await expect(page.getByText('제출함')).toBeVisible()
 }
 

@@ -81,6 +81,7 @@ for (const width of viewports) {
     await assertTouchTargets(page, [availabilityCalendar.getByRole('button', { name: '이전' }), availabilityCalendar.getByRole('button', { name: '다음' }), availabilityCalendar.getByRole('button', { name: '오늘' })], { enabled: 'optional' })
     await assertTouchTargets(page, [availabilityCalendar.getByRole('tab', { name: '일' }), availabilityCalendar.getByRole('tab', { name: '주' })])
     await page.getByRole('button', { name: '직접 입력', exact: true }).click()
+    await page.getByText('방장 관리', { exact: true }).click()
     await assertTouchTargets(page, [page.getByRole('combobox', { name: '시작 시각', exact: true }), page.getByRole('combobox', { name: '종료 시각', exact: true }), page.getByRole('button', { name: '직접 시간 추가' }), page.getByRole('button', { name: '기한 변경' }), page.getByRole('button', { name: '기간 변경' }), page.getByRole('button', { name: '모집 취소' }), page.getByRole('button', { name: '초안 저장' })])
     await capturePreview(page, `availability-${width}.png`)
 

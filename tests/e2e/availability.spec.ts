@@ -50,6 +50,8 @@ test('a participant saves a short draft, then submits a sufficient range or an e
   await openAvailabilityInput(page)
   await expect(page.getByText('제출함')).toBeVisible()
   await page.getByRole('button', { name: '삭제' }).click()
+  await expect(page.getByText('변경 후 미제출')).toBeVisible()
+  await expect(page.getByText('가능한 시간을 제출했습니다.', { exact: true })).toBeHidden()
   await expect(page.getByLabel('입력한 가능 시간')).toBeEmpty()
   await page.getByRole('button', { name: '제출하기' }).click()
   await expect(page.getByRole('heading', { name: '가능한 시간 없음으로 제출하시겠습니까?' })).toBeVisible()

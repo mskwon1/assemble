@@ -31,6 +31,7 @@ test('cancellation has a confirmation boundary before the destructive request', 
   await applySessionCookie({ cookie: host.cookie, page })
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
 
+  await page.getByText('방장 관리', { exact: true }).click()
   await page.getByRole('button', { name: '모집 취소' }).click()
   await expect(page.getByRole('heading', { name: '모집을 취소하시겠습니까?' })).toBeVisible()
   await expect(eventPhase(event.eventId)).resolves.toBe('availability')
