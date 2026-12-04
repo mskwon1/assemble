@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { openAvailabilityInput, setAvailabilityRange, setDate } from './input-form-helpers'
+import { openRangeDetails, setAvailabilityRange, setDate } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 
@@ -57,10 +57,7 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '�
     await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
     const calendar = page.getByTestId('availability-calendar')
     await expect(calendar).toHaveAttribute('aria-busy', 'false')
-    const toggle = page.getByRole('button', { name: '직접 입력', exact: true })
-    const panel = page.getByRole('region', { name: '직접 입력', exact: true })
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByRole('heading', { name: '내가 선택한 시간' })).toBeHidden()
+    await expect(page.getByRole('button', { name: '직접 입력' })).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeHidden()
     if (view === '주') {
       await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
@@ -85,10 +82,12 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '�
       })
       expect(freeWidth).toBeGreaterThan(6)
     } else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
-    await toggle.press('Enter')
-    await expect(panel.getByRole('combobox', { name: '시작 시각' })).toBeVisible()
-    await toggle.press('Enter')
-    await expect(panel).toBeHidden()
+    if (view === '일') {
+      await page.getByRole('button', { name: '시간 추가' }).press('Enter')
+      await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+    }
   })
 }
 
@@ -100,10 +99,33 @@ test('a mobile participant can jump to a date in the recruitment period without 
   await page.setViewportSize({ width: 360, height: 844 })
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   await setAvailabilityRange(page, '2099-11-06T21:00', '2099-11-06T23:00')
-  await page.getByRole('button', { name: '직접 시간 추가' }).click()
+  await page.getByRole('button', { name: '추가', exact: true }).click()
   await setDate(page, '달력 날짜로 이동', '2099-11-07')
   await expect(page.getByTestId('availability-calendar').getByRole('columnheader', { name: '2099년 11월 7일' })).toBeVisible()
-  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-11-06 21:00')
+  await expect(page.locator('.availability-calendar__mine')).toHaveCount(0)
+  await expect(await openRangeDetails(page, '2099-11-06')).toContainText('21:00')
+})
+
+test('a mobile tap opens a saved interval and can remove it from the draft', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '모바일 참가자', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!)
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    await applySessionCookie({ cookie: host.cookie, page })
+    await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+    await setAvailabilityRange(page, '2099-11-02T19:30', '2099-11-02T21:00')
+    await page.getByRole('button', { name: '추가', exact: true }).tap()
+    const eventBlock = page.locator('.availability-calendar__mine')
+    await eventBlock.tap()
+    const detail = page.getByRole('dialog', { name: '선택한 시간' })
+    await expect(detail).toContainText('19:30')
+    await expect(detail).toContainText('21:00')
+    await detail.getByRole('button', { name: '구간 삭제' }).tap()
+    await expect(eventBlock).toHaveCount(0)
+    await page.getByRole('button', { name: '실행 취소' }).tap()
+    await expect(eventBlock).toHaveCount(1)
+  } finally { await context.close() }
 })
 
 test('keyboard-only direct input edits, deletes, and submits through the real availability command', async ({ page }) => {
@@ -118,18 +140,16 @@ test('keyboard-only direct input edits, deletes, and submits through the real av
   const end = page.getByRole('combobox', { name: '종료 시각' })
   await end.focus()
   await expect(end).toBeFocused()
-  await page.getByRole('button', { name: '직접 시간 추가' }).focus()
+  await page.getByRole('button', { name: '추가', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('입력한 가능 시간')).toContainText('2099-11-06 21:30')
-  await page.getByRole('button', { name: '수정' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
+  const detail = await openRangeDetails(page)
+  await expect(detail).toContainText('2099-11-07 00:30')
+  await detail.getByRole('button', { name: '시간 조정' }).press('Enter')
   await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-07T01:00')
-  await page.getByRole('button', { name: '시간 수정' }).focus()
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: '삭제' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('입력한 가능 시간')).toBeEmpty()
+  await page.getByRole('button', { name: '적용' }).press('Enter')
+  await expect(await openRangeDetails(page)).toContainText('2099-11-07 01:00')
+  await detail.getByRole('button', { name: '구간 삭제' }).press('Enter')
+  await expect(page.locator('.availability-calendar__mine')).toHaveCount(0)
   await page.getByRole('button', { name: '제출하기' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).focus()
@@ -212,14 +232,12 @@ test('the styled calendar selects, moves, resizes, and saves half-hour Korean-ti
   expect(afterResize?.endAt).not.toEqual(afterMove.endAt)
 
   await mine.click()
-  await expect(page.getByRole('button', { name: '시간 수정' })).toBeVisible()
+  const detail = page.getByRole('dialog', { name: '선택한 시간' })
+  await detail.getByRole('button', { name: '시간 조정' }).click()
   await setAvailabilityRange(page, '2099-11-06T21:30', '2099-11-08T00:30')
-  await page.getByRole('button', { name: '시간 수정' }).focus()
-  await page.keyboard.press('Enter')
-  const deleteButton = page.getByRole('button', { name: '삭제' })
-  await deleteButton.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('입력한 가능 시간')).toBeEmpty()
+  await page.getByRole('button', { name: '적용' }).press('Enter')
+  await (await openRangeDetails(page)).getByRole('button', { name: '구간 삭제' }).press('Enter')
+  await expect(mine).toHaveCount(0)
   await page.getByRole('button', { name: '제출하기' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: '제출하기' }).focus()
@@ -294,7 +312,7 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
     const grid = page.getByRole('table', { name: '30분 단위 주간 시간표' })
     const cell = (local: string) => grid.getByRole('button', { name: local, exact: true })
-    const list = page.getByLabel('입력한 가능 시간')
+    const details = page.getByRole('dialog', { name: '선택한 시간' })
     const hint = page.getByRole('tooltip')
     async function expectRangeStarts(starts: string[]) {
       await expect(grid.getByText('✓', { exact: true })).toHaveCount(starts.length)
@@ -319,29 +337,42 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     }
     const fri = '2100-12-31', sat = '2101-01-01', sun = '2101-01-02'
     await cell(fri + ' 23:30').press('Space')
-    await openAvailabilityInput(page)
-    await expect(list).toContainText(fri + ' 23:30 (금) – ' + sat + ' 00:00 (토)')
+    await cell(fri + ' 23:30').press('Space')
+    await expect(details).toContainText(sat + ' 00:00')
+    await page.keyboard.press('Escape')
     await page.getByLabel('표시할 시간대').selectOption('evening')
     await expect(cell(fri + ' 23:30')).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: '실행 취소' }).click()
-    await setAvailabilityRange(page, fri + 'T19:00', fri + 'T20:00')
     await expect(cell(fri + ' 23:00')).toHaveCSS('height', '24px')
     await expect(cell('2101-01-03 00:00')).toBeDisabled()
     const nightStarts = [fri + ' 23:00', sat + ' 23:00']
     await drag(sun + ' 00:30', fri + ' 23:00', ['금 23:00 → 토 01:00 · 2시간', '토 23:00 → 일 01:00 · 2시간'], nightStarts)
-    await expect(list.getByRole('listitem')).toHaveCount(2)
-    await expect(list).toContainText(fri + ' 23:00 (금) – ' + sat + ' 01:00 (토)')
-    await expect(list).toContainText(sat + ' 23:00 (토) – ' + sun + ' 01:00 (일)')
+    await cell(fri + ' 23:30').click()
+    await expect(details).toContainText(fri + ' 23:00 (금) – ' + sat + ' 01:00 (토)')
+    if (process.env.RANGE_DETAIL_EVIDENCE) {
+      const box = (await details.boundingBox())!
+      const x = Math.min(1280 - 640, Math.max(0, box.x + box.width / 2 - 320))
+      const y = Math.min(960 - 440, Math.max(0, box.y - 130))
+      await page.screenshot({ path: process.env.RANGE_DETAIL_EVIDENCE, clip: { x, y, width: 640, height: 440 } })
+    }
+    await details.getByRole('button', { name: '구간 삭제' }).click()
+    await expect(cell(fri + ' 23:30')).toHaveAttribute('aria-pressed', 'false')
+    await expect(cell(sat + ' 23:30')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: '실행 취소' }).click()
+    await cell(fri + ' 23:30').press('Enter')
+    await details.getByRole('button', { name: '이 칸만 지우기' }).press('Enter')
+    await expect(cell(fri + ' 23:30')).toHaveAttribute('aria-pressed', 'false')
+    await expect(cell(fri + ' 23:00')).toHaveAttribute('aria-pressed', 'true')
+    await expect(cell(sat + ' 00:00')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: '실행 취소' }).click()
     if (process.env.PAINT_EVIDENCE_PATH) {
       await page.setViewportSize({ width: 1280, height: 1400 })
       await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.PAINT_EVIDENCE_PATH })
       await page.setViewportSize({ width: 1280, height: 960 })
     }
     await drag(sat + ' 00:00', sun + ' 00:00', ['지울 범위', '토 00:00 → 토 00:30 · 30분', '일 00:00 → 일 00:30 · 30분'], [...nightStarts, sat + ' 00:30', sun + ' 00:30'])
-    await expect(list.getByRole('listitem')).toHaveCount(4)
     await page.getByRole('button', { name: '실행 취소' }).click()
-    await expect(list.getByRole('listitem')).toHaveCount(2)
-    await expect(page.getByRole('combobox', { name: '시작 시각', exact: true })).toHaveValue('19:00')
+    await expectRangeStarts(nightStarts)
     await page.getByLabel('표시할 시간대').selectOption('morning')
     await expect(cell(sat + ' 00:30')).toHaveAttribute('aria-pressed', 'true')
     const first = cell('2100-12-27 00:00')
@@ -352,8 +383,7 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다' })).toBeVisible()
     await page.reload()
-    await openAvailabilityInput(page)
-    await expect(list.getByRole('listitem')).toHaveCount(2)
+    await expectRangeStarts(nightStarts)
     await page.getByRole('button', { name: '제출하기', exact: true }).click()
     await expect(page.getByText('가능한 시간을 제출했습니다.', { exact: true })).toBeVisible()
     const db = new Client({ connectionString })

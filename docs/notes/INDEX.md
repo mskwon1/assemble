@@ -1,7 +1,7 @@
 # 작업 기록
 
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
-- `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 가능한 시간을 입력하고, 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
+- `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
 
@@ -60,7 +60,7 @@
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
 - `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-05
-- `운영` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 전원이 제출한 주간 시간표에서 방장이 시작 칸을 선택해 일정을 제안하고, 전원 동의로 약속을 확정한다. · 2026-12-04
+- `운영` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 제안한 일정과 참가자별 동의·미응답을 확인하고, 재조율로 종료된 제안에서는 당시 응답을 확인한다. · 2026-12-04
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05

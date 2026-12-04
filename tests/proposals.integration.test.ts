@@ -56,6 +56,34 @@ describe('proposal commands (real PostgreSQL)', () => {
     const value = await fixture(); await submitAll(value); await withClient(async (client) => { await client.query('BEGIN'); await proposalIn(value, client); await client.query('ROLLBACK') }); await expect(withClient(async (client) => Number((await client.query('SELECT count(*) FROM event_schedule_proposals WHERE event_id=$1', [value.eventId])).rows[0]!.count))).resolves.toBe(0); await expect(proposal(value)).resolves.toMatchObject({ phase: 'proposed' })
   })
 
+  it('scopes the rejected roster to the same participation at resolution and today', async () => {
+    const group = await fixture(3)
+    await submitAll(group)
+    const pending = await proposal(group)
+    if (!('proposalId' in pending)) throw new Error('expected pending proposal')
+    const input = { eventId: group.eventId, proposalId: pending.proposalId }
+    const guest = group.guests[0]!
+    await answerProposal({ ...input, commandId: 'reject-history', participationId: group.participation[1]!, answer: 'reject' }, { actorMemberId: guest.id })
+    await expect(getProposal(guest.id, input)).resolves.toMatchObject({ status: 'rejected' })
+    const outsider = await member('later participant')
+    await expect(getProposal(outsider.id, input)).resolves.not.toHaveProperty('participants')
+    await withClient(async client => {
+      await client.query('UPDATE event_participations SET left_at = now() WHERE id=$1', [group.participation[1]])
+    })
+    await expect(getProposal(guest.id, input)).resolves.not.toHaveProperty('participants')
+    await withClient(async client => {
+      for (const actor of [guest, outsider]) await client.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [group.eventId, actor.id])
+    })
+    for (const actor of [guest, outsider]) await expect(getProposal(actor.id, input)).resolves.not.toHaveProperty('participants')
+    const history = await getProposal(group.host.id, input)
+    if (history?.status !== 'rejected') throw new Error('expected rejected proposal')
+    expect(history.participants.map(p => [p.participationId, p.answer])).toEqual([
+      [group.participation[0], 'agree'], [group.participation[1], 'reject'], [group.participation[2], null],
+    ])
+    await cancelEvent({ commandId: 'cancel-history', eventId: group.eventId }, { actorMemberId: group.host.id })
+    await expect(getProposal(group.host.id, input)).resolves.not.toHaveProperty('participants')
+  })
+
   it('does not expose cancelled pending or final proposals as current', async () => {
     const pendingFixture = await fixture(); await submitAll(pendingFixture); const pending = await proposal(pendingFixture); if (!('proposalId' in pending)) throw new Error('expected pending'); await cancelEvent({ commandId: 'cancel-pending', eventId: pendingFixture.eventId }, { actorMemberId: pendingFixture.host.id }); await expect(getProposal(pendingFixture.host.id, { eventId: pendingFixture.eventId, proposalId: pending.proposalId })).resolves.toMatchObject({ status: 'stale', reason: 'terminal' })
     const finalFixture = await fixture(1); await submitAll(finalFixture); const final = await proposal(finalFixture); if (!('proposalId' in final)) throw new Error('expected final'); await cancelEvent({ commandId: 'cancel-final', eventId: finalFixture.eventId }, { actorMemberId: finalFixture.host.id }); await expect(getProposal(finalFixture.host.id, { eventId: finalFixture.eventId, proposalId: final.proposalId })).resolves.toMatchObject({ status: 'stale', reason: 'terminal' })

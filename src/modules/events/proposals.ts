@@ -111,7 +111,50 @@ export async function setProposalDeadline(input: { readonly commandId: string; r
   const final = await finalizeProposalIfUnanimous(client, event.id); const value = final ?? result(updated, 'proposed'); await saveResult(client, context.actorMemberId, input.commandId, value); return value
 }) }
 
-export type ProposalView = { readonly status: 'current'; readonly eventId: string; readonly proposalId: string; readonly game: { readonly appId: number; readonly name: string | null; readonly imageUrl: string | null }; readonly durationMinutes: number; readonly startsAt: string; readonly endsAt: string; readonly deadlineAt: string; readonly phase: 'proposed' | 'final'; readonly participationId: string; readonly participants: readonly { readonly participationId: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly answer: 'agree' | 'reject' | null }[]; readonly agreedCount: number; readonly requiredCount: number; readonly actions: { readonly canAgree: boolean; readonly canReject: boolean; readonly canChangeDeadline: boolean } } | { readonly status: 'stale'; readonly eventId: string; readonly proposalId: string; readonly currentProposalId: string | null; readonly reason: 'not-current' | 'terminal' } | { readonly status: 'forbidden'; readonly eventId: string; readonly proposalId: string; readonly currentProposalId: string | null }
+type ProposalParticipant = {
+  readonly participationId: string
+  readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
+  readonly answer: 'agree' | 'reject' | null
+}
+
+type ProposalRoster = {
+  readonly participationId: string
+  readonly participants: readonly ProposalParticipant[]
+  readonly startsAt: string
+  readonly endsAt: string
+  readonly durationMinutes: number
+}
+
+export type ProposalView = { readonly eventId: string; readonly proposalId: string } & (
+  | (ProposalRoster & {
+      readonly status: 'current'
+      readonly game: { readonly appId: number; readonly name: string | null; readonly imageUrl: string | null }
+      readonly deadlineAt: string
+      readonly phase: 'proposed' | 'final'
+      readonly agreedCount: number
+      readonly requiredCount: number
+      readonly actions: { readonly canAgree: boolean; readonly canReject: boolean; readonly canChangeDeadline: boolean }
+    })
+  | (ProposalRoster & { readonly status: 'rejected'; readonly gameName: string | null; readonly currentProposalId: string | null })
+  | { readonly status: 'stale'; readonly currentProposalId: string | null; readonly reason: 'not-current' | 'terminal' }
+  | { readonly status: 'forbidden'; readonly currentProposalId: string | null }
+)
+
+async function proposalParticipants(client: PoolClient, eventId: string, proposalId: string, atRejection: boolean): Promise<ProposalParticipant[]> {
+  const result = await client.query<ProposalParticipant>(`
+    SELECT p.id AS "participationId",
+           json_build_object('id', m.id, 'displayName', m.display_name, 'profileImageUrl', m.profile_image_url) AS member,
+           r.answer
+    FROM event_participations p
+    JOIN members m ON m.id = p.member_id
+    JOIN event_schedule_proposals proposal ON proposal.id = $2 AND proposal.event_id = p.event_id
+    LEFT JOIN proposal_responses r ON r.proposal_id = proposal.id AND r.participation_id = p.id
+    WHERE p.event_id = $1 AND CASE WHEN $3::boolean
+      THEN p.joined_at <= proposal.resolved_at AND (p.left_at IS NULL OR p.left_at > proposal.resolved_at)
+      ELSE p.left_at IS NULL END
+    ORDER BY p.joined_at, p.id`, [eventId, proposalId, atRejection])
+  return result.rows
+}
 export async function getProposalWith(client: PoolClient, actorMemberId: string, input: { readonly eventId: string; readonly proposalId: string }): Promise<ProposalView | undefined> {
   await activeMember(client, actorMemberId)
   const q = await client.query<any>(`SELECT e.id,e.current_proposal_id AS "currentProposalId",e.phase,e.host_member_id AS "hostMemberId",e.duration_minutes AS "durationMinutes",g.app_id AS "appId",g.name AS "gameName",g.image_url AS "imageUrl",p.starts_at AS "startsAt",p.ends_at AS "endsAt",p.deadline_at AS "deadlineAt",p.status AS "proposalStatus" FROM events e JOIN steam_games g ON g.app_id=e.game_app_id LEFT JOIN event_schedule_proposals p ON p.id=$2 AND p.event_id=e.id WHERE e.id=$1 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$3)`, [input.eventId, input.proposalId, actorMemberId])
@@ -120,11 +163,21 @@ export async function getProposalWith(client: PoolClient, actorMemberId: string,
   const mine = await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [input.eventId, actorMemberId])
   if (!mine.rowCount) return { status: 'forbidden', eventId: input.eventId, proposalId: input.proposalId, currentProposalId: event.currentProposalId }
   const valid = event.currentProposalId === input.proposalId && ((event.phase === 'proposed' && event.proposalStatus === 'pending') || (event.phase === 'final' && event.proposalStatus === 'final'))
-  if (!valid) return { status: 'stale', eventId: input.eventId, proposalId: input.proposalId, currentProposalId: event.currentProposalId, reason: event.currentProposalId === input.proposalId ? 'terminal' : 'not-current' }
-  const people = await client.query<any>(`SELECT p.id AS "participationId",p.member_id AS "memberId",m.display_name AS "displayName",m.profile_image_url AS "profileImageUrl",r.answer FROM event_participations p JOIN members m ON m.id=p.member_id LEFT JOIN proposal_responses r ON r.proposal_id=$2 AND r.participation_id=p.id WHERE p.event_id=$1 AND p.left_at IS NULL ORDER BY p.joined_at`, [input.eventId, input.proposalId])
-  const participants = people.rows.map((p: any) => ({ participationId: p.participationId, member: { id: p.memberId, displayName: p.displayName, profileImageUrl: p.profileImageUrl }, answer: p.answer }))
+  if (!valid) {
+    if (event.phase !== 'cancelled' && event.proposalStatus === 'rejected') {
+      const participants = await proposalParticipants(client, input.eventId, input.proposalId, true)
+      const participationId = mine.rows[0]!.id
+      if (participants.some(person => person.participationId === participationId))
+        return {
+          status: 'rejected', ...input, currentProposalId: event.currentProposalId, participationId, participants,
+          gameName: event.gameName, startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString(), durationMinutes: event.durationMinutes,
+        }
+    }
+    return { status: 'stale', ...input, currentProposalId: event.currentProposalId, reason: event.phase === 'cancelled' ? 'terminal' : 'not-current' }
+  }
+  const participants = await proposalParticipants(client, input.eventId, input.proposalId, false)
   const now = new Date()
-  return { status: 'current', eventId: input.eventId, proposalId: input.proposalId, game: { appId: event.appId, name: event.gameName, imageUrl: event.imageUrl }, durationMinutes: event.durationMinutes, startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString(), deadlineAt: event.deadlineAt.toISOString(), phase: event.phase, participationId: mine.rows[0]!.id, participants, agreedCount: participants.filter((p: any) => p.answer === 'agree').length, requiredCount: participants.length, actions: { canAgree: event.phase === 'proposed' && event.deadlineAt > now && event.startsAt > now && !participants.find((p: any) => p.participationId === mine.rows[0]!.id)?.answer, canReject: event.phase === 'proposed', canChangeDeadline: event.phase === 'proposed' && event.hostMemberId === actorMemberId && event.startsAt > now } }
+  return { status: 'current', eventId: input.eventId, proposalId: input.proposalId, game: { appId: event.appId, name: event.gameName, imageUrl: event.imageUrl }, durationMinutes: event.durationMinutes, startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString(), deadlineAt: event.deadlineAt.toISOString(), phase: event.phase, participationId: mine.rows[0]!.id, participants, agreedCount: participants.filter(p => p.answer === 'agree').length, requiredCount: participants.length, actions: { canAgree: event.phase === 'proposed' && event.deadlineAt > now && event.startsAt > now && !participants.find(p => p.participationId === mine.rows[0]!.id)?.answer, canReject: event.phase === 'proposed', canChangeDeadline: event.phase === 'proposed' && event.hostMemberId === actorMemberId && event.startsAt > now } }
 }
 
 export async function getProposal(actorMemberId: string, input: { readonly eventId: string; readonly proposalId: string }): Promise<ProposalView | undefined> {

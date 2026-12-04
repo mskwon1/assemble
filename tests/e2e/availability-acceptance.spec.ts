@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
-import { openAvailabilityInput, setAvailabilityRange, setDate, setKstDateTime } from './input-form-helpers'
+import { openRangeDetails, showAvailabilityCalendar, setAvailabilityRange, setDate, setKstDateTime } from './input-form-helpers'
 
 const connectionString = testDatabaseUrl
 const baseURL = 'http://127.0.0.1:3100'
@@ -179,7 +179,8 @@ test('save A then B then A persists the final normalized draft instead of reusin
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toHaveLength(2)
-    await page.getByRole('button', { name: '삭제' }).nth(1).click()
+    await page.locator('.availability-calendar__mine').nth(1).click()
+    await page.getByRole('dialog', { name: '선택한 시간' }).getByRole('button', { name: '구간 삭제' }).click()
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(a.start), endAt: kstInstant(a.end) }])
@@ -203,7 +204,8 @@ test('an aborted save keeps the visible draft and retries the identical command 
     await page.route('**/*', abort)
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('alert')).toContainText('네트워크 연결을 확인한 뒤 같은 요청으로 다시 시도하십시오.')
-    await expect(page.getByLabel('입력한 가능 시간')).toContainText(start.replace('T', ' '))
+    await expect(await openRangeDetails(page)).toContainText(start.replace('T', ' '))
+    await page.keyboard.press('Escape')
     page.on('request', (request) => { if (request.method() === 'POST') postBodies.push(request.postData() ?? '') })
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
@@ -414,8 +416,8 @@ test('expired input remains blocked until the host extends the current round', a
     await applySessionCookie({ cookie: host.cookie, page: hostPage })
     await applySessionCookie({ cookie: guest.cookie, page: guestPage })
     await openAvailability(guestPage, event)
-    await openAvailabilityInput(guestPage)
-    await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeDisabled()
+    await showAvailabilityCalendar(guestPage)
+    await expect(guestPage.getByRole('button', { name: '시간 추가' })).toBeDisabled()
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeDisabled()
 
     await openAvailability(hostPage, event)
@@ -428,8 +430,8 @@ test('expired input remains blocked until the host extends the current round', a
     await expect(deadlineDialog).toBeHidden()
     await expect(hostPage.getByRole('status').filter({ hasText: '입력 기한을 변경했습니다.' })).toBeVisible()
     await guestPage.reload()
-    await openAvailabilityInput(guestPage)
-    await expect(guestPage.getByRole('combobox', { name: '시작 시각' })).toBeEnabled()
+    await showAvailabilityCalendar(guestPage)
+    await expect(guestPage.getByRole('button', { name: '시간 추가' })).toBeEnabled()
     await addRange(guestPage, kstDateTime(event.period, 0, '21:00'), kstDateTime(event.period, 0, '22:00'))
     await expect(guestPage.getByRole('button', { name: '제출하기' })).toBeEnabled()
   } finally {
@@ -570,8 +572,8 @@ async function submitRange(page: Page, event: { readonly eventId: string; readon
 
 async function addRange(page: Page, start: string, end: string): Promise<void> {
   await setAvailabilityRange(page, start, end)
-  await page.getByRole('button', { name: '직접 시간 추가' }).click()
-  await expect(page.getByLabel('입력한 가능 시간')).not.toBeEmpty()
+  await page.getByRole('button', { name: '추가', exact: true }).click()
+  await expect(page.locator('.availability-calendar__mine').first()).toBeVisible()
 }
 
 function availabilityURL(event: { readonly eventId: string; readonly roundId: string }): string {
