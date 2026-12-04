@@ -134,7 +134,7 @@ for (const width of viewports) {
     await page.goto('/calendar')
     await expect(page.getByRole('heading', { name: '캘린더' })).toBeVisible()
     await assertPageFitsViewport(page)
-    await assertTouchTargets(page, [page.getByRole('button', { name: '이전' }), page.getByRole('button', { name: '다음' }), page.getByRole('button', { name: '월' })])
+    await assertTouchTargets(page, [page.getByRole('button', { name: '이전' }), page.getByRole('button', { name: '다음' }), page.getByRole('group', { name: '캘린더 보기' }).getByRole('button', { name: '월', exact: true })])
     await capturePreview(page, `calendar-${width}.png`)
 
     await page.goto(`/parties/${finalEventId}`)

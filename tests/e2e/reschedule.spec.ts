@@ -55,8 +55,8 @@ test('host closes open recruitment, removes the old calendar entry, and returns 
     await expect(guestPage.getByTestId('calendar-loading')).toBeHidden()
     await expect.poll(async () => calendarMonthKeyFromTitle(await guestPage.getByTestId('confirmed-calendar').getByRole('heading').textContent())).toBe(calendarMonthKey(priorCalendarDate.toISOString()))
     await moveCalendarToKstMonth(guestPage, newStartsAt)
-    await expect(guestPage.getByText('시간 변경 E2E 게임')).toBeVisible()
-    await expect(guestPage.locator('.confirmed-calendar-event').filter({ hasText: calendarRange(newStartsAt, newEndsAt) })).toBeVisible()
+    await guestPage.getByRole('button', { name: /^시간 변경 E2E 게임/ }).first().click()
+    await expect(guestPage.getByRole('dialog').getByText(calendarRange(newStartsAt, newEndsAt))).toBeVisible()
     await expect(guestPage.getByTestId('calendar-empty')).toHaveCount(0)
   } finally { await hostContext.close(); await guestContext.close() }
 })
@@ -146,7 +146,14 @@ const koreanSchedule = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: 
 const koreanCalendar = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'long', timeZone: 'Asia/Seoul' })
 const koreanCalendarMonth = new Intl.DateTimeFormat('en-CA', { month: '2-digit', timeZone: 'Asia/Seoul', year: 'numeric' })
 function scheduleLabel(value: string): string { return `${koreanSchedule.format(new Date(value))} (한국 시간)` }
-function calendarRange(startsAt: string, endsAt: string): string { return `${koreanCalendar.format(new Date(startsAt))}–${koreanCalendar.format(new Date(endsAt))}` }
+function calendarRange(startsAt: string, endsAt: string): string {
+  const date = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })
+  const time = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' })
+  const start = new Date(startsAt), end = new Date(endsAt)
+  return date.format(start) === date.format(end)
+    ? date.format(start) + ' ' + time.format(start) + '–' + time.format(end)
+    : koreanCalendar.format(start) + '–' + koreanCalendar.format(end)
+}
 function calendarMonthKey(value: string): string {
   const parts = koreanCalendarMonth.formatToParts(new Date(value))
   const year = parts.find((part) => part.type === 'year')?.value

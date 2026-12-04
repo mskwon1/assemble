@@ -79,3 +79,11 @@ T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agre
 ## T10a 병합 확인
 
 2026-11-05T08:31:26Z PR #39를 `1dfd7a523b1451001491314f1bf83c3d9b4433f2`로 병합했다. 정확한 최종 head `2c688846443f5b5347ad74d727a1b73fbbfe8ed5`에서 [CI 41993799307](https://github.com/mskwon1/assemble/actions/runs/41993799307) SUCCESS를 확인한 뒤 병합했다. T10a는 완료이며 T10b 실제 예약 DM 수신 검증이 남아 이슈 #10과 전체 작업 상태는 열어 둔다.
+
+## 2026-12-04 월간 캘린더
+
+독립 사전 검토 PASS. 기존 회원·서버 범위와 확정 제안 조회를 전제로 월간 렌더러, KST 자정 경계, 키보드 탐색을 대조했다. [Stitch](https://stitch.google.com/projects/9723984342428622658)에서 생성한 데스크톱·모바일 화면을 검토해 동일 높이의 주, 오른쪽 패널과 하단 시트, 단일 일정 직행을 확정했다.
+
+실제 PostgreSQL 테스트 일정과 로그인 세션으로 날짜별 0·1·2·6·20건, 방장 프로필 이미지와 대체 표시, 처음 두 건과 나머지 개수, 날짜 전체 목록의 순서, 상세 링크, 키보드 복귀를 확인했다. 미국 브라우저에서 한국 시간 새해 첫날과 월요일 0시 시작, 월말 밤샘과 자정 종료를 검증했다. 320px에서 20건 시트가 내부 스크롤되고 360px과 1280px에서 마지막 주까지 달력 안에 들어오는지 확인했다.
+
+[PC 월간](screenshots/compact-month-desktop.png) · [PC 날짜 목록](screenshots/compact-month-agenda.png) · [모바일 월간](screenshots/compact-month-mobile-grid.png) · [모바일 하단 시트](screenshots/compact-month-mobile.png)
