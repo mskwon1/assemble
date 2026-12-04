@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
@@ -21,7 +22,9 @@ for (const width of viewports) {
     await expect(page.getByRole('heading', { name: '어셈블', exact: true })).toBeVisible()
     await expect(page.locator('span.avatar[role="img"]', { hasText: '길이' })).toBeVisible()
     await assertPageFitsViewport(page)
-    await assertTouchTargets(page, [page.getByRole('link', { name: '모집 만들기' }).first(), page.getByRole('link', { name: '내 약속' })])
+    await assertTouchTargets(page, [page.getByRole('link', { name: '모집 만들기' }).first()])
+    await openAccountMenu(page)
+    await assertTouchTargets(page, [page.getByRole('link', { name: '내 약속' })])
 
     await page.goto('/me/parties')
     await expect(page.getByRole('heading', { name: '내 약속' })).toBeVisible()

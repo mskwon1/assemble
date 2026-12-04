@@ -54,3 +54,7 @@
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 디자인 토큰과 접근 가능한 기본 컴포넌트를 공유한다.
 - [ADR-0002-native-ui-primitives.md](ADR-0002-native-ui-primitives.md): 첫 공통 UI를 로컬 소스와 브라우저 Dialog로 구성한다.
+
+## 2026-12-04 단일 상단 탐색
+
+기존 데스크톱의 계정 행과 모바일 하단 탐색을 상단 한 줄로 통합한다. 주요 목적지는 모집·게임·캘린더다. 내 약속, 내 설정, 서버 선택, 관리자 기능, 로그아웃은 원형 아바타에서 연다. 집중 화면에서는 모집으로 돌아가기와 문맥·계정만 남긴다.

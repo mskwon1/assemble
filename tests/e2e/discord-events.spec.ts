@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
@@ -87,8 +88,11 @@ test('administrator acknowledges the server-wide event visibility before enablin
   await expect(page.getByText('Discord 예약 이벤트 게시를 켰습니다.')).toBeVisible()
   await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
   await expect(publicationSettings()).resolves.toMatchObject({ enabled: true, guildId: 'browser-test-guild', publicOrigin: 'https://assemble.example' })
+  await openAccountMenu(page)
   await page.getByRole('link', { name: '내 설정' }).click()
   await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { name: '내 설정', exact: true })).toBeVisible()
+  await openAccountMenu(page)
   await page.getByRole('link', { name: 'Discord 이벤트' }).click()
   await expect(page).toHaveURL(/\/admin\/discord-events$/)
   await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
@@ -118,8 +122,11 @@ test('returning to event administration reads the current guild and its new even
     await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Discord 이벤트 E2E 게임' })).toBeVisible()
 
+    await openAccountMenu(page)
     await page.getByLabel('현재 Discord 서버').selectOption(String(second))
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-workspace-id', String(second))
     await expect(page.getByLabel('현재 Discord 서버')).toHaveValue(String(second))
+    await openAccountMenu(page)
     await page.getByRole('link', { name: 'Discord 이벤트', exact: true }).click()
     await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
     await expect(page.getByText('아직 Discord 예약 이벤트 작업이 없습니다.')).toBeVisible()
@@ -127,8 +134,11 @@ test('returning to event administration reads the current guild and its new even
     await expect(page.getByText('600000000000000162', { exact: true })).toBeVisible()
     await expect(page.getByText('게시 꺼짐', { exact: true })).toBeVisible()
 
+    await openAccountMenu(page)
     await page.getByLabel('현재 Discord 서버').selectOption('1')
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-workspace-id', '1')
     await expect(page.getByLabel('현재 Discord 서버')).toHaveValue('1')
+    await openAccountMenu(page)
     await page.getByRole('link', { name: 'Discord 이벤트', exact: true }).click()
     await expect(page.getByText('게시 켜짐', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Discord 이벤트 E2E 게임' })).toBeVisible()

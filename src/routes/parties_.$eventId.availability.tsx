@@ -17,7 +17,7 @@ import { SubmissionRoster } from '../components/scheduling/submission-roster'
 import { CommonWeek, ProposedTime } from '../components/scheduling/common-week'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
 import { PeriodPicker } from '../components/inputs/period-picker'
-import { AppShell, type Viewer } from '../components/layout/app-shell'
+import { AppShell, PartyBackLink, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
 import { Icon } from '../components/ui/icon'
 import { Card } from '../components/ui/card'
@@ -624,7 +624,7 @@ function CurrentAvailability({
     setFocusedRange(picked && proposalStart ? { ...picked, startAt: proposalStart } : view.commonWindows[0])
     setPersonal(true)
   }
-  const back = <Link className="input-back" params={{ eventId: view.eventId }} to="/parties/$eventId"><Icon name="chevron-left" size={18} />모집으로</Link>
+  const back = <PartyBackLink eventId={view.eventId} />
   async function refreshInput() {
     if (pending) return
     setPending('refresh')
@@ -643,12 +643,8 @@ function CurrentAvailability({
   const deadlineKst = toKstDateTime(view.deadlineAt)
   const deadlineLabel = `${playDateLabel(deadlineKst.slice(0, 10))} ${deadlineKst.slice(11)}`
   return (
-    <AppShell focusBack={reviewing ? undefined : back} showNavigation={false} viewer={viewer}>
+    <AppShell focusBack={back} focusTitle={reviewing ? view.game.name ?? '게임 약속' : undefined} showNavigation={false} viewer={viewer}>
       <div className={reviewing ? 'focus-shell' : 'focus-shell input-focus'}>
-        {reviewing && <header className="focus-header">
-          <Link className="back-link" params={{ eventId: view.eventId }} to="/parties/$eventId">모집으로</Link>
-          <div><strong>{view.game.name ?? '게임 약속'}</strong></div>
-        </header>}
         <main className={reviewing ? 'page stack availability-page' : 'page availability-page input-workspace'}>
           {hasCommon && <div id="common-times" hidden={!reviewing}><CommonWeek windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
             canPropose={view.actions.canPropose} disabled={!hydrated || Boolean(pending)} selected={proposalStart}

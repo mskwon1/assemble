@@ -14,7 +14,31 @@ for (const width of viewports) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: '어셈블', exact: true })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: '주요 탐색' })).toBeVisible()
+    const nav = page.getByRole('navigation', { name: '주요 탐색' })
+    const trigger = page.getByLabel(/^계정 및 서버 메뉴,/)
+    await expect(nav.getByRole('link')).toHaveText(['모집', '게임', '캘린더'])
+    await expect(nav.getByRole('link', { name: '모집' })).toHaveAttribute('aria-current', 'page')
+    const controls = [page.getByRole('link', { name: '어셈블 모집' }), ...await nav.getByRole('link').all(), trigger]
+    const boxes = await Promise.all(controls.map(control => control.boundingBox()))
+    const center = boxes[0]!.y + boxes[0]!.height / 2
+    for (const box of boxes) {
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.width).toBeGreaterThanOrEqual(44)
+      expect(Math.abs(box!.y + box!.height / 2 - center)).toBeLessThan(2)
+    }
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-app-ready', 'true')
+    await trigger.press('Enter')
+    await expect(page.getByRole('link', { name: '내 약속' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '초대 관리' })).toHaveCount(0)
+    await trigger.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(page.getByRole('link', { name: '내 약속' })).toBeHidden()
+    await trigger.click()
+    if (process.env.GNB_EVIDENCE && (width === 360 || width === 1280)) {
+      await page.screenshot({ path: `${process.env.GNB_EVIDENCE}/gnb-${width}.png`, clip: { x: 0, y: 0, width, height: 360 } })
+    }
+    await page.getByRole('link', { name: '어셈블 모집' }).click()
+    await expect(page.getByRole('link', { name: '내 약속' })).toBeHidden()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   })
 }
@@ -86,6 +110,7 @@ test('홈은 실제 모집 만들기와 빈 모집 상태를 제공한다', asyn
   await create.click()
   await expect(page).toHaveURL('/parties/new')
   await expect(page.getByRole('heading', { name: '모집 만들기' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '주요 탐색' }).getByRole('link', { name: '모집', exact: true })).toHaveAttribute('aria-current', 'location')
 })
 
 test('집중 입력 화면은 하단 행동 영역만 보이며 주요 탐색을 표시하지 않는다', async ({ page }) => {

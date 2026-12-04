@@ -111,6 +111,13 @@
     "adopted": ["Combined context header", "Desktop status rail", "Mobile single column", "Collapsed host controls", "Persistent save and submit"],
     "evidence": "docs/notes/issue-8-availability/screenshots/"
   },
+  "globalNavigation": {
+    "date": "2026-12-04",
+    "projectUrl": "https://stitch.google.com/projects/9723984342428622658",
+    "screens": ["어셈블 GNB 한 줄 헤더 & 드롭다운 (데스크톱 1280px)", "어셈블 GNB 한 줄 헤더 & 드롭다운 (모바일 360px)"],
+    "adopted": ["Three labeled outline icons", "Avatar disclosure", "Grouped account, workspace and administration links", "Focused back navigation"],
+    "evidence": "docs/notes/issue-2-shared-ui/findings/"
+  },
   "designRefresh": {
     "issue": 55,
     "screenId": "6cf5d4d7cf32481e8291bf2b33675448",
@@ -126,7 +133,7 @@
   "localImplementation": {
     "name": "Game Plans Night Club",
     "source": "DESIGN.md",
-    "sourceBlockSha256": "762eedf2a665fdf59d6d7c9c3e287fee51270cee282d8cfb47ca11da98d19fc0",
+    "sourceBlockSha256": "58439d6904ccf6eb9e3b80238134a685c0cc55f3d116da133b2a7454ef7e39df",
     "changeReason": "User requested Discord-inspired dark theme after viewing light draft; no preview approval requested",
     "screenshots": "docs/notes/issue-55-soft-design/findings/after",
     "remoteDarkDesignGenerated": false

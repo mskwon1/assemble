@@ -1,7 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar } from '../ui/avatar'
-import { Button } from '../ui/button'
 import { selectWorkspace } from '../../server/identity.functions.js'
 import { Icon } from '../ui/icon'
 import { Brand } from './brand'
@@ -16,20 +15,26 @@ export type Viewer = {
 }
 
 const navigation = [
-  { to: '/', label: '모집' },
-  { to: '/games', label: '게임' },
-  { to: '/me/parties', label: '내 약속' },
-  { to: '/calendar', label: '캘린더' },
+  { to: '/', label: '모집', icon: 'people' },
+  { to: '/games', label: '게임', icon: 'gamepad' },
+  { to: '/calendar', label: '캘린더', icon: 'calendar' },
 ] as const
 
-export function AppShell({ children, focusBack, showNavigation = true, viewer }: { readonly children: ReactNode; readonly focusBack?: ReactNode; readonly showNavigation?: boolean; readonly viewer?: Viewer }) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const [hydrated, setHydrated] = useState(false)
+export function PartyBackLink({ eventId }: { readonly eventId: string }) {
+  return <Link className="input-back" params={{ eventId }} to="/parties/$eventId"><Icon name="chevron-left" size={18} />모집으로</Link>
+}
+
+function AccountMenu({ viewer, hydrated }: { readonly viewer: Viewer; readonly hydrated: boolean }) {
+  const root = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    function dismissOutside(event: PointerEvent) {
+      if (root.current?.open && event.target instanceof Node && !root.current.contains(event.target)) root.current.open = false
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    return () => document.removeEventListener('pointerdown', dismissOutside)
+  }, [])
   const [logoutError, setLogoutError] = useState<string>()
   const [isSigningOut, setIsSigningOut] = useState(false)
-
-  useEffect(() => setHydrated(true), [])
-
   const [isSwitching, setIsSwitching] = useState(false)
   const [scopeError, setScopeError] = useState<string>()
   async function changeWorkspace(id: number) {
@@ -62,55 +67,72 @@ export function AppShell({ children, focusBack, showNavigation = true, viewer }:
     }
   }
 
-  const accountControls = viewer ? <div className="viewer-bar">
-    <div className="viewer-profile viewer-account">
+  const workspaces = viewer.workspaces ?? []
+  const workspaceName = workspaces.find(workspace => workspace.id === viewer.workspaceId)?.name ?? workspaces[0]?.name
+  return <details className="account-menu" ref={root} suppressHydrationWarning
+    onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open) {
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }
+    }}>
+    <summary aria-label={`계정 및 서버 메뉴, ${viewer.displayName}`} title="계정 및 서버 메뉴">
       <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
-      <div className="viewer-account-copy">
-        <strong>{viewer.displayName}</strong>
-        {viewer.workspaces && viewer.workspaces.length > 1
-          ? <select aria-label="현재 Discord 서버" className="field-input workspace-picker" value={viewer.workspaceId} disabled={!hydrated || isSwitching} onChange={event => void changeWorkspace(Number(event.target.value))}>
-              {viewer.workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-            </select>
-          : <p className="support-text">{viewer.workspaces?.[0]?.name || 'Discord 계정'}</p>}
+    </summary>
+    <div className="account-panel" onClick={event => {
+      if (event.target instanceof Element && event.target.closest('a') && root.current) root.current.open = false
+    }}>
+      <div className="account-identity"><strong>{viewer.displayName}</strong>{workspaces.length <= 1 && workspaceName && <span>{workspaceName}</span>}</div>
+      <div className="account-group">
+        <Link className="account-item" to="/me/parties"><Icon name="clock" />내 약속</Link>
+        <Link className="account-item" to="/settings"><Icon name="settings" />내 설정</Link>
+      </div>
+      {workspaces.length > 1 && <div className="account-workspaces">
+        <label><span>서버 전환</span>
+          <select aria-label="서버 전환, 현재 Discord 서버" className="field-input workspace-picker" value={viewer.workspaceId} disabled={!hydrated || isSwitching || isSigningOut} onChange={event => void changeWorkspace(Number(event.target.value))}>
+            {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+          </select>
+        </label>
+        {scopeError && <p className="field-error" role="alert">{scopeError}</p>}
+      </div>}
+      {viewer.role === 'admin' && <div className="account-group">
+        <span className="account-caption">서버 관리</span>
+        <Link className="account-item" to="/admin/invitations"><Icon name="invite" />초대 관리</Link>
+        <Link className="account-item" to="/admin/discord-events"><Icon name="calendar" />Discord 이벤트</Link>
+      </div>}
+      <div className="account-group">
+        <button className="account-item sign-out" disabled={!hydrated || isSwitching || isSigningOut} onClick={signOut} type="button"><Icon name="log-out" />{isSigningOut ? '로그아웃 중' : '로그아웃'}</button>
+        {logoutError && <p className="field-error" role="alert">{logoutError}</p>}
       </div>
     </div>
-    <div className="viewer-actions">
-      <Link className="button button-ghost button-compact" to="/settings">내 설정</Link>
-      {viewer.role === 'admin' ? <><Link className="button button-secondary button-compact" to="/admin/invitations">초대 관리</Link><Link className="button button-secondary button-compact" to="/admin/discord-events">Discord 이벤트</Link></> : null}
-      <Button compact disabled={!hydrated || isSigningOut} onClick={signOut} variant="ghost">{isSigningOut ? '로그아웃 중' : '로그아웃'}</Button>
-    </div>
-    {scopeError ? <p className="field-error viewer-error" role="alert">{scopeError}</p> : null}
-    {logoutError ? <p aria-live="polite" className="field-error viewer-error" role="alert">{logoutError}</p> : null}
-  </div> : null
+  </details>
+}
 
-  return (
-    <div className="app-shell" data-workspace-id={viewer?.workspaceId} data-app-ready={hydrated ? 'true' : 'false'}>
-      {viewer || showNavigation || focusBack ? <header className="shell-header">
-        <div className={focusBack ? 'shell-header-inner input-topbar' : 'shell-header-inner'}>
-          {focusBack}
-          {showNavigation ? <Link aria-label="어셈블 모집" className="app-brand" to="/">
-            <Brand />
-          </Link> : null}
-          {showNavigation ? <nav aria-label="주요 탐색" className="bottom-nav">
-            <div className="bottom-nav-inner">
-              {navigation.map(({ label, to }) => <Link aria-current={pathname === to ? 'page' : undefined} className="nav-link" key={to} to={to}>{label}</Link>)}
-            </div>
-          </nav> : null}
-          {focusBack && viewer ? <details className="focus-account"
-            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }}
-            onKeyDown={event => { if (event.key === 'Escape') {
-              event.currentTarget.open = false
-              event.currentTarget.querySelector('summary')?.focus()
-            } }}>
-            <summary aria-label={`계정 및 서버 메뉴, ${viewer.displayName}`}>
-              <Avatar name={viewer.displayName} src={viewer.profileImageUrl ?? undefined} />
-              <span>{viewer.displayName}</span><Icon name="chevron-down" size={14} />
-            </summary>
-            <div className="focus-account-panel">{accountControls}</div>
-          </details> : accountControls}
-        </div>
-      </header> : null}
-      {children}
-    </div>
-  )
+export function AppShell({ children, focusBack, focusTitle, showNavigation = true, viewer }: {
+  readonly children: ReactNode
+  readonly focusBack?: ReactNode
+  readonly focusTitle?: string
+  readonly showNavigation?: boolean
+  readonly viewer?: Viewer
+}) {
+  const pathname = useRouterState({ select: state => state.location.pathname })
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => setHydrated(true), [])
+  return <div className="app-shell" data-workspace-id={viewer?.workspaceId} data-app-ready={hydrated ? 'true' : 'false'}>
+    {(showNavigation || focusBack || viewer) && <header className="shell-header">
+      <div className="shell-header-inner">
+        {focusBack ?? <Link aria-label="어셈블 모집" className="app-brand" to="/"><Brand /></Link>}
+        {focusTitle && <strong className="shell-focus-title" title={focusTitle}>{focusTitle}</strong>}
+        {showNavigation && <nav aria-label="주요 탐색" className="primary-nav">
+          {navigation.map(({ label, icon, to }) => <Link key={to} className="nav-link" to={to} activeOptions={{ exact: true }}
+            aria-current={pathname === to ? 'page' : to === '/' && pathname.startsWith('/parties/') ? 'location' : undefined}>
+            <Icon name={icon} size={19} /><span>{label}</span>
+          </Link>)}
+        </nav>}
+        {viewer && <AccountMenu key={pathname} viewer={viewer} hydrated={hydrated} />}
+      </div>
+    </header>}
+    {children}
+  </div>
 }

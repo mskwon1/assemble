@@ -1,6 +1,6 @@
 import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { AppShell, type Viewer } from '../components/layout/app-shell'
+import { AppShell, PartyBackLink, type Viewer } from '../components/layout/app-shell'
 import { ProposalScheduleSummary, ResponseProgress, ScheduleTimeFacts, kstDateTimeLabel } from '../components/scheduling/proposal-ui'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
 import { Button } from '../components/ui/button'
@@ -134,8 +134,7 @@ function CurrentProposal({ navigate, onRefresh, view, viewer }: { readonly navig
     : mine === 'agree' ? '이 시간에 동의했습니다'
     : hasStarted ? '약속 시작 시간이 지났습니다'
     : expired ? '응답 기한이 지났습니다' : '이 시간에 동의하십니까?'
-  return <AppShell showNavigation={false} viewer={viewer}><div className="focus-shell">
-    <header className="focus-header"><Link className="back-link" params={{ eventId: view.eventId }} to="/parties/$eventId">모집으로</Link><div><strong>{view.game.name ?? '게임 약속'}</strong><p className="support-text">일정 동의</p></div></header>
+  return <AppShell focusBack={<PartyBackLink eventId={view.eventId} />} focusTitle={view.game.name ?? '게임 약속'} showNavigation={false} viewer={viewer}><div className="focus-shell">
     <main className="page stack">
       <Card className="stack"><h1 className="page-title">{title}</h1>
         <ProposalScheduleSummary durationMinutes={view.durationMinutes} schedule={view} />

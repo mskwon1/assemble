@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { applySessionCookie, invitationCount, prepareBrowserDatabase, resetBrowserDatabase, seedBrowserMember, seedBrowserSession } from './identity-fixtures'
 
@@ -65,8 +66,13 @@ test('logout removes the app session before returning to the login screen', asyn
   await applySessionCookie({ cookie: seeded.cookie, page })
   await page.goto('/')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await openAccountMenu(page)
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
 
+  await page.route('**/api/auth/sign-out', route => route.fulfill({ status: 503 }))
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  await expect(page.getByRole('alert')).toContainText('로그아웃하지 못했습니다.')
+  await page.unroute('**/api/auth/sign-out')
   const signOutResponse = page.waitForResponse((response) => response.url().includes('/api/auth/sign-out') && response.request().method() === 'POST')
   await page.getByRole('button', { name: '로그아웃' }).click()
   expect((await signOutResponse).ok()).toBe(true)
@@ -81,6 +87,7 @@ test('logout stays effective after a cancelled new Discord login and browser bac
   await applySessionCookie({ cookie: seeded.cookie, page })
   await page.goto('/')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await openAccountMenu(page)
   await page.getByRole('button', { name: '로그아웃' }).click()
   await expect(page).toHaveURL(/\/login$/)
 

@@ -1,3 +1,4 @@
+import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, seedBrowserMember } from './identity-fixtures'
@@ -27,6 +28,7 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
   await expect(page.getByRole('region', { name: '친구들의 관심 게임' })).toBeVisible()
   expect(documentNavigations).toBe(1)
 
+  await openAccountMenu(page)
   await page.getByRole('link', { name: '내 설정' }).click()
   await expect(page).toHaveURL('/settings')
   await expect(page.getByRole('heading', { name: '내 설정' })).toBeVisible()
