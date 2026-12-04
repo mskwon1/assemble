@@ -207,6 +207,15 @@ test('busy days stay level and open ordered agendas and event summaries on deskt
   expect(await rowHeights()).toHaveLength(1)
   await expect.poll(() => page.locator('.calendar-month').evaluate(table => table.getBoundingClientRect().bottom <= table.closest('section')!.getBoundingClientRect().bottom)).toBe(true)
   await page.getByTestId('confirmed-calendar').screenshot({ path: gallery + '/compact-month-desktop.png' })
+  const leftEdge = page.locator('td[data-date="2026-11-30"] .calendar-entry')
+  await leftEdge.press('Enter')
+  await expect(sheet.getByRole('heading')).toHaveText('첫 칸 자정 시작')
+  const anchorBox = await leftEdge.boundingBox(), peekBox = await sheet.boundingBox()
+  expect(Math.abs(peekBox!.x - anchorBox!.x - anchorBox!.width)).toBeLessThan(35)
+  expect(peekBox!.height).toBeLessThan(500)
+  await page.screenshot({ path: gallery + '/month-event-popover.png' })
+  await page.keyboard.press('Escape')
+  await expect(leftEdge).toBeFocused()
   await more.press('Enter')
   await expect(sheet.getByRole('listitem')).toHaveText(names.map((name, i) => new RegExp((13 + i) + ':00' + name.replace('!', ''))))
   await page.screenshot({ path: gallery + '/compact-month-agenda.png' })
@@ -265,6 +274,79 @@ test('the Korean month rolls over at Korean midnight and a crowded date scrolls 
     await expect(sheet.getByRole('heading')).toHaveText('새해 약속 20')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   } finally { await context.close() }
+})
+
+test('weekly overlapping games remain readable and share the monthly summary', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '달빛', role: 'member' })
+  if (!host.member.id) throw new Error('An active host is required.')
+  const games = [
+    ['Among Us', '17:00', '18:30'], ['Counter-Strike 2', '19:00', '21:00'],
+    ['Stardew Valley', '19:30', '21:30'], ['Project Zomboid', '20:00', '22:00'],
+    ["Don't Starve Together", '20:30', '22:30'], ['Overcooked 2', '22:30', '23:00'],
+    ['긴 게임 제목 PlateUp!', '13:00', '14:00'], ['발헤임', '13:00', '14:00'],
+  ] as const
+  const ids = new Map<string, string>()
+  for (const [i, [name, start, end]] of games.entries()) {
+    ids.set(name, await seedFinalSchedule(host.member.id, { name, appId: 986000 + i,
+      startsAt: '2026-12-05T' + start + ':00+09:00', endsAt: '2026-12-05T' + end + ':00+09:00' }))
+  }
+  await page.clock.install({ time: new Date('2026-12-05T04:00:00Z') })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto('/calendar')
+  await page.getByRole('group', { name: '캘린더 보기' }).getByRole('button', { name: '주', exact: true }).click()
+  const sheet = page.getByRole('dialog')
+  const group = page.getByRole('button', { name: /겹친 일정 4건/ })
+  const single = page.getByRole('button', { name: /Among Us/ })
+  const gallery = 'docs/notes/issue-10-calendar-reminders/screenshots'
+  await expect(group).toBeVisible()
+  for (const time of ['08:00', '09:00', '10:00']) {
+    await expect(page.locator('[data-time="' + time + ':00"]').filter({ hasText: time }).first()).toBeAttached()
+  }
+  await group.scrollIntoViewIfNeeded()
+  await expect(page.locator('.calendar-week-event')).toHaveCount(5)
+  const a = await page.getByRole('button', { name: /PlateUp!/ }).boundingBox()
+  const b = await page.getByRole('button', { name: /발헤임/ }).boundingBox()
+  expect(Math.max(a!.x, b!.x)).toBeGreaterThanOrEqual(Math.min(a!.x + a!.width, b!.x + b!.width) - 1)
+  expect(await page.locator('.calendar-week-event').evaluateAll(cards => cards.every(card => {
+    const label = card.querySelector('.calendar-week-label strong')!
+    const parent = card.getBoundingClientRect(), text = label.getBoundingClientRect()
+    return getComputedStyle(label).whiteSpace === 'nowrap' && getComputedStyle(label).overflow === 'hidden' &&
+      text.left >= parent.left - 1 && text.right <= parent.right + 1
+  }))).toBe(true)
+  await page.getByTestId('confirmed-calendar').screenshot({ path: gallery + '/week-overlaps.png' })
+  await group.press('Enter')
+  await expect(sheet.getByRole('listitem')).toHaveCount(4)
+  for (const [name] of games.slice(1, 5)) {
+    await sheet.getByRole('button', { name: new RegExp(name) }).click()
+    await expect(sheet.getByRole('heading')).toHaveText(name)
+    await expect(sheet.getByRole('link', { name: '모집 상세' })).toHaveAttribute('href', '/parties/' + ids.get(name))
+    await sheet.getByRole('button', { name: '겹친 일정 목록' }).click()
+    await expect(sheet.getByRole('button', { name: new RegExp(name) })).toBeFocused()
+  }
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(group).toBeFocused()
+  await single.press('Enter')
+  await expect(sheet.getByRole('heading')).toHaveText('Among Us')
+  await expect(page).toHaveURL(/\/calendar$/)
+  await expect(sheet.getByRole('link', { name: '모집 상세' })).toHaveAttribute('href', '/parties/' + ids.get('Among Us'))
+  await expect(sheet).toBeVisible()
+  const panel = await sheet.boundingBox(), button = await single.boundingBox()
+  expect(panel!.width).toBeLessThan(360)
+  expect(Math.min(Math.abs(panel!.x + panel!.width - button!.x), Math.abs(panel!.x - button!.x - button!.width))).toBeLessThan(35)
+  await page.screenshot({ path: gallery + '/week-event-popover.png' })
+  await sheet.getByRole('button', { name: '닫기' }).click()
+  await expect(single).toBeFocused()
+  await page.setViewportSize({ width: 360, height: 800 })
+  const two = page.getByRole('button', { name: /겹친 일정 2건/ })
+  await two.click()
+  await expect(sheet.getByRole('listitem')).toHaveCount(2)
+  await sheet.getByRole('button', { name: /발헤임/ }).click()
+  const mobile = await sheet.boundingBox()
+  expect(Math.round(mobile!.y + mobile!.height)).toBe(800)
+  await sheet.getByRole('link', { name: '모집 상세' }).click()
+  await expect(page).toHaveURL(new RegExp('/parties/' + ids.get('발헤임') + '$'))
 })
 
 async function seedFinalSchedule(hostMemberId: string, schedule: { readonly appId?: number; readonly endsAt?: string; readonly name?: string; readonly startsAt?: string } = {}): Promise<string> {
