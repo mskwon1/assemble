@@ -38,9 +38,25 @@ export async function setAvailabilityRange(page: Page, start: string, end: strin
 }
 
 export async function openAvailabilityInput(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: '직접 입력', exact: true })
-  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
-  await expect(page.getByRole('region', { name: '직접 입력', exact: true })).toBeVisible()
+  if (await page.getByRole('combobox', { name: '시작 시각' }).isVisible()) return
+  await showAvailabilityCalendar(page)
+  await page.getByRole('button', { name: '시간 추가', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '가능한 시간 추가' })).toBeVisible()
+}
+
+export async function showAvailabilityCalendar(page: Page) {
+  await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
+  const toggle = page.getByRole('button', { name: '달력 보기', exact: true })
+  if (await toggle.isVisible()) await toggle.click()
+}
+
+export async function openRangeDetails(page: Page, date?: string) {
+  await showAvailabilityCalendar(page)
+  if (date) await setDate(page, '달력 날짜로 이동', date.slice(0, 10))
+  await page.locator('.availability-calendar__mine').first().press('Enter')
+  const details = page.getByRole('dialog', { name: '선택한 시간' })
+  await expect(details).toBeVisible()
+  return details
 }
 
 export async function expectDatePickerVisible(page: Page, label: string): Promise<Locator> {

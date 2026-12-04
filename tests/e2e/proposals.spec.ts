@@ -134,12 +134,24 @@ test('host proposes a common KST window and all current participants agree into 
     await expect(dialog).toContainText('방장의 동의가 함께 기록됩니다')
     await dialog.getByRole('button', { name: '일정 제안' }).click()
     await expect(hostPage).toHaveURL(new RegExp(`/parties/${event.eventId}/proposals/`))
-    await expect(hostPage.getByRole('heading', { name: '이 시간에 동의하십니까?' })).toBeVisible()
+    await expect(hostPage.getByRole('heading', { name: '이 시간에 동의했습니다' })).toBeVisible()
+    const roster = hostPage.getByRole('list', { name: '참가자별 응답' })
+    await expect(roster.getByRole('listitem').filter({ hasText: '제안 방장' })).toContainText('동의')
+    await expect(roster.getByRole('listitem').filter({ hasText: '동의 참가자' })).toContainText('미응답')
+    if (process.env.PROPOSAL_ROSTER_EVIDENCE) {
+      await hostPage.setViewportSize({ width: 800, height: 1100 })
+      const first = (await hostPage.locator('main > :first-child').boundingBox())!
+      const last = (await roster.boundingBox())!
+      await hostPage.screenshot({ path: process.env.PROPOSAL_ROSTER_EVIDENCE, clip: { x: first.x, y: first.y, width: first.width, height: last.y + last.height - first.y + 12 } })
+    }
     const proposalId = proposalIdFrom(hostPage.url())
     await guestPage.goto(`/parties/${event.eventId}/proposals/${proposalId}`)
     await guestPage.getByRole('button', { name: '동의' }).click()
     await expect(guestPage.getByRole('heading', { name: '시간이 정해졌습니다' })).toBeVisible()
     await expect(guestPage.getByText('현재 참가자 전원이 동의했습니다.')).toBeVisible()
+    await hostPage.getByRole('button', { name: '현황 새로고침' }).click()
+    await expect(hostPage.getByRole('heading', { name: '시간이 정해졌습니다' })).toBeVisible()
+    await expect(roster.locator('[data-answer="agree"]')).toHaveCount(2)
   } finally { await hostContext.close(); await guestContext.close() }
 })
 
@@ -157,7 +169,7 @@ test('an already agreed participant re-coordinates a pending three-person propos
     await applySessionCookie({ cookie: agreedGuest.cookie, page })
     await page.goto(`/parties/${event.eventId}/proposals/${proposalId}`)
     await page.getByRole('button', { name: '동의' }).click()
-    await expect(page.getByText('동의했습니다. 시간이 어려워졌다면 다시 조율할 수 있습니다.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '이 시간에 동의했습니다' })).toBeVisible()
     await page.getByRole('button', { name: '가능한 시간 다시 받기' }).click()
     await page.getByRole('dialog', { name: '가능한 시간을 다시 받으시겠습니까?' }).getByRole('button', { name: '재조율하기' }).click()
     await expect(page).toHaveURL(new RegExp(`/parties/${event.eventId}/availability[?]roundId=`))
@@ -165,7 +177,11 @@ test('an already agreed participant re-coordinates a pending three-person propos
     await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
     await applySessionCookie({ cookie: host.cookie, page })
     await page.goto(`/parties/${event.eventId}/proposals/${proposalId}`)
-    await expect(page.getByRole('heading', { name: '새 일정 제안이 있습니다' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '종료 당시 응답' })).toBeVisible()
+    const roster = page.getByRole('list', { name: '참가자별 응답' })
+    await expect(roster.getByRole('listitem').filter({ hasText: '동의한 재조율 참가자' })).toContainText('거절')
+    await expect(roster.getByRole('listitem').filter({ hasText: '미응답 재조율 참가자' })).toContainText('미응답')
+    await expectProposalMutationActionsAbsent(page)
   } finally { await context.close() }
 })
 
@@ -198,7 +214,7 @@ test('blocked hydration keeps proposal mutations disabled while hydrated UI enab
     await expect(page.getByRole('dialog', { name: '가능한 시간을 다시 받으시겠습니까?' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByRole('heading', { name: '이 시간에 동의하십니까?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '이 시간에 동의했습니다' })).toBeVisible()
   } finally { await context.close(); await blockedContext.close() }
 })
 
@@ -503,6 +519,7 @@ async function proposalOutboxCount(eventId: string): Promise<number> {
 }
 
 async function expectForbiddenProposal(page: import('@playwright/test').Page): Promise<void> {
+  await expect(page.getByRole('list', { name: '참가자별 응답' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '일정 동의 권한이 없습니다' })).toBeVisible()
   await expectProposalMutationActionsAbsent(page)
   await expect(page.getByRole('link', { name: '모집으로 돌아가기' })).toBeVisible()

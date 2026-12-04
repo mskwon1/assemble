@@ -34,9 +34,9 @@ const examples = {
   dm: { src: dmImage, width: 768, height: 170, title: '내 설정에서 DM 알림 관리', alt: 'DM 알림이 켜진 서버의 설정에서 수신 동의를 철회하거나 테스트 DM을 보낼 수 있는 화면' },
   join: { src: joinImage, width: 636, height: 716, title: '열린 모집에 참가', alt: '모집 인원 2명 중 1명이 참가한 상태에서 ‘참가하기’ 버튼이 보이는 화면' },
   create: { src: createImage, width: 636, height: 756, title: '모집 방식과 기간 선택', alt: '자유 모집과 초대 모집 중 하나를 고르고 기간을 미정·주·월 단위로 정하는 화면' },
-  timeEntry: { src: timeEntryImage, width: 720, height: 1000, title: '가능한 시간 추가', alt: '12월 17일 시작 시각을 20시, 종료 시각을 22시로 입력하고 ‘직접 시간 추가’를 누르는 화면' },
+  timeEntry: { src: timeEntryImage, width: 640, height: 440, title: '칠한 시간 확인과 삭제', alt: '선택한 시간의 시작·종료 시각과 시간 조정, 이 칸만 지우기, 구간 삭제 버튼' },
   availability: { src: availabilityImage, width: 800, height: 390, title: '입력한 시간 제출', alt: '추가한 시간 아래에 ‘초안 저장’과 ‘제출하기’ 버튼이 있는 화면' },
-  agree: { src: agreeImage, width: 800, height: 566, title: '제안에 응답', alt: '내 응답 아래에서 ‘동의’와 ‘거절하고 재조율’을 선택할 수 있는 화면' },
+  agree: { src: agreeImage, width: 760, height: 545, title: '참가자별 응답 확인', alt: '이 시간에 동의했습니다라는 제목 아래 방장은 동의, 다른 참가자는 미응답으로 표시된 화면' },
   calendar: { src: calendarImage, width: 680, height: 242, title: '확정된 일정 확인', alt: '캘린더 목록에 12월 17일 오후 8시부터 10시까지의 Stardew Valley 약속이 표시된 화면' },
 } satisfies Record<string, GuideImage>
 
@@ -131,14 +131,14 @@ function Guide() {
             <li><Card className="stack-small">
               <h2 className="section-title" id="guide-availability">가능한 시간 제출하기</h2>
               <p>모집이 마감되고 기간이 정해지면 방장을 포함한 모두에게 DM이 옵니다. DM이나 모집 홈에서 시간 입력 화면을 엽니다. 그 기간 안에서 가능한 시간을 한국 시간 기준 30분 단위로 표시해 제출하십시오.</p>
-              <p>PC 시간표는 정오부터 자정까지 열립니다. 여러 날의 같은 시간대를 드래그해 한 번에 칠할 수 있습니다. 금요일 23시부터 토요일 1시까지 가능하면 ‘저녁 18시 – 다음 날 06시’ 보기에서 금요일 열의 ‘다음 날 새벽’까지 이어서 칠하십시오. 선택한 칸에서 드래그하면 그 구간을 지울 수 있습니다. 날짜와 시각을 직접 쓰거나 선택한 구간을 목록으로 확인하려면 상단의 ‘직접 입력’을 여십시오.</p>
+              <p>PC 시간표는 정오부터 자정까지 열립니다. 여러 날의 같은 시간대를 드래그해 한 번에 칠할 수 있습니다. 금요일 23시부터 토요일 1시까지 가능하면 ‘저녁 18시 – 다음 날 06시’ 보기에서 금요일 열의 ‘다음 날 새벽’까지 이어서 칠하십시오. 선택한 칸에서 드래그하면 그 구간을 지울 수 있습니다. 칠한 칸을 누르면 시작·종료 시각을 확인하고 구간을 조정하거나 삭제할 수 있습니다.</p>
               <p>1시간 게임이라면 적어도 한 번은 1시간 연속으로 플레이할 수 있어야 합니다. 따로 떨어진 30분씩 두 구간으로는 부족합니다. 가능한 시간이 없다면 모든 구간을 지우고 ‘가능한 시간 없음’으로 제출하십시오.</p>
               <GuideImages examples={[examples.timeEntry, examples.availability]} />
               <p>채널에 응답 현황이 올라오면 거기서도 시간 입력을 열 수 있습니다. 채널에는 누가 제출했는지만 보입니다.</p>
             </Card></li>
             <li><Card className="stack-small">
               <h2 className="section-title">제안에 동의하고 캘린더에서 확인하기</h2>
-              <p>모두 시간을 제출하면 전원 공통 시간표가 열립니다. 방장은 원하는 시작 칸을 누르고 종료 시각을 확인한 뒤 ‘일정 제안’을 누릅니다. 방장은 따로 동의 버튼을 누를 필요가 없습니다. 다른 참가자 모두가 웹이나 Discord DM에서 동의하면 일정이 확정됩니다.</p>
+              <p>모두 시간을 제출하면 전원 공통 시간표가 열립니다. 방장은 원하는 시작 칸을 누르고 종료 시각을 확인한 뒤 ‘일정 제안’을 누릅니다. 제안과 함께 방장의 동의가 기록됩니다. 일정 동의 화면의 ‘참가자 응답’에서 누가 동의했고 누가 아직 응답하지 않았는지 확인할 수 있습니다. 다른 참가자 모두가 웹이나 Discord DM에서 동의하면 일정이 확정됩니다.</p>
               <p>확정 시간은 회원용 캘린더에서 볼 수 있습니다. 알림은 약속 하루 전과 1시간 전에 DM으로 옵니다. 약속을 확정할 때 이미 알림 시각이 지났다면 그 알림은 건너뜁니다.</p>
               <GuideImages examples={[examples.agree, examples.calendar]} />
               <Link className="guide-link" to="/calendar">캘린더 보기</Link>

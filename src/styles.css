@@ -125,7 +125,7 @@ a { color: inherit; }
 .party-detail-facts dt, .proposal-summary dt { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
 .party-detail-facts dd, .proposal-summary dd { margin: 0; font-weight: 700; }
 .response-progress { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
-.participant-list, .game-result-list, .availability-range-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
+.participant-list, .game-result-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .participant-list li { display: flex; align-items: center; gap: var(--space-small); }
 
 .card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); padding: var(--space-gutter-mobile); box-shadow: 0 6px 16px #00000014; }
@@ -262,7 +262,6 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .availability-legend li::before { width: 14px; height: 14px; border-radius: 3px; content: ''; }
 .availability-legend__mine::before { border: 1px solid var(--selection-foreground); background: var(--selection); }
 .availability-legend__common::before { border: 2px solid var(--success); background: var(--success-soft); box-shadow: inset 3px 0 0 var(--success); }
-.availability-range-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); padding: var(--space-small); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .common-review { display: grid; gap: var(--space-card); min-width: 0; }
 .common-review-heading, .common-board-toolbar, .common-board-footer, .proposal-deadline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-medium); }
 .common-review-heading { flex-wrap: wrap; }
@@ -541,7 +540,6 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .week-paint-midnight th { height: 24px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .week-paint-hint { position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; padding: var(--space-small) var(--space-medium); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--background); color: var(--foreground); font-size: var(--type-support-font-size); line-height: var(--type-support-line-height); font-variant-numeric: tabular-nums; }
 .week-paint-hint strong { color: var(--destructive); }
-.availability-editor .availability-range-list { margin-bottom: var(--space-small); }
 @media (min-width: 1024px) {
   .focus-shell:has(.availability-page) .focus-header { padding-block: var(--space-small); }
   .focus-shell:has(.availability-page) .focus-header > div { display: flex; align-items: baseline; gap: var(--space-card); }
@@ -626,3 +624,17 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 @media (min-width: 1024px) {
   .input-dock .availability-actions { grid-template-columns: minmax(0, 1fr) auto auto; }
 }
+
+.proposal-roster { display: grid; list-style: none; padding: 0; margin: 0; }
+.proposal-roster li { display: flex; align-items: center; gap: var(--space-small); min-width: 0; padding-block: var(--space-small); }
+.proposal-roster li + li { border-top: 1px solid var(--border); }
+.proposal-roster .avatar { width: 28px; height: 28px; font-size: 11px; vertical-align: middle; }
+.proposal-member { flex: 1; overflow-wrap: anywhere; }
+.proposal-member small { margin-inline-start: 0.4em; color: var(--muted-foreground); }
+.proposal-answer { flex: none; color: var(--muted-foreground); font-size: var(--type-support-font-size); }
+.proposal-answer[data-answer="agree"] { color: var(--success); }
+.proposal-answer[data-answer="reject"] { color: var(--destructive); }
+
+.availability-detail-popover { max-width: min(22rem, calc(100vw - 24px)); padding: var(--space-medium); border: 1px solid var(--control-border); border-radius: var(--radius-card); color: var(--foreground); background: var(--surface); box-shadow: 0 8px 24px #0006; }
+.availability-detail-popover p { font-size: var(--type-support-font-size); font-variant-numeric: tabular-nums; }
+.proposal-response-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-small); }
