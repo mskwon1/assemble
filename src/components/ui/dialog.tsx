@@ -38,7 +38,7 @@ export function Dialog({
   return <DialogContext.Provider value={{ onOpenChange, open }}>{children}</DialogContext.Provider>
 }
 
-export function DialogContent({ children, described = true }: { readonly children: ReactNode; readonly described?: boolean }) {
+export function DialogContent({ children, className, described = true, dismissOnBackdrop = false }: { readonly children: ReactNode; readonly className?: string; readonly described?: boolean; readonly dismissOnBackdrop?: boolean }) {
   const { onOpenChange, open } = useDialogContext()
   const descriptionId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -85,7 +85,12 @@ export function DialogContent({ children, described = true }: { readonly childre
         aria-describedby={described ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
-        className="dialog-popup"
+        className={['dialog-popup', className].filter(Boolean).join(' ')}
+        onClick={dismissOnBackdrop ? event => {
+          if (event.target !== event.currentTarget) return
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onOpenChange(false)
+        } : undefined}
         onCancel={(event) => { event.preventDefault(); onOpenChange(false) }}
         onKeyDown={handleKeyDown}
         ref={dialogRef}

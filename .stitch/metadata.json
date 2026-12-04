@@ -111,6 +111,13 @@
     "adopted": ["Combined context header", "Desktop status rail", "Mobile single column", "Collapsed host controls", "Persistent save and submit"],
     "evidence": "docs/notes/issue-8-availability/screenshots/"
   },
+  "confirmedMonth": {
+    "date": "2026-12-04",
+    "projectUrl": "https://stitch.google.com/projects/9723984342428622658",
+    "screens": ["어셈블 확정 일정 월간 캘린더 (데스크톱 1280px)", "어셈블 확정 일정 월간 캘린더 (모바일 360px)"],
+    "adopted": ["Equal week heights", "Two games plus overflow", "Desktop side panel", "Mobile date counts and bottom sheet", "Direct summary for one event"],
+    "evidence": "docs/notes/issue-10-calendar-reminders/screenshots/"
+  },
   "globalNavigation": {
     "date": "2026-12-04",
     "projectUrl": "https://stitch.google.com/projects/9723984342428622658",

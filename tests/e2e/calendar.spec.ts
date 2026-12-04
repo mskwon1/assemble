@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
 import { Client } from 'pg'
 import { applySessionCookie, prepareBrowserDatabase, resetBrowserDatabase, seedAdditionalReadyBrowserMember, seedBrowserSession, seedReadyBrowserMember } from './identity-fixtures'
 import { testDatabaseUrl } from './test-database'
@@ -30,10 +31,12 @@ test('an active invited nonparticipant sees final schedules through SSR, reload,
   const context = await browser.newContext({ timezoneId: 'America/Los_Angeles' })
   try {
     const page = await context.newPage()
+    await page.clock.install({ time: new Date('2026-11-05T00:00:00.000Z') })
     await applySessionCookie({ cookie: viewer.cookie, page })
     await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { level: 1, name: '캘린더' })).toBeVisible()
-    await expect(page.getByText('자정 넘는 확정 게임')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^자정 넘는 확정 게임/ }).first()).toBeVisible()
+    await page.getByRole('button', { name: /^자정 넘는 확정 게임/ }).first().click()
     await expect(page.getByText('11월 30일 오후 11:30–12월 1일 오전 12:30')).toBeVisible()
     const event = page.locator(`a[href="/parties/${eventId}"]`).first()
     await expect(event).toBeVisible()
@@ -42,7 +45,7 @@ test('an active invited nonparticipant sees final schedules through SSR, reload,
     await page.getByRole('link', { name: '캘린더' }).click()
     await expect(page).toHaveURL(/\/calendar$/)
     await page.reload()
-    await expect(page.getByText('자정 넘는 확정 게임')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^자정 넘는 확정 게임/ }).first()).toBeVisible()
   } finally { await context.close() }
 })
 
@@ -53,7 +56,7 @@ test('calendar controls remain keyboard usable on mobile and retain a user view 
     const page = await context.newPage()
     await applySessionCookie({ cookie: viewer.cookie, page })
     await page.goto('/calendar')
-    await expect(page.getByRole('button', { name: '목록', pressed: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '월', pressed: true })).toBeVisible()
     await expect(page.getByTestId('confirmed-calendar')).toBeVisible()
     await expect(page.getByTestId('calendar-empty')).toBeVisible()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
@@ -85,6 +88,7 @@ test('UTC and Los Angeles browsers render the identical Korean-time overnight sc
       await page.clock.install({ time: new Date('2026-11-05T00:00:00.000Z') })
       await applySessionCookie({ cookie: host.cookie, page })
       await page.goto('/calendar')
+      await page.getByRole('button', { name: /^자정 넘는 확정 게임/ }).first().click()
       await expect(page.getByText('11월 30일 오후 11:30–12월 1일 오전 12:30')).toBeVisible()
     } finally { await context.close() }
   }
@@ -130,6 +134,7 @@ test('an aborted real calendar request exposes retry and a delayed earlier respo
   await page.route('**/*', abortCalendarFetch)
   await page.goto('/calendar')
   await expect(page.getByRole('alert')).toContainText('캘린더를 불러오지 못했습니다')
+  await expect(page.locator('.calendar-cell-date').first()).toBeDisabled()
   await page.unroute('**/*', abortCalendarFetch)
   await page.getByRole('button', { name: '다시 시도' }).click()
   await expect(page.getByText('현재 달 일정').first()).toBeVisible()
@@ -161,6 +166,105 @@ test('an aborted real calendar request exposes retry and a delayed earlier respo
   await expect(page.getByText('현재 달 일정').first()).toBeVisible()
   await expect(page.getByText('이전 달 일정')).toHaveCount(0)
   await page.unroute('**/*', delayFirstCalendarFetch)
+})
+
+test('busy days stay level and open ordered agendas and event summaries on desktop and mobile', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '달빛', role: 'member' })
+  if (!host.member.id) throw new Error('Host is required.')
+  const photoUrl = 'https://images.example.invalid/calendar-host.png'
+  const friend = await seedAdditionalReadyBrowserMember({ displayName: '여우', imageUrl: photoUrl, role: 'member' })
+  if (!friend.member.id) throw new Error('Second host is required.')
+  await page.route(photoUrl, route => route.fulfill({ path: 'src/assets/brand/fox-favicon.png', contentType: 'image/png' }))
+  const names = ['스타듀 밸리', 'PlateUp!', '돈스타브 투게더', '발헤임', '긴 제목으로 표시되는 딥 락 갤럭틱', '오버쿡드 2']
+  for (const [i, name] of names.entries()) {
+    await seedFinalSchedule(i % 2 ? host.member.id : friend.member.id, { name, appId: 980100 + i,
+      startsAt: new Date(Date.UTC(2026, 11, 5, 4 + i)).toISOString(),
+      endsAt: new Date(Date.UTC(2026, 11, 5, 5 + i)).toISOString() })
+  }
+  await seedFinalSchedule(host.member.id, { name: '자정에 끝', appId: 980109, startsAt: '2026-12-02T14:00:00Z', endsAt: '2026-12-02T15:00:00Z' })
+  await seedFinalSchedule(host.member.id, { name: '첫 칸 자정 시작', appId: 980110, startsAt: '2026-11-29T15:00:00Z', endsAt: '2026-11-29T16:00:00Z' })
+  for (const [i, day] of [9, 9, 12, 14, 17, 18, 20, 24, 25, 29].entries()) {
+    await seedFinalSchedule(friend.member.id, { name: names[i % names.length], appId: 980200 + i,
+      startsAt: new Date(Date.UTC(2026, 11, day, 10)).toISOString(), endsAt: new Date(Date.UTC(2026, 11, day, 12)).toISOString() })
+  }
+  await page.clock.install({ time: new Date('2026-12-04T02:00:00Z') })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/calendar')
+  const sheet = page.getByRole('dialog')
+  const day = page.locator('td[data-date="2026-12-05"]')
+  const more = day.getByRole('button', { name: '+4개 더' })
+  const gallery = 'docs/notes/issue-10-calendar-reminders/screenshots'
+  await mkdir(gallery, { recursive: true })
+  await expect(more).toBeVisible()
+  await expect(page.locator('td[data-date="2026-11-30"]')).toContainText('첫 칸 자정 시작')
+  await expect(page.locator('td[data-date="2026-12-03"]')).not.toContainText('자정에 끝')
+  await expect(day.locator('.calendar-entry')).toHaveCount(2)
+  await expect.poll(() => day.locator('img.avatar').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(page.locator('td[data-date="2026-12-09"] .calendar-entry')).toHaveCount(2)
+  await expect(page.locator('td[data-date="2026-12-09"] .calendar-more')).toHaveCount(0)
+  const rowHeights = () => page.locator('.calendar-month tbody tr').evaluateAll(rows => Array.from(new Set(rows.map(row => row.getBoundingClientRect().height))))
+  expect(await rowHeights()).toHaveLength(1)
+  await expect.poll(() => page.locator('.calendar-month').evaluate(table => table.getBoundingClientRect().bottom <= table.closest('section')!.getBoundingClientRect().bottom)).toBe(true)
+  await page.getByTestId('confirmed-calendar').screenshot({ path: gallery + '/compact-month-desktop.png' })
+  await more.press('Enter')
+  await expect(sheet.getByRole('listitem')).toHaveText(names.map((name, i) => new RegExp((13 + i) + ':00' + name.replace('!', ''))))
+  await page.screenshot({ path: gallery + '/compact-month-agenda.png' })
+  await sheet.getByRole('button', { name: /긴 제목/ }).click()
+  await expect(sheet.getByRole('heading')).toHaveText(names[4]!)
+  await expect(sheet.getByRole('link', { name: '모집 상세' })).toHaveAttribute('href', /^\/parties\//)
+  await sheet.getByRole('button', { name: '날짜 목록' }).click()
+  await expect(sheet.getByRole('button', { name: /긴 제목/ })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await page.setViewportSize({ width: 360, height: 800 })
+  const date = day.locator('.calendar-cell-date')
+  await expect(date).toContainText('6건')
+  await expect(more).toBeHidden()
+  expect(await rowHeights()).toHaveLength(1)
+  await expect.poll(() => page.locator('.calendar-month').evaluate(table => table.getBoundingClientRect().bottom <= table.closest('section')!.getBoundingClientRect().bottom)).toBe(true)
+  await page.screenshot({ path: gallery + '/compact-month-mobile-grid.png' })
+  await date.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[aria-current="date"].calendar-cell-date')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(sheet.getByRole('listitem')).toHaveCount(6)
+  const bounds = await sheet.boundingBox()
+  expect(Math.round(bounds!.y + bounds!.height)).toBe(800)
+  await page.screenshot({ path: gallery + '/compact-month-mobile.png' })
+  await sheet.getByRole('button', { name: '닫기' }).click()
+  await page.locator('td[data-date="2026-12-02"] .calendar-cell-date').click()
+  await expect(sheet.getByRole('heading')).toHaveText('자정에 끝')
+  await expect(sheet.getByText('달빛', { exact: true })).toBeVisible()
+  await expect(sheet.getByText('12월 2일 오후 11:00–12월 3일 오전 12:00')).toBeVisible()
+})
+
+test('the Korean month rolls over at Korean midnight and a crowded date scrolls in the sheet', async ({ browser }) => {
+  const viewer = await seedReadyBrowserMember({ displayName: '월경계 회원', role: 'member' })
+  if (!viewer.member.id) throw new Error('An active host is required.')
+  for (let i = 0; i < 20; i++) {
+    await seedFinalSchedule(viewer.member.id, { name: '새해 약속 ' + (i + 1), appId: 982000 + i,
+      startsAt: new Date(Date.UTC(2026, 11, 31, 15, i)).toISOString(), endsAt: new Date(Date.UTC(2026, 11, 31, 16, i)).toISOString() })
+  }
+  const context = await browser.newContext({ timezoneId: 'America/Los_Angeles', viewport: { width: 320, height: 640 } })
+  try {
+    const page = await context.newPage()
+    await page.clock.install({ time: new Date('2026-12-31T15:05:00Z') })
+    await applySessionCookie({ cookie: viewer.cookie, page })
+    await page.goto('/calendar')
+    await expect(page.getByTestId('confirmed-calendar').getByRole('heading')).toHaveText('2027년 1월')
+    const date = page.locator('td[data-date="2027-01-01"] .calendar-cell-date')
+    await expect(date).toHaveAttribute('aria-current', 'date')
+    await expect(date).toContainText('20건')
+    await date.click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('listitem')).toHaveCount(20)
+    expect(await sheet.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    await sheet.getByRole('button', { name: /새해 약속 20/ }).click()
+    await expect(sheet.getByRole('heading')).toHaveText('새해 약속 20')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  } finally { await context.close() }
 })
 
 async function seedFinalSchedule(hostMemberId: string, schedule: { readonly appId?: number; readonly endsAt?: string; readonly name?: string; readonly startsAt?: string } = {}): Promise<string> {

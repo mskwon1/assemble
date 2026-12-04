@@ -55,3 +55,7 @@
 
 - [ADR-0001-implementation-boundary.md](ADR-0001-implementation-boundary.md): 확정 캘린더는 현재 일정 상태를 읽고 알림은 미래만 예약한다.
 - [ADR-0002-calendar-query-and-reminder-delivery.md](ADR-0002-calendar-query-and-reminder-delivery.md): 현재 확정 원본의 기간 조회, 엄격한 미래 예약, 발송 시 현재 참여와 수신 준비 재검사를 구체화한다. 별도 문서 검토와 T09 병합 소스 대조를 마쳤다.
+
+## 2026-12-04 월간 확정 일정
+
+PC는 날짜마다 같은 높이에 시간순으로 방장 사진과 게임 이름 두 개까지 표시한다. 초과한 개수와 날짜 전체 목록을 제공한다. 모바일은 날짜와 총 건수를 눌러 전체 목록을 연다. 목록과 요약, 모집 상세 사이를 키보드로도 탐색한다.

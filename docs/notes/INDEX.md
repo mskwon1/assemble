@@ -60,7 +60,7 @@
 - `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-06
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
-- `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-11-05
+- `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 같은 높이의 월간 달력에서 확정 약속을 찾아보고 시작 전 개인 DM을 받는다. · 2026-12-04
 - `운영` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 제안한 일정과 참가자별 동의·미응답을 확인하고, 재조율로 종료된 제안에서는 당시 응답을 확인한다. · 2026-12-04
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05

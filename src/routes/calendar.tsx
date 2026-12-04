@@ -5,10 +5,12 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import classicTheme from '@fullcalendar/react/themes/classic'
 import koLocale from '@fullcalendar/react/locales/ko'
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
+import { Icon } from '../components/ui/icon'
 import { Card } from '../components/ui/card'
+import { CalendarItems, monthViews } from '../components/scheduling/confirmed-month'
 import { listConfirmedCalendar } from '../server/calendar.functions'
 import { getViewer } from '../server/identity.functions'
 import '@fullcalendar/react/skeleton.css'
@@ -25,11 +27,11 @@ export const Route = createFileRoute('/calendar')({
 })
 
 type Item = Awaited<ReturnType<typeof listConfirmedCalendar>>[number]
-type View = 'dayGridMonth' | 'timeGridWeek' | 'listMonth'
+type View = 'confirmedMonth' | 'timeGridWeek' | 'listMonth'
 type Range = { readonly startsAt: string; readonly endsAt: string }
 
 const views: readonly { readonly id: View; readonly label: string }[] = [
-  { id: 'dayGridMonth', label: '월' },
+  { id: 'confirmedMonth', label: '월' },
   { id: 'timeGridWeek', label: '주' },
   { id: 'listMonth', label: '목록' },
 ]
@@ -63,10 +65,9 @@ function CalendarPage() {
   const viewer = Route.useLoaderData()
   const calendar = useRef<CalendarRef>(null)
   const latestRequest = useRef(0)
-  const breakpoint = useRef<boolean | undefined>(undefined)
   const [items, setItems] = useState<readonly Item[]>([])
   const [range, setRange] = useState<Range>()
-  const [view, setView] = useState<View>('dayGridMonth')
+  const [view, setView] = useState<View>('confirmedMonth')
   const [periodTitle, setPeriodTitle] = useState('기간 확인 중')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
@@ -75,6 +76,7 @@ function CalendarPage() {
   async function load(next: Range) {
     const request = ++latestRequest.current
     setLoading(true)
+    setItems([])
     setError(undefined)
     try {
       const result = await listConfirmedCalendar({ data: next })
@@ -89,19 +91,6 @@ function CalendarPage() {
   useEffect(() => {
     if (range) void load(range)
   }, [range?.endsAt, range?.startsAt])
-
-  useEffect(() => {
-    const updateForBreakpoint = () => {
-      const mobile = window.innerWidth < 1024
-      if (breakpoint.current === mobile) return
-      breakpoint.current = mobile
-      if (mobile) selectView('listMonth')
-      else if (calendar.current) selectView('dayGridMonth')
-    }
-    updateForBreakpoint()
-    window.addEventListener('resize', updateForBreakpoint)
-    return () => window.removeEventListener('resize', updateForBreakpoint)
-  }, [hydrated])
 
   useEffect(() => setHydrated(true), [])
 
@@ -127,11 +116,6 @@ function CalendarPage() {
     if (range) void load(range)
   }
 
-  useLayoutEffect(() => {
-    const api = calendar.current?.getApi()
-    if (api && api.view.type !== view) api.changeView(view)
-  }, [view])
-
   const events = items.map((item) => ({
     end: item.endsAt,
     id: item.eventId,
@@ -145,41 +129,41 @@ function CalendarPage() {
     <AppShell viewer={viewer}>
       <main className="page stack">
         <header>
-          <p className="eyebrow">함께 보는 일정 · 한국 시간</p>
+          <p className="eyebrow">확정 일정 · 한국 시간</p>
           <h1 className="page-title">캘린더</h1>
         </header>
-        <div aria-label="캘린더 보기" className="calendar-view-switch" role="group">
-          {views.map(({ id, label }) => (
-            <Button
-              aria-pressed={view === id}
-              compact
-              disabled={!hydrated}
-              key={id}
-              onClick={() => selectView(id)}
-              variant={view === id ? 'primary' : 'secondary'}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
         <section aria-busy={!hydrated} aria-label="확정 일정" className="confirmed-calendar" data-testid="confirmed-calendar">
           <div className="confirmed-calendar-toolbar">
             <h2 className="section-title">{periodTitle}</h2>
+            <div aria-label="캘린더 보기" className="calendar-view-switch" role="group">
+              {views.map(({ id, label }) => (
+                <Button
+                  aria-pressed={view === id}
+                  compact
+                  disabled={!hydrated}
+                  key={id}
+                  onClick={() => selectView(id)}
+                  variant={view === id ? 'primary' : 'secondary'}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
             <div aria-label="캘린더 기간 이동" className="confirmed-calendar-controls" role="group">
-              <Button compact disabled={!hydrated} onClick={showPreviousPeriod} variant="secondary">
-                이전
+              <Button aria-label="이전" compact disabled={!hydrated} onClick={showPreviousPeriod} variant="ghost">
+                <Icon name="chevron-left" />
               </Button>
               <Button compact disabled={!hydrated} onClick={showToday} variant="secondary">
                 오늘
               </Button>
-              <Button compact disabled={!hydrated} onClick={showNextPeriod} variant="secondary">
-                다음
+              <Button aria-label="다음" compact disabled={!hydrated} onClick={showNextPeriod} variant="ghost">
+                <Icon name="chevron-right" />
               </Button>
             </div>
           </div>
-          {hydrated ? <FullCalendar
+          {hydrated ? <CalendarItems.Provider value={range && !loading && !error ? items : undefined}><FullCalendar
             datesSet={(info) => {
-              const next = { endsAt: info.end.toISOString(), startsAt: info.start.toISOString() }
+              const next = { endsAt: info.endStr.slice(0, 10) + 'T00:00:00+09:00', startsAt: info.startStr.slice(0, 10) + 'T00:00:00+09:00' }
               setPeriodTitle(info.view.title)
               setRange((current) => {
                 if (sameRange(current, next)) return current
@@ -192,12 +176,15 @@ function CalendarPage() {
             events={events}
             firstDay={1}
             headerToolbar={false}
+            height={view === 'confirmedMonth' ? 'auto' : undefined}
+            initialView="confirmedMonth"
             locale="ko"
             locales={[koLocale]}
             plugins={[dayGridPlugin, timeGridPlugin, listPlugin, classicTheme]}
             ref={calendar}
             timeZone="Asia/Seoul"
-          /> : <p className="confirmed-calendar-loading" role="status">캘린더를 준비하고 있습니다.</p>}
+            views={monthViews}
+          /></CalendarItems.Provider> : <p className="confirmed-calendar-loading" role="status">캘린더를 준비하고 있습니다.</p>}
         </section>
         {loading ? (
           <Card aria-live="polite" className="state-panel state-panel-loading" data-testid="calendar-loading">
