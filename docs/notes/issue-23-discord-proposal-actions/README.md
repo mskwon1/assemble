@@ -1,6 +1,6 @@
 # issue-23-discord-proposal-actions — Discord 잠정 일정 동의·거절 버튼
 
-- **상태**: 구현중
+- **상태**: 운영
 - **갱신일**: 2026-12-05
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-23-proposal-actions` (base `main422dd9f`) · **커밋**: `fd66347` (구현), `8070ed5` (계획) · **PR**: [#50](https://github.com/mskwon1/assemble/pull/50)
@@ -26,7 +26,7 @@
 
 ## 진행 / 다음 할 일
 
-- 12월 5일 운영에서 전달 후 기한을 앞당긴 DM을 확인했다. 기한 변경 후의 동의·거절 처리와 실제 검증 범위는 [검증 기록](VERIFICATION.md)에 정리했다.
+- 12월 5일 [PR #181](https://github.com/mskwon1/assemble/pull/181)을 운영 배포했다. 두 시험 계정으로 만료·이전 카드, 현재 제안의 거절과 새 회차를 확인하고 시험 모집을 취소했다. [최종 운영 검증](VERIFICATION.md#변경된-기한과-이전-카드의-운영-재시험)
 
 - [GitHub #23](https://github.com/mskwon1/assemble/issues/23) · 선행 D01, T04, T09, T12. 계획 변경 #20에서 추가했다. 사용자의 재개 요청으로 D03a를 진행한다.
 - a의 로컬 구현/자동 검증과 b의 실제 제공자 검증을 구분한다. b 전에는 이슈를 닫지 않는다.
