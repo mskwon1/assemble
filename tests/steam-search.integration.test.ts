@@ -3,9 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { autocompleteGames } from '../src/modules/discord/commands/production.server.js'
-import { searchCatalogGamesWith } from '../src/modules/games/service.js'
+import { searchCatalogGames, searchCatalogGamesWith } from '../src/modules/games/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
+process.env.DATABASE_URL = connectionString
 
 async function withClient<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
   const pool = new Pool({ connectionString })
@@ -51,6 +52,25 @@ describe('Steam catalog search', () => {
     })
   })
 
+  it('ranks both Minecraft editions before Steam spin-offs and resolves Korean aliases', async () => {
+    await seedGame({ appId: 900004, name: 'Minecraft Dungeons', currentPlayers: 400, checkedAt: new Date() })
+    await withClient(async client => {
+      for (const query of ['마크', 'Minecraft', '마인크래프트']) {
+        const games = await searchCatalogGamesWith(client, query)
+        expect(games.slice(0, 2).map(game => game.appId).sort()).toEqual([-1, -2])
+        expect(games[0]?.officialUrl).toContain('minecraft.net')
+        expect(games[0]?.reviewCount).toBeUndefined()
+      }
+      const { games } = await searchCatalogGames('Minecraft')
+      const first = games[0]!
+      const remaining = await searchCatalogGames('Minecraft', { matchRank: -1, name: first.name, appId: first.appId, reviewCount: null, currentPlayers: null })
+      expect(remaining.games).toEqual(games.slice(1))
+      expect((await autocompleteGames(client, '자바')).map(choice => choice.value)).toEqual(['-1'])
+      expect((await autocompleteGames(client, '베드락')).map(choice => choice.value)).toEqual(['-2'])
+      expect((await autocompleteGames(client, '롤토체스')).map(choice => choice.value)).toEqual(['-5'])
+    })
+  })
+
   it('treats percent and underscore literally, not as SQL wildcards', async () => {
     await seedGame({ appId: 900002, name: '100%_Game' })
     await seedGame({ appId: 900003, name: '100AAAGame' })
@@ -68,8 +88,8 @@ describe('Steam catalog search', () => {
 
     await withClient(async (client) => {
       const games = await searchCatalogGamesWith(client, '스')
-      expect(games.map(game => game.appId)).toEqual([901002, 901003, 901001])
-      expect(games[2]?.name).toBe(nfd + '팀')
+      expect(games.filter(game => game.appId > 0).map(game => game.appId)).toEqual([901002, 901003, 901001])
+      expect(games.find(game => game.appId === 901001)?.name).toBe(nfd + '팀')
       expect(await searchCatalogGamesWith(client, nfd)).toEqual(games)
       expect((await autocompleteGames(client, nfd)).map(choice => choice.value)).toEqual(games.map(game => String(game.appId)))
     })
@@ -97,14 +117,16 @@ describe('Steam catalog search', () => {
     })
   })
 
-  it('returns only fresh measured games for an empty search and uses deterministic tie breaks', async () => {
+  it('returns featured games and freshly measured Steam games for an empty search and uses deterministic tie breaks', async () => {
     const now = new Date()
     await seedGame({ appId: 920002, name: 'Beta', koreanName: '베타', currentPlayers: 4, checkedAt: now })
     await seedGame({ appId: 920001, name: 'Alpha', koreanName: '알파', currentPlayers: 4, checkedAt: now })
     await seedGame({ appId: 920003, name: 'Unknown', koreanName: '미측정' })
 
     await withClient(async (client) => {
-      expect(await searchCatalogGamesWith(client, '   ')).toEqual([
+      const games = await searchCatalogGamesWith(client, '   ')
+      expect(games.slice(0, 2).map(game => game.appId).sort()).toEqual([-1, -3])
+      expect(games.slice(2)).toEqual([
         { appId: 920001, imageUrl: null, name: 'Alpha', localizedName: '알파', currentPlayers: 4 },
         { appId: 920002, imageUrl: null, name: 'Beta', localizedName: '베타', currentPlayers: 4 },
       ])

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { GameCover, type GameChoice } from '../games/game-picker'
-import { GamePrice, SteamStoreLink } from '../games/steam-price'
+import { GamePrice, GameStoreLink } from '../games/steam-price'
 import type { SteamPrice } from '../../modules/games/store-price'
 import { RosterPreview, type RosterMember } from './party-roster'
 import type { PartyAction } from '../../modules/events/member-actions'
@@ -74,10 +74,10 @@ export function PartyCard({ party, children }: { readonly party: Party; readonly
         <div className="party-card-media"><GameCover game={party.game} /></div>
         <div className="party-card-main">
           <div className="party-card-heading">
-            <div className="game-title-row"><h2 className="section-title"><Link className="card-detail-link" to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2><SteamStoreLink appId={party.game.appId} name={gameName(party.game)} /></div>
+            <div className="game-title-row"><h2 className="section-title"><Link className="card-detail-link" to="/parties/$eventId" params={{ eventId: party.id }}>{gameName(party.game)}</Link></h2><GameStoreLink officialUrl={party.game.officialUrl} appId={party.game.appId} name={gameName(party.game)} /></div>
             <PartyStatusPair party={party} />
           </div>
-          <GamePrice price={party.game.price} />
+          {party.game.appId > 0 && <GamePrice price={party.game.price} />}
           <div className="party-card-meta">
             <span className="party-card-meta-item"><Icon name="calendar" size={17} />{periodLabel(party)}</span>
             <span className="party-card-meta-item"><Icon name="clock" size={17} />{durationLabel(party.durationMinutes)} 플레이</span>

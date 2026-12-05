@@ -1,3 +1,4 @@
+import { isCatalogGameId } from '../modules/games/catalog-id.js'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { getViewerForRequest } from './identity.functions.js'
@@ -33,7 +34,7 @@ function periodInput(value: unknown, required: boolean): PeriodInput | undefined
 }
 function createInput(value: unknown): { readonly recruitmentMode: 'open' | 'invite'; readonly commandId: string; readonly gameAppId: number; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null } {
   const input = record(value)
-  const gameAppId = number(input?.gameAppId)
+  const gameAppId = isCatalogGameId(input?.gameAppId) ? input.gameAppId : undefined
   const minimum = number(input?.minimum)
   const capacity = number(input?.capacity)
   const durationMinutes = number(input?.durationMinutes)

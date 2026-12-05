@@ -71,7 +71,7 @@ describe('Discord recruitment actions', () => {
       data: { custom_id: modal, components: entries.map(([name, value]) => ({ type: 18, component: { type: 4, custom_id: name, value } })) },
     })
     await receive(slash('bad-counts', 'host', { name: '만들기', options: [
-      { name: '게임', value: '84' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 3 },
+      { name: '게임', value: '-1' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 3 },
       { name: option, value: invalid }, { name: '모집방식', value: 'invite' }, { name: '설명', value: '회차 2' }, { name: '모집기간', value: '2099-01-08' },
     ] }))
     await work()
@@ -101,7 +101,7 @@ describe('Discord recruitment actions', () => {
     expect(await open('stale', key)).toMatchObject({ type: 4, data: { flags: 64 } })
     await db(async client => {
       expect((await client.query("SELECT game_app_id,minimum,capacity,duration_minutes,description,recruitment_mode,period_starts_at FROM events")).rows).toEqual([
-        { game_app_id: 84, minimum: 4, capacity: 5, duration_minutes: minutes, description: '회차 2', recruitment_mode: 'invite', period_starts_at: new Date('2099-01-05T00:00:00+09:00') },
+        { game_app_id: -1, minimum: 4, capacity: 5, duration_minutes: minutes, description: '회차 2', recruitment_mode: 'invite', period_starts_at: new Date('2099-01-05T00:00:00+09:00') },
       ])
       expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(1)
       expect((await client.query("SELECT 1 FROM discord_interaction_inbox WHERE state <> 'completed'")).rowCount).toBe(0)
@@ -123,11 +123,26 @@ describe('Discord recruitment actions', () => {
     expect(await db(async client => (await client.query('SELECT 1 FROM events')).rowCount)).toBe(0)
   })
 
-  it.each([['Stardew', 'name'], ['9007199254740992', 'unsafe'], ['0', 'zero'], ['-1', 'negative'], ['123.5', 'decimal'], [123, 'numeric']])('rejects invalid selected game %s without event writes', async (game, label) => {
+  it('creates a Bedrock recruitment from the catalog selection and renders its official link', async () => {
+    const host = await member('host')
+    await receive(slash('bedrock', 'host', { name: '만들기', options: [
+      { name: '게임', value: '-2' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 4 }, { name: '소요시간', value: 2 },
+    ] }))
+    await work()
+    await db(async client => {
+      const receipt = (await client.query('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('bedrock')])).rows[0]!.receipt
+      expect(receipt).toContain('minecraft.net')
+      expect(receipt).not.toContain('Steam')
+      const events = await listEvents(host)
+      expect(events).toMatchObject([{ game: { appId: -2, name: '마인크래프트 베드락 에디션', price: null } }])
+    })
+  })
+
+  it.each([['Stardew', 'name'], ['9007199254740992', 'unsafe'], ['0', 'zero'], ['-98765', 'unknown-curated'], ['123.5', 'decimal'], [123, 'numeric']])('rejects invalid selected game %s without event writes', async (game, label) => {
     await member('host')
     const interaction = `invalid-game-${label}`
     await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: game }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
-    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임 수정에서 상점 주소에 있는 앱 ID를 입력하십시오.') })
+    await db(async (client) => { expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0); expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(0); const inbox = await client.query<{ readonly state: string; readonly receipt: string }>('SELECT state,receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(interaction)]); expect(inbox.rows[0]).toMatchObject({ state: 'completed' }); expect(inbox.rows[0]!.receipt).toContain('게임 수정에서 검색 결과에 표시된 게임 ID를 입력하십시오.') })
   })
 
   it.each([

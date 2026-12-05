@@ -12,6 +12,39 @@ test.beforeEach(async () => {
   await resetGameCatalog()
 })
 
+test('Minecraft editions can be selected, saved and recruited from the game page', async ({ page }) => {
+  const viewer = await seedBrowserMember({ displayName: '마크 모집 QA', role: 'member' })
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  const steamRequests: string[] = []
+  await page.route(/https:\/\/[^/]*(?:steamstatic|steampowered)\.com\//, route => {
+    steamRequests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/games')
+  await page.getByLabel('게임 이름').fill('마크')
+  await expect(page.getByRole('option')).toHaveCount(2)
+  if (process.env.CURATED_GAME_EVIDENCE) {
+    await page.locator('[role="option"] img').first().waitFor({ state: 'visible' })
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('[role="option"] img')].filter(image => image.complete && image.naturalWidth > 0).length === 2)
+    await page.screenshot({ path: process.env.CURATED_GAME_EVIDENCE })
+  }
+  await page.route('https://store-images.s-microsoft.com/**', route => route.abort())
+  await page.getByRole('option', { name: /자바 에디션/ }).click()
+  const official = page.getByRole('link', { name: /마인크래프트 자바 에디션 공식 사이트/ })
+  await expect(official).toHaveAttribute('href', /https:\/\/www.minecraft.net\//)
+  const heart = page.locator('.interest-game-list button[aria-pressed]')
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: '모집 만들기', exact: true }).last().click()
+  await expect(page.locator('.game-choice')).toContainText('마인크래프트 자바 에디션')
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '마인크래프트 자바 에디션' })).toBeVisible()
+  await expect(official).toBeVisible()
+  await expect(page.getByRole('img', { name: '게임 이미지 없음' }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: /Steam 상점/ })).toHaveCount(0)
+  expect(steamRequests).toEqual([])
+})
+
 test('active member searches the local Steam catalog, selects a game, and sees the derived Steam cover', async ({ page }) => {
   const seeded = await seedBrowserMember({ displayName: '게임 검색 친구', role: 'member' })
   await seedCatalogGame({ appId: 413150, imageUrl: null, name: 'Stardew Valley' })
@@ -50,7 +83,7 @@ test('focus shows measured Steam popular games and a Korean query selects its bi
   await search.focus()
   await expect(page.getByRole('option', { name: /스타듀 밸리 \(Stardew Valley\)/ })).toBeVisible()
   await expect(page.getByText('최근 집계 · Steam 73,028명')).toBeVisible()
-  await expect(page.getByText('Steam 인기 게임 · 1개')).toBeVisible()
+  await expect(page.getByText('추천 게임 · 3개')).toBeVisible()
   if (process.env.CAPTURE_UI_EVIDENCE === 'true') {
     await page.setViewportSize({ height: 844, width: 360 })
     await page.screenshot({ fullPage: true, path: 'docs/notes/issue-67-steam-search/screenshots/t3-games-korean-popular-360.png' })

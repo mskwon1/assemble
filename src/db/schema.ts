@@ -159,12 +159,28 @@ export const steamKrStoreItems = pgTable('steam_kr_store_items', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
 }, table => [check('steam_kr_store_items_review_count_check', sql`${table.reviewCount} >= 0`)])
 
+export const curatedGames = pgTable('curated_games', {
+  appId: integer('app_id').primaryKey(),
+  name: text().notNull(),
+  aliases: text().array().notNull().default(sql`'{}'::text[]`),
+  officialUrl: text('official_url').notNull(),
+  imageUrl: text('image_url'),
+  featured: boolean().notNull().default(false),
+}, table => [
+  check('curated_games_app_id_check', sql`${table.appId} BETWEEN -2147483647 AND -1`),
+  check('curated_games_official_url_check', sql`${table.officialUrl} ~ '^https://'`),
+  check('curated_games_image_url_check', sql`${table.imageUrl} ~ '^https://'`),
+])
+
 export const gameInterests = pgTable('game_interests', {
   memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
-  appId: integer('app_id').notNull().references(() => steamGames.appId, { onDelete: 'cascade' }),
+  appId: integer('app_id').notNull(),
+  steamGameId: integer('steam_game_id').generatedAlwaysAs(sql`CASE WHEN app_id > 0 THEN app_id END`).references(() => steamGames.appId, { onDelete: 'cascade' }),
+  curatedGameId: integer('curated_game_id').generatedAlwaysAs(sql`CASE WHEN app_id < 0 THEN app_id END`).references(() => curatedGames.appId, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.memberId, table.appId] }),
+  check('game_interests_catalog_id_nonzero', sql`${table.appId} <> 0`),
   index('game_interests_app_id_index').on(table.appId),
 ])
 
@@ -247,7 +263,9 @@ export const events = pgTable('events', {
   workspaceId: integer('workspace_id').notNull().references(() => guildWorkspaces.id),
   id: uuid().defaultRandom().primaryKey(),
   previousEventId: uuid('previous_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
-  gameAppId: integer('game_app_id').notNull().references(() => steamGames.appId),
+  gameAppId: integer('game_app_id').notNull(),
+  steamGameId: integer('steam_game_id').generatedAlwaysAs(sql`CASE WHEN game_app_id > 0 THEN game_app_id END`).references(() => steamGames.appId),
+  curatedGameId: integer('curated_game_id').generatedAlwaysAs(sql`CASE WHEN game_app_id < 0 THEN game_app_id END`).references(() => curatedGames.appId),
   hostMemberId: uuid('host_member_id').notNull().references(() => members.id),
   recruitmentMode: text('recruitment_mode').notNull().default('open'),
   recruitmentStatus: text('recruitment_status').notNull().default('open'),
@@ -266,6 +284,7 @@ export const events = pgTable('events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check('events_catalog_id_nonzero', sql`${table.gameAppId} <> 0`),
   uniqueIndex('events_next_active_unique').on(table.previousEventId).where(sql`${table.previousEventId} IS NOT NULL AND ${table.phase} <> 'cancelled'`),
   check('events_recruitment_mode_check', sql`${table.recruitmentMode} IN ('open', 'invite')`),
   check('events_period_kind_check', sql`${table.periodKind} IN ('week', 'month', 'undecided')`),

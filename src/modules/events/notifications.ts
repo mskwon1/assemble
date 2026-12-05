@@ -76,7 +76,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
         FROM events e
         JOIN members host ON host.id=e.host_member_id
         JOIN members target ON target.id=$3 AND target.workspace_id=e.workspace_id
-        JOIN steam_games g ON g.app_id=e.game_app_id
+        JOIN game_catalog g ON g.app_id=e.game_app_id
         LEFT JOIN event_schedule_proposals final ON e.phase='final' AND final.id=e.current_proposal_id AND final.event_id=e.id
         WHERE e.id=$1 AND e.host_member_id=$2 AND host.status='active' AND target.status='active'
           AND e.recruitment_status='open'
@@ -105,7 +105,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.transferId !== 'string' || typeof payload.toParticipationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM event_host_transfers t
         JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=t.to_participation_id AND p.event_id=e.id
-        JOIN steam_games g ON g.app_id=e.game_app_id WHERE t.id=$2 AND t.event_id=$1 AND t.to_participation_id=$3 AND t.status='pending'
+        JOIN game_catalog g ON g.app_id=e.game_app_id WHERE t.id=$2 AND t.event_id=$1 AND t.to_participation_id=$3 AND t.status='pending'
           AND e.phase <> 'cancelled' AND e.host_member_id=t.from_member_id AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.toParticipationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_transfer' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
@@ -118,7 +118,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.transferId !== 'string' || typeof payload.recipientParticipationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly hostName: string }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",m.display_name AS "hostName" FROM event_host_transfers t
         JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=$3 AND p.event_id=e.id
-        JOIN steam_games g ON g.app_id=e.game_app_id JOIN members m ON m.id=e.host_member_id
+        JOIN game_catalog g ON g.app_id=e.game_app_id JOIN members m ON m.id=e.host_member_id
         WHERE t.id=$2 AND t.event_id=$1 AND t.status='accepted' AND e.host_member_id=(SELECT target.member_id FROM event_participations target WHERE target.id=t.to_participation_id)
           AND e.phase <> 'cancelled' AND p.left_at IS NULL`, [payload.eventId, payload.transferId, payload.recipientParticipationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_host_change' }
@@ -130,7 +130,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'schedule-reminder.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string' || (payload.offsetHours !== 24 && payload.offsetHours !== 1)) return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt" FROM events e JOIN event_schedule_proposals s ON s.id=$2 AND s.event_id=e.id JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt" FROM events e JOIN event_schedule_proposals s ON s.id=$2 AND s.event_id=e.id JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN game_catalog g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_schedule' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const reminder = payload.offsetHours === 24 ? '하루 전 알림' : '1시간 전 알림'
@@ -141,7 +141,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'proposal-request.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date; readonly deadlineAt: Date; readonly durationMinutes: number }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.deadline_at AS "deadlineAt",e.duration_minutes AS "durationMinutes" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='proposed' AND e.current_proposal_id=s.id AND s.status='pending' AND s.deadline_at > now() AND s.starts_at > now() AND p.left_at IS NULL AND NOT EXISTS (SELECT 1 FROM proposal_responses r WHERE r.proposal_id=s.id AND r.participation_id=p.id)`, [payload.eventId, payload.proposalId, payload.participationId])
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly startsAt: Date; readonly endsAt: Date; readonly deadlineAt: Date; readonly durationMinutes: number }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.deadline_at AS "deadlineAt",e.duration_minutes AS "durationMinutes" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN game_catalog g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='proposed' AND e.current_proposal_id=s.id AND s.status='pending' AND s.deadline_at > now() AND s.starts_at > now() AND p.left_at IS NULL AND NOT EXISTS (SELECT 1 FROM proposal_responses r WHERE r.proposal_id=s.id AND r.participation_id=p.id)`, [payload.eventId, payload.proposalId, payload.participationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_proposal' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       const expiresAt = new Date(Math.min(value.deadlineAt.getTime(), value.startsAt.getTime()))
@@ -152,7 +152,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'event-confirmed.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.proposalId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null }>(`SELECT p.member_id AS "memberId",g.name AS "gameName" FROM events e JOIN event_schedule_proposals s ON s.id=$2 JOIN event_participations p ON p.id=$3 AND p.event_id=e.id JOIN game_catalog g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase='final' AND e.current_proposal_id=s.id AND s.status='final' AND s.starts_at > now() AND p.left_at IS NULL`, [payload.eventId, payload.proposalId, payload.participationId])
       const value = row.rows[0]; if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_confirmation' }
       const origin = configuredOrigin(); if (!origin) return { status: 'defer', reason: 'configuration' }
       return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 약속이 확정되었습니다.\n${proposalUrl(origin, payload.eventId, payload.proposalId)}` }
@@ -164,7 +164,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!isRecord(payload) || typeof payload.roundId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT p.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM availability_rounds r
         JOIN events e ON e.id=r.event_id JOIN event_participations p ON p.id=$2 AND p.event_id=e.id
-        JOIN steam_games g ON g.app_id=e.game_app_id WHERE r.id=$1 AND e.phase='availability' AND e.current_round_id=r.id
+        JOIN game_catalog g ON g.app_id=e.game_app_id WHERE r.id=$1 AND e.phase='availability' AND e.current_round_id=r.id
           AND p.left_at IS NULL AND r.deadline_at > now() AND NOT EXISTS (SELECT 1 FROM availability_responses a WHERE a.round_id=r.id AND a.participation_id=p.id AND a.submitted_at IS NOT NULL)`, [payload.roundId, payload.participationId])
       const value = row.rows[0]
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'stale_availability' }
@@ -179,7 +179,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!isRecord(payload) || typeof payload.eventId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
       const row = await client.query<{ readonly hostMemberId: string; readonly gameName: string | null; readonly participantName: string }>(`SELECT e.host_member_id AS "hostMemberId",g.name AS "gameName",m.display_name AS "participantName" FROM events e
         JOIN event_participations p ON p.id=$2 AND p.event_id=e.id AND p.left_at IS NOT NULL JOIN members m ON m.id=p.member_id
-        JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase <> 'cancelled'`, [payload.eventId, payload.participationId])
+        JOIN game_catalog g ON g.app_id=e.game_app_id WHERE e.id=$1 AND e.phase <> 'cancelled'`, [payload.eventId, payload.participationId])
       const value = row.rows[0]
       if (!value || recipientKey !== `current-host:${payload.eventId}`) return { status: 'cancel', reason: 'stale_participant_leave' }
       const origin = configuredOrigin()
@@ -193,7 +193,7 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
       if (!isRecord(payload) || typeof payload.cancellationId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
       const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT r.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM event_cancellation_recipients r
         JOIN event_cancellations c ON c.id=r.cancellation_id JOIN events e ON e.id=c.event_id
-        JOIN steam_games g ON g.app_id=e.game_app_id WHERE r.cancellation_id=$1 AND r.participation_id=$2`, [payload.cancellationId, payload.participationId])
+        JOIN game_catalog g ON g.app_id=e.game_app_id WHERE r.cancellation_id=$1 AND r.participation_id=$2`, [payload.cancellationId, payload.participationId])
       const value = row.rows[0]
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'missing_cancellation_recipient' }
       const origin = configuredOrigin()
