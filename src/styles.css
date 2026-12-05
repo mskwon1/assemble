@@ -209,7 +209,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .time-range-picker__end { display: grid; gap: var(--space-small); }
 .time-range-picker .segment-control { font-size: var(--type-support-font-size); }
 .month-picker { display: grid; gap: var(--space-medium); margin: 0; padding: 0; border: 0; }
-.month-picker > legend { padding: 0; font-size: var(--type-support-font-size); font-weight: 700; }
+.month-picker > legend { margin-block-end: var(--space-small); padding: 0; font-size: var(--type-support-font-size); font-weight: 700; }
 .month-picker__year { display: grid; grid-template-columns: var(--size-touch-min) 1fr var(--size-touch-min); align-items: center; text-align: center; }
 .month-picker__year .button { padding-inline: 0; }
 .month-picker__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-small); }
