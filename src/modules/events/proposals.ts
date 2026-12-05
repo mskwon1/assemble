@@ -12,6 +12,7 @@ const day = 24 * 60 * 60 * 1000
 export type ProposalCommandResult = ProposalResult | { readonly eventId: string; readonly phase: 'availability'; readonly recruitmentStatus: 'closed'; readonly roundId: string; readonly deadlineAt: string }
 export type ProposalInput = { readonly commandId: string; readonly eventId: string; readonly roundId: string; readonly startAt: string }
 export type ProposalAnswerInput = { readonly commandId: string; readonly eventId: string; readonly proposalId: string; readonly participationId: string; readonly answer: 'agree' | 'reject'; readonly expectedDeliveryGeneration?: number }
+export class ProposalResponseExpiredError extends EventError {}
 export type RescheduleEventInput = { readonly commandId: string; readonly eventId: string; readonly proposalId: string; readonly startAt: string }
 type Proposal = { readonly id: string; readonly eventId: string; readonly sourceRoundId: string; readonly startsAt: Date; readonly endsAt: Date; readonly deadlineAt: Date; readonly status: string }
 type RangeRow = { readonly participationId: string; readonly startAt: Date; readonly endAt: Date }
@@ -97,7 +98,18 @@ export async function answerProposal(input: ProposalAnswerInput, context: EventC
   const proposalRow = await client.query<Proposal>(`SELECT id,event_id AS "eventId",source_round_id AS "sourceRoundId",starts_at AS "startsAt",ends_at AS "endsAt",deadline_at AS "deadlineAt",status FROM event_schedule_proposals WHERE id=$1 FOR UPDATE`, [input.proposalId]); const proposal = proposalRow.rows[0]
   const own = await client.query('SELECT 1 FROM event_participations WHERE id=$1 AND event_id=$2 AND member_id=$3 AND left_at IS NULL', [input.participationId, input.eventId, context.actorMemberId])
   if (!proposal || proposal.eventId !== event.id || event.phase !== 'proposed' || event.currentProposalId !== proposal.id || proposal.status !== 'pending' || !own.rowCount) throw new EventError('Proposal is no longer current.')
-  if (input.answer === 'agree') { if (proposal.deadlineAt <= new Date() || proposal.startsAt <= new Date()) throw new EventError('Proposal is no longer current.'); await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree') ON CONFLICT (proposal_id,participation_id) DO NOTHING", [proposal.id, input.participationId]); const final = await finalizeProposalIfUnanimous(client, event.id); const value = final ?? result(proposal, 'proposed'); await saveResult(client, context.actorMemberId, input.commandId, value); return value }
+  const now = new Date()
+  const fromDiscord = input.expectedDeliveryGeneration !== undefined
+  if ((fromDiscord || input.answer === 'agree') && (proposal.deadlineAt <= now || proposal.startsAt <= now)) {
+    throw new ProposalResponseExpiredError('Proposal is no longer current.')
+  }
+  if (input.answer === 'agree') {
+    await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'agree') ON CONFLICT (proposal_id,participation_id) DO NOTHING", [proposal.id, input.participationId])
+    const final = await finalizeProposalIfUnanimous(client, event.id)
+    const value = final ?? result(proposal, 'proposed')
+    await saveResult(client, context.actorMemberId, input.commandId, value)
+    return value
+  }
   await client.query("INSERT INTO proposal_responses (proposal_id,participation_id,answer) VALUES ($1,$2,'reject') ON CONFLICT (proposal_id,participation_id) DO UPDATE SET answer='reject',responded_at=now()", [proposal.id, input.participationId]); const value = await reopen(client, proposal); await saveResult(client, context.actorMemberId, input.commandId, value); return value
 }) }
 
