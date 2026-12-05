@@ -72,6 +72,28 @@ describe('game interests (real PostgreSQL)', () => {
     await expect(listInterestGames(viewer.id)).resolves.toEqual([])
   })
 
+  it('retains per-source foreign keys and isolates an interest in a Minecraft edition', async () => {
+    const viewer = await member('viewer')
+    await expect(setInterest(viewer.id, -1, true)).resolves.toMatchObject({ interested: true, officialUrl: expect.stringContaining('minecraft.net') })
+    await expect(interestGame(viewer.id, -2)).resolves.toMatchObject({ interested: false })
+    await expect(setInterest(viewer.id, -987654, true)).rejects.toThrow('Game is unavailable')
+    await db(async client => {
+      await client.query('BEGIN')
+      try {
+        const insert = 'INSERT INTO game_interests(member_id,app_id) VALUES($1,$2)'
+        for (const missing of [-987654, 987654, 0]) {
+          await client.query('SAVEPOINT invalid')
+          await expect(client.query(insert, [viewer.id, missing])).rejects.toMatchObject({ code: missing === 0 ? '23514' : '23503' })
+          await client.query('ROLLBACK TO invalid')
+        }
+        await client.query('DELETE FROM curated_games WHERE app_id=-1')
+        expect((await client.query('SELECT 1 FROM game_interests WHERE member_id=$1', [viewer.id])).rowCount).toBe(0)
+        await client.query("INSERT INTO events(game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes) VALUES(-2,$1,'undecided',2,4,60)", [viewer.id])
+        await expect(client.query('DELETE FROM curated_games WHERE app_id=-2')).rejects.toMatchObject({ code: '23503' })
+      } finally { await client.query('ROLLBACK') }
+    })
+  })
+
   it('does not count inactive member interests and rejects games outside the catalog', async () => {
     const viewer = await member('viewer')
     const inactive = await member('inactive', { status: 'inactive' })
@@ -80,7 +102,7 @@ describe('game interests (real PostgreSQL)', () => {
 
     await expect(interestGame(viewer.id, 730)).resolves.toMatchObject({ interestCount: 0, interested: false, interestedMembers: [], tags: [] })
     await expect(listInterestGames(viewer.id)).resolves.toEqual([])
-    await expect(setInterest(viewer.id, 999999, true)).rejects.toThrow('Steam game is unavailable')
+    await expect(setInterest(viewer.id, 999999, true)).rejects.toThrow('Game is unavailable')
   })
 
   it('keeps same-name members separate and removes a changed inactive member from current interests', async () => {

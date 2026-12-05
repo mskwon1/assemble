@@ -4,7 +4,7 @@ import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { GameCover, GamePicker, type GameChoice } from '../components/games/game-picker'
 import { Avatar } from '../components/ui/avatar'
 import { Icon } from '../components/ui/icon'
-import { SteamStoreLink } from '../components/games/steam-price'
+import { GameStoreLink } from '../components/games/steam-price'
 import { Button } from '../components/ui/button'
 import type { InterestGame, SteamCommunityTag } from '../modules/games/interests'
 import { getInterestGame, refreshGameTags, setGameInterest } from '../server/game-interests.functions'
@@ -37,7 +37,7 @@ function InterestCard({ changing, error, game, onToggle }: { readonly changing: 
     <div className="interest-game__cover"><GameCover game={game} /></div>
     <div className="interest-game__title">
       <strong>{name}</strong>
-      <SteamStoreLink appId={game.appId} name={name} />
+      <GameStoreLink officialUrl={game.officialUrl} appId={game.appId} name={name} />
     </div>
     <TagList tags={game.tags} />
     {game.interestedMembers.length > 0 && <ul aria-label="관심을 표시한 친구" className="interest-members">
@@ -108,6 +108,7 @@ function Games({ viewer }: { readonly viewer: Viewer }) {
         return new Map(current).set(game.appId, found)
       })
       setSelectedId(game.appId)
+      if (game.appId < 0) return
       const tags = await refreshGameTags({ data: { appId: game.appId } }).catch(() => null)
       if (!tags || sequence !== selectionRequest.current) return
       setById((current) => {

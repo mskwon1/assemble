@@ -49,7 +49,7 @@ function configuration(workspace: PublicationWorkspace): ChannelStatusSettings['
 }
 async function bindings(client: PoolClient, settings: SettingsRow, workspaceId: number): Promise<readonly ChannelStatusBinding[]> {
   const result = await client.query<ChannelStatusBinding & { readonly publicOrigin: string }>(`SELECT b.id,b.event_id AS "eventId",g.name AS "gameName",b.message_id AS "messageId",b.sync_state AS "syncState",b.error_code AS "errorCode",b.guild_id AS "guildId",b.channel_id AS "channelId",b.public_origin AS "publicOrigin"
-    FROM discord_channel_status_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id WHERE e.workspace_id=$1 AND b.guild_id=(SELECT guild_id FROM guild_workspaces WHERE id=$1) ORDER BY b.updated_at DESC`, [workspaceId])
+    FROM discord_channel_status_bindings b JOIN events e ON e.id=b.event_id JOIN game_catalog g ON g.app_id=e.game_app_id WHERE e.workspace_id=$1 AND b.guild_id=(SELECT guild_id FROM guild_workspaces WHERE id=$1) ORDER BY b.updated_at DESC`, [workspaceId])
   return result.rows.map(({ publicOrigin, ...row }) => {
     const sameTarget = row.guildId === settings.guildId && row.channelId === settings.channelId && publicOrigin === settings.publicOrigin
     return { ...row, allowedActions: settings.enabled && !sameTarget ? [] : allowedActions(row.syncState, row.errorCode, row.messageId, settings.enabled) }

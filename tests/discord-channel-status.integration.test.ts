@@ -11,7 +11,8 @@ const pool = new Pool({ connectionString })
 process.env.DATABASE_URL = connectionString
 
 async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> { const client = await pool.connect(); try { return await operation(client) } finally { client.release() } }
-async function reset(): Promise<void> { await db(async (client) => { await client.query('TRUNCATE events,steam_games,members,notification_provider_controls,account,session,verification,"user" CASCADE'); await client.query('DELETE FROM discord_channel_status_settings') }) }
+async function reset(): Promise<void> { await db(async (client) => { await client.query('TRUNCATE events,steam_games,members,notification_provider_controls,account,session,verification,"user" CASCADE')
+    await client.query("INSERT INTO notification_provider_controls(provider) VALUES ('discord')"); await client.query('DELETE FROM discord_channel_status_settings') }) }
 async function fixture(): Promise<{ readonly eventId: string; readonly participationId: string }> {
   return db(async (client) => {
     const userId = randomUUID(); const memberId = randomUUID()

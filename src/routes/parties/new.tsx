@@ -1,3 +1,4 @@
+import { isCatalogGameId } from '../../modules/games/catalog-id.js'
 import { rememberCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -20,7 +21,7 @@ type FormErrors = Partial<Record<'capacity' | 'description' | 'durationHours' | 
 type NewPartySearch = { readonly gameAppId?: number }
 
 function appIdSearch(value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) return undefined
+  if (!isCatalogGameId(value)) return undefined
   return value
 }
 

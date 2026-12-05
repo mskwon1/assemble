@@ -23,6 +23,7 @@ async function db<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> 
 async function reset(): Promise<void> {
   await db(async (client) => {
     await client.query('TRUNCATE events,steam_games,members,account,session,verification,"user",notification_provider_controls CASCADE')
+    await client.query("INSERT INTO notification_provider_controls(provider) VALUES ('discord')")
     await client.query('DELETE FROM discord_channel_status_settings')
   })
 }

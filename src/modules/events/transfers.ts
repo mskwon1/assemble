@@ -80,7 +80,7 @@ export async function getHostTransfer(actorMemberId: string, input: { readonly e
   return withPool(async (client) => {
     await activeMember(client, actorMemberId)
     const result = await client.query<{ readonly eventId: string; readonly transferId: string; readonly gameName: string | null; readonly currentHostMemberId: string; readonly fromMemberId: string; readonly fromDisplayName: string; readonly targetParticipationId: string; readonly targetMemberId: string; readonly targetDisplayName: string; readonly transferStatus: HostTransferView['transferStatus']; readonly phase: EventPhase; readonly recruitmentStatus: 'open' | 'closed'; readonly cancelled: boolean; readonly targetCurrent: boolean }>(`SELECT e.id AS "eventId",t.id AS "transferId",g.name AS "gameName",e.host_member_id AS "currentHostMemberId",t.from_member_id AS "fromMemberId",from_member.display_name AS "fromDisplayName",t.to_participation_id AS "targetParticipationId",target.member_id AS "targetMemberId",target_member.display_name AS "targetDisplayName",t.status AS "transferStatus",e.phase,e.recruitment_status AS "recruitmentStatus",e.phase='cancelled' AS cancelled,target.left_at IS NULL AS "targetCurrent"
-      FROM event_host_transfers t JOIN events e ON e.id=t.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN members from_member ON from_member.id=t.from_member_id JOIN event_participations target ON target.id=t.to_participation_id JOIN members target_member ON target_member.id=target.member_id WHERE t.id=$1 AND t.event_id=$2 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$3)`, [input.transferId, input.eventId, actorMemberId])
+      FROM event_host_transfers t JOIN events e ON e.id=t.event_id JOIN game_catalog g ON g.app_id=e.game_app_id JOIN members from_member ON from_member.id=t.from_member_id JOIN event_participations target ON target.id=t.to_participation_id JOIN members target_member ON target_member.id=target.member_id WHERE t.id=$1 AND t.event_id=$2 AND e.workspace_id=(SELECT workspace_id FROM members WHERE id=$3)`, [input.transferId, input.eventId, actorMemberId])
     const row = result.rows[0]
     if (!row) return undefined
     if (actorMemberId !== row.currentHostMemberId && actorMemberId !== row.targetMemberId) return { status: 'forbidden' }
@@ -92,7 +92,7 @@ export async function getHostTransfer(actorMemberId: string, input: { readonly e
 
 export async function listHostTransferRequests(actorMemberId: string): Promise<readonly HostTransferRequestListItem[]> {
   return withPool(async (client) => { await activeMember(client, actorMemberId); return (await client.query<{ readonly eventId: string; readonly transferId: string; readonly createdAt: Date; readonly gameName: string | null; readonly fromDisplayName: string }>(`SELECT e.id AS "eventId",t.id AS "transferId",t.created_at AS "createdAt",g.name AS "gameName",m.display_name AS "fromDisplayName" FROM event_host_transfers t
-    JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=t.to_participation_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN members m ON m.id=t.from_member_id
+    JOIN events e ON e.id=t.event_id JOIN event_participations p ON p.id=t.to_participation_id JOIN game_catalog g ON g.app_id=e.game_app_id JOIN members m ON m.id=t.from_member_id
     WHERE p.member_id=$1 AND p.left_at IS NULL AND t.status='pending' AND t.from_member_id=e.host_member_id AND e.phase <> 'cancelled' ORDER BY t.created_at DESC`, [actorMemberId])).rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))
   })
 }

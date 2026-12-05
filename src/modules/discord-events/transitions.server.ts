@@ -10,8 +10,8 @@ function payload(row: FinalProposal, origin: string, marker: string): string {
 
 export async function recordFinalPublicationIntent(client: PoolClient, input: { readonly eventId: string; readonly proposalId: string }): Promise<void> {
   const proposal = await client.query<FinalProposal>(`SELECT e.id AS "eventId",e.workspace_id AS "workspaceId",p.id AS "proposalId",g.name AS "gameName",p.starts_at AS "startsAt",p.ends_at AS "endsAt"
-    FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id JOIN steam_games g ON g.app_id=e.game_app_id
-    WHERE e.id=$1 AND p.id=$2 AND e.phase='final' AND p.status='final' FOR KEY SHARE`, [input.eventId, input.proposalId])
+    FROM events e JOIN event_schedule_proposals p ON p.id=e.current_proposal_id JOIN game_catalog g ON g.app_id=e.game_app_id
+    WHERE e.id=$1 AND p.id=$2 AND e.phase='final' AND p.status='final' FOR KEY SHARE OF e,p`, [input.eventId, input.proposalId])
   const row = proposal.rows[0]
   if (!row || row.startsAt <= new Date()) return
   const settings = await lockPublicationSettingsForShare(client, row.workspaceId)

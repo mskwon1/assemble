@@ -1,8 +1,10 @@
+import { isCatalogGameId } from './catalog-id.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { requestSteamPage, type SteamGame } from './steam.js'
 
 export type CatalogGame = SteamGame & {
+  readonly officialUrl?: string
   readonly localizedName?: string
   readonly reviewCount?: number
   readonly currentPlayers?: number
@@ -17,6 +19,7 @@ export type CatalogCursor = {
 }
 
 type CatalogSearchRow = SteamGame & {
+  readonly officialUrl: string | null
   readonly matchRank: number
   readonly reviewCount: number | null
   readonly localizedName: string | null
@@ -50,22 +53,24 @@ async function searchRows(client: PoolClient, query: string, limit: number, afte
   const normalized = normalizeCatalogSearchQuery(query)
   const result = await client.query<CatalogSearchRow>(
     `WITH titles AS (
-      SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl",
+      SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl", g.official_url AS "officialUrl",
         coalesce(s.store_name, m.korean_name) AS "localizedName", s.review_count AS "reviewCount",
         CASE WHEN m.popularity_checked_at BETWEEN now() - interval '6 hours' AND now()
-          THEN m.current_players END AS "currentPlayers", m.aliases,
+          THEN m.current_players END AS "currentPlayers", coalesce(g.aliases, m.aliases) AS aliases, g.featured,
         ${normalizedTitle('g.name')} AS original, ${normalizedTitle('s.store_name')} AS official,
         ${normalizedTitle('m.korean_name')} AS curated
-      FROM steam_games g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
+      FROM game_catalog g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
       LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id
     ), ranked AS (
-      SELECT *, CASE WHEN $1 = '' OR starts_with(original,$1) OR starts_with(official,$1) OR starts_with(curated,$1)
+      SELECT *, CASE WHEN ($1 = '' AND featured) OR ("appId" < 0 AND $1 <> '' AND
+        (original = $1 OR EXISTS (SELECT FROM unnest(aliases) a WHERE ${normalizedTitle('a')} = $1))) THEN -1
+        WHEN $1 = '' OR starts_with(original,$1) OR starts_with(official,$1) OR starts_with(curated,$1)
         OR EXISTS (SELECT FROM unnest(aliases) a WHERE starts_with(${normalizedTitle('a')},$1)) THEN 0 ELSE 1 END AS "matchRank"
-      FROM titles WHERE CASE WHEN $1='' THEN "reviewCount" > 0 OR "currentPlayers" IS NOT NULL
+      FROM titles WHERE CASE WHEN $1='' THEN featured OR "reviewCount" > 0 OR "currentPlayers" IS NOT NULL
         ELSE strpos(original,$1)>0 OR strpos(official,$1)>0 OR strpos(curated,$1)>0
           OR EXISTS (SELECT FROM unnest(aliases) a WHERE strpos(${normalizedTitle('a')},$1)>0) END
     )
-    SELECT "appId", name, "imageUrl", "localizedName", "currentPlayers", "reviewCount", "matchRank" FROM ranked
+    SELECT "appId", name, "imageUrl", "officialUrl", "localizedName", "currentPlayers", "reviewCount", "matchRank" FROM ranked
     ${after ? `WHERE ("matchRank", -coalesce("reviewCount", -1), -coalesce("currentPlayers", -1), name IS NULL, coalesce(name, ''), "appId")
       > ($4::integer, -coalesce($5::integer, -1), -coalesce($6::integer, -1), $7::text IS NULL, coalesce($7::text, ''), $8::integer)` : ''}
     ORDER BY "matchRank", "reviewCount" DESC NULLS LAST, "currentPlayers" DESC NULLS LAST, name NULLS LAST, "appId"
@@ -87,6 +92,7 @@ function catalogGameFromSearchRow(row: CatalogSearchRow): CatalogGame {
   return {
     appId: row.appId,
     imageUrl: row.imageUrl,
+    ...(row.officialUrl ? { officialUrl: row.officialUrl } : {}),
     name: row.name,
     ...(row.reviewCount == null ? {} : { reviewCount: row.reviewCount }),
     ...(row.localizedName === null ? {} : { localizedName: row.localizedName }),
@@ -106,16 +112,16 @@ export async function searchCatalogGames(query: string, after?: CatalogCursor) {
 }
 
 export async function catalogGameByAppId(appId: number): Promise<CatalogGame | undefined> {
-  if (!Number.isSafeInteger(appId) || appId <= 0) return undefined
+  if (!isCatalogGameId(appId)) return undefined
   return withPool(async client => {
-    const row = (await client.query<SteamGame & { localizedName: string | null }>(
-      `SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl", coalesce(s.store_name, m.korean_name) AS "localizedName"
-       FROM steam_games g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
+    const row = (await client.query<SteamGame & { officialUrl: string | null; localizedName: string | null }>(
+      `SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl", g.official_url AS "officialUrl", coalesce(s.store_name, m.korean_name) AS "localizedName"
+       FROM game_catalog g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
        LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id WHERE g.app_id=$1`, [appId],
     )).rows[0]
     if (!row) return undefined
-    const { localizedName, ...game } = row
-    return localizedName ? { ...game, localizedName } : game
+    const { localizedName, officialUrl, ...game } = row
+    return { ...game, ...(officialUrl ? { officialUrl } : {}), ...(localizedName ? { localizedName } : {}) }
   })
 }
 

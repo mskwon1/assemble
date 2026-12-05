@@ -45,7 +45,7 @@ export async function getPublicationSettings(context: Context): Promise<Publicat
           WHEN NOT jobs.unfinished AND b.sync_state='succeeded' AND b.observed_state IN ('cancelled','completed','deleted') THEN 'complete'
           ELSE 'pending' END
       END AS "cleanupState"
-      FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN steam_games g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id
+      FROM discord_event_bindings b JOIN events e ON e.id=b.event_id JOIN game_catalog g ON g.app_id=e.game_app_id JOIN event_schedule_proposals p ON p.id=b.proposal_id
       LEFT JOIN LATERAL (
         SELECT count(*)>0 AS unfinished, count(*) FILTER (WHERE j.state='blocked')>0 AS blocked
         FROM discord_event_sync_jobs j WHERE j.binding_id=b.id AND j.operation='cleanup' AND j.state IN ('pending','leased','retry','blocked')

@@ -22,6 +22,7 @@ export type InterestGame = {
   readonly interestCount: number
   readonly interestedMembers: readonly InterestMember[]
   readonly interested: boolean
+  readonly officialUrl?: string
   readonly localizedName?: string
   readonly name: string | null
   readonly tags: readonly SteamCommunityTag[]

@@ -1,3 +1,4 @@
+import { isCatalogGameId } from '../../games/catalog-id.js'
 import { changeDiscordConsent } from '../../identity/discord-delivery.js'
 import { durationLabel } from '../../events/availability-duration.js'
 import { randomUUID } from 'node:crypto'
@@ -50,12 +51,17 @@ function periodText(event: EventSummary): string {
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
 function priceText(event: EventSummary): string {
+  if (event.game.appId < 0) return event.game.officialUrl ? `공식 사이트: ${event.game.officialUrl}` : ''
   return `Steam 한국 상점: ${formatSteamPrice(event.game.price)}\n${steamStoreUrl(event.game.appId)}`
 }
-async function priceForGame(client: PoolClient, appId: number): Promise<SteamPrice | null> {
-  const result = await client.query<{ readonly price: SteamPrice | null; readonly checkedAt: Date | null }>('SELECT kr_price AS price,kr_price_checked_at AS "checkedAt" FROM steam_games WHERE app_id=$1', [appId])
+async function storeForGame(client: PoolClient, appId: number): Promise<string> {
+  const result = await client.query<{ officialUrl: string | null; price: SteamPrice | null; checkedAt: Date | null }>(
+    'SELECT official_url AS "officialUrl", kr_price AS price, kr_price_checked_at AS "checkedAt" FROM game_catalog WHERE app_id=$1', [appId],
+  )
   const game = result.rows[0]
-  return game ? freshSteamPrice(game.price, game.checkedAt) : null
+  if (appId < 0) return game?.officialUrl ? `공식 사이트: <${game.officialUrl}>` : ''
+  const price = game ? freshSteamPrice(game.price, game.checkedAt) : null
+  return `Steam 한국 상점: ${formatSteamPrice(price)}\n<${steamStoreUrl(appId)}>`
 }
 function payload(value: unknown): BindingPayload | undefined { if (!value || typeof value !== 'object') return undefined; const candidate = value as Record<string, unknown>; if (candidate.v !== 1) return undefined; const eventId = typeof candidate.eventId === 'string' ? candidate.eventId : undefined; const participationId = typeof candidate.participationId === 'string' ? candidate.participationId : undefined; const proposalId = typeof candidate.proposalId === 'string' ? candidate.proposalId : undefined; const mode = candidate.mode === 'all' || candidate.mode === 'mine' || candidate.mode === 'host-closeable' ? candidate.mode : undefined; const cursor = candidate.cursor && typeof candidate.cursor === 'object' ? candidate.cursor as Record<string, unknown> : undefined; return { v: 1, ...(eventId ? { eventId } : {}), ...(participationId ? { participationId } : {}), ...(proposalId ? { proposalId } : {}), ...(mode ? { mode } : {}), ...(typeof cursor?.createdAt === 'string' && typeof cursor.id === 'string' ? { cursor: { createdAt: cursor.createdAt, id: cursor.id } } : {}) } }
 
@@ -174,13 +180,13 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
       components: [{ type: 1, components: [{ type: 2, style: 1, label: correctionLabel(correction), custom_id: button.actionKey }] }],
       bindingTransition: { activateBindingIds: [button.id], retireSource: false } }
   }
-  const gameAppId = positiveInteger(draft.game)
+  const gameAppId = /^-?[1-9]\d*$/.test(draft.game.trim()) ? Number(draft.game) : undefined
   const minimum = positiveInteger(draft.minimum)
   const capacity = positiveInteger(draft.capacity)
   const duration = positiveInteger(draft.duration)
   const inHours = draft.durationUnit === 'hours'
   const durationMinutes = duration && (inHours ? duration * 60 : duration)
-  if (!gameAppId) return correct('game', 'Steam 게임을 확인할 수 없습니다. 게임 수정에서 상점 주소에 있는 앱 ID를 입력하십시오.')
+  if (!isCatalogGameId(gameAppId)) return correct('game', '게임 수정에서 검색 결과에 표시된 게임 ID를 입력하십시오.')
   if (!minimum || !capacity) return correct('counts', '최소 인원과 최대 인원은 양의 정수로 입력하십시오.')
   if (capacity < minimum) return correct('counts', `최대 인원은 ${minimum}명 이상이어야 합니다.`)
   if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', inHours ? '플레이 시간은 1시간 이상의 정수로 입력하십시오.' : '플레이 시간은 30분 단위로 입력하십시오.')
@@ -209,18 +215,16 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
     await command.client.query('RELEASE SAVEPOINT discord_business')
     if (error instanceof EventError) {
-      if (error.message === 'Game is unavailable.') return correct('game', '목록에서 게임을 찾을 수 없습니다. Steam 앱 ID를 확인하십시오.')
+      if (error.message === 'Game is unavailable.') return correct('game', '목록에서 게임을 찾을 수 없습니다. 게임 수정에서 검색 결과에 표시된 게임 ID를 입력하십시오.')
       if (error.message === 'Event period is unavailable.') return correct('period', '모집 기간이 지났습니다. 새 기간을 선택하십시오.')
       return { version: 1, content: '요청을 처리할 수 없습니다. 최신 모집 상태를 확인하십시오.' }
     }
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
-  const price = await priceForGame(command.client, gameAppId)
-  // Discord can otherwise append a second Steam price from its own locale.
-  const storeLink = `<${steamStoreUrl(gameAppId)}>`
+  const store = await storeForGame(command.client, gameAppId)
   return withDmNudge(command, { version: 1, content: content([
-    '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), `Steam 한국 상점: ${formatSteamPrice(price)}`, storeLink,
+    '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), store,
     description ? `설명: ${escapedDescription(description)}` : '',
     period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',
     link ?? '웹 주소 설정이 필요합니다.',

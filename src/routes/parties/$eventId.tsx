@@ -7,7 +7,7 @@ import { ParticipantStack } from '../../components/parties/party-roster'
 import { PartyNextActions } from '../../components/parties/party-next-actions'
 import { PartyProgress } from '../../components/parties/party-progress'
 import { GameCover } from '../../components/games/game-picker'
-import { GamePrice, SteamStoreLink } from '../../components/games/steam-price'
+import { GamePrice, GameStoreLink } from '../../components/games/steam-price'
 import { HostTransferControls, type PendingHostTransfer } from '../../components/parties/host-transfer'
 import { SetPeriodDialog } from '../../components/parties/set-period-dialog'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
@@ -166,10 +166,10 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             <header className="party-detail-header">
               <div className="party-detail-art"><GameCover game={party.game} /></div>
               <div className="party-detail-heading">
-                <div className="game-title-row"><h1 className="page-title">{gameName(party.game)}</h1><SteamStoreLink appId={party.game.appId} name={gameName(party.game)} /></div>
+                <div className="game-title-row"><h1 className="page-title">{gameName(party.game)}</h1><GameStoreLink officialUrl={party.game.officialUrl} appId={party.game.appId} name={gameName(party.game)} /></div>
                 <div className="party-detail-meta">
                   <PartyStatusPair party={party} />
-                  <GamePrice price={party.game.price} />
+                  {party.game.appId > 0 && <GamePrice price={party.game.price} />}
                 </div>
                 <CopyPartyLink disabled={!hydrated} eventId={party.id} />
               </div>

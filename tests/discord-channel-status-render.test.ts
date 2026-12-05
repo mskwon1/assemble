@@ -15,6 +15,17 @@ describe('channel status renderer', () => {
     expect(result.message.content).toContain('@\u200bbad')
   })
 
+  it('links to the publisher for a non-Steam recruitment during scheduling and after confirmation', () => {
+    const officialUrl = 'https://www.minecraft.net/ko-kr/'
+    for (const phase of ['availability', 'final'] as const) {
+      const result = renderChannelStatus({ ...snapshot, gameAppId: -1, gameName: '마인크래프트', officialUrl, price: null, phase }, { publicOrigin: 'https://assemble.example' })
+      expect(result).toMatchObject({ ok: true, message: { components: [{ components: [expect.anything(), { label: '공식 사이트', url: officialUrl }] }] } })
+      if (!result.ok) throw new Error('renderer unexpectedly failed')
+      expect(result.message.content).toContain('마인크래프트')
+      expect(result.message.content).not.toContain('가격')
+    }
+  })
+
   it('keeps mention markup visible but never re-notifies on an edit', () => {
     const result = renderChannelStatus(snapshot, { publicOrigin: 'https://assemble.example', now: new Date('2099-01-01T00:00:00.000Z') })
     expect(result).toMatchObject({ ok: true, message: { allowed_mentions: { parse: [] } } })

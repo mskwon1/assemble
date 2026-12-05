@@ -1,9 +1,10 @@
+import { isCatalogGameId } from '../modules/games/catalog-id.js'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 
 function appIdInput(value: unknown): { readonly appId: number } {
   const appId = value && typeof value === 'object' && !Array.isArray(value) ? Reflect.get(value, 'appId') : undefined
-  if (!Number.isSafeInteger(appId) || appId < 1 || appId > 2_147_483_647) throw new Error('A valid Steam app ID is required.')
+  if (!isCatalogGameId(appId)) throw new Error('A valid game ID is required.')
   return { appId }
 }
 
@@ -34,6 +35,7 @@ export const setGameInterest = createServerFn({ method: 'POST' }).validator(inte
 
 export const refreshGameTags = createServerFn({ method: 'POST' }).validator(appIdInput).handler(async ({ data }) => {
   await memberId()
+  if (data.appId < 0) return []
   const { refreshCommunityTags } = await tagModules()
   return refreshCommunityTags(data.appId)
 })

@@ -7,6 +7,7 @@ export type StatusParticipant = {
 
 export type StatusSnapshot = {
   readonly eventId: string
+  readonly officialUrl?: string
   readonly gameAppId: number
   readonly gameName: string
   readonly price: import('../games/store-price.js').SteamPrice | null
