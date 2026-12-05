@@ -126,19 +126,38 @@ test('one selection spans sources and searches, and each directory link can be c
   const accounts = ['600000000000000151', '600000000000000152', '600000000000000153']
   const db = new Client({ connectionString })
   await db.connect()
-  try { await db.query('UPDATE members SET discord_subject=$1 WHERE id=$2', [accounts[0], friend.member.id]) } finally { await db.end() }
+  try {
+    await db.query('UPDATE members SET discord_subject=$1,profile_image_url=$3 WHERE id=$2', [accounts[0], friend.member.id, '/fixture-avatar.svg'])
+  } finally { await db.end() }
+  await page.route('**/fixture-avatar.svg', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16" fill="#9286d7"/></svg>',
+  }))
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await applySessionCookie({ cookie: host.cookie, page })
   await page.goto(`/parties/${eventId}`)
   await page.getByRole('button', { name: '친구 초대하기' }).click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.invite-avatar img')).toHaveAttribute('src', '/fixture-avatar.svg')
   await dialog.getByRole('checkbox', { name: '등록된 친구' }).check()
   // The browser has no live Discord directory. Mock only its search and invite responses.
   const directoryCalls: string[] = []
+  const queries: string[] = []
+  let releaseSlow!: () => void
+  const slow = new Promise<void>(resolve => { releaseSlow = resolve })
   await page.route('**/_serverFn/**', async route => {
     const request = route.request()
     const name = decodeURIComponent(request.url())
-    if (request.method() === 'GET' && name.includes('directory-fixture-')) {
+    if (request.method() === 'GET' && name.includes(eventId) && name.includes('query')) {
+      const term = name.match(/directory-fixture-[a-z]+/)?.[0] ?? ''
+      queries.push(term)
+      if (term === 'directory-fixture-slow') await slow
+      if (!term) {
+        const people = Array.from({ length: 10 }, (_, i) => ({
+          subject: String(610000000000000000n + BigInt(i)), displayName: `미리보기 ${i + 1}`, profileImageUrl: '/fixture-avatar.svg',
+        }))
+        await route.fulfill({ json: { result: { ok: true, value: people } } })
+        return
+      }
       const people = name.includes('directory-fixture-one')
         ? [{ displayName: '등록된 친구', subject: accounts[0] }, { displayName: '동명', subject: accounts[1] }]
         : [{ displayName: '동명', subject: accounts[2] }]
@@ -155,13 +174,30 @@ test('one selection spans sources and searches, and each directory link can be c
   })
   await dialog.getByRole('button', { name: '서버에서 찾기' }).click()
   const query = dialog.getByLabel('서버 멤버 이름 또는 Discord ID')
-  await query.fill('directory-fixture-one')
-  await query.press('Enter')
+  await expect(dialog.getByRole('checkbox')).toHaveCount(10)
+  await expect(dialog.locator('.invite-avatar img')).toHaveCount(10)
+  await expect(dialog.getByRole('button', { name: '서버 멤버 검색' })).toHaveCount(0)
+  await query.dispatchEvent('compositionstart')
+  await query.fill('한')
+  await page.waitForTimeout(360)
+  expect(queries).toEqual([''])
+  await query.fill('directory-fixture-on')
+  await query.dispatchEvent('compositionend')
+  await query.press('End')
+  await query.press('e')
   await expect(dialog.getByRole('checkbox', { name: /등록된 친구/ })).toBeChecked()
   await dialog.getByRole('checkbox', { name: /동명/ }).check()
+  await query.fill('directory-fixture-slow')
+  await expect.poll(() => queries.at(-1)).toBe('directory-fixture-slow')
   await query.fill('directory-fixture-two')
-  await query.press('Enter')
   await dialog.getByRole('checkbox', { name: /동명/ }).check()
+  await query.fill('')
+  await expect(dialog.getByRole('checkbox')).toHaveCount(10)
+  const lateResponse = page.waitForResponse(response => decodeURIComponent(response.url()).includes('directory-fixture-slow'))
+  releaseSlow()
+  await lateResponse
+  await expect(dialog.getByRole('checkbox')).toHaveCount(10)
+  expect(queries).toEqual(['', 'directory-fixture-one', 'directory-fixture-slow', 'directory-fixture-two', ''])
   await dialog.getByRole('button', { name: '친구 목록' }).click()
   await expect(dialog.getByRole('checkbox', { name: '등록된 친구' })).toBeChecked()
   await dialog.getByRole('button', { name: '3명 초대하기' }).click()

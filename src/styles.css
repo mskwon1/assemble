@@ -204,8 +204,6 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .time-picker-options [role='option'] { min-height: var(--size-touch-min); padding: var(--space-small) var(--space-medium); border-radius: var(--radius-control); }
 .time-picker-options [role='option'][data-focused] { background: var(--selection); color: var(--selection-foreground); }
 .date-time-picker__controls, .time-range-picker__controls { display: grid; gap: var(--space-card); }
-.number-stepper__controls { display: grid; grid-template-columns: var(--size-touch-min) minmax(0, 1fr) var(--size-touch-min); gap: var(--space-small); align-items: center; }
-.number-stepper__controls .button { padding-inline: 0; }
 .preset-list { display: flex; flex-wrap: wrap; gap: var(--space-small); }
 .duration-picker { gap: var(--space-medium); }
 .time-range-picker__end { display: grid; gap: var(--space-small); }
@@ -519,6 +517,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .invite-person { display: flex; align-items: center; gap: var(--space-medium); min-height: var(--size-touch-min); padding: 4px var(--space-small); border-radius: var(--radius-control); overflow-wrap: anywhere; cursor: pointer; }
 .invite-person:has(:checked) { background: var(--selection); }
 .invite-person:focus-within { outline: 2px solid var(--selection-foreground); outline-offset: -2px; }
+.invite-avatar { display: flex; flex: none; }
+.invite-avatar .avatar { width: 32px; height: 32px; }
 .invite-person input { accent-color: var(--primary); width: 18px; height: 18px; flex: none; }
 .invite-person small { display: block; color: var(--muted-foreground); }
 .invite-selection { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -733,3 +733,63 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 }
 
 .party-list-return { align-self: flex-start; justify-self: start; width: fit-content; }
+
+.party-create-fields { display: grid; gap: clamp(24px, 4vw, 32px); }
+.party-choice-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.party-choice-group legend, .party-choice-title, .party-create-fields .duration-picker legend {
+  padding: 0; color: var(--foreground); font-size: 1rem; font-weight: 700;
+}
+.party-options { display: grid; gap: 8px; margin-block-start: 10px; }
+.party-options--mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.party-options--period { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.party-options + * { margin-block-start: var(--space-card); }
+.party-option, .duration-chip {
+  position: relative; cursor: pointer; color: var(--foreground);
+  border: 1px solid var(--control-border); background: var(--surface);
+}
+.party-option {
+  display: grid; grid-template-columns: 1fr auto; align-content: start;
+  gap: 12px 6px; padding: 14px; border-radius: var(--radius-control);
+}
+.party-option > svg { color: var(--muted-foreground); }
+.party-option__text { grid-row: 2; grid-column: 1 / -1; display: grid; gap: 3px; }
+.party-option__text span { color: var(--muted-foreground); font-size: var(--type-label-font-size); line-height: 1.5; }
+.party-option__check {
+  grid-column: 2; grid-row: 1; align-self: center; display: grid; place-items: center;
+  width: 18px; height: 18px; border: 1px solid var(--control-border); border-radius: 50%;
+}
+.party-option input, .duration-chip input { position: absolute; margin: 0; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.party-option:has(input:checked), .duration-chip:has(input:checked) {
+  border-color: var(--selection-foreground); background: var(--selection); color: var(--selection-foreground);
+}
+.party-option:has(input:checked) > svg { color: var(--selection-foreground); }
+.party-option:has(input:checked) .party-option__check { background: var(--selection-foreground); border-color: transparent; color: var(--selection); }
+.party-option:has(input:focus-visible), .duration-chip:has(input:focus-visible), .party-size__thumb[data-focus-visible]::after {
+  outline: 2px solid var(--selection-foreground); outline-offset: 3px;
+}
+@media (hover: hover) {
+  .party-option:not(:has(input:disabled)):hover, .duration-chip:not(:has(input:disabled)):hover { border-color: var(--selection-foreground); }
+}
+.party-option:has(input:disabled), .duration-chip:has(input:disabled), .party-size[data-disabled] { opacity: .6; cursor: default; }
+.party-size { min-width: 0; }
+.party-size__header, .party-size__ends { display: flex; align-items: center; justify-content: space-between; }
+.party-size__value { color: var(--selection-foreground); font-weight: 700; font-variant-numeric: tabular-nums; }
+.party-size__control { margin-inline: 22px; }
+.party-size__track { height: 44px; position: relative; touch-action: none; }
+.party-size__rail { position: absolute; top: calc(50% - 3px); width: 100%; height: 6px; border-radius: 8px; background: var(--control-border); }
+.party-size__fill { background: var(--selection-foreground); border-radius: inherit; }
+.party-size__thumb { top: 50%; width: 28px; height: 44px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.party-size__thumb::after { content: ''; width: 20px; height: 20px; box-sizing: border-box; border: 3px solid var(--selection-foreground); background: var(--surface); border-radius: 50%; }
+.party-size[data-equal] .party-size__thumb:nth-last-child(2) { margin-inline-start: -10px; }
+.party-size[data-equal] .party-size__thumb:last-child { margin-inline-start: 10px; }
+.party-size__thumb[data-dragging] { cursor: grabbing; }
+.party-size__thumb[data-dragging]::after { background: var(--selection-foreground); }
+.party-size__ends { color: var(--muted-foreground); font-size: var(--type-label-font-size); }
+.duration-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.duration-chip { display: inline-grid; min-height: 44px; place-items: center; border-radius: var(--radius-full); padding: 0 16px; font-size: var(--type-support-font-size); font-weight: 600; }
+@media (max-width: 540px) {
+  .party-options--period { grid-template-columns: 1fr; }
+  .party-options--period .party-option { grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; }
+  .party-options--period .party-option__text, .party-options--period .party-option__check { grid-area: auto; }
+  .duration-chip { padding-inline: 12px; }
+}

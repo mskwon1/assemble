@@ -18,7 +18,7 @@ export type RecruitmentInvitation = RecruitmentInviteMember & {
 }
 
 export type RecruitmentInviteList = {
-  readonly candidates: readonly (RecruitmentInviteMember & { readonly subject: string })[]
+  readonly candidates: readonly (RecruitmentInviteMember & { readonly subject: string; readonly profileImageUrl: string | null })[]
   readonly invitations: readonly RecruitmentInvitation[]
 }
 
@@ -76,7 +76,7 @@ export async function listRecruitmentInvites(eventId: string, context: EventComm
         FROM guild_recruitment_invites g WHERE g.event_id=$3
       ORDER BY "displayName","memberId"`, [`event:${event.id}`, invitationKind, event.id])
     if (await invitationEligibility(client, event) !== 'available') return { candidates: [], invitations: invitationViews(invitationRows.rows) }
-    const candidateRows = await client.query<RecruitmentInviteList['candidates'][number]>(`SELECT m.id AS "memberId",m.display_name AS "displayName",m.discord_subject AS subject FROM members m
+    const candidateRows = await client.query<RecruitmentInviteList['candidates'][number]>(`SELECT m.id AS "memberId",m.display_name AS "displayName",m.discord_subject AS subject,m.profile_image_url AS "profileImageUrl" FROM members m
         JOIN discord_delivery_preferences d ON d.member_id=m.id AND d.consent_at IS NOT NULL
         WHERE m.workspace_id=(SELECT workspace_id FROM events WHERE id=$1) AND m.status='active' AND NOT EXISTS (SELECT 1 FROM event_participations p WHERE p.event_id=$1 AND p.member_id=m.id AND p.left_at IS NULL)
           AND NOT EXISTS (SELECT 1 FROM guild_recruitment_invites g WHERE g.event_id=$1 AND g.subject=m.discord_subject)

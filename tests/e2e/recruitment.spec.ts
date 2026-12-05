@@ -119,17 +119,75 @@ test('host creates a month recruitment with period, people, and duration presets
   await selectGame(page)
   await page.getByRole('radio', { name: '월 단위' }).check()
   await page.getByRole('button', { name: '다음 달' }).click()
-  await page.getByRole('button', { name: '희망 최소 인원 늘리기' }).click()
-  await page.getByRole('button', { name: '최대 인원 늘리기' }).click()
-  await expect(page.getByLabel('직접 입력 (시간)')).toHaveValue('2')
-  await page.getByRole('button', { name: '3시간' }).click()
-  await expect(page.getByLabel('직접 입력 (시간)')).toHaveValue('3')
+  await page.getByRole('slider', { name: /희망 최소 인원/ }).press('ArrowRight')
+  await page.getByRole('slider', { name: /최대 인원/ }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: '2시간', exact: true })).toBeChecked()
+  await expect(page.getByLabel('직접 입력 (시간)')).toHaveCount(0)
+  await page.getByRole('radio', { name: '4시간', exact: true }).check()
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
 
   const eventId = page.url().split('/').at(-1)!
-  await expect(readEventInput(eventId)).resolves.toEqual({ capacity: 5, durationMinutes: 180, minimum: 3, periodKind: 'month' })
+  await expect(readEventInput(eventId)).resolves.toEqual({ capacity: 5, durationMinutes: 240, minimum: 3, periodKind: 'month' })
 })
+
+for (const boundary of [1, 20]) {
+  test(`creates a party for exactly ${boundary} people using a duration boundary`, async ({ browser }, info) => {
+    const mobile = boundary === 1
+    const context = await browser.newContext({ hasTouch: mobile, viewport: { width: mobile ? 360 : 1100, height: 860 } })
+    try {
+      const page = await context.newPage()
+      const host = await seedReadyBrowserMember({ displayName: '모집 방장', role: 'member' })
+      await seedCatalogGame()
+      await applySessionCookie({ cookie: host.cookie, page })
+      await page.goto('/parties/new')
+      await waitForApplication(page)
+      const form = page.locator('.party-create-fields')
+      const low = form.getByRole('slider', { name: /희망 최소 인원/ })
+      const high = form.getByRole('slider', { name: /최대 인원/ })
+      await expect(form.getByPlaceholder('오세요 오세요 다 오세요')).toBeVisible()
+      await expect(form.getByRole('group', { name: '필요한 플레이 시간' }).getByRole('radio')).toHaveCount(5)
+      if (process.env.CAPTURE_CREATE_CONTROLS) {
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: info.outputPath(mobile ? 'create-mobile.png' : 'create-desktop.png'), fullPage: true })
+        if (!mobile) {
+          const start = await form.boundingBox()
+          const end = await form.locator('.duration-picker').boundingBox()
+          if (!start || !end) throw new Error('Missing creation fields')
+          await page.screenshot({ path: info.outputPath('guide-controls.png'), fullPage: true, clip: {
+            x: start.x - 12, y: start.y - 8, width: start.width + 24, height: end.y + end.height - start.y + 20,
+          } })
+        }
+      }
+      await selectGame(page)
+      const track = form.locator('.party-size__track')
+      await track.scrollIntoViewIfNeeded()
+      const box = await track.boundingBox()
+      if (!box) throw new Error('Missing participant slider')
+      const x = (value: number) => box.x + box.width * (value - 1) / 19
+      const y = box.y + box.height / 2
+      if (mobile) await page.touchscreen.tap(x(10), y)
+      else {
+        await page.mouse.move(x(4), y)
+        await page.mouse.down()
+        await page.mouse.move(x(10), y, { steps: 6 })
+        await page.mouse.up()
+      }
+      await expect(high).toHaveValue('10')
+      if (mobile) { await low.press('Home'); await high.press('Home') }
+      else { await high.press('End'); await low.press('End') }
+      await expect(low).toHaveValue(String(boundary))
+      await expect(high).toHaveValue(String(boundary))
+      await form.getByRole('radio', { name: mobile ? '1시간 이하' : '8시간 이상' }).check()
+      await expect(form.getByText(`일정 조율 시 연속 ${mobile ? 1 : 8}시간을 확보합니다.`)).toBeVisible()
+      await form.getByRole('button', { name: '모집 만들기', exact: true }).click()
+      await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
+      await expect(readEventInput(page.url().split('/').at(-1)!)).resolves.toMatchObject({
+        capacity: boundary, minimum: boundary, durationMinutes: mobile ? 60 : 480,
+      })
+    } finally { await context.close() }
+  })
+}
 
 test('host can create an undecided recruitment with a description, then choose its time-input period after closing', async ({ page }, testInfo) => {
   const host = await seedReadyBrowserMember({ displayName: '기간 지정 방장', role: 'member' })
@@ -209,7 +267,7 @@ test('guest waits for an undecided closed recruitment without host controls', as
   await page.goto('/parties/new')
   await waitForApplication(page)
   await selectGame(page)
-  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('2')
+  await page.getByRole('slider', { name: /최대 인원/ }).press('Home')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
   const eventId = page.url().split('/').at(-1)!
@@ -409,18 +467,22 @@ test('a new member can create, dismiss the private DM offer, and opt in later fr
   await page.goto('/parties/new')
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await selectGame(page)
-  await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('6')
-  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
-  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
-  const capacity = page.getByRole('spinbutton', { name: '최대 인원', exact: true })
-  await expect(capacity).toHaveAttribute('aria-invalid', 'true')
-  const capacityErrorId = await capacity.getAttribute('aria-describedby')
-  expect(capacityErrorId).toBeTruthy()
-  await expect(page.locator(`[id="${capacityErrorId}"]`)).toContainText('최대 인원은 최소 인원보다 적을 수 없습니다.')
+  const low = page.getByRole('slider', { name: /희망 최소 인원/ })
+  const high = page.getByRole('slider', { name: /최대 인원/ })
+  await low.press('End')
+  await low.press('ArrowRight')
+  await expect(low).toHaveValue('4')
+  await expect(high).toHaveValue('4')
+  await low.press('Tab')
+  await expect(high).toBeFocused()
+  await high.press('ArrowLeft')
+  await expect(high).toHaveValue('4')
+  await high.press('ArrowRight')
+  await low.press('ArrowLeft')
+  await expect(low).toHaveValue('3')
+  await expect(high).toHaveValue('5')
   await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
 
-  await page.getByRole('spinbutton', { name: '희망 최소 인원', exact: true }).fill('3')
-  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill('5')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   const nudge = page.getByLabel('Discord 알림 선택')
   await expect(nudge.getByText('모집을 만들었습니다.')).toBeVisible()
@@ -528,7 +590,9 @@ async function createParty(page: import('@playwright/test').Page, { capacity, in
   await selectGame(page)
   if (inviteOnly) await page.getByRole('radio', { name: '초대 모집' }).check()
   await page.getByRole('radio', { name: '주 단위', exact: true }).check()
-  await page.getByRole('spinbutton', { name: '최대 인원', exact: true }).fill(String(capacity))
+  const high = page.getByRole('slider', { name: /최대 인원/ })
+  await high.press('Home')
+  for (let count = 2; count < capacity; count++) await high.press('ArrowRight')
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
   return page.url().split('/').at(-1)!

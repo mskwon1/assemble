@@ -1,43 +1,66 @@
 import { useId } from 'react'
-import { Button } from '../ui/button'
+import { Label, Slider, SliderFill, SliderOutput, SliderThumb, SliderTrack } from 'react-aria-components'
 
-type SharedNumberProps = {
-  readonly label: string
-  readonly value: number | ''
-  readonly onChange: (value: number | '') => void
-  readonly min?: number
-  readonly max?: number
-  readonly disabled?: boolean
+export const maximumRecruitmentPeople = 20
+const hourPresets = [
+  { value: 1, label: '1시간 이하' },
+  { value: 2, label: '2시간' },
+  { value: 4, label: '4시간' },
+  { value: 6, label: '6시간' },
+  { value: 8, label: '8시간 이상' },
+] as const
+
+export function isRecruitmentHourPreset(value: number): boolean {
+  return hourPresets.some(preset => preset.value === value)
+}
+
+type ParticipantRangeProps = {
+  readonly minimum: number
+  readonly capacity: number
+  readonly disabled: boolean
   readonly error?: string
-  readonly name?: string
+  readonly onChange: (minimum: number, capacity: number) => void
 }
 
-export function ParticipantCountField({ disabled = false, error, label, max, min = 1, name, onChange, value }: SharedNumberProps) {
-  const id = useId()
-  const errorId = error ? `${id}-error` : undefined
-  const change = (amount: number) => {
-    const next = Math.max(min, Math.min(max ?? Infinity, (typeof value === 'number' ? value : min) + amount))
-    onChange(next)
-  }
-  return <div className="field number-stepper">
-    <label className="field-label" htmlFor={id}>{label}</label>
-    <span className="number-stepper__controls">
-      <Button aria-label={`${label} 줄이기`} compact disabled={disabled || value === '' || value <= min} onClick={() => change(-1)} variant="secondary">−</Button>
-      <input aria-describedby={errorId} aria-invalid={Boolean(error)} className="field-input" disabled={disabled} id={id} max={max} min={min} name={name} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} type="number" value={value} />
-      <Button aria-label={`${label} 늘리기`} compact disabled={disabled || (max !== undefined && typeof value === 'number' && value >= max)} onClick={() => change(1)} variant="secondary">+</Button>
-    </span>
-    {error ? <span className="field-error" id={errorId}>{error}</span> : null}
-  </div>
-}
-
-export function DurationPicker({ disabled = false, error, label = '필요한 플레이 시간', name, onChange, value }: Omit<SharedNumberProps, 'min'>) {
-  const id = useId()
-  const errorId = error ? `${id}-error` : undefined
-  return <fieldset className="duration-picker"><legend>{label}</legend>
-    <div className="preset-list" aria-label={`${label} 빠른 선택`}>
-      {[1, 2, 3, 4].map((hours) => <Button aria-pressed={value === hours} compact disabled={disabled} key={hours} onClick={() => onChange(hours)} variant={value === hours ? 'primary' : 'secondary'}>{hours}시간</Button>)}
+export function ParticipantRange({ minimum, capacity, disabled, error, onChange }: ParticipantRangeProps) {
+  const noteId = useId()
+  const errorId = useId()
+  return <Slider className="party-size" data-equal={minimum === capacity || undefined} aria-describedby={error ? `${noteId} ${errorId}` : noteId}
+    minValue={1} maxValue={maximumRecruitmentPeople} step={1} isDisabled={disabled}
+    value={[minimum, capacity]} onChange={([low, high]) => onChange(low!, high!)}>
+    <div className="party-size__header">
+      <Label className="party-choice-title">희망 인원</Label>
+      <SliderOutput className="party-size__value">{minimum === capacity ? `${capacity}명` : `${minimum}~${capacity}명`}</SliderOutput>
     </div>
-    <label className="field" htmlFor={id}><span className="field-label">직접 입력 (시간)</span><input aria-describedby={errorId} aria-invalid={Boolean(error)} className="field-input" disabled={disabled} id={id} min="1" name={name} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} step="1" type="number" value={value} /></label>
-    {error ? <p className="field-error" id={errorId}>{error}</p> : <p className="field-help">1시간 단위로 입력하십시오.</p>}
+    <p className="field-help" id={noteId}>방장을 포함한 최소·최대 인원입니다.</p>
+    <div className="party-size__control">
+      <SliderTrack className="party-size__track">
+        <div className="party-size__rail"><SliderFill className="party-size__fill" /></div>
+        <SliderThumb className="party-size__thumb" index={0} name="minimum" aria-label="희망 최소 인원" />
+        <SliderThumb className="party-size__thumb" index={1} name="capacity" aria-label="최대 인원" />
+      </SliderTrack>
+      <div aria-hidden="true" className="party-size__ends"><span>1명</span><span>{maximumRecruitmentPeople}명</span></div>
+    </div>
+    {error && <span className="field-error" id={errorId}>{error}</span>}
+  </Slider>
+}
+
+export function DurationPicker({ disabled, error, value, onChange }: {
+  readonly disabled: boolean
+  readonly error?: string
+  readonly value: number
+  readonly onChange: (hours: number) => void
+}) {
+  const hintId = useId()
+  const boundary = value === 1 || value === 8
+  return <fieldset className="duration-picker" disabled={disabled} aria-describedby={boundary || error ? hintId : undefined}>
+    <legend>필요한 플레이 시간</legend>
+    <div className="duration-chips">
+      {hourPresets.map(preset => <label className="duration-chip" key={preset.value}>
+        <input type="radio" name="durationHours" value={preset.value} checked={value === preset.value} onChange={() => onChange(preset.value)} />
+        <span>{preset.label}</span>
+      </label>)}
+    </div>
+    {error || boundary ? <p className={error ? 'field-error' : 'field-help'} id={hintId}>{error ?? `일정 조율 시 연속 ${value}시간을 확보합니다.`}</p> : null}
   </fieldset>
 }

@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { findGuildPerson, searchGuildPeople, type GuildPerson } from '../discord/guild-members.server.js'
+import { findGuildPerson, listGuildPeoplePage, searchGuildPeople, type GuildPerson } from '../discord/guild-members.server.js'
 import { assertHost, assertRecruitmentCanInvite, inviteRecruitmentMember } from './invitations.server.js'
 import { withEventRead } from './internal/command.server.js'
 import { EventError, withEventTransaction, type EventCommandContext } from './service.js'
@@ -23,9 +23,7 @@ async function invitationGuild(eventId: string, context: EventCommandContext): P
   })
 }
 
-export async function searchRecruitmentGuild(eventId: string, query: string, context: EventCommandContext, directory = searchGuildPeople): Promise<readonly GuildPerson[]> {
-  const guild = await invitationGuild(eventId, context)
-  const people = await directory(query, guild)
+async function eligibleGuildPeople(eventId: string, context: EventCommandContext, people: readonly GuildPerson[]) {
   if (!people.length) return []
   return withEventRead(context, async client => {
     await assertRecruitmentCanInvite(client, await assertHost(client, eventId, context.actorMemberId))
@@ -38,6 +36,20 @@ export async function searchRecruitmentGuild(eventId: string, query: string, con
     // A previously shared link can be copied again without sending another invitation.
     return people.filter(p => !unavailable.has(p.subject))
   })
+}
+
+export async function searchRecruitmentGuild(eventId: string, query: string, context: EventCommandContext, directory = searchGuildPeople): Promise<readonly GuildPerson[]> {
+  const guild = await invitationGuild(eventId, context)
+  if (query.trim()) return eligibleGuildPeople(eventId, context, await directory(query, guild))
+
+  const preview: GuildPerson[] = []
+  let after: string | undefined
+  do {
+    const page = await listGuildPeoplePage(guild, after)
+    preview.push(...await eligibleGuildPeople(eventId, context, page.people))
+    after = page.after
+  } while (after && preview.length < 10)
+  return preview.slice(0, 10)
 }
 
 export async function inviteGuildPerson(input: { eventId: string; commandId: string; subject: string }, context: EventCommandContext, directory = findGuildPerson): Promise<GuildInviteDelivery> {
