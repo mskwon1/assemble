@@ -1,6 +1,6 @@
 # 모집 만들기 입력 개선
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-05
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/recruitment-creation-controls
@@ -9,4 +9,4 @@
 
 모집 방식과 기간을 카드로 고르고, 인원 범위와 플레이 시간을 한 화면에서 정한다.
 
-[요구사항](PRD.md) · [설계](TDD.md) · [결정](ADR-0001-duration.md) · [검증](VERIFICATION.md)
+[요구사항](PRD.md) · [설계](TDD.md) · [시간 계산](ADR-0001-duration.md) · [선택 피드백](ADR-0002-duration-feedback.md) · [검증](VERIFICATION.md)

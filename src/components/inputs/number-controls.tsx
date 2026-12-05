@@ -51,9 +51,8 @@ export function DurationPicker({ disabled, error, value, onChange }: {
   readonly value: number
   readonly onChange: (hours: number) => void
 }) {
-  const hintId = useId()
-  const boundary = value === 1 || value === 8
-  return <fieldset className="duration-picker" disabled={disabled} aria-describedby={boundary || error ? hintId : undefined}>
+  const errorId = useId()
+  return <fieldset className="duration-picker" disabled={disabled} aria-describedby={error ? errorId : undefined}>
     <legend>필요한 플레이 시간</legend>
     <div className="duration-chips">
       {hourPresets.map(preset => <label className="duration-chip" key={preset.value}>
@@ -61,6 +60,6 @@ export function DurationPicker({ disabled, error, value, onChange }: {
         <span>{preset.label}</span>
       </label>)}
     </div>
-    {error || boundary ? <p className={error ? 'field-error' : 'field-help'} id={hintId}>{error ?? `일정 조율 시 연속 ${value}시간을 확보합니다.`}</p> : null}
+    {error && <p className="field-error" id={errorId}>{error}</p>}
   </fieldset>
 }
