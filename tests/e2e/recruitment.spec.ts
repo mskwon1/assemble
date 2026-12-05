@@ -336,6 +336,34 @@ test('switching back to a week submits only the normalized week period', async (
   expect(koreanWeekday(stored.periodStartsAt)).toBe('Mon')
 })
 
+test('an old leave confirmation cannot cancel a later participation after rejoining', async ({ page, browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  const guest = await seedAdditionalReadyBrowserMember({ displayName: '재참가자', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  const eventId = await createParty(page, { capacity: 4 })
+  const context = await browser.newContext()
+  try {
+    const current = await context.newPage()
+    await applySessionCookie({ cookie: guest.cookie, page: current })
+    await current.goto(`/parties/${eventId}`)
+    await current.getByRole('button', { name: '참가하기' }).click()
+    const old = await context.newPage()
+    await old.goto(`/parties/${eventId}`)
+    await old.getByRole('button', { name: '참가 취소' }).click()
+    const oldDialog = old.getByRole('dialog', { name: '참가 취소' })
+    await current.getByRole('button', { name: '참가 취소' }).click()
+    await current.getByRole('dialog').getByRole('button', { name: '참가 취소' }).click()
+    await current.getByRole('button', { name: '참가하기' }).click()
+    await expect(current.getByRole('button', { name: '참가 취소' })).toBeVisible()
+    await oldDialog.getByRole('button', { name: '참가 취소' }).click()
+    await expect(oldDialog.getByText(/참가 상태가 변경/)).toBeVisible()
+    await current.reload()
+    await expect(current.getByRole('button', { name: '참가 취소' })).toBeVisible()
+    expect(await countHostLeaveNotifications(host.member.id)).toBe(1)
+  } finally { await context.close() }
+})
+
 test('second ready member fills the last place once and the host sees time collection start', async ({ browser, page }) => {
   const host = await seedReadyBrowserMember({ displayName: '자동 마감 방장', role: 'member' })
   await seedCatalogGame()

@@ -1,3 +1,4 @@
+import { clearSavedTabDraft, readTabDraft, writeTabDraft, type TabDraft } from '../components/scheduling/tab-draft'
 import { normalizeRanges } from '../components/scheduling/paint-ranges'
 import {
   Link,
@@ -142,9 +143,7 @@ function AvailabilityPage() {
 function AvailabilitySession({ loaded }: { loaded: ReturnType<typeof Route.useLoaderData> }) {
   const navigate = useNavigate()
   const [view, setView] = useState<View>(loaded.view)
-  const [drafts, setDrafts] = useState<
-    Record<string, readonly AvailabilityRange[]>
-  >({})
+  const [lastDraft, setLastDraft] = useState<{ key: string; draft: TabDraft }>()
   const refreshVersion = useRef(0)
   useEffect(() => {
     setView(loaded.view)
@@ -175,9 +174,7 @@ function AvailabilitySession({ loaded }: { loaded: ReturnType<typeof Route.useLo
     })
     return true
   }
-  const saveDraft = (roundId: string, ranges: readonly AvailabilityRange[]) =>
-    setDrafts((previous) => ({ ...previous, [roundId]: ranges }))
-  const retainedDrafts = Object.values(drafts).flat()
+  const retainedDrafts = lastDraft?.draft.ranges ?? []
   if (view.status === 'load-failure')
     return (
       <StatePanel
@@ -220,11 +217,13 @@ function AvailabilitySession({ loaded }: { loaded: ReturnType<typeof Route.useLo
       />
     )
   if (!isCurrent(view)) return null
+  const draftKey = `assemble:availability:${loaded.viewer.id}:${view.eventId}:${view.roundId}:${view.participationId}`
   return (
     <CurrentAvailability
-      initialDraft={drafts[view.roundId] ?? view.draftRanges}
-      keepDraft={saveDraft}
-      key={view.roundId}
+      initialDraft={lastDraft?.key === draftKey ? lastDraft.draft : undefined}
+      draftKey={draftKey}
+      keepDraft={draft => setLastDraft(draft ? { key: draftKey, draft } : undefined)}
+      key={draftKey}
       onMoveToRound={moveToRound}
       onRefresh={refresh}
       view={view}
@@ -312,24 +311,24 @@ function StatePanel({
 
 function CurrentAvailability({
   initialDraft,
+  draftKey,
   keepDraft,
   onMoveToRound,
   onRefresh,
   view,
   viewer,
 }: {
-  readonly initialDraft: readonly AvailabilityRange[]
-  readonly keepDraft: (
-    roundId: string,
-    draft: readonly AvailabilityRange[],
-  ) => void
+  readonly initialDraft?: TabDraft
+  readonly draftKey: string
+  readonly keepDraft: (draft?: TabDraft) => void
   readonly onMoveToRound: (eventId: string, roundId: string) => Promise<boolean>
   readonly onRefresh: (eventId: string, roundId?: string) => Promise<boolean>
   readonly view: Current
   readonly viewer: Viewer
 }) {
   const navigate = useNavigate()
-  const [draft, setDraft] = useState(initialDraft)
+  const baseline = JSON.stringify([view.draftRanges, view.submittedAt])
+  const [draft, setDraft] = useState(view.draftRanges)
   const [hydrated, setHydrated] = useState(false)
   const [availabilityCheckedAt, setAvailabilityCheckedAt] = useState<Date>()
   const [message, setMessage] = useState<{ text: string; ok: boolean }>()
@@ -365,6 +364,12 @@ function CurrentAvailability({
     new Map<string, { readonly id: string; readonly signature: string }>(),
   )
   useEffect(() => {
+    const restored = initialDraft?.baseline === baseline ? initialDraft : readTabDraft(draftKey, baseline, view.period)
+    if (restored && view.actions.canSave) {
+      setDraft(restored.ranges)
+      setPersonal(true)
+      keepDraft(restored)
+    }
     setHydrated(true)
     setAvailabilityCheckedAt(new Date())
     setDeadlineMinimum(toKstDateTime(new Date().toISOString()))
@@ -376,7 +381,9 @@ function CurrentAvailability({
     attempts.current.delete('submit')
     setDraft(ranges)
     setAvailabilityCheckedAt(new Date())
-    keepDraft(view.roundId, ranges)
+    const pendingDraft = sameRanges(ranges, view.draftRanges) ? undefined : { baseline, ranges }
+    keepDraft(pendingDraft)
+    writeTabDraft(draftKey, pendingDraft)
   }
   const commandId = (kind: string, payload: unknown) => {
     const signature = JSON.stringify(payload)
@@ -411,7 +418,6 @@ function CurrentAvailability({
       ranges,
       roundId: view.roundId,
     }
-    keepDraft(view.roundId, draft)
     setMessage(undefined)
     setPending(kind)
     try {
@@ -425,6 +431,8 @@ function CurrentAvailability({
             })
       if (!result.ok) showError(result.message)
       else {
+        clearSavedTabDraft(draftKey, { baseline, ranges: draft })
+        keepDraft(undefined)
         setEmptyOpen(false)
         if (kind === 'submit') setPersonal(false)
         await afterSuccess(
@@ -497,6 +505,10 @@ function CurrentAvailability({
       return periodKind === 'week'
         ? '실제 월요일 날짜를 선택하십시오.'
         : '유효한 연도와 월을 선택하십시오.'
+    const currentStart = toKstDateTime(view.period.startsAt)
+    if (selected.kind === view.period.kind && (selected.kind === 'week'
+      ? selected.monday === currentStart.slice(0, 10)
+      : month === currentStart.slice(0, 7))) return '현재와 다른 플레이 기간을 선택하십시오.'
     const end =
       selected.kind === 'week'
         ? new Date(`${selected.monday}T00:00:00+09:00`).getTime() +
