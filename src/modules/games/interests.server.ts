@@ -53,10 +53,11 @@ async function queryInterestGames(client: PoolClient, viewerId: string, gameId?:
     GROUP BY i.app_id
   )
   SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl",
-    metadata.korean_name AS "localizedName", g.community_tags AS tags,
+    coalesce(store.store_name, metadata.korean_name) AS "localizedName", g.community_tags AS tags,
     coalesce(a.profiles, '[]'::jsonb) AS "interestedMembers", coalesce(a.interested, false) AS interested
   FROM steam_games AS g
   ${singleGame ? 'LEFT JOIN' : 'JOIN'} active_interests AS a ON a.app_id = g.app_id
+  LEFT JOIN steam_kr_store_items store ON store.app_id = g.app_id
   LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = g.app_id
   ${singleGame ? 'WHERE g.app_id = $2' : 'ORDER BY jsonb_array_length(a.profiles) DESC, g.name NULLS LAST, g.app_id'}`,
   singleGame ? [viewerId, gameId] : [viewerId])

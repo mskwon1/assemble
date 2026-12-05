@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { CatalogCursor } from '../../modules/games/service'
 import { Button } from '../ui/button'
 import { Icon } from '../ui/icon'
 
@@ -7,6 +8,7 @@ export type GameChoice = {
   readonly imageUrl: string | null
   readonly name: string | null
   readonly localizedName?: string
+  readonly reviewCount?: number
   readonly currentPlayers?: number
 }
 
@@ -38,17 +40,24 @@ function gameLabel(game: GameChoice): string {
 }
 
 function gamePopularity(game: GameChoice): string | undefined {
-  if (game.currentPlayers === undefined) return undefined
-  return `최근 집계 · Steam ${new Intl.NumberFormat('ko-KR').format(game.currentPlayers)}명`
+  const format = new Intl.NumberFormat('ko-KR')
+  const parts = []
+  if (game.reviewCount !== undefined) parts.push('Steam 리뷰 ' + format.format(game.reviewCount) + '개')
+  if (game.currentPlayers !== undefined) parts.push('최근 집계 · Steam ' + format.format(game.currentPlayers) + '명')
+  return parts.length ? parts.join(' · ') : undefined
 }
 
-export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly disabled?: boolean; readonly onSearch: (query: string) => Promise<readonly GameChoice[]>; readonly onSelect?: (game: GameChoice) => void }) {
+export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly disabled?: boolean; readonly onSearch: (query: string, after?: CatalogCursor) => Promise<{ games: readonly GameChoice[]; nextCursor: CatalogCursor | null }>; readonly onSelect?: (game: GameChoice) => void }) {
   const [hydrated, setHydrated] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<readonly GameChoice[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'empty'>('idle')
   const [activeIndex, setActiveIndex] = useState<number>()
   const [open, setOpen] = useState(false)
+  const [nextCursor, setNextCursor] = useState<CatalogCursor | null>(null)
+  const [moreState, setMoreState] = useState<'idle' | 'loading' | 'error'>('idle')
+  const pendingPage = useRef(false)
+  const advanceFrom = useRef<number | undefined>(undefined)
   const listboxId = useId()
   const pickerRef = useRef<HTMLElement>(null)
   const searchSequence = useRef(0)
@@ -64,26 +73,58 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
 
   function invalidateSearch() {
     searchSequence.current += 1
+    pendingPage.current = false
+    advanceFrom.current = undefined
+    setMoreState('idle')
     cancelScheduledSearch()
   }
 
   async function search(nextQuery: string) {
-    const sequence = ++searchSequence.current
-    cancelScheduledSearch()
+    invalidateSearch()
+    const sequence = searchSequence.current
+    setNextCursor(null)
     setOpen(false)
     setStatus('loading')
     setActiveIndex(undefined)
     try {
       const next = await onSearch(nextQuery.trim())
       if (sequence !== searchSequence.current) return
-      setResults(next)
-      setOpen(next.length > 0)
-      setStatus(next.length ? 'idle' : 'empty')
+      setResults(next.games)
+      setNextCursor(next.nextCursor)
+      setOpen(next.games.length > 0)
+      setStatus(next.games.length ? 'idle' : 'empty')
     } catch {
       if (sequence !== searchSequence.current) return
       setResults([])
       setOpen(false)
       setStatus('error')
+    }
+  }
+
+  async function loadMore() {
+    if (!open || !nextCursor || pendingPage.current) return
+    pendingPage.current = true
+    const sequence = searchSequence.current
+    setMoreState('loading')
+    try {
+      const next = await onSearch(query.trim(), nextCursor)
+      if (sequence !== searchSequence.current) return
+      const shown = new Set(results.map(game => game.appId))
+      const fresh = next.games.filter(game => !shown.has(game.appId))
+      setResults([...results, ...fresh])
+      setNextCursor(next.nextCursor)
+      if (fresh.length && advanceFrom.current !== undefined) {
+        const boundary = advanceFrom.current
+        setActiveIndex(index => index === boundary ? boundary + 1 : index)
+      }
+      setMoreState('idle')
+    } catch {
+      if (sequence === searchSequence.current) setMoreState('error')
+    } finally {
+      if (sequence === searchSequence.current) {
+        pendingPage.current = false
+        advanceFrom.current = undefined
+      }
     }
   }
 
@@ -134,7 +175,12 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setOpen(true)
-      setActiveIndex((current) => current === undefined ? 0 : Math.min(current + 1, results.length - 1))
+      if (activeIndex === results.length - 1 && nextCursor) {
+        advanceFrom.current = activeIndex
+        void loadMore()
+      } else {
+        setActiveIndex(current => current === undefined ? 0 : Math.min(current + 1, results.length - 1))
+      }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       setOpen(true)
@@ -152,9 +198,10 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
       dismissResults()
     }
   }, [disabled])
+  const activeId = activeIndex === undefined ? undefined : results[activeIndex]?.appId
   useEffect(() => {
-    if (open && activeIndex !== undefined) document.getElementById(`${listboxId}-${results[activeIndex]?.appId}`)?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, listboxId, open, results])
+    if (open && activeId !== undefined) document.getElementById(`${listboxId}-${activeId}`)?.scrollIntoView({ block: 'nearest' })
+  }, [activeId, listboxId, open])
   useEffect(() => {
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) dismissResults()
@@ -174,7 +221,7 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
         aria-activedescendant={open && activeIndex !== undefined ? `${listboxId}-${results[activeIndex]!.appId}` : undefined}
         aria-description="한글이나 영문으로 검색하고 방향키와 Enter로 선택합니다."
         aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open}
-        disabled={disabled} placeholder="예: 스타듀 밸리" value={query}
+        disabled={disabled || !hydrated} placeholder="예: 스타듀 밸리" value={query}
         onChange={(event) => changeQuery(event.target.value)}
         onCompositionStart={() => { composing.current = true; invalidateSearch() }}
         onCompositionEnd={(event) => { composing.current = false; scheduleSearch(event.currentTarget.value) }}
@@ -192,8 +239,11 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
       {status === 'error' && <p className="field-error" role="alert">게임을 찾지 못했습니다. 잠시 후 다시 검색하십시오.</p>}
       {status === 'empty' && <p className="support-text" role="status">{query.trim() ? '저장된 게임 목록에서 찾지 못했습니다. 다른 이름으로 검색하십시오.' : '아직 보여줄 Steam 인기 게임이 없습니다. 게임 이름을 입력해 검색하십시오.'}</p>}
       {open && status === 'idle' && <>
-        <p className="search-caption">{query.trim() ? '검색 결과' : 'Steam 인기 게임'} · {results.length}개</p>
-        <ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox">
+        <p className="search-caption">{query.trim() ? '검색 결과' : 'Steam 인기 게임'} · {results.length}개 표시</p>
+        <ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox" onScroll={event => {
+          const list = event.currentTarget
+          if (moreState === 'idle' && list.scrollHeight - list.scrollTop - list.clientHeight <= 48) void loadMore()
+        }}>
           {results.map((game, index) => <li key={game.appId} role="presentation">
             <button aria-selected={index === activeIndex} className="game-result" disabled={disabled}
               id={`${listboxId}-${game.appId}`} onMouseDown={(event) => event.preventDefault()}
@@ -203,6 +253,9 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
             </button>
           </li>)}
         </ul>
+        {moreState === 'loading' && <small role="status">다음 결과를 불러오는 중입니다.</small>}
+        {moreState === 'error' && <button className="button button-secondary button-compact" type="button"
+          onMouseDown={event => event.preventDefault()} onClick={() => { void loadMore() }}>다음 결과 다시 시도</button>}
       </>}
     </div> : null}
   </section>

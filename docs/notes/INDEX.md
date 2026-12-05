@@ -8,7 +8,7 @@
 
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-04
 
-- `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다. · 2026-12-02
+- `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹·Discord에서 원제, 한국 상점명 및 별칭을 검색하고 이름 매칭과 상점 리뷰 수로 정렬한다. · 2026-12-05
 
 - `운영` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02
 
@@ -32,7 +32,7 @@
 
 - `완료` [issue-86-interest-members](issue-86-interest-members/README.md) — 초대 회원이 게임별로 관심을 표시한 친구들의 이름과 프로필을 확인한다. · 2026-11-24
 
-- `완료` [issue-83-game-interests](issue-83-game-interests/README.md) — 웹 게임 찾기에서 관심을 표시하고 친구들의 관심 인원과 Steam 한국어 태그를 확인한다. · 2026-11-24
+- `완료` [issue-83-game-interests](issue-83-game-interests/README.md) — 검색에서 선택한 게임의 관심 표시, 관심 회원 사진 및 Steam 한국어 태그를 확인한다. · 2026-12-05
 
 - `완료` [issue-80-steam-price](issue-80-steam-price/README.md) — 웹과 Discord 모집 정보에 Steam 한국 현재가를 표시하고 할인 중에는 정가와 할인율을 함께 보여준다. · 2026-11-23
 

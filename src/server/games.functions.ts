@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
+import type { CatalogCursor } from '../modules/games/service'
 import { getRequest } from '@tanstack/react-start/server'
 
 function queryValue(value: unknown): string {
@@ -8,9 +9,17 @@ function queryValue(value: unknown): string {
   return query
 }
 
-function searchInput(value: unknown): { readonly query: string } {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return { query: queryValue(undefined) }
-  return { query: queryValue(Reflect.get(value, 'query')) }
+function searchInput(value: unknown): { query: string; after?: CatalogCursor } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('검색어를 입력하십시오.')
+  const query = queryValue(Reflect.get(value, 'query'))
+  const after = Reflect.get(value, 'after')
+  if (after === undefined) return { query }
+  const count = (n: unknown) => n === null || typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 2_147_483_647
+  if (!after || typeof after !== 'object' || !Number.isInteger(after.appId) || after.appId < 1 || after.appId > 2_147_483_647
+    || !(after.name === null || typeof after.name === 'string') || ![0, 1].includes(after.matchRank)
+    || !count(after.reviewCount) || !count(after.currentPlayers)) throw new Error('다음 검색 위치가 올바르지 않습니다.')
+  return { query, after: { appId: after.appId, name: after.name, matchRank: after.matchRank,
+    reviewCount: after.reviewCount, currentPlayers: after.currentPlayers } }
 }
 
 export const searchGames = createServerFn({ method: 'GET' })
@@ -18,7 +27,7 @@ export const searchGames = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const [{ getViewerForRequest }, { searchCatalogGames }] = await gamesModules()
     if (!(await getViewerForRequest(getRequest()))) throw new Error('An active member is required.')
-    return searchCatalogGames(data.query)
+    return searchCatalogGames(data.query, data.after)
   })
 
 const gamesModules = createServerOnlyFn(() => Promise.all([

@@ -311,6 +311,14 @@ async function expectGameCover(page: Page, source: string): Promise<void> {
   await expect.poll(() => cover.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 }
 
+async function selectInterestGame(page: Page, query: string, name: string) {
+  await expect(page.getByRole('combobox', { name: '게임 이름' })).toBeEnabled()
+  await page.getByRole('combobox', { name: '게임 이름' }).fill(query)
+  await page.getByRole('button', { name: '검색', exact: true }).click()
+  await page.getByRole('option').filter({ hasText: name }).click()
+  return page.getByRole('region', { name: '선택한 게임' })
+}
+
 test('members discover a tagged game, see which friends are interested, and start a prefilled recruitment', async ({ page, browser }) => {
   const first = await seedBrowserMember({ displayName: '관심표시한회원', role: 'member' })
   const second = await seedAdditionalBrowserMember({ displayName: '게임을찾는회원', role: 'member' })
@@ -327,55 +335,47 @@ test('members discover a tagged game, see which friends are interested, and star
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   await page.getByRole('navigation', { name: '주요 탐색' }).getByRole('link', { name: '게임', exact: true }).click()
   await expect(page.getByRole('button', { name: '검색' })).toBeEnabled()
-  await page.getByLabel('게임 이름').fill('Stardew')
-  await page.getByRole('button', { name: '검색' }).click()
-  await page.getByRole('option', { name: /Stardew Valley/ }).click()
-  const firstToggle = page.locator('button[aria-pressed]').first()
-  await expect(firstToggle).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('.interest-members')).toHaveCount(0)
-  await firstToggle.click()
-  await expect(page.getByRole('list', { name: '관심을 표시한 친구' }).first().getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
-  const board = page.getByRole('region', { name: '친구들의 관심 게임' })
-  await expect(board.getByText('협동', { exact: true })).toBeVisible()
-  await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
+  const selected = await selectInterestGame(page, 'Stardew', 'Stardew Valley')
+  const heart = selected.getByRole('button', { name: '관심 게임' })
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  await expect(selected.locator('.interest-members')).toHaveCount(0)
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected.getByText('협동', { exact: true })).toBeVisible()
+  await expect(selected.getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
   await page.reload()
-  await expect(board.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true')
-
-  const beforeHydration = await browser.newContext({ javaScriptEnabled: false })
-  try {
-    const staticPage = await beforeHydration.newPage()
-    await applySessionCookie({ cookie: second.cookie, page: staticPage })
-    await staticPage.goto('/games')
-    await expect(staticPage.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('button', { name: '관심 게임' })).toBeDisabled()
-  } finally { await beforeHydration.close() }
+  await expect(page.getByRole('heading', { name: '게임 찾기' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '친구들의 관심 게임' })).toHaveCount(0)
+  await expect(page.locator('.interest-game')).toHaveCount(0)
+  await selectInterestGame(page, 'Stardew', 'Stardew Valley')
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
 
   const other = await browser.newContext()
   try {
     const friend = await other.newPage()
     await applySessionCookie({ cookie: second.cookie, page: friend })
     await friend.goto('/games')
-    const friendBoard = friend.getByRole('region', { name: '친구들의 관심 게임' })
-    await expect(friendBoard.locator('.interest-members li')).toHaveCount(1)
-    await expect(friendBoard.getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
-    const secondToggle = friendBoard.locator('button[aria-pressed]')
-    await expect(secondToggle).toHaveAttribute('aria-pressed', 'false')
-    await secondToggle.click()
-    await expect(friendBoard.locator('.interest-members li')).toHaveCount(2)
-    await expect(friendBoard.getByRole('img', { name: second.member.displayName + ' 프로필' })).toBeVisible()
-    await friendBoard.getByRole('link', { name: /모집/ }).click()
+    const card = await selectInterestGame(friend, 'Stardew', 'Stardew Valley')
+    await expect(card.getByRole('img', { name: first.member.displayName + ' 프로필' })).toBeVisible()
+    const friendHeart = card.getByRole('button', { name: '관심 게임' })
+    await expect(friendHeart).toHaveAttribute('aria-pressed', 'false')
+    await friendHeart.click()
+    await expect(card.locator('.interest-members li')).toHaveCount(2)
+    await card.getByRole('link', { name: '모집 만들기' }).click()
     await expect(friend).toHaveURL(/\/parties\/new\?gameAppId=413150/)
     await expect(friend.locator('.game-choice')).toContainText('Stardew Valley')
     await friend.goto('/games')
-    await secondToggle.click()
-    await expect(friendBoard.locator('.interest-members li')).toHaveCount(1)
-    await expect(friendBoard.getByRole('img', { name: second.member.displayName + ' 프로필' })).toHaveCount(0)
+    await selectInterestGame(friend, 'Stardew', 'Stardew Valley')
+    await friendHeart.click()
+    await expect(card.locator('.interest-members li')).toHaveCount(1)
   } finally { await other.close() }
 
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
   await page.reload()
-  await board.locator('button[aria-pressed]').click()
-  await expect(board.getByText('Stardew Valley', { exact: true })).toHaveCount(0)
-  await page.reload()
-  await expect(board.locator('button[aria-pressed]')).toHaveCount(0)
+  await selectInterestGame(page, 'Stardew', 'Stardew Valley')
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  await expect(selected.locator('.interest-members')).toHaveCount(0)
 })
 
 test('a late tag refresh keeps the interest just submitted from the selected game', async ({ page }) => {
@@ -410,11 +410,11 @@ test('a late tag refresh keeps the interest just submitted from the selected gam
     release()
     await (await delivered).finished()
     await expect(selected).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('region', { name: '친구들의 관심 게임' }).getByRole('img', { name: member.member.displayName + ' 프로필' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '선택한 게임' }).getByRole('img', { name: member.member.displayName + ' 프로필' })).toBeVisible()
   } finally { release() }
 })
 
-test('unknown game links leave the draft empty and the interest board requires a member', async ({ page }) => {
+test('unknown game links leave the draft empty and game search requires a member', async ({ page }) => {
   await page.goto('/games')
   await expect(page).toHaveURL(/\/login\?/)
   const member = await seedBrowserMember({ displayName: '모집 초안 친구', role: 'member' })
@@ -425,7 +425,7 @@ test('unknown game links leave the draft empty and the interest board requires a
   await expect(page.getByLabel('게임 이름')).toBeEnabled()
 })
 
-test('floating suggestions keep the search row and following section stable at both widths', async ({ page }, info) => {
+test('floating suggestions keep the search row stable and show only the selected game at both widths', async ({ page }, info) => {
   const member = await seedBrowserMember({ displayName: '하루', role: 'member' })
   const titles = [
     [413150, 'Stardew Valley'], [620, 'Portal 2'], [570, 'Dota 2'], [730, 'Counter-Strike 2'],
@@ -452,10 +452,10 @@ test('floating suggestions keep the search row and following section stable at b
     await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
     const input = page.getByRole('combobox', { name: '게임 이름' })
     const button = page.getByRole('button', { name: '검색', exact: true })
-    const board = page.getByRole('heading', { name: '친구들의 관심 게임' })
+    await expect(page.getByRole('heading', { name: '친구들의 관심 게임' })).toHaveCount(0)
+    await expect(page.getByText('아직 관심을 남긴 게임이 없습니다.', { exact: false })).toHaveCount(0)
     const row = await button.boundingBox()
     const field = await input.boundingBox()
-    const before = await board.boundingBox()
     expect(Math.abs(row!.y - field!.y)).toBeLessThan(1)
     expect(Math.abs(row!.height - field!.height)).toBeLessThan(1)
     let resume!: () => void
@@ -465,14 +465,13 @@ test('floating suggestions keep the search row and following section stable at b
       await input.focus()
       await expect(page.getByRole('status')).toHaveText('검색 중…')
       expect(await button.boundingBox()).toEqual(row)
-      expect(await board.boundingBox()).toEqual(before)
     } finally { resume() }
-    await expect(page.getByRole('option')).toHaveCount(5)
-    expect(await board.boundingBox()).toEqual(before)
+    await expect(page.getByRole('option')).toHaveCount(7)
+    expect(await input.boundingBox()).toEqual(field)
     await input.press('ArrowUp')
-    await expect(input).toHaveAttribute('aria-activedescendant', /367520$/)
+    await expect(input).toHaveAttribute('aria-activedescendant', /105600$/)
     await input.press('ArrowDown')
-    await expect(input).toHaveAttribute('aria-activedescendant', /367520$/)
+    await expect(input).toHaveAttribute('aria-activedescendant', /105600$/)
     if (process.env.CAPTURE_147) await page.screenshot({ path: info.outputPath(`games-search-${width}.png`) })
     await page.getByRole('heading', { name: '게임 찾기' }).click()
     await expect(page.getByRole('listbox')).toHaveCount(0)
@@ -481,13 +480,8 @@ test('floating suggestions keep the search row and following section stable at b
     const selected = page.getByRole('region', { name: '선택한 게임' })
     const heart = selected.getByRole('button', { name: '관심 게임' })
     if ((await heart.getAttribute('aria-pressed')) !== 'true') await heart.click()
-    const friends = page.getByRole('region', { name: '친구들의 관심 게임' })
-    await expect(friends.getByRole('button', { name: '관심 게임' })).toHaveAttribute('aria-pressed', 'true')
-    const selectedCard = await selected.locator('.interest-game').boundingBox()
-    const friendsCard = await friends.locator('.interest-game').boundingBox()
-    if (!selectedCard || !friendsCard) throw new Error('Missing interest card')
-    expect(selectedCard.x).toBeCloseTo(friendsCard.x)
-    expect(selectedCard.width).toBeCloseTo(friendsCard.width)
+    await expect(heart).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.interest-game')).toHaveCount(1)
     if (width === 360) {
       await page.mouse.move(0, 0)
       for (const pressed of [false, true]) {
@@ -505,36 +499,34 @@ test('floating suggestions keep the search row and following section stable at b
       }
     }
     await expect(selected.getByRole('link', { name: /Steam 상점/ })).toHaveAttribute('href', 'https://store.steampowered.com/app/413150/?cc=kr')
-    await expect(friends.getByRole('link', { name: '모집 만들기' })).toHaveAttribute('href', '/parties/new?gameAppId=413150')
+    await expect(selected.getByRole('link', { name: '모집 만들기' })).toHaveAttribute('href', '/parties/new?gameAppId=413150')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    for (const section of [selected, friends]) {
-      const card = section.locator('.interest-game')
-      const steam = card.getByRole('link', { name: /Steam 상점/ })
-      await expect(steam).toHaveText('')
-      await expect(card.getByText(/관심 \d+명/)).toHaveCount(0)
-      const avatars = card.locator('.interest-members .avatar')
-      await expect(avatars).toHaveCount(3)
-      const [outer, heartBox, cover, title, store, first, next, last, create] = await Promise.all([
-        card, card.getByRole('button', { name: '관심 게임' }), card.locator('.game-cover'),
-        card.locator('strong'), steam, avatars.nth(0), avatars.nth(1), avatars.nth(2),
-        card.getByRole('link', { name: '모집 만들기' }),
-      ].map(element => element.boundingBox()))
-      if (!outer || !heartBox || !cover || !title || !store || !first || !next || !last || !create) throw new Error('Missing game card element')
-      const padding = width <= 700 ? 16 : 20
-      expect(heartBox.x - outer.x).toBeCloseTo(padding + 1 + (width <= 700 ? 3 : 0))
-      expect(store.x - (title.x + title.width)).toBeCloseTo(0)
-      if (width <= 520) {
-        expect(outer.width - cover.width).toBeCloseTo(2 * (padding + 1), 0)
-        expect(Math.abs(cover.height - cover.width * 215 / 460)).toBeLessThan(1)
-        expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
-      } else {
-        expect(outer.height - cover.height).toBeCloseTo(2 * (padding + 1), 0)
-      }
-      expect(next.x).toBeLessThan(first.x + first.width)
-      expect(first.width).toBeLessThanOrEqual(24)
-      expect(Math.abs(last.x + last.width - create.x - create.width)).toBeLessThan(1)
-      expect(outer.y + outer.height - create.y - create.height).toBeCloseTo(padding + 1)
+    const card = selected.locator('.interest-game')
+    const steam = card.getByRole('link', { name: /Steam 상점/ })
+    await expect(steam).toHaveText('')
+    await expect(card.getByText(/관심 \d+명/)).toHaveCount(0)
+    const avatars = card.locator('.interest-members .avatar')
+    await expect(avatars).toHaveCount(3)
+    const [outer, heartBox, cover, title, store, first, next, last, create] = await Promise.all([
+      card, card.getByRole('button', { name: '관심 게임' }), card.locator('.game-cover'),
+      card.locator('strong'), steam, avatars.nth(0), avatars.nth(1), avatars.nth(2),
+      card.getByRole('link', { name: '모집 만들기' }),
+    ].map(element => element.boundingBox()))
+    if (!outer || !heartBox || !cover || !title || !store || !first || !next || !last || !create) throw new Error('Missing game card element')
+    const padding = width <= 700 ? 16 : 20
+    expect(heartBox.x - outer.x).toBeCloseTo(padding + 1 + (width <= 700 ? 3 : 0))
+    expect(store.x - (title.x + title.width)).toBeCloseTo(0)
+    if (width <= 520) {
+      expect(outer.width - cover.width).toBeCloseTo(2 * (padding + 1), 0)
+      expect(Math.abs(cover.height - cover.width * 215 / 460)).toBeLessThan(1)
+      expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
+    } else {
+      expect(outer.height - cover.height).toBeCloseTo(2 * (padding + 1), 0)
     }
+    expect(next.x).toBeLessThan(first.x + first.width)
+    expect(first.width).toBeLessThanOrEqual(24)
+    expect(Math.abs(last.x + last.width - create.x - create.width)).toBeLessThan(1)
+    expect(outer.y + outer.height - create.y - create.height).toBeCloseTo(padding + 1)
     if (process.env.CAPTURE_147) {
       if (width === 360) await page.getByRole('heading', { name: '게임 찾기' }).evaluate(el => el.scrollIntoView({ block: 'start' }))
       await page.screenshot({ path: info.outputPath(`games-cards-${width}.png`), fullPage: width > 360 })
@@ -556,6 +548,7 @@ test('narrow interest cards keep a long title, missing cover and recruitment lin
   for (const width of [360, 521, 701]) {
     await page.setViewportSize({ width, height: 880 })
     await page.goto('/games')
+    await selectInterestGame(page, name.slice(0, 9), name)
     const card = page.locator('.interest-game')
     await expect(card.getByRole('img', { name: '게임 이미지 없음' })).toBeVisible()
     const title = await card.getByText(name, { exact: true }).boundingBox()
@@ -568,4 +561,69 @@ test('narrow interest cards keep a long title, missing cover and recruitment lin
     expect(member.y + member.height).toBeLessThanOrEqual(create.y)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
+})
+
+test('scrolls and pages through ten ranked search results from either picker', async ({ page }) => {
+  const viewer = await seedBrowserMember({ displayName: '게임 검색 회원', role: 'member' })
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query(`INSERT INTO steam_games(app_id,name) SELECT 930000+i,
+      CASE WHEN i=22 THEN 'Bean Eviscerates' ELSE 'Viscera '||lpad(i::text,2,'0') END FROM generate_series(0,22) i`)
+    await db.query(`INSERT INTO steam_kr_store_items(app_id,review_count,checked_at)
+      SELECT 930000+i, CASE WHEN i=22 THEN 90000 ELSE 100-i END,now() FROM generate_series(0,22) i`)
+  } finally { await db.end() }
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  for (const path of ['/games', '/parties/new']) {
+    await page.goto(path)
+    const input = page.getByRole('combobox', { name: '게임 이름' })
+    await input.fill('viscera')
+    const list = page.getByRole('listbox')
+    const options = list.getByRole('option')
+    await expect(options).toHaveCount(10)
+    await expect(options.first()).toContainText('Viscera 00')
+    expect(await list.evaluate(el => el.clientHeight < el.scrollHeight)).toBe(true)
+    if (path === '/games') {
+      await page.route('**/_serverFn/**', route => route.abort(), { times: 1 })
+      await list.evaluate(el => { el.scrollTop = el.scrollHeight })
+      await page.getByRole('button', { name: '다음 결과 다시 시도' }).click()
+    } else {
+      await input.press('ArrowUp')
+      await input.press('ArrowDown')
+    }
+    await expect(options).toHaveCount(20)
+    await list.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await expect(options).toHaveCount(23)
+    await expect(options.last()).toContainText('Bean Eviscerates')
+    expect(new Set(await options.allTextContents()).size).toBe(23)
+    await options.last().click()
+    await expect(page.getByText('Bean Eviscerates', { exact: true })).toBeVisible()
+  }
+
+  await page.goto('/games')
+  const input = page.getByRole('combobox', { name: '게임 이름' })
+  await input.fill('viscera')
+  const list = page.getByRole('listbox')
+  await expect(list.getByRole('option')).toHaveCount(10)
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  let started!: () => void
+  const requested = new Promise<void>(resolve => { started = resolve })
+  await page.route('**/_serverFn/**', async route => {
+    const response = await route.fetch()
+    started()
+    await held
+    await route.fulfill({ response })
+  }, { times: 1 })
+  try {
+    await list.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await requested
+    await input.fill('Bean')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await expect(list.getByRole('option')).toContainText('Bean Eviscerates')
+    const delivered = page.waitForResponse(response => response.url().includes('_serverFn'))
+    release()
+    await (await delivered).finished()
+    await expect(list.getByRole('option')).toHaveCount(1)
+  } finally { release() }
 })

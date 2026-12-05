@@ -124,6 +124,21 @@ describe('Steam catalog search', () => {
     })
   })
 
+  it('uses published Korean titles, managed aliases and review counts in the shared ranking', async () => {
+    await seedGame({ appId: 931001, name: 'Hero Cleanup', koreanName: '히어로', aliases: ['청소왕'] })
+    await seedGame({ appId: 931002, name: 'Hero Toy' })
+    await seedGame({ appId: 931003, name: 'Superhero Forever' })
+    await rows(`INSERT INTO steam_kr_store_items(app_id,store_name,review_count,checked_at)
+      VALUES (931001,'영웅 청소부',18200,now()),(931002,NULL,0,now()),(931003,NULL,90000,now())`)
+    await withClient(async client => {
+      for (const query of ['영웅','히어로','청소왕']) {
+        expect(await searchCatalogGamesWith(client, query)).toMatchObject([{ appId: 931001, localizedName: '영웅 청소부' }])
+      }
+      expect((await searchCatalogGamesWith(client, 'hero')).map(g=>g.appId)).toEqual([931001,931002,931003])
+      expect((await autocompleteGames(client, 'hero')).map(g=>g.value)).toEqual(['931001','931002','931003'])
+    })
+  })
+
   it('caps Discord labels while retaining the selected app id value', async () => {
     const now = new Date()
     await seedGame({ appId: 940001, name: 'A'.repeat(120), koreanName: '긴 이름 게임', currentPlayers: 1, checkedAt: now })

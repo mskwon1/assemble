@@ -26,12 +26,6 @@ export const getInterestGame = createServerFn({ method: 'GET' }).validator(appId
   return (await interestGame(id, data.appId)) ?? null
 })
 
-export const listInterestGames = createServerFn({ method: 'GET' }).handler(async () => {
-  const id = await memberId()
-  const [, { listInterestGames: list }] = await interestModules()
-  return list(id)
-})
-
 export const setGameInterest = createServerFn({ method: 'POST' }).validator(interestInput).handler(async ({ data }) => {
   const id = await memberId()
   const [, { setInterest }] = await interestModules()

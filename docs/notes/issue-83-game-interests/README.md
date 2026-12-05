@@ -1,7 +1,7 @@
 # issue-83-game-interests — 게임 관심과 Steam 태그
 
 - **상태**: 완료
-- **갱신일**: 2026-11-24
+- **갱신일**: 2026-12-05
 - **대상 레포**: game-schedule-arrange (개인 github.com)
 - **브랜치**: `feature/issue-83-game-interests` · **커밋**: `79b3c9d` · **PR**: [#84](https://github.com/mskwon1/assemble/pull/84)
 - **FE 업무**: — · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-웹 게임 찾기에서 관심을 표시하고 친구들의 관심 인원과 Steam 한국어 태그를 확인한다.
+검색에서 선택한 게임의 관심 표시, 관심 회원 사진 및 Steam 한국어 태그를 확인한다.
 
 ## 문서
 
