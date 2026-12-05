@@ -4,10 +4,21 @@ import { requestSteamPage, type SteamGame } from './steam.js'
 
 export type CatalogGame = SteamGame & {
   readonly localizedName?: string
+  readonly reviewCount?: number
   readonly currentPlayers?: number
 }
 
+export type CatalogCursor = {
+  readonly matchRank: number
+  readonly reviewCount: number | null
+  readonly appId: number
+  readonly currentPlayers: number | null
+  readonly name: string | null
+}
+
 type CatalogSearchRow = SteamGame & {
+  readonly matchRank: number
+  readonly reviewCount: number | null
   readonly localizedName: string | null
   readonly currentPlayers: number | null
 }
@@ -29,44 +40,43 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
   try { return await operation(client) } finally { client.release(); await connection.end() }
 }
 
-export async function searchCatalogGamesWith(client: PoolClient, query: string, limit = 20): Promise<readonly CatalogGame[]> {
+// All expressions passed here are static column names or SQL expressions.
+function normalizedTitle(expression: string) {
+  return `translate(lower(CASE WHEN octet_length(${expression}) = length(${expression})
+    THEN ${expression} ELSE normalize(${expression}, NFC) END), $2, '')`
+}
+
+async function searchRows(client: PoolClient, query: string, limit: number, after?: CatalogCursor) {
   const normalized = normalizeCatalogSearchQuery(query)
   const result = await client.query<CatalogSearchRow>(
-    `WITH candidates AS (
-      SELECT
-        games.app_id AS "appId",
-        games.name,
-        games.image_url AS "imageUrl",
-        metadata.korean_name AS "localizedName",
-        CASE
-          WHEN metadata.current_players IS NOT NULL
-            AND metadata.popularity_checked_at BETWEEN now() - interval '6 hours' AND now()
-          THEN metadata.current_players
-        END AS "currentPlayers"
-      FROM steam_games AS games
-      LEFT JOIN steam_game_search_metadata AS metadata ON metadata.app_id = games.app_id
-      WHERE $1 = '' OR (
-        -- ASCII titles are already NFC. Avoid normalizing them on every autocomplete call.
-        strpos(translate(lower(CASE
-          WHEN octet_length(games.name) = length(games.name) THEN games.name
-          ELSE normalize(games.name, NFC)
-        END), $2, ''), $1) > 0
-        OR strpos(translate(lower(normalize(metadata.korean_name, NFC)), $2, ''), $1) > 0
-        OR (metadata.aliases IS NOT NULL AND EXISTS (
-          SELECT 1
-          FROM unnest(metadata.aliases) AS alias(value)
-          WHERE strpos(translate(lower(normalize(alias.value, NFC)), $2, ''), $1) > 0
-        ))
-      )
+    `WITH titles AS (
+      SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl",
+        coalesce(s.store_name, m.korean_name) AS "localizedName", s.review_count AS "reviewCount",
+        CASE WHEN m.popularity_checked_at BETWEEN now() - interval '6 hours' AND now()
+          THEN m.current_players END AS "currentPlayers", m.aliases,
+        ${normalizedTitle('g.name')} AS original, ${normalizedTitle('s.store_name')} AS official,
+        ${normalizedTitle('m.korean_name')} AS curated
+      FROM steam_games g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
+      LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id
+    ), ranked AS (
+      SELECT *, CASE WHEN $1 = '' OR starts_with(original,$1) OR starts_with(official,$1) OR starts_with(curated,$1)
+        OR EXISTS (SELECT FROM unnest(aliases) a WHERE starts_with(${normalizedTitle('a')},$1)) THEN 0 ELSE 1 END AS "matchRank"
+      FROM titles WHERE CASE WHEN $1='' THEN "reviewCount" > 0 OR "currentPlayers" IS NOT NULL
+        ELSE strpos(original,$1)>0 OR strpos(official,$1)>0 OR strpos(curated,$1)>0
+          OR EXISTS (SELECT FROM unnest(aliases) a WHERE strpos(${normalizedTitle('a')},$1)>0) END
     )
-    SELECT *
-    FROM candidates
-    WHERE $1 <> '' OR "currentPlayers" IS NOT NULL
-    ORDER BY "currentPlayers" DESC NULLS LAST, name NULLS LAST, "appId"
+    SELECT "appId", name, "imageUrl", "localizedName", "currentPlayers", "reviewCount", "matchRank" FROM ranked
+    ${after ? `WHERE ("matchRank", -coalesce("reviewCount", -1), -coalesce("currentPlayers", -1), name IS NULL, coalesce(name, ''), "appId")
+      > ($4::integer, -coalesce($5::integer, -1), -coalesce($6::integer, -1), $7::text IS NULL, coalesce($7::text, ''), $8::integer)` : ''}
+    ORDER BY "matchRank", "reviewCount" DESC NULLS LAST, "currentPlayers" DESC NULLS LAST, name NULLS LAST, "appId"
     LIMIT $3`,
-    [normalized, postgresSearchableWhitespace, limit],
+    [normalized, postgresSearchableWhitespace, limit, ...(after ? [after.matchRank, after.reviewCount, after.currentPlayers, after.name, after.appId] : [])],
   )
-  return result.rows.map(catalogGameFromSearchRow)
+  return result.rows
+}
+
+export async function searchCatalogGamesWith(client: PoolClient, query: string, limit = 20): Promise<readonly CatalogGame[]> {
+  return (await searchRows(client, query, limit)).map(catalogGameFromSearchRow)
 }
 
 export function normalizeCatalogSearchQuery(query: string): string {
@@ -78,21 +88,35 @@ function catalogGameFromSearchRow(row: CatalogSearchRow): CatalogGame {
     appId: row.appId,
     imageUrl: row.imageUrl,
     name: row.name,
+    ...(row.reviewCount == null ? {} : { reviewCount: row.reviewCount }),
     ...(row.localizedName === null ? {} : { localizedName: row.localizedName }),
     ...(row.currentPlayers === null ? {} : { currentPlayers: row.currentPlayers }),
   }
 }
 
-export async function searchCatalogGames(query: string): Promise<readonly CatalogGame[]> {
-  return withPool((client) => searchCatalogGamesWith(client, query, 5))
+export async function searchCatalogGames(query: string, after?: CatalogCursor) {
+  const pageSize = 10
+  const rows = await withPool(client => searchRows(client, query, pageSize + 1, after))
+  const games = rows.slice(0, pageSize).map(catalogGameFromSearchRow)
+  const last = rows[pageSize - 1]
+  const nextCursor = rows.length > pageSize && last
+    ? { matchRank: last.matchRank, reviewCount: last.reviewCount, currentPlayers: last.currentPlayers, appId: last.appId, name: last.name }
+    : null
+  return { games, nextCursor }
 }
 
 export async function catalogGameByAppId(appId: number): Promise<CatalogGame | undefined> {
   if (!Number.isSafeInteger(appId) || appId <= 0) return undefined
-  return withPool(async (client) => (await client.query<CatalogGame>(
-    'SELECT app_id AS "appId", name, image_url AS "imageUrl" FROM steam_games WHERE app_id = $1',
-    [appId],
-  )).rows[0])
+  return withPool(async client => {
+    const row = (await client.query<SteamGame & { localizedName: string | null }>(
+      `SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl", coalesce(s.store_name, m.korean_name) AS "localizedName"
+       FROM steam_games g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
+       LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id WHERE g.app_id=$1`, [appId],
+    )).rows[0]
+    if (!row) return undefined
+    const { localizedName, ...game } = row
+    return localizedName ? { ...game, localizedName } : game
+  })
 }
 
 async function readState(client: PoolClient, lock = false): Promise<SyncState> {

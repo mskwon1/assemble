@@ -270,7 +270,11 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .calendar-entry .avatar, .calendar-agenda .avatar { width: 20px; height: 20px; flex: 0 0 20px; font-size: 11px; }
 .calendar-game-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--type-support-font-size); }
 .calendar-month .calendar-more { min-height: 28px; padding: 0 4px; }
-.dialog-popup.calendar-inspector { position: fixed; inset: 0 0 0 auto; width: min(400px, 92vw); max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: var(--space-section); border-radius: var(--radius-overlay) 0 0 var(--radius-overlay); color: var(--foreground); align-content: start; overflow-y: auto; overscroll-behavior: contain; }
+.calendar-month-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.calendar-month-layout:has(> .calendar-date-aside) { grid-template-columns: minmax(0, 1fr) clamp(220px, 26%, 300px); gap: var(--space-medium); }
+.calendar-date-aside { min-width: 0; display: grid; gap: var(--space-medium); padding: var(--space-medium); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.calendar-date-aside .calendar-agenda { max-height: min(55dvh, 32rem); overflow-y: auto; overscroll-behavior: contain; }
+.dialog-popup.calendar-inspector { position: fixed; inset: auto 0 0; width: 100%; max-width: 100%; height: auto; max-height: 78dvh; margin: 0; padding: var(--space-section); padding-bottom: max(var(--space-section), env(safe-area-inset-bottom)); border-radius: var(--radius-overlay) var(--radius-overlay) 0 0; color: var(--foreground); align-content: start; overflow-y: auto; overscroll-behavior: contain; }
 .calendar-event-popover { width: min(320px, calc(100vw - 24px)); max-height: min(440px, calc(100dvh - 24px)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--control-border); border-radius: var(--radius-overlay); padding: var(--space-medium); background: var(--surface); color: var(--foreground); box-shadow: 0 8px 28px #0006; }
 .calendar-popover-body { display: grid; gap: var(--space-medium); }
 .calendar-event-popover:has(.calendar-popover-body:focus-visible) { outline: 2px solid var(--selection-foreground); outline-offset: 2px; }
@@ -304,7 +308,6 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
   .calendar-number { line-height: 24px; min-width: 24px; }
   .calendar-today-label, .calendar-cell-entries { display: none; }
   .calendar-count { display: block; }
-  .dialog-popup.calendar-inspector { inset: auto 0 0; width: 100%; height: auto; max-height: 78dvh; border-radius: var(--radius-overlay) var(--radius-overlay) 0 0; padding-bottom: max(var(--space-section), env(safe-area-inset-bottom)); }
 }
 @media (max-width: 390px) {
   .confirmed-calendar:has(.calendar-month) { padding-inline: 0; }
@@ -544,9 +547,9 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .game-picker { position: relative; display: grid; align-content: start; gap: var(--space-small); min-width: 0; }
 .game-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-small); align-items: center; }
 .game-search-form .button { padding-inline: var(--space-medium); }
-.game-search-popup { position: absolute; top: calc(100% + 5px); inset-inline: 0; z-index: 5; max-height: min(22rem, 52dvh); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-small); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); box-shadow: 0 8px 22px #0006; }
+.game-search-popup { position: absolute; top: calc(100% + 5px); inset-inline: 0; z-index: 5; display: flex; flex-direction: column; max-height: min(26rem, 52dvh); padding: var(--space-small); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); box-shadow: 0 8px 22px #0006; }
 .search-caption { padding: 2px var(--space-small) 6px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
-.game-result-list { gap: 2px; }
+.game-result-list { gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .game-result { min-height: 44px; border-color: transparent; }
 .game-result .game-cover { width: clamp(3.25rem, 10vw, 4.5rem); }
 .game-result strong { overflow-wrap: anywhere; }

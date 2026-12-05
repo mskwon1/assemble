@@ -1,14 +1,14 @@
 # issue-67-steam-search — 한글 검색과 Steam 인기도
 
 - **상태**: 운영
-- **갱신일**: 2026-12-02
+- **갱신일**: 2026-12-05
 - **대상 레포**: game-schedule-arrange (개인 github.com)
 - **브랜치**: `feature/issue-67-steam-search` (base `main`) · **커밋**: 계획 `a15825e`, 구현 `e62a3fb`, main `f73390b` · **PR**: [#68](https://github.com/mskwon1/assemble/pull/68)
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#67](https://github.com/mskwon1/assemble/issues/67)
 
 ## 한 줄 요약
-웹과 Discord에서 같은 한글 게임명을 같은 순서로 검색하고 Steam 동시접속자 수로 정렬한다.
+웹·Discord에서 원제, 한국 상점명 및 별칭을 검색하고 이름 매칭과 상점 리뷰 수로 정렬한다.
 
 ## 문서
 - [PRD](PRD.md): 요구와 수용기준
@@ -31,3 +31,14 @@
 - [근거](findings.md): 조사 및 검증 기록.
 - [VERIFICATION.md](VERIFICATION.md): 독립 계획·구현 검토.
 - [모바일 검색 화면](screenshots/t3-games-korean-popular-360.png): 360px 한글명·원래 이름·인기도 표시.
+
+### 한국 상점명과 상점 리뷰 수 갱신
+
+DB 마이그레이션 0027을 적용한다. 저장소 루트에서 대상 카탈로그의 DATABASE_URL을 설정한 뒤 아래 순서로 실행한다. 새로 확인할 때는 새 디렉터리를 사용하고, 중간에 멈추면 같은 디렉터리로 이어간다.
+
+```sh
+node scripts/sync-steam-store.mjs collect .artifacts/kr-store-YYYYMMDD
+node scripts/sync-steam-store.mjs apply .artifacts/kr-store-YYYYMMDD
+```
+
+첫 실행은 대상 DB의 앱 ID 목록을 고정한다. 수집 결과에는 Steam 성공, 접근 불가, 원본이 다른 앱으로 연결된 경우, 빈 이름, 미확인 응답이 구분된다. 신규 스냅샷 적용은 기존 값을 더 오래된 확인값으로 덮어쓰지 않는다. 앱별 리뷰 수는 전체 언어의 Steam 상점 요약 기준이다. 회원 관심 및 동접 수집 대상과 독립적이다. [한국 상점명 결정](ADR-0002-korean-store-titles.md) · [순위 결정](ADR-0003-catalog-search-ranking.md)

@@ -45,7 +45,8 @@ export type CalendarSelection = {
   surface: 'peek' | 'date-list'
 }
 
-export function CalendarInspector({ selection, onClose }: {
+export function CalendarInspector({ selection, onClose, id }: {
+  readonly id?: string
   readonly selection: CalendarSelection
   readonly onClose: () => void
 }) {
@@ -54,9 +55,12 @@ export function CalendarInspector({ selection, onClose }: {
   const item = items.find(event => event.eventId === eventId)
   const compact = useCompactCalendar()
   const anchored = selection.surface === 'peek' && !compact
+  const inline = selection.surface === 'date-list' && !compact
   const trigger = useMemo(() => ({ current: selection.anchor }), [selection.anchor])
   const header = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
+  const aside = useRef<HTMLElement>(null)
+  useLayoutEffect(() => { if (inline) aside.current?.focus({ preventScroll: true }) }, [inline, selection.day])
   const titleId = useId()
   const title = item ? gameName(item) : calendarDayLabel(selection.day)
 
@@ -82,7 +86,7 @@ export function CalendarInspector({ selection, onClose }: {
     <div className="calendar-inspector-head" ref={header}>
       <div aria-live="polite">
         <span className="calendar-caption">{item ? calendarDayLabel(selection.day) : (selection.surface === 'peek' ? '겹친 일정 ' : '확정 일정 ') + items.length + '건'}</span>
-        {anchored
+        {!compact
           ? <h2 className="section-title" id={titleId}>{title}</h2>
           : <DialogTitle className="section-title">{title}</DialogTitle>}
       </div>
@@ -104,6 +108,8 @@ export function CalendarInspector({ selection, onClose }: {
         <span className="calendar-agenda-name">{gameName(event)}</span><HostFace item={event} />
       </button></li>)}</ul> : <p className="support-text">확정된 일정이 없습니다.</p>}
   </>
+  if (inline) return <aside ref={aside} id={id} className="calendar-date-aside" tabIndex={-1} aria-labelledby={titleId}
+    onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close() } }}>{content}</aside>
   if (anchored) return <Popover triggerRef={trigger} isOpen onOpenChange={open => { if (!open) close() }}
     placement="right top" offset={8} containerPadding={12} className="calendar-event-popover">
     <PopoverDialog aria-labelledby={titleId} className="calendar-popover-body">{content}</PopoverDialog>

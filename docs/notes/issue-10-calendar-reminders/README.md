@@ -44,3 +44,5 @@
 - [월 보기 캡처](screenshots/calendar-month.png) · [600px 주 보기 캡처](screenshots/calendar-week-600.png) — 가상 시험 회원의 실제 렌더링. 360px 검증은 브라우저 시험에 별도로 있다.
 
 - [계획 변경 #20](../issue-20-discord-first-plan/README.md)과 [표면별 계약](../../surfaces.md)을 따른다. 이 기능의 웹 UI는 해당 작업에서 완성하고 W01에서 전체 흐름을 종합 검증한다. Discord adapter는 공통 업무 명령을 사용한다.
+
+[PC 월간 날짜 사이드바 결정](ADR-0005-month-agenda-aside.md)

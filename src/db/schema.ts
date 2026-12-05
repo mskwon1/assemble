@@ -152,6 +152,13 @@ export const steamGames = pgTable('steam_games', {
   index('steam_games_kr_price_retry_at_index').on(table.krPriceRetryAt),
 ])
 
+export const steamKrStoreItems = pgTable('steam_kr_store_items', {
+  appId: integer('app_id').primaryKey().references(() => steamGames.appId, { onDelete: 'cascade' }),
+  storeName: text('store_name'),
+  reviewCount: integer('review_count'),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+}, table => [check('steam_kr_store_items_review_count_check', sql`${table.reviewCount} >= 0`)])
+
 export const gameInterests = pgTable('game_interests', {
   memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
   appId: integer('app_id').notNull().references(() => steamGames.appId, { onDelete: 'cascade' }),

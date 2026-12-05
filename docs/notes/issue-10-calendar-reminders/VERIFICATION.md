@@ -97,3 +97,7 @@ T09 PR #38의 merge `16af3b4`에서 finalizer `(client,eventId)`와 propose/agre
 시간축에서 09시 위치에 다른 시각이 나오는 현상도 확인해 각 슬롯의 자정 기준 경과 시간으로 표시했다. 08:00·09:00·10:00의 위치와 레이블이 일치한다. 로컬 회귀 브라우저 37건, 단위·통합 테스트 561건 및 최종 시간축 수정 후 캘린더 브라우저 10건이 통과했다.
 
 [수정 전 주간](screenshots/week-overlaps-before.png) · [수정 후 주간](screenshots/week-overlaps.png) · [월간 모집 요약](screenshots/month-event-popover.png) · [주간 모집 요약](screenshots/week-event-popover.png)
+
+## 2026-12-05 PC 날짜 목록
+
+1280px에서 날짜 목록이 월간 표 오른쪽에 붙고 여섯 건보다 한 건의 패널이 짧았다. 열린 상태의 다른 날짜·개별 팝오버·820px 너비·Escape와 키보드 복귀, 360px 하단 시트를 실제 테스트 DB에서 확인했다. [PC 날짜 사이드바](screenshots/month-date-aside.png)
