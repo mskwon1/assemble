@@ -222,7 +222,7 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
         aria-activedescendant={open && activeIndex !== undefined ? `${listboxId}-${results[activeIndex]!.appId}` : undefined}
         aria-description="한글이나 영문으로 검색하고 방향키와 Enter로 선택합니다."
         aria-autocomplete="list" aria-controls={open ? listboxId : undefined} aria-expanded={open}
-        disabled={disabled || !hydrated} placeholder="예: 스타듀 밸리" value={query}
+        disabled={disabled || !hydrated} placeholder="플레이트업" value={query}
         onChange={(event) => changeQuery(event.target.value)}
         onCompositionStart={() => { composing.current = true; invalidateSearch() }}
         onCompositionEnd={(event) => { composing.current = false; scheduleSearch(event.currentTarget.value) }}

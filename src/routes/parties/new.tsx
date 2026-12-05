@@ -70,7 +70,7 @@ function ChoiceCard({ group, label, description, icon, value, checked, onSelect 
       <strong id={`${id}-title`}>{label}</strong>
       <span id={`${id}-description`}>{description}</span>
     </span>
-    <span className="party-option__check" aria-hidden="true">{checked && <Icon name="check" size={13} />}</span>
+    <span className="party-option__check" aria-hidden="true">{checked && <Icon name="check" size={14} viewBox="0 -0.5 24 24" />}</span>
   </label>
 }
 
