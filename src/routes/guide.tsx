@@ -33,7 +33,7 @@ const examples = {
   consent: { src: consentImage, width: 768, height: 166, title: '모집 완료 후 DM 알림 선택', alt: '모집 완료 메시지 아래에 이 서버의 DM 알림 켜기와 나중에 버튼이 표시된 화면' },
   dm: { src: dmImage, width: 768, height: 170, title: '내 설정에서 DM 알림 관리', alt: 'DM 알림이 켜진 서버의 설정에서 수신 동의를 철회하거나 테스트 DM을 보낼 수 있는 화면' },
   join: { src: joinImage, width: 636, height: 716, title: '열린 모집에 참가', alt: '모집 인원 2명 중 1명이 참가한 상태에서 ‘참가하기’ 버튼이 보이는 화면' },
-  create: { src: createImage, width: 636, height: 756, title: '모집 방식과 기간 선택', alt: '자유 모집과 초대 모집 중 하나를 고르고 기간을 미정·주·월 단위로 정하는 화면' },
+  create: { src: createImage, width: 742, height: 588, title: '모집 조건 선택', alt: '모집 방식과 기간 카드 아래에서 희망 인원 범위와 필요한 플레이 시간을 고르는 화면' },
   timeEntry: { src: timeEntryImage, width: 640, height: 440, title: '칠한 시간 확인과 삭제', alt: '선택한 시간의 시작·종료 시각과 시간 조정, 이 칸만 지우기, 구간 삭제 버튼' },
   availability: { src: availabilityImage, width: 800, height: 390, title: '입력한 시간 제출', alt: '추가한 시간 아래에 ‘초안 저장’과 ‘제출하기’ 버튼이 있는 화면' },
   agree: { src: agreeImage, width: 760, height: 545, title: '참가자별 응답 확인', alt: '이 시간에 동의했습니다라는 제목 아래 방장은 동의, 다른 참가자는 미응답으로 표시된 화면' },
@@ -113,9 +113,9 @@ function Guide() {
             <li><Card className="stack-small">
               <h2 className="section-title">모집에 참가하거나 만들기</h2>
               <p>열린 모집에서 게임과 플레이 기간을 확인하고 ‘참가하기’를 누릅니다. Discord에서는 <code>/약속 목록</code>으로 찾을 수 있습니다.</p>
-              <p>방장은 ‘모집 만들기’ 또는 <code>/약속 만들기</code>에서 게임을 고르고 방장을 포함한 최소·최대 인원과 한 번에 플레이할 시간을 입력합니다. 플레이 기간은 주·월 단위로 고르거나 미정으로 둘 수 있습니다.</p>
+              <p>게임을 고르고 모집 방식과 플레이 기간을 선택합니다. 희망 인원은 방장을 포함해 1~20명 사이에서 두 손잡이로 정합니다. 플레이 시간은 다섯 가지 중 하나를 선택합니다. Discord에서는 <code>/약속 만들기</code>로 시작합니다.</p>
               <GuideImages examples={[examples.join, examples.create]} />
-              <p>자유 모집은 서버 회원 누구나 참가할 수 있습니다. 초대 모집은 모든 회원이 볼 수 있고 초대받은 회원만 참가합니다. 방장은 모집 상세의 ‘친구 초대하기’에서 멤버를 고릅니다. DM을 받을 수 없는 멤버에게는 초대 링크를 직접 전달합니다.</p>
+              <p>자유 모집은 서버 회원 누구나 참가할 수 있습니다. 초대 모집은 모든 회원이 볼 수 있고 초대받은 회원만 참가합니다. 방장은 모집 상세의 ‘친구 초대하기’에서 프로필 사진을 보고 여러 명을 고를 수 있습니다. ‘서버에서 찾기’를 열면 최대 10명이 먼저 보이고, 이름이나 Discord ID를 입력하면 결과가 바뀝니다. DM을 받을 수 없는 멤버에게는 초대 링크를 직접 전달합니다.</p>
               <p>정원이 차면 모집이 마감됩니다. 방장이 먼저 마감할 수도 있습니다. 기간을 미정으로 두었다면 마감 후 플레이 기간을 선택합니다.</p>
               <div className="guide-links">
                 <Link className="guide-link" to="/">열린 모집 보기</Link>

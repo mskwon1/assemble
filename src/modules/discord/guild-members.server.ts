@@ -1,7 +1,7 @@
 import { failureFromResponse, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
 import type { PoolClient } from 'pg'
 
-export type GuildPerson = { readonly subject: string; readonly displayName: string }
+export type GuildPerson = { readonly subject: string; readonly displayName: string; readonly profileImageUrl?: string }
 
 export type GuildProfile = GuildPerson & { readonly profileImageUrl: string }
 
@@ -61,6 +61,19 @@ export async function lookupGuildPerson(subject: string, guildId: string, signal
 
 export async function findGuildPerson(subject: string, guildId: string): Promise<GuildPerson | undefined> {
   return await lookupGuildPerson(subject, guildId) ?? undefined
+}
+
+export async function listGuildPeoplePage(guildId: string, after?: string) {
+  const pageSize = 100
+  const params = new URLSearchParams({ limit: String(pageSize) })
+  if (after) params.set('after', after)
+  const rows = await readGuild(guildId, '?' + params) as GuildRecord[]
+  if (!Array.isArray(rows)) throw new Error('Guild directory returned an invalid page.')
+  const next = rows.length === pageSize ? rows.at(-1)?.user?.id : undefined
+  if (rows.length === pageSize && (!next || !/^\d{17,20}$/.test(next) || BigInt(next) <= BigInt(after ?? '0'))) {
+    throw new Error('Guild directory returned an invalid cursor.')
+  }
+  return { people: rows.flatMap(row => person(row, guildId) ?? []), after: next }
 }
 
 export async function searchGuildPeople(query: string, guildId: string): Promise<readonly GuildPerson[]> {

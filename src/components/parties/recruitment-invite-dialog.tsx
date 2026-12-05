@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RecruitmentInviteList } from '../../modules/events/invitations.server.js'
 import { inviteRecruitmentMember, searchGuildInvitees, sendGuildInvite } from '../../server/events.functions'
+import { Avatar } from '../ui/avatar'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Icon } from '../ui/icon'
 
-type Person = { readonly subject: string; readonly displayName: string; readonly memberId?: string }
+type Person = { readonly subject: string; readonly displayName: string; readonly memberId?: string; readonly profileImageUrl?: string | null }
 type Recipient = Person & { readonly commandId: string }
 type Outcome = { kind: 'dm' } | { kind: 'link'; url: string } | { kind: 'error'; message: string }
 
@@ -27,6 +28,7 @@ function People({ people, selected, onToggle }: {
   return <div className="invite-people">
     {people.map(person => <label className="invite-person" key={person.subject}>
       <input type="checkbox" checked={checked.has(person.subject)} onChange={() => onToggle(person)} />
+      <span aria-hidden="true" className="invite-avatar"><Avatar name={person.displayName} src={person.profileImageUrl ?? undefined} /></span>
       <span>{person.displayName}{(!person.memberId || showId.has(person.displayName)) && <small>{person.subject}</small>}</span>
     </label>)}
   </div>
@@ -36,43 +38,40 @@ function GuildSearch({ eventId, selected, onToggle }: {
   eventId: string; selected: readonly Recipient[]; onToggle: (person: Person) => void
 }) {
   const [query, setQuery] = useState('')
-  const [people, setPeople] = useState<readonly Person[]>([])
-  const [message, setMessage] = useState('')
-  const [searching, setSearching] = useState(false)
-  const sequence = useRef(0)
-
-  async function search() {
-    const request = ++sequence.current
-    setSearching(true)
-    setMessage('')
-    setPeople([])
-    try {
-      const result = await searchGuildInvitees({ data: { eventId, query: query.trim() } })
-      if (request !== sequence.current) return
-      if (!result.ok) setMessage(result.message)
-      else if (!result.value.length) setMessage('해당 이름으로 초대할 수 있는 서버 멤버가 없습니다.')
-      else setPeople(result.value)
-    } catch {
-      if (request === sequence.current) setMessage('서버 검색에 실패했습니다. 다시 시도하십시오.')
-    } finally {
-      if (request === sequence.current) setSearching(false)
+  const [composing, setComposing] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<{ people?: readonly Person[]; error?: string }>({})
+  const term = query.trim()
+  useEffect(() => {
+    if (composing) return
+    let active = true
+    async function search() {
+      try {
+        const response = await searchGuildInvitees({ data: { eventId, query: term } })
+        if (active) setResult(response.ok ? { people: response.value } : { error: response.message })
+      } catch {
+        if (active) setResult({ error: '서버 멤버를 불러오지 못했습니다.' })
+      }
     }
-  }
+    const timer = window.setTimeout(() => { void search() }, term ? 300 : 0)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [eventId, term, composing, attempt])
 
   return <section aria-label="Discord 서버 멤버 초대" className="stack-small">
-    <form className="stack-small" onSubmit={e => { e.preventDefault(); if (query.trim() && !searching) void search() }}>
-      <label className="field"><span className="field-label">서버 멤버 이름 또는 Discord ID</span>
-        <input className="field-input" value={query} maxLength={100} onChange={e => {
-          sequence.current++
-          setQuery(e.target.value)
-          setPeople([])
-          setSearching(false)
-          setMessage('')
+    <label className="field"><span className="field-label">서버 멤버 이름 또는 Discord ID</span>
+      <input className="field-input" type="search" value={query} maxLength={100}
+        onCompositionStart={() => { setComposing(true); setResult({}) }}
+        onCompositionEnd={() => setComposing(false)}
+        onChange={event => {
+          const value = event.target.value
+          if (value.trim() !== term) setResult({})
+          setQuery(value)
         }} /></label>
-      <Button type="submit" disabled={searching || !query.trim()} variant="secondary">서버 멤버 검색</Button>
-    </form>
-    {message && <p className="support-text" role="status">{message}</p>}
-    {people.length > 0 && <People people={people} selected={selected} onToggle={onToggle} />}
+    {result.people?.length ? <People people={result.people} selected={selected} onToggle={onToggle} />
+      : <p className="support-text" role="status">{result.error ?? (result.people
+        ? term ? '해당 이름으로 초대할 수 있는 서버 멤버가 없습니다.' : '초대할 수 있는 서버 멤버가 없습니다.'
+        : composing ? '검색어를 입력하고 있습니다.' : '서버 멤버를 불러오는 중입니다.')}</p>}
+    {result.error && <Button variant="secondary" onClick={() => { setResult({}); setAttempt(value => value + 1) }}>다시 시도</Button>}
   </section>
 }
 

@@ -3,12 +3,13 @@ import { rememberCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GamePicker, type GameChoice } from '../../components/games/game-picker'
-import { ParticipantCountField, DurationPicker } from '../../components/inputs/number-controls'
+import { DurationPicker, isRecruitmentHourPreset, maximumRecruitmentPeople, ParticipantRange } from '../../components/inputs/number-controls'
 import { PeriodPicker } from '../../components/inputs/period-picker'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
 import { gameName } from '../../components/parties/party-ui'
 import { maximumEventDescriptionLength, normalizeDescription } from '../../modules/events/description'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
+import { Icon, type IconName } from '../../components/ui/icon'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { TextareaField } from '../../components/ui/textarea-field'
@@ -50,6 +51,28 @@ function mondayIsValid(value: string, minimum: string): boolean {
   return date.toISOString().slice(0, 10) === value && date.getUTCDay() === 1
 }
 
+function ChoiceCard({ group, label, description, icon, value, checked, onSelect }: {
+  readonly group: string
+  readonly label: string
+  readonly description: string
+  readonly icon: IconName
+  readonly value: string
+  readonly checked: boolean
+  readonly onSelect: () => void
+}) {
+  const id = `${group}-${value}`
+  return <label className="party-option">
+    <input type="radio" name={group} value={value} checked={checked} onChange={onSelect}
+      aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} />
+    <Icon name={icon} size={21} />
+    <span className="party-option__text">
+      <strong id={`${id}-title`}>{label}</strong>
+      <span id={`${id}-description`}>{description}</span>
+    </span>
+    <span className="party-option__check" aria-hidden="true">{checked && <Icon name="check" size={13} />}</span>
+  </label>
+}
+
 function NewParty() {
   const { defaults, initialGame, viewer } = Route.useLoaderData()
   const navigate = useNavigate()
@@ -60,9 +83,9 @@ function NewParty() {
   const [periodKind, setPeriodKind] = useState<'undecided' | 'week' | 'month'>('undecided')
   const [weekValue, setWeekValue] = useState(defaults.monday)
   const [monthValue, setMonthValue] = useState(`${defaults.year}-${String(defaults.month).padStart(2, '0')}`)
-  const [minimum, setMinimum] = useState<number | ''>(2)
-  const [capacity, setCapacity] = useState<number | ''>(4)
-  const [durationHours, setDurationHours] = useState<number | ''>(2)
+  const [minimum, setMinimum] = useState(2)
+  const [capacity, setCapacity] = useState(4)
+  const [durationHours, setDurationHours] = useState(2)
   const [description, setDescription] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -83,9 +106,9 @@ function NewParty() {
     const next: FormErrors = {}
     if (!selected) next.game = '모집에 사용할 게임을 선택하십시오.'
     if (!Number.isInteger(nextMinimum) || nextMinimum < 1) next.minimum = '최소 인원은 1명 이상으로 입력하십시오.'
-    if (!Number.isInteger(nextCapacity) || nextCapacity < 1) next.capacity = '최대 인원은 1명 이상으로 입력하십시오.'
+    if (!Number.isInteger(nextCapacity) || nextCapacity < 1 || nextCapacity > maximumRecruitmentPeople) next.capacity = '최대 인원은 1~20명으로 선택하십시오.'
     else if (Number.isInteger(nextMinimum) && nextCapacity < nextMinimum) next.capacity = '최대 인원은 최소 인원보다 적을 수 없습니다.'
-    if (!Number.isSafeInteger(nextDurationHours) || nextDurationHours < 1) next.durationHours = '플레이 시간은 1시간 단위로 입력하십시오.'
+    if (!isRecruitmentHourPreset(nextDurationHours)) next.durationHours = '플레이 시간을 선택하십시오.'
     let normalizedDescription: string | null = null
     try { normalizedDescription = normalizeDescription(description) } catch { next.description = `모집 설명은 ${maximumEventDescriptionLength}자 이내의 일반 텍스트로 입력하십시오.` }
     if (periodKind === 'week' && !mondayIsValid(monday, defaults.monday)) next.monday = `이번 주 또는 이후의 월요일을 선택하십시오. 기준일은 ${defaults.monday}입니다.`
@@ -105,14 +128,46 @@ function NewParty() {
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.') } finally { setPending(false) }
   }
 
-  return <AppShell viewer={viewer}><main className="page stack party-create-page"><header className="stack-small"><h1 className="page-title">모집 만들기</h1><p className="support-text">방장도 인원에 포함됩니다. 기간은 나중에 정할 수 있습니다.</p></header><Card className="stack"><section className="stack-small" aria-labelledby="game-choice-title"><h2 className="section-title" id="game-choice-title">게임 선택</h2><GamePicker disabled={pending} onSearch={(query, after) => searchGames({ data: { query, after } })} onSelect={(game) => { setSelected(game); changed(); setErrors((current) => ({ ...current, game: undefined })) }} />{errors.game ? <p className="field-error" role="alert">{errors.game}</p> : null}{selected ? <p className="game-choice" role="status">선택한 게임: <strong>{selectedGameName(selected)}</strong></p> : null}</section><form className="stack" onSubmit={submit}>
-      <fieldset className="party-fieldset" disabled={pending}>
-        <legend>모집 방식</legend>
-        <div className="segment-control">
-          <label><input checked={recruitmentMode === 'open'} name="recruitmentMode" onChange={() => { setRecruitmentMode('open'); changed() }} type="radio" /> 자유 모집</label>
-          <label><input checked={recruitmentMode === 'invite'} name="recruitmentMode" onChange={() => { setRecruitmentMode('invite'); changed() }} type="radio" /> 초대 모집</label>
-        </div>
-        <p className="field-help">{recruitmentMode === 'invite' ? '모든 회원이 모집을 볼 수 있습니다. 참가할 친구는 모집을 만든 뒤 초대하십시오.' : '서버 회원이 선착순으로 참가할 수 있습니다.'}</p>
-      </fieldset>
-      <fieldset className="party-fieldset"><legend>플레이 기간</legend><div className="segment-control"><label><input checked={periodKind === 'undecided'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('undecided'); changed() }} type="radio" value="undecided" /> 일정 미정</label><label><input checked={periodKind === 'week'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('week'); changed() }} type="radio" value="week" /> 주 단위</label><label><input checked={periodKind === 'month'} disabled={pending} name="periodKind" onChange={() => { setPeriodKind('month'); changed() }} type="radio" value="month" /> 월 단위</label></div>{periodKind === 'undecided' ? <p className="field-help">참가자를 먼저 모은 뒤 방장이 시간 입력 범위를 정합니다.</p> : periodKind === 'week' ? <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={(value) => { setWeekValue(value); changed() }} value={weekValue} /> : <PeriodPicker disabled={pending} error={errors.month} kind="month" label="플레이 월" min={`${defaults.year}-${String(defaults.month).padStart(2, '0')}-01`} onChange={(value) => { setMonthValue(value.slice(0, 7)); changed() }} value={monthValue} />}</fieldset><fieldset className="party-fieldset"><legend>인원과 플레이 시간</legend><div className="field-grid"><ParticipantCountField disabled={pending} error={errors.minimum} label="희망 최소 인원" name="minimum" onChange={(value) => { setMinimum(value); changed() }} value={minimum} /><ParticipantCountField disabled={pending} error={errors.capacity} label="최대 인원" name="capacity" onChange={(value) => { setCapacity(value); changed() }} value={capacity} /></div><DurationPicker disabled={pending} error={errors.durationHours} label="필요한 플레이 시간" name="durationHours" onChange={(value) => { setDurationHours(value); changed() }} value={durationHours} /></fieldset><TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자 · 줄바꿈 가능`} label="모집 설명 (선택)" onChange={(event) => { setDescription(event.target.value); changed(); setErrors((current) => ({ ...current, description: undefined })) }} placeholder="예: 처음 하는 사람도 환영합니다. 음성 채팅은 Discord에서 합니다." rows={4} value={description} />{Object.values(errors).some(Boolean) ? <p className="field-error" role="alert">입력한 내용을 확인하십시오.</p> : null}{message ? <p className="field-error" role="alert">{message}</p> : null}<div className="form-actions"><Link className="button button-secondary" to="/">취소</Link><Button disabled={!hydrated || pending} type="submit">{pending ? '만드는 중' : '모집 만들기'}</Button></div></form></Card></main></AppShell>
+  return <AppShell viewer={viewer}>
+    <main className="page stack party-create-page">
+      <h1 className="page-title">모집 만들기</h1>
+      <Card className="stack">
+        <section className="stack-small" aria-labelledby="game-choice-title">
+          <h2 className="section-title" id="game-choice-title">게임 선택</h2>
+          <GamePicker disabled={pending} onSearch={(query, after) => searchGames({ data: { query, after } })}
+            onSelect={game => { setSelected(game); changed(); setErrors(current => ({ ...current, game: undefined })) }} />
+          {errors.game && <p className="field-error" role="alert">{errors.game}</p>}
+          {selected && <p className="game-choice" role="status">선택한 게임: <strong>{selectedGameName(selected)}</strong></p>}
+        </section>
+        <form className="party-create-fields" onSubmit={submit}>
+          <fieldset className="party-choice-group" disabled={pending}>
+            <legend>모집 방식</legend>
+            <div className="party-options party-options--mode">
+              <ChoiceCard group="recruitmentMode" value="open" icon="people" label="자유 모집" description="서버 회원 누구나 참가" checked={recruitmentMode === 'open'} onSelect={() => { setRecruitmentMode('open'); changed() }} />
+              <ChoiceCard group="recruitmentMode" value="invite" icon="invite" label="초대 모집" description="모두 볼 수 있고 초대한 회원만 참가" checked={recruitmentMode === 'invite'} onSelect={() => { setRecruitmentMode('invite'); changed() }} />
+            </div>
+          </fieldset>
+          <fieldset className="party-choice-group" disabled={pending}>
+            <legend>플레이 기간</legend>
+            <div className="party-options party-options--period">
+              <ChoiceCard group="periodKind" value="undecided" icon="clock" label="일정 미정" description="참가자를 모은 뒤 결정" checked={periodKind === 'undecided'} onSelect={() => { setPeriodKind('undecided'); changed() }} />
+              <ChoiceCard group="periodKind" value="week" icon="calendar" label="주 단위" description="선택한 주 안에서 조율" checked={periodKind === 'week'} onSelect={() => { setPeriodKind('week'); changed() }} />
+              <ChoiceCard group="periodKind" value="month" icon="calendar" label="월 단위" description="선택한 달 안에서 조율" checked={periodKind === 'month'} onSelect={() => { setPeriodKind('month'); changed() }} />
+            </div>
+            {periodKind === 'week' && <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={value => { setWeekValue(value); changed() }} value={weekValue} />}
+            {periodKind === 'month' && <PeriodPicker disabled={pending} error={errors.month} kind="month" label="플레이 월" min={`${defaults.year}-${String(defaults.month).padStart(2, '0')}-01`} onChange={value => { setMonthValue(value); changed() }} value={monthValue} />}
+          </fieldset>
+          <ParticipantRange disabled={pending} error={errors.minimum ?? errors.capacity} minimum={minimum} capacity={capacity} onChange={(low, high) => { setMinimum(low); setCapacity(high); changed() }} />
+          <DurationPicker disabled={pending} error={errors.durationHours} value={durationHours} onChange={value => { setDurationHours(value); changed() }} />
+          <TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자 · 줄바꿈 가능`} label="모집 설명 (선택)" onChange={event => { setDescription(event.target.value); changed(); setErrors(current => ({ ...current, description: undefined })) }} placeholder="오세요 오세요 다 오세요" rows={4} value={description} />
+          {Object.values(errors).some(Boolean) && <p className="field-error" role="alert">입력한 내용을 확인하십시오.</p>}
+          {message && <p className="field-error" role="alert">{message}</p>}
+          <div className="form-actions">
+            <Link className="button button-secondary" to="/">취소</Link>
+            <Button disabled={!hydrated || pending} type="submit">{pending ? '만드는 중' : '모집 만들기'}</Button>
+          </div>
+        </form>
+      </Card>
+    </main>
+  </AppShell>
 }

@@ -4,7 +4,7 @@
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
 - `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
 
-- `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 여러 친구를 골라 한 번에 초대하고 각 사람의 결과를 확인한다. · 2026-12-03
+- `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 프로필 사진과 서버 미리보기·자동 검색으로 여러 친구를 골라 초대한다. · 2026-12-05
 
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-04
 
@@ -73,3 +73,5 @@
 - `구현 완료` [issue-171-curated-games](issue-171-curated-games/README.md) — 마인크래프트 등 비Steam 게임을 웹과 Discord에서 검색하고 모집한다. · 2026-12-05
 
 - `구현 완료` [issue-173-game-covers-navigation](issue-173-game-covers-navigation/README.md) — 게임 목록 표지를 정리하고 마인크래프트를 통합하며 페이지 이동 상태를 표시한다. · 2026-12-05
+
+- `리뷰` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식·기간 카드, 인원 범위 슬라이더, 플레이 시간 칩을 제공한다. · 2026-12-05

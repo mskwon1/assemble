@@ -1,6 +1,6 @@
 import { bindTestWorkspace } from './helpers/workspace-fixture.js'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
@@ -49,6 +49,49 @@ describe('recruitment invitations (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(reset)
   afterAll(reset)
+
+  it.each([3, 99])('previews the first ten eligible profiles or all %i available after a page of bots', async available => {
+    const guild = '600000000000000122'
+    const restoreWorkspace = await bindTestWorkspace(guild)
+    const id = (n: number) => String(610000000000000000n + BigInt(n))
+    const botPage = Array.from({ length: 100 }, (_, i) => ({ user: { id: id(i), bot: true } }))
+    const hostId = id(100)
+    const hostEntry = { user: { id: hostId, username: 'host', discriminator: '0', avatar: null } }
+    const eligible = Array.from({ length: available }, (_, i) => ({
+      nick: `후보 ${i + 1}`,
+      avatar: i === 0 ? 'serverportrait' : null,
+      user: { id: id(i + 101), username: `member${i}`, discriminator: '0001', avatar: i === 1 ? 'accountportrait' : null },
+    }))
+    const requests: (string | null)[] = []
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = new URL(input instanceof Request ? input.url : input.toString())
+      expect(url.pathname).toBe(`/api/v10/guilds/${guild}/members`)
+      const after = url.searchParams.get('after')
+      requests.push(after)
+      if (requests.length === 1 && !after) return Response.json(botPage)
+      if (requests.length === 2 && after === id(99)) return Response.json([hostEntry, ...eligible])
+      throw Error('Unexpected guild member page')
+    })
+    vi.stubEnv('DISCORD_BOT_TOKEN', 'fixture')
+    try {
+      const host = await member('preview host')
+      await db(client => client.query('UPDATE members SET discord_subject=$1 WHERE id=$2', [hostId, host.id]))
+      const { eventId } = await event(host)
+      const outsider = await member('non-host')
+      await expect(searchRecruitmentGuild(eventId, '', { actorMemberId: outsider.id })).rejects.toThrow('Only the host')
+      expect(requests).toEqual([])
+      const preview = await searchRecruitmentGuild(eventId, '', { actorMemberId: host.id })
+      expect(requests).toEqual([null, id(99)])
+      expect(preview.map(person => person.subject)).toEqual(eligible.slice(0, 10).map(person => person.user.id))
+      expect(preview[0]).toMatchObject({ displayName: '후보 1', profileImageUrl: `https://cdn.discordapp.com/guilds/${guild}/users/${id(101)}/avatars/serverportrait.webp?size=128` })
+      expect(preview[1]?.profileImageUrl).toBe(`https://cdn.discordapp.com/avatars/${id(102)}/accountportrait.webp?size=128`)
+      expect(preview[2]?.profileImageUrl).toBe('https://cdn.discordapp.com/embed/avatars/1.png')
+    } finally {
+      fetcher.mockRestore()
+      vi.unstubAllEnvs()
+      await restoreWorkspace()
+    }
+  })
 
   it('binds guild enrollment to one Discord account and grants the party without joining or sending a DM', async () => {
     const previousGuild = process.env.DISCORD_GUILD_ID
@@ -208,7 +251,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     await member('not-ready', { ready: false }); await member('inactive', { active: false })
     const made = await event(host)
     await joinEvent({ commandId: 'join', eventId: made.eventId }, { actorMemberId: joined.id })
-    expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [{ memberId: candidate.id, displayName: candidate.name, subject: candidate.subject }], invitations: [] })
+    expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [{ memberId: candidate.id, displayName: candidate.name, subject: candidate.subject, profileImageUrl: null }], invitations: [] })
     await inviteRecruitmentMember({ commandId: 'invite', eventId: made.eventId, targetMemberId: candidate.id }, { actorMemberId: host.id })
     expect(await listRecruitmentInvites(made.eventId, { actorMemberId: host.id })).toEqual({ candidates: [], invitations: [{ memberId: candidate.id, displayName: candidate.name, state: 'pending' }] })
   })
@@ -251,7 +294,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       await client.query("UPDATE events SET phase='final',current_proposal_id=$2 WHERE id=$1", [eventId, id])
       return id
     })
-    expect((await listRecruitmentInvites(eventId, context)).candidates).toEqual([{ memberId: target.id, displayName: target.name, subject: target.subject }])
+    expect((await listRecruitmentInvites(eventId, context)).candidates).toEqual([{ memberId: target.id, displayName: target.name, subject: target.subject, profileImageUrl: null }])
     await inviteRecruitmentMember({ eventId, targetMemberId: target.id, commandId: randomUUID() }, context)
     await db((client) => client.query("UPDATE event_schedule_proposals SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour',deadline_at=now()-interval '3 hours' WHERE id=$1", [proposalId]))
     const late = await member('late')
