@@ -499,7 +499,7 @@ test('floating suggestions keep the search row stable and show only the selected
       await expect(page.getByRole('status')).toHaveText('검색 중…')
       expect(await button.boundingBox()).toEqual(row)
     } finally { resume() }
-    await expect(page.getByRole('option')).toHaveCount(7)
+    await expect(page.getByRole('option')).toHaveCount(titles.length + 2)
     expect(await input.boundingBox()).toEqual(field)
     await input.press('ArrowUp')
     await expect(input).toHaveAttribute('aria-activedescendant', /105600$/)
