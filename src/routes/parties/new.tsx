@@ -2,7 +2,8 @@ import { isCatalogGameId } from '../../modules/games/catalog-id.js'
 import { rememberCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { GamePicker, type GameChoice } from '../../components/games/game-picker'
+import { GameStoreLink } from '../../components/games/steam-price'
+import { GameCover, GamePicker, type GameChoice } from '../../components/games/game-picker'
 import { DurationPicker, isRecruitmentHourPreset, maximumRecruitmentPeople, ParticipantRange } from '../../components/inputs/number-controls'
 import { PeriodPicker } from '../../components/inputs/period-picker'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
@@ -34,7 +35,7 @@ export const Route = createFileRoute('/parties/new')({
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/new${gameAppId === undefined ? '' : `?gameAppId=${gameAppId}`}` } })
     const interestGame = gameAppId === undefined ? null : await getInterestGame({ data: { appId: gameAppId } })
-    const initialGame = interestGame ? { appId: interestGame.appId, imageUrl: interestGame.imageUrl, ...(interestGame.localizedName ? { localizedName: interestGame.localizedName } : {}), name: interestGame.name } : undefined
+    const initialGame = interestGame ? { appId: interestGame.appId, imageUrl: interestGame.imageUrl, ...(interestGame.officialUrl ? { officialUrl: interestGame.officialUrl } : {}), ...(interestGame.localizedName ? { localizedName: interestGame.localizedName } : {}), name: interestGame.name } : undefined
     return { defaults: kstPeriodDefaults(new Date()), ...(initialGame ? { initialGame } : {}), viewer }
   },
   component: NewParty,
@@ -128,6 +129,7 @@ function NewParty() {
     } catch { setMessage('네트워크 연결을 확인한 뒤 다시 시도하십시오. 같은 요청으로 다시 시도합니다.') } finally { setPending(false) }
   }
 
+  const selectedName = selected ? selectedGameName(selected) : ''
   return <AppShell viewer={viewer}>
     <main className="page stack party-create-page">
       <h1 className="page-title">모집 만들기</h1>
@@ -137,7 +139,16 @@ function NewParty() {
           <GamePicker disabled={pending} onSearch={(query, after) => searchGames({ data: { query, after } })}
             onSelect={game => { setSelected(game); changed(); setErrors(current => ({ ...current, game: undefined })) }} />
           {errors.game && <p className="field-error" role="alert">{errors.game}</p>}
-          {selected && <p className="game-choice" role="status">선택한 게임: <strong>{selectedGameName(selected)}</strong></p>}
+          {selected && <section className="game-choice" aria-label="선택한 게임">
+            <GameCover game={selected} />
+            <div className="game-choice__body">
+              <span className="game-choice__label"><Icon name="check" size={14} />선택한 게임</span>
+              <div className="game-choice__title">
+                <strong role="status">{selectedName}</strong>
+                <GameStoreLink appId={selected.appId} name={selectedName} officialUrl={selected.officialUrl} />
+              </div>
+            </div>
+          </section>}
         </section>
         <form className="party-create-fields" onSubmit={submit}>
           <fieldset className="party-choice-group" disabled={pending}>

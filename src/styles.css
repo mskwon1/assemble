@@ -223,7 +223,12 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .game-result small { color: var(--muted-foreground); word-break: keep-all; }
 .game-cover { width: 96px; height: auto; aspect-ratio: 460 / 215; flex: 0 0 auto; border-radius: var(--space-small); object-fit: cover; }
 .game-cover-fallback { display: grid; align-content: center; justify-items: center; gap: 4px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
-.game-choice { display: flex; align-items: center; gap: var(--space-small); }
+.game-choice { display: flex; align-items: center; gap: var(--space-medium); padding: var(--space-medium); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.game-choice > .game-cover { width: clamp(5.5rem, 22vw, 9rem); }
+.game-choice__body, .game-choice__title strong { min-width: 0; }
+.game-choice__label { display: inline-flex; align-items: center; gap: 4px; color: var(--selection-foreground); font-size: var(--type-label-font-size); }
+.game-choice__title { display: flex; align-items: center; }
+.game-choice__title strong { overflow-wrap: anywhere; }
 .interest-game-list { display: grid; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .steam-tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-small); margin: 0; padding: 0; list-style: none; }
 .steam-tag { border-radius: var(--radius-full); background: var(--surface-muted); padding: 3px 8px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }

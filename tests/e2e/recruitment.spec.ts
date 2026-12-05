@@ -179,7 +179,8 @@ for (const boundary of [1, 20]) {
       await expect(low).toHaveValue(String(boundary))
       await expect(high).toHaveValue(String(boundary))
       await form.getByRole('radio', { name: mobile ? '1시간 이하' : '8시간 이상' }).check()
-      await expect(form.getByText(`일정 조율 시 연속 ${mobile ? 1 : 8}시간을 확보합니다.`)).toBeVisible()
+      await expect(form.getByRole('group', { name: '필요한 플레이 시간' })).toHaveAccessibleDescription('')
+      await expect(form.getByText(/일정 조율 시 연속/)).toHaveCount(0)
       await form.getByRole('button', { name: '모집 만들기', exact: true }).click()
       await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
       await expect(readEventInput(page.url().split('/').at(-1)!)).resolves.toMatchObject({
@@ -481,7 +482,7 @@ test('a new member can create, dismiss the private DM offer, and opt in later fr
   await low.press('ArrowLeft')
   await expect(low).toHaveValue('3')
   await expect(high).toHaveValue('5')
-  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+  await expect(page.getByRole('region', { name: '선택한 게임' }).getByText(game.name, { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
   const nudge = page.getByLabel('Discord 알림 선택')
@@ -610,7 +611,7 @@ async function selectGame(page: import('@playwright/test').Page): Promise<void> 
   await page.getByLabel('게임 이름').fill('협동 테스트')
   await page.getByRole('button', { name: '검색', exact: true }).click()
   await page.getByRole('option', { name: new RegExp(game.name) }).click()
-  await expect(page.getByText(`선택한 게임: ${game.name}`)).toBeVisible()
+  await expect(page.getByRole('region', { name: '선택한 게임' }).getByText(game.name, { exact: true })).toBeVisible()
 }
 
 async function seedCatalogGame(): Promise<void> {

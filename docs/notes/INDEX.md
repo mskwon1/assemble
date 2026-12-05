@@ -74,4 +74,4 @@
 
 - `구현 완료` [issue-173-game-covers-navigation](issue-173-game-covers-navigation/README.md) — 게임 목록 표지를 정리하고 마인크래프트를 통합하며 페이지 이동 상태를 표시한다. · 2026-12-05
 
-- `리뷰` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식·기간 카드, 인원 범위 슬라이더, 플레이 시간 칩을 제공한다. · 2026-12-05
+- `운영` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식·기간 카드, 인원 범위 슬라이더, 플레이 시간 칩을 제공한다. · 2026-12-05
