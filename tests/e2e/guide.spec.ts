@@ -148,8 +148,8 @@ for (const width of [360, 1280] as const) {
     await expect(page).toHaveURL(/#guide-availability$/)
     await expect(page.locator('#guide-availability')).toBeInViewport()
     const steps = page.getByRole('list', { name: '약속을 잡는 순서' }).getByRole('listitem')
-    await expect(steps).toHaveCount(4)
-    for (const step of await steps.all()) {
+    await expect(steps).toHaveCount(3)
+    for (const step of [...await steps.all(), page.getByRole('region', { name: 'Discord DM 알림' })]) {
       const examples = step.getByRole('link', { name: /원본 보기/ })
       await expect(examples).toHaveCount(2)
       for (const link of await examples.all()) {

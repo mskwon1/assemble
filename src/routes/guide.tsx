@@ -72,8 +72,12 @@ function ScheduleFlow() {
 
 const questions = [
   {
-    question: 'Discord에서 플레이 기간을 고르거나 잘못된 입력을 고치려면 어떻게 합니까?',
-    answer: '모집기간에서 이번 주, 다음 주, 이번 달, 다음 달을 선택하거나 12/9처럼 날짜를 입력하십시오. 날짜가 속한 주의 월요일부터 일요일까지가 플레이 기간입니다. 비워 두면 일정 미정으로 모집합니다. 오류 메시지의 수정 버튼을 15분 안에 누르면 선택한 게임과 나머지 입력을 유지한 채 고칠 수 있습니다.',
+    question: '초대 링크를 받았습니다. 어떻게 참가합니까?',
+    answer: '초대를 받은 Discord 계정으로 로그인합니다. 모집 초대 링크는 가입 후 해당 모집으로 연결됩니다. 모집 상세에서 참가를 완료합니다.',
+  },
+  {
+    question: 'Discord에서 플레이 기간은 어떻게 입력합니까?',
+    answer: '‘모집기간’에서 주·월을 고르거나 날짜를 입력합니다. 예를 들어 12/9를 입력하면 그 날짜가 속한 주가 선택됩니다. 비워 두면 일정 미정으로 시작합니다. 입력 오류가 뜨면 15분 안에 수정 버튼을 눌러 해당 항목만 고칠 수 있습니다.',
   },
   {
     question: '모두 함께할 수 있는 시간이 없으면 어떻게 합니까?',
@@ -81,11 +85,11 @@ const questions = [
   },
   {
     question: '제안받은 시간에 게임을 할 수 없습니다.',
-    answer: '웹에서 ‘거절하고 재조율’을 누르거나 Discord DM에서 ‘거절’을 선택하십시오. 한 명이라도 거절하면 참가자들이 가능한 시간을 다시 제출하고 방장이 새 시간을 제안합니다.',
+    answer: '일정 동의 화면에서 ‘거절하고 재조율’을 누르거나 Discord DM에서 ‘거절’을 선택합니다. 그러면 모두 가능한 시간을 다시 제출하고 방장이 새 시간을 제안합니다.',
   },
   {
     question: '응답 기한을 놓쳤습니다.',
-    answer: '시간 입력과 일정 동의 기한은 각각 기본 24시간입니다. 동의 기한은 약속 시작 시각을 넘길 수 없습니다. 기한이 지나면 미응답으로 남습니다. 방장에게 연장을 요청하십시오. 방장은 기한을 연장하거나 모집을 취소할 수 있습니다.',
+    answer: '미응답으로 남으면 방장에게 연장을 요청합니다. 시간 입력과 일정 동의의 기본 기한은 각각 24시간이며, 일정 동의는 약속 시작 전까지 가능합니다.',
   },
   {
     question: '참가를 취소하면 빈자리는 어떻게 됩니까?',
@@ -102,27 +106,17 @@ function Guide() {
   return (
     <AppShell viewer={viewer}>
       <main className="page stack guide-page">
-        <header className="stack-small">
-          <h1 className="page-title">어셈블 이용 가이드</h1>
-          <p className="support-text">하고 싶은 게임을 골라 가능한 시간을 맞춥니다. Discord 명령 채널에서 <code>/약속 도움말</code>을 입력하면 이 가이드를 다시 열 수 있습니다.</p>
-          <p className="support-text">다른 서버에서 사용하려면 <a href="/install">서버에 어셈블 추가</a>에서 설치를 시작합니다. 서버마다 회원과 모집 목록을 따로 관리합니다.</p>
-        </header>
+        <h1 className="page-title">어셈블 이용 가이드</h1>
         <ScheduleFlow />
         <div className="guide-layout">
           <ol className="guide-steps" role="list" aria-label="약속을 잡는 순서">
             <li><Card className="stack-small">
-              <h2 className="section-title">Discord DM 받을 준비하기</h2>
-              <p>처음 이용한다면 관리자의 가입 초대나 모집 방장이 보낸 내 계정 전용 링크를 열고 Discord로 로그인합니다. 방장에게 받은 링크는 가입 후 해당 모집으로 연결됩니다. 첫 모집을 만들거나 참가한 뒤 이 서버의 DM 알림을 켤 수 있습니다. 나중에 받으려면 내 약속이나 설정에서 켜십시오. 테스트 DM은 메시지가 도착하는지 확인하고 싶을 때 보낼 수 있습니다.</p>
-              <GuideImages examples={[examples.consent, examples.dm]} />
-              <Link className="guide-link" to="/settings">DM 수신 설정</Link>
-            </Card></li>
-            <li><Card className="stack-small">
-              <h2 className="section-title">모집에 참가하거나 직접 모집하기</h2>
-              <p>친구가 연 모집에서 게임과 플레이 시간을 보고 참가하십시오. 자리는 선착순입니다. Discord 명령 채널에서도 <code>/약속 목록</code>으로 모집을 찾을 수 있습니다.</p>
-              <p>직접 모집하려면 함께할 게임, 최소·최대 인원, 연속 플레이 시간을 정하십시오. 웹과 Discord 모두 시간 단위로 입력합니다. 예를 들어 2는 2시간입니다. 방장도 인원에 포함됩니다. 기간은 주나 달로 고르거나 미정으로 둘 수 있습니다.</p>
+              <h2 className="section-title">모집에 참가하거나 만들기</h2>
+              <p>열린 모집에서 게임과 플레이 기간을 확인하고 ‘참가하기’를 누릅니다. Discord에서는 <code>/약속 목록</code>으로 찾을 수 있습니다.</p>
+              <p>방장은 ‘모집 만들기’ 또는 <code>/약속 만들기</code>에서 게임을 고르고 방장을 포함한 최소·최대 인원과 한 번에 플레이할 시간을 입력합니다. 플레이 기간은 주·월 단위로 고르거나 미정으로 둘 수 있습니다.</p>
               <GuideImages examples={[examples.join, examples.create]} />
-              <p>자유 모집에는 서버 회원이 참가할 수 있습니다. 초대 모집도 모든 회원이 볼 수 있고, 방장이 초대한 친구만 참가할 수 있습니다. 방장은 모집 상세에서 Discord 서버 멤버를 찾습니다. DM 알림을 켠 친구에게는 봇이 초대를 보내고, 다른 친구에게는 방장이 링크를 전달합니다. 초대를 받은 친구가 모집 링크를 열고 참가하면 자리가 찹니다.</p>
-              <p>정원이 차면 모집이 자동으로 마감됩니다. 희망 최소 인원을 못 채워도 방장이 먼저 마감할 수 있습니다. 날짜를 미정으로 두고 모집을 마감했다면 방장이 주나 달을 정한 뒤에 시간을 입력합니다.</p>
+              <p>자유 모집은 서버 회원 누구나 참가할 수 있습니다. 초대 모집은 모든 회원이 볼 수 있고 초대받은 회원만 참가합니다. 방장은 모집 상세의 ‘친구 초대하기’에서 멤버를 고릅니다. DM을 받을 수 없는 멤버에게는 초대 링크를 직접 전달합니다.</p>
+              <p>정원이 차면 모집이 마감됩니다. 방장이 먼저 마감할 수도 있습니다. 기간을 미정으로 두었다면 마감 후 플레이 기간을 선택합니다.</p>
               <div className="guide-links">
                 <Link className="guide-link" to="/">열린 모집 보기</Link>
                 <Link className="guide-link" to="/parties/new">모집 만들기</Link>
@@ -130,29 +124,37 @@ function Guide() {
             </Card></li>
             <li><Card className="stack-small">
               <h2 className="section-title" id="guide-availability">가능한 시간 제출하기</h2>
-              <p>모집이 마감되고 기간이 정해지면 방장을 포함한 모두에게 DM이 옵니다. DM이나 모집 홈에서 시간 입력 화면을 엽니다. 그 기간 안에서 가능한 시간을 한국 시간 기준 30분 단위로 표시해 제출하십시오.</p>
-              <p>PC 시간표는 정오부터 자정까지 열립니다. 여러 날의 같은 시간대를 드래그해 한 번에 칠할 수 있습니다. 금요일 23시부터 토요일 1시까지 가능하면 ‘저녁 18시 – 다음 날 06시’ 보기에서 금요일 열의 ‘다음 날 새벽’까지 이어서 칠하십시오. 선택한 칸에서 드래그하면 그 구간을 지울 수 있습니다. 칠한 칸을 누르면 시작·종료 시각을 확인하고 구간을 조정하거나 삭제할 수 있습니다.</p>
-              <p>1시간 게임이라면 적어도 한 번은 1시간 연속으로 플레이할 수 있어야 합니다. 따로 떨어진 30분씩 두 구간으로는 부족합니다. 가능한 시간이 없다면 모든 구간을 지우고 ‘가능한 시간 없음’으로 제출하십시오.</p>
+              <p>모집이 마감되고 기간이 정해지면 ‘내 약속’이나 모집 상세에서 시간 입력을 엽니다. 방장도 함께 제출합니다.</p>
+              <p>시간표에서 가능한 구간을 드래그합니다. 한 칸은 한국 시간 기준 30분입니다. 여러 날을 한 번에 칠할 수 있고, 칠한 칸을 누르면 구간을 조정하거나 삭제할 수 있습니다. 자정 이후까지 이어지는 구간은 저녁 시간 보기에서 입력합니다.</p>
+              <p>플레이 시간만큼 연속으로 가능한 구간을 표시한 뒤 ‘제출하기’를 누릅니다. 가능한 날이 없으면 선택을 모두 지우고 ‘시간 없음으로 제출하기’를 선택합니다.</p>
               <GuideImages examples={[examples.timeEntry, examples.availability]} />
-              <p>채널에 응답 현황이 올라오면 거기서도 시간 입력을 열 수 있습니다. 채널에는 누가 제출했는지만 보입니다.</p>
+              <p>서버 채널에 응답 현황판이 있으면 누가 제출했는지 확인하고 시간 입력 화면을 열 수 있습니다.</p>
             </Card></li>
             <li><Card className="stack-small">
-              <h2 className="section-title">제안에 동의하고 캘린더에서 확인하기</h2>
-              <p>모두 시간을 제출하면 전원 공통 시간표가 열립니다. 방장은 원하는 시작 칸을 누르고 종료 시각을 확인한 뒤 ‘일정 제안’을 누릅니다. 제안과 함께 방장의 동의가 기록됩니다. 일정 동의 화면의 ‘참가자 응답’에서 누가 동의했고 누가 아직 응답하지 않았는지 확인할 수 있습니다. 다른 참가자 모두가 웹이나 Discord DM에서 동의하면 일정이 확정됩니다.</p>
-              <p>확정 시간은 회원용 캘린더에서 볼 수 있습니다. 알림은 약속 하루 전과 1시간 전에 DM으로 옵니다. 약속을 확정할 때 이미 알림 시각이 지났다면 그 알림은 건너뜁니다.</p>
+              <h2 className="section-title">일정에 응답하고 확정 시간 확인하기</h2>
+              <p>모두 제출하면 방장이 전원 공통 시간표에서 시작 칸을 고릅니다. 종료 시각을 확인하고 ‘일정 제안’을 누르면 방장의 동의도 함께 기록됩니다.</p>
+              <p>참가자는 일정 동의 화면에서 응답합니다. ‘참가자 응답’에서 다른 멤버의 응답도 확인할 수 있습니다. 모두 동의하면 캘린더에 일정이 표시됩니다. DM 알림을 켠 경우 약속 하루 전과 1시간 전에 알림을 받습니다.</p>
               <GuideImages examples={[examples.agree, examples.calendar]} />
               <Link className="guide-link" to="/calendar">캘린더 보기</Link>
             </Card></li>
           </ol>
-          <Card className="guide-faq">
-            <h2 className="section-title">자주 묻는 질문</h2>
-            {questions.map(({ question, answer }) => (
-              <details key={question}>
-                <summary>{question}</summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </Card>
+          <div className="stack">
+            <Card className="stack-small" aria-labelledby="guide-alerts">
+              <h2 className="section-title" id="guide-alerts">Discord DM 알림</h2>
+              <p>첫 모집을 만들거나 참가한 뒤 ‘이 서버의 DM 알림 켜기’를 선택하면 시간 입력 요청과 일정 제안을 DM으로 받습니다. 내 설정에서 서버별로 알림을 켜거나 끄고 테스트 DM을 보낼 수 있습니다.</p>
+              <GuideImages examples={[examples.consent, examples.dm]} />
+              <Link className="guide-link" to="/settings">DM 수신 설정</Link>
+            </Card>
+            <Card className="guide-faq">
+              <h2 className="section-title">자주 묻는 질문</h2>
+              {questions.map(({ question, answer }) => (
+                <details key={question}>
+                  <summary>{question}</summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </Card>
+          </div>
         </div>
       </main>
     </AppShell>

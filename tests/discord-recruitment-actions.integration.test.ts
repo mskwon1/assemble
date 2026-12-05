@@ -134,7 +134,7 @@ describe('Discord recruitment actions', () => {
       expect(receipt).toContain('minecraft.net')
       expect(receipt).not.toContain('Steam')
       const events = await listEvents(host)
-      expect(events).toMatchObject([{ game: { appId: -2, name: '마인크래프트 베드락 에디션', price: null } }])
+      expect(events).toMatchObject([{ game: { appId: -1, name: '마인크래프트', price: null } }])
     })
   })
 

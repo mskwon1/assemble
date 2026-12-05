@@ -52,12 +52,13 @@ describe('Steam catalog search', () => {
     })
   })
 
-  it('ranks both Minecraft editions before Steam spin-offs and resolves Korean aliases', async () => {
+  it('ranks unified Minecraft before Steam spin-offs and resolves Korean aliases', async () => {
     await seedGame({ appId: 900004, name: 'Minecraft Dungeons', currentPlayers: 400, checkedAt: new Date() })
     await withClient(async client => {
       for (const query of ['마크', 'Minecraft', '마인크래프트']) {
         const games = await searchCatalogGamesWith(client, query)
-        expect(games.slice(0, 2).map(game => game.appId).sort()).toEqual([-1, -2])
+        expect(games[0]).toMatchObject({ appId: -1, name: '마인크래프트' })
+        expect(games.filter(game => game.appId < 0)).toHaveLength(1)
         expect(games[0]?.officialUrl).toContain('minecraft.net')
         expect(games[0]?.reviewCount).toBeUndefined()
       }
@@ -66,7 +67,7 @@ describe('Steam catalog search', () => {
       const remaining = await searchCatalogGames('Minecraft', { matchRank: -1, name: first.name, appId: first.appId, reviewCount: null, currentPlayers: null })
       expect(remaining.games).toEqual(games.slice(1))
       expect((await autocompleteGames(client, '자바')).map(choice => choice.value)).toEqual(['-1'])
-      expect((await autocompleteGames(client, '베드락')).map(choice => choice.value)).toEqual(['-2'])
+      expect((await autocompleteGames(client, '베드락')).map(choice => choice.value)).toEqual(['-1'])
       expect((await autocompleteGames(client, '롤토체스')).map(choice => choice.value)).toEqual(['-5'])
     })
   })

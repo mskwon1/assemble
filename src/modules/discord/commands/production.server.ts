@@ -1,4 +1,4 @@
-import { isCatalogGameId } from '../../games/catalog-id.js'
+import { canonicalGameId, isCatalogGameId } from '../../games/catalog-id.js'
 import { changeDiscordConsent } from '../../identity/discord-delivery.js'
 import { durationLabel } from '../../events/availability-duration.js'
 import { randomUUID } from 'node:crypto'
@@ -222,7 +222,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
     throw error
   }
   const link = canonicalEventUrl(result.eventId)
-  const store = await storeForGame(command.client, gameAppId)
+  const store = await storeForGame(command.client, canonicalGameId(gameAppId))
   return withDmNudge(command, { version: 1, content: content([
     '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), store,
     description ? `설명: ${escapedDescription(description)}` : '',

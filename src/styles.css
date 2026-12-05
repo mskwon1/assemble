@@ -438,14 +438,15 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 }
 @media (max-width: 599px) {
   .shell-header:has(.primary-nav) { position: sticky; top: 0; }
-  html:has(.primary-nav) { scroll-padding-block-start: 64px; }
+  html:has(.primary-nav) { scroll-padding-block-start: 72px; }
   .shell-header-inner { width: calc(100% - 24px); min-height: 56px; justify-content: space-between; gap: 4px; }
   .shell-header .app-brand-name { display: none; }
   .shell-header .app-brand { justify-content: center; }
   .shell-header .app-brand-mark { width: 32px; height: 32px; }
-  .primary-nav { gap: 0; }
-  .nav-link { padding-inline: 6px; gap: 4px; }
-  .nav-link svg { width: 16px; height: 16px; }
+  .shell-header-inner:has(.primary-nav) { min-height: 64px; gap: 8px; }
+  .primary-nav { flex: 1; max-width: 19rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .nav-link { flex-direction: column; min-height: 52px; padding: 4px; gap: 3px; font-size: 13px; line-height: 17px; }
+  .nav-link svg { width: 20px; height: 20px; }
   .account-menu { margin-inline-start: 0; }
   .shell-focus-title { flex: 1; text-align: center; }
 }
@@ -548,7 +549,6 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .game-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-small); align-items: center; }
 .game-search-form .button { padding-inline: var(--space-medium); }
 .game-search-popup { position: absolute; top: calc(100% + 5px); inset-inline: 0; z-index: 5; display: flex; flex-direction: column; max-height: min(26rem, 52dvh); padding: var(--space-small); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); box-shadow: 0 8px 22px #0006; }
-.search-caption { padding: 2px var(--space-small) 6px; color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .game-result-list { gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .game-result { min-height: 44px; border-color: transparent; }
 .game-result .game-cover { width: clamp(3.25rem, 10vw, 4.5rem); }
@@ -707,3 +707,29 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .availability-detail-popover { max-width: min(22rem, calc(100vw - 24px)); padding: var(--space-medium); border: 1px solid var(--control-border); border-radius: var(--radius-card); color: var(--foreground); background: var(--surface); box-shadow: 0 8px 24px #0006; }
 .availability-detail-popover p { font-size: var(--type-support-font-size); font-variant-numeric: tabular-nums; }
 .proposal-response-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-small); }
+
+.navigation-progress {
+  position: fixed;
+  z-index: 1000;
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--selection);
+}
+.navigation-progress > span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: var(--selection-foreground);
+  animation: route-loading 1.35s ease-in-out infinite;
+}
+@keyframes route-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(240%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress > span { animation: none; }
+}
+
+.party-list-return { align-self: flex-start; justify-self: start; width: fit-content; }
