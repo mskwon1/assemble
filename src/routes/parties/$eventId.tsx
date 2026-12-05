@@ -104,6 +104,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
   const scheduleText = schedule ? `시작 ${scheduleDateTimeLabel(schedule.startsAt)} · 종료 ${scheduleDateTimeLabel(schedule.endsAt)} · ${durationLabel(party.durationMinutes)}` : undefined
   const canUseProposalPage = party.joined && Boolean(party.currentProposalId)
   const hasScheduleTask = party.nextActions?.some(action => action.kind !== 'transfer')
+  const participationId = party.participants.find(participant => participant.member.id === viewer.id)?.id
   const hostTransferCandidates = party.host.id === viewer.id
     ? party.participants.filter((participant) => participant.member.id !== viewer.id).map((participant) => ({
       participationId: participant.id,
@@ -117,7 +118,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
     setPending(kind); setMessage(undefined)
     const data = { commandId: id(kind), eventId: party.id }
     try {
-      const response = kind === 'join' ? await joinRecruitmentEvent({ data }) : kind === 'leave' ? await leaveRecruitmentEvent({ data }) : kind === 'close' ? await closeRecruitmentEvent({ data }) : kind === 'reopen' ? await reopenRecruitmentEvent({ data }) : await cancelRecruitmentEvent({ data })
+      const response = kind === 'join' ? await joinRecruitmentEvent({ data }) : kind === 'leave' ? await leaveRecruitmentEvent({ data: { ...data, expectedParticipationId: participationId } }) : kind === 'close' ? await closeRecruitmentEvent({ data }) : kind === 'reopen' ? await reopenRecruitmentEvent({ data }) : await cancelRecruitmentEvent({ data })
       if (!response.ok) { setMessage(response.message); return false }
       await router.invalidate({ sync: true })
       if (kind === 'join' && response.value.dmNudge) setOffer('joined')
@@ -202,7 +203,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             {!hasScheduleTask && party.phase === 'availability' && party.joined && party.currentRoundId ? <Link className="button button-secondary" params={{ eventId: party.id }} search={{ roundId: party.currentRoundId }} to="/parties/$eventId/availability">내 시간표 보기</Link> : null}
             {party.canJoin ? <Button disabled={busy} onClick={() => void perform('join')}>{pending === 'join' ? '참가 처리 중' : '참가하기'}</Button> : null}
             {party.canAcceptFinalTime && schedule ? <ConfirmAction action={acceptFinal} description={`${scheduleText}에 참가하고 일정 동의를 기록합니다. 현재 참여 인원은 ${party.participantCount}/${party.capacity}명입니다. 이미 확정한 시간은 바뀌지 않습니다.`} disabled={busy} error={message} title="이 시간에 동의하고 참가">이 시간에 동의하고 참가</ConfirmAction> : null}
-            {party.canLeave ? <ConfirmAction action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않습니다." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
+            {party.canLeave && participationId ? <ConfirmAction key={participationId} action={() => perform('leave')} description="참가를 취소하면 방장에게 알려 드리고 이후 시간 입력 요청을 받지 않습니다." disabled={busy} error={message} title="참가 취소">참가 취소</ConfirmAction> : null}
             {party.canClose ? <ConfirmAction action={() => perform('close')} description={party.phase === 'final' ? '추가 모집만 마감합니다. 이미 확정한 시간과 기존 참가자의 동의는 그대로 유지됩니다.' : party.period.kind === 'undecided' ? '모집만 마감합니다. 기간을 정할 때까지 시간 입력 요청은 보내지 않습니다.' : '현재 참가자 전원에게 가능한 시간 입력을 요청합니다. 최소 희망 인원보다 적어도 마감할 수 있습니다.'} disabled={busy} error={message} title="모집 마감">모집 마감</ConfirmAction> : null}
             {party.canReopen ? <ConfirmAction action={() => perform('reopen')} description={party.phase === 'final' ? `${scheduleText}은 유지됩니다. 새 참가자만 이 시간에 동의하고 참가합니다.` : party.period.kind === 'undecided' ? '빈자리를 모집합니다. 다시 마감해도 방장이 기간을 정할 때까지 시간 입력 요청은 보내지 않습니다.' : '모집을 다시 열고 이전 시간 요청을 닫습니다. 모집이 마감되면 전원이 가능한 시간을 다시 제출해야 합니다. 기존 입력은 초안으로 남습니다.'} disabled={busy} error={message} title="빈자리 모집 열기">빈자리 모집 열기</ConfirmAction> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && !party.nextEventId ? <ConfirmAction

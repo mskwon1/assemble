@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-179-scheduling-edges](issue-179-scheduling-edges/README.md) — 시간 입력 화면 이탈 시 초안을 복구하고 기간 변경·재참가·방장 양도 후 현재 회차와 참가 기록을 보호한다. · 2026-12-05
+
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 모집·게임·캘린더를 한 줄로 탐색하고, 프로필에서 내 약속과 계정·서버 메뉴를 연다. · 2026-12-04
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
 - `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04

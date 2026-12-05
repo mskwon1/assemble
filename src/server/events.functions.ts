@@ -57,6 +57,7 @@ async function memberId(): Promise<string> {
 function publicError(error: unknown): string {
   if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도하십시오.'
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인하십시오.'
+  if (error.message === 'Current participation is unavailable.') return '참가 상태가 변경되었습니다. 새로고침한 뒤 다시 확인하십시오.'
   if (error.message === 'Event is full.') return '방금 정원이 찼습니다. 최신 모집 상태를 확인하십시오.'
   if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있습니다.'
   if (error.message === 'A final schedule is required.') return '이전 일정이 최종 확정된 뒤에 다음 약속을 만들 수 있습니다.'
@@ -176,10 +177,18 @@ export const joinRecruitmentEvent = createServerFn({ method: 'POST' }).validator
   return execute(() => joinEvent(data, { actorMemberId: id }))
 })
 
-export const leaveRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
-  const id = await memberId(); const { leaveEvent } = await eventModule()
-  return execute(() => leaveEvent(data, { actorMemberId: id }))
-})
+export const leaveRecruitmentEvent = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const expected = record(value)?.expectedParticipationId
+    return { ...command(value), expectedParticipationId: typeof expected === 'string' && uuidPattern.test(expected) ? expected : undefined }
+  })
+  .handler(async ({ data }) => {
+    const id = await memberId(); const { leaveEvent } = await eventModule()
+    return execute(() => {
+      if (!data.expectedParticipationId) throw new Error('Current participation is unavailable.')
+      return leaveEvent(data, { actorMemberId: id })
+    })
+  })
 
 export const closeRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
   const id = await memberId(); const { closeEvent } = await eventModule()

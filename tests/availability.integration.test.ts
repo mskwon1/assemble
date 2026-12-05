@@ -43,10 +43,10 @@ async function member(name: string): Promise<Member> {
   })
 }
 
-async function availabilityEvent(durationMinutes = 60): Promise<{ readonly host: Member; readonly guest: Member; readonly eventId: string; readonly roundId: string; readonly hostParticipationId: string; readonly guestParticipationId: string }> {
+async function availabilityEvent(durationMinutes = 60, monday = '2099-01-05'): Promise<{ readonly host: Member; readonly guest: Member; readonly eventId: string; readonly roundId: string; readonly hostParticipationId: string; readonly guestParticipationId: string }> {
   const host = await member('host')
   const guest = await member('guest')
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday }, minimum: 1, capacity: 2, durationMinutes }, { actorMemberId: host.id })
   const closed = await joinEvent({ commandId: `join:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: guest.id })
   const roundId = closed.phase === 'availability' ? await currentRound(event.eventId) : (() => { throw new Error('fixture did not close') })()
   return { host, guest, eventId: event.eventId, roundId, hostParticipationId: await participationId(event.eventId, host.id), guestParticipationId: await participationId(event.eventId, guest.id) }
@@ -190,6 +190,95 @@ describe('availability commands (real PostgreSQL)', () => {
     await expect(withClient(async (client) => Number((await client.query('SELECT count(*) FROM event_commands WHERE actor_member_id=$1 AND command_id=$2', [fixture.host.id, input.commandId])).rows[0]!.count))).resolves.toBe(0)
     await expect(withClient(async (client) => (await client.query<{ readonly closedAt: Date | null; readonly jobs: string }>("SELECT r.closed_at AS \"closedAt\",(SELECT count(*) FROM notification_outbox WHERE kind='availability-request.v1' AND payload LIKE '%' || r.id::text || '%') AS jobs FROM availability_rounds r WHERE r.id=$1", [fixture.roundId])).rows[0]!)).resolves.toEqual({ closedAt: null, jobs: '2' })
     await expect(submitAvailability(input, { actorMemberId: fixture.host.id })).resolves.toMatchObject({ eventId: fixture.eventId, roundId: fixture.roundId })
+  })
+
+  it('uses the new host and only active participants after submitted members transfer and leave', async () => {
+    const f = await availabilityEvent()
+    const event = { eventId: f.eventId, roundId: f.roundId }
+    const host = { actorMemberId: f.host.id }
+    const guest = { actorMemberId: f.guest.id }
+    const hostInput = { ...event, participationId: f.hostParticipationId, ranges: hostRange }
+    await submitAvailability({ ...hostInput, commandId: randomUUID() }, host)
+    await submitAvailability({ ...event, participationId: f.guestParticipationId, ranges: [], commandId: randomUUID() }, guest)
+    const transfer = await requestHostTransfer({ eventId: f.eventId, targetParticipationId: f.guestParticipationId, commandId: randomUUID() }, host)
+    await respondHostTransfer({ eventId: f.eventId, transferId: transfer.transferId, answer: 'accept', commandId: randomUUID() }, guest)
+    expect(await getAvailability(f.guest.id, event)).toMatchObject({ isHost: true, respondedCount: 2, actions: { canChangePeriod: true } })
+    const next = { ...event, period: { kind: 'month' as const, year: 2099, month: 2 } }
+    await expect(changeAvailabilityPeriod({ ...next, commandId: randomUUID() }, host)).rejects.toThrow()
+    await leaveEvent({ eventId: f.eventId, commandId: randomUUID() }, host)
+    expect(await getAvailability(f.guest.id, event)).toMatchObject({ requiredCount: 1, respondedCount: 1, commonWindows: [] })
+    await expect(submitAvailability({ ...hostInput, commandId: randomUUID() }, host)).rejects.toThrow()
+    const changed = await changeAvailabilityPeriod({ ...next, commandId: randomUUID() }, guest)
+    expect(await getAvailability(f.guest.id, { ...event, roundId: changed.roundId })).toMatchObject({ isHost: true, requiredCount: 1, respondedCount: 0, draftRanges: [] })
+  })
+
+  it('serializes a period change against a resubmission that creates a common time', async () => {
+    const f = await availabilityEvent()
+    const round = { eventId: f.eventId, roundId: f.roundId }
+    const host = { actorMemberId: f.host.id }
+    const guest = { actorMemberId: f.guest.id }
+    const guestInput = { ...round, participationId: f.guestParticipationId }
+    await submitAvailability({ ...round, participationId: f.hostParticipationId, commandId: randomUUID(), ranges: hostRange }, host)
+    await submitAvailability({ ...guestInput, commandId: randomUUID(), ranges: [] }, guest)
+    const [change, submit] = await Promise.allSettled([
+      changeAvailabilityPeriod({ ...round, commandId: randomUUID(), period: { kind: 'month', year: 2099, month: 2 } }, host),
+      submitAvailability({ ...guestInput, commandId: randomUUID(), ranges: hostRange }, guest),
+    ])
+    const roundId = await currentRound(f.eventId)
+    const result = await getAvailability(f.host.id, { eventId: f.eventId, roundId })
+    if (change.status === 'fulfilled') {
+      expect(submit).toMatchObject({ status: 'rejected', reason: expect.any(EventError) })
+      expect(roundId).toBe(change.value.roundId)
+      expect(roundId).not.toBe(f.roundId)
+      expect(result).toMatchObject({ respondedCount: 0, draftRanges: [], commonWindows: [] })
+    } else {
+      expect(change.reason).toBeInstanceOf(EventError)
+      expect(submit.status).toBe('fulfilled')
+      expect(roundId).toBe(f.roundId)
+      expect(result).toMatchObject({ respondedCount: 2, commonWindows: [{ startAt: '2099-01-06T01:00:00.000Z', endAt: '2099-01-06T02:00:00.000Z' }] })
+    }
+  })
+
+  it('keeps responses and the current round when the host chooses the same play period', async () => {
+    const f = await availabilityEvent()
+    const command = { eventId: f.eventId, roundId: f.roundId }
+    for (const [member, participationId] of [[f.host, f.hostParticipationId], [f.guest, f.guestParticipationId]] as const) {
+      await submitAvailability({ ...command, commandId: randomUUID(), participationId, ranges: [] }, { actorMemberId: member.id })
+    }
+    const notices = () => withClient(async client => (await client.query(
+      'SELECT id, state FROM notification_outbox ORDER BY id',
+    )).rows)
+    const originalNotices = await notices()
+    await expect(changeAvailabilityPeriod({ ...command, commandId: randomUUID(), period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: f.host.id })).rejects.toThrow('Availability period is unchanged.')
+    expect(await notices()).toEqual(originalNotices)
+    expect(await currentRound(f.eventId)).toBe(f.roundId)
+    expect(await getAvailability(f.host.id, command)).toMatchObject({ respondedCount: 2 })
+  })
+
+  it.each([
+    { month: 1, year: 2100, expected: [{ startAt: '2099-12-31T15:00:00.000Z', endAt: '2099-12-31T15:30:00.000Z' }] },
+    { month: 12, year: 2099, expected: [{ startAt: '2099-12-31T14:30:00.000Z', endAt: '2099-12-31T15:00:00.000Z' }] },
+    { month: 2, year: 2100, expected: [] },
+  ])('clips drafts at both sides of Korean New Year for $year-$month without carrying votes', async ({ month, year, expected }) => {
+    const f = await availabilityEvent(60, '2099-12-28')
+    const host = { actorMemberId: f.host.id }
+    const guest = { actorMemberId: f.guest.id }
+    const command = { eventId: f.eventId, roundId: f.roundId }
+    const hostInput = { ...command, participationId: f.hostParticipationId, ranges: [{ startAt: '2099-12-31T23:30:00+09:00', endAt: '2100-01-01T00:30:00+09:00' }] }
+    await submitAvailability({ ...hostInput, commandId: randomUUID() }, host)
+    await submitAvailability({ ...command, commandId: randomUUID(), participationId: f.guestParticipationId, ranges: [] }, guest)
+    // A draft that just touches January at midnight contributes no January slots.
+    const ending = [{ startAt: '2099-12-31T23:00:00+09:00', endAt: '2100-01-01T00:00:00+09:00' }]
+    await saveAvailabilityDraft({ ...command, commandId: randomUUID(), participationId: f.guestParticipationId, ranges: ending }, guest)
+    const changed = await changeAvailabilityPeriod({ ...command, commandId: randomUUID(), period: { kind: 'month', month, year } }, host)
+    const next = { eventId: f.eventId, roundId: changed.roundId }
+    expect(await getAvailability(f.host.id, next)).toMatchObject({ status: 'current', draftRanges: expected, submittedRanges: [], submittedAt: null, respondedCount: 0, commonWindows: [] })
+    const guestDraft = month === 12 ? [{ startAt: '2099-12-31T14:00:00.000Z', endAt: '2099-12-31T15:00:00.000Z' }] : []
+    expect(await getAvailability(f.guest.id, next)).toMatchObject({ draftRanges: guestDraft, submittedAt: null })
+    await expect(submitAvailability({ ...hostInput, commandId: randomUUID() }, host)).rejects.toThrow()
+    if (expected.length) await expect(submitAvailability({ ...hostInput, ...next, commandId: randomUUID(), ranges: expected }, host)).rejects.toThrow('shorter')
+    await expect(saveAvailabilityDraft({ ...hostInput, ...next, commandId: randomUUID() }, host)).rejects.toThrow('range')
+    expect(await getAvailability(f.host.id, next)).toMatchObject({ draftRanges: expected, respondedCount: 0 })
   })
 
   it('only permits a host period reset after every participant submitted with no common window', async () => {
