@@ -240,7 +240,6 @@ export function GamePicker({ disabled = false, onSearch, onSelect }: { readonly 
       {status === 'error' && <p className="field-error" role="alert">게임을 찾지 못했습니다. 잠시 후 다시 검색하십시오.</p>}
       {status === 'empty' && <p className="support-text" role="status">{query.trim() ? '저장된 게임 목록에서 찾지 못했습니다. 다른 이름으로 검색하십시오.' : '아직 보여줄 추천 게임이 없습니다. 게임 이름을 입력해 검색하십시오.'}</p>}
       {open && status === 'idle' && <>
-        <p className="search-caption">{query.trim() ? '검색 결과' : '추천 게임'} · {results.length}개 표시</p>
         <ul aria-label="검색 결과" className="game-result-list" id={listboxId} role="listbox" onScroll={event => {
           const list = event.currentTarget
           if (moreState === 'idle' && list.scrollHeight - list.scrollTop - list.clientHeight <= 48) void loadMore()

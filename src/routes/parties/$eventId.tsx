@@ -1,3 +1,4 @@
+import { Icon } from '../../components/ui/icon'
 import { DmNudge, rememberCreatedOffer, takeCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -84,7 +85,7 @@ export const Route = createFileRoute('/parties/$eventId')({
 function PartyDetail() {
   const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
   const { eventId } = Route.useParams()
-  if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><Link className="button button-ghost" to="/">모집 목록으로</Link></Card></main></AppShell>
+  if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><PartyListLink /></Card></main></AppShell>
   return <PartyDetailBody key={viewer.id + party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
@@ -159,7 +160,6 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
   return (
     <AppShell viewer={viewer}>
       <main className="page stack party-detail-page">
-        <Link className="back-link" to="/">모집 목록으로</Link>
         {offer ? <DmNudge memberId={viewer.id} created={offer === 'created'} /> : null}
         <Card className="party-detail stack">
           <div className="party-detail-intro">
@@ -216,6 +216,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
             {!party.canJoin && !party.canAcceptFinalTime && !party.canLeave && !party.canClose && !party.canReopen && !party.canSetPeriod && !(party.phase === 'final' && schedule && party.host.id === viewer.id) && !party.canCancel && !(party.phase === 'availability' && party.joined) ? <p className="support-text">{party.invitationRequired && party.recruitmentStatus === 'open' ? '방장이 초대한 회원만 참가할 수 있습니다.' : '지금 할 수 있는 모집 작업이 없습니다. 최신 상태를 확인하십시오.'}</p> : null}
           </section>
         </Card>
+        <PartyListLink />
       </main>
     </AppShell>
   )
@@ -229,4 +230,8 @@ function ScheduleStatus({ party, schedule, scheduleText, canUseProposalPage }: {
   return null
 }
 
-function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><Link className="button button-secondary" to="/">모집 목록으로</Link></Card></main> }
+function PartyListLink() {
+  return <Link className="button button-secondary party-list-return" to="/"><Icon name="arrow-left" size={18} />모집 목록으로</Link>
+}
+
+function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><PartyListLink /></Card></main> }

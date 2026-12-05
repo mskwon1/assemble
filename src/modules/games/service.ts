@@ -1,4 +1,4 @@
-import { isCatalogGameId } from './catalog-id.js'
+import { canonicalGameId, isCatalogGameId } from './catalog-id.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { requestSteamPage, type SteamGame } from './steam.js'
@@ -117,7 +117,7 @@ export async function catalogGameByAppId(appId: number): Promise<CatalogGame | u
     const row = (await client.query<SteamGame & { officialUrl: string | null; localizedName: string | null }>(
       `SELECT g.app_id AS "appId", g.name, g.image_url AS "imageUrl", g.official_url AS "officialUrl", coalesce(s.store_name, m.korean_name) AS "localizedName"
        FROM game_catalog g LEFT JOIN steam_kr_store_items s ON s.app_id=g.app_id
-       LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id WHERE g.app_id=$1`, [appId],
+       LEFT JOIN steam_game_search_metadata m ON m.app_id=g.app_id WHERE g.app_id=$1`, [canonicalGameId(appId)],
     )).rows[0]
     if (!row) return undefined
     const { localizedName, officialUrl, ...game } = row

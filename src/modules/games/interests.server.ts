@@ -1,5 +1,5 @@
 import { lockCatalogGame } from './catalog-lock.server.js'
-import { isCatalogGameId } from './catalog-id.js'
+import { canonicalGameId, isCatalogGameId } from './catalog-id.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { readCommunityTags, type InterestGame, type InterestMember } from './interests.js'
@@ -27,7 +27,7 @@ async function withPool<T>(operation: (client: PoolClient) => Promise<T>): Promi
 
 function appId(value: number): number {
   if (!isCatalogGameId(value)) throw new Error('A valid game ID is required.')
-  return value
+  return canonicalGameId(value)
 }
 
 function fromRow(row: InterestGameRow): InterestGame {

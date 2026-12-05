@@ -71,3 +71,5 @@
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04
 
 - `구현 완료` [issue-171-curated-games](issue-171-curated-games/README.md) — 마인크래프트 등 비Steam 게임을 웹과 Discord에서 검색하고 모집한다. · 2026-12-05
+
+- `구현 완료` [issue-173-game-covers-navigation](issue-173-game-covers-navigation/README.md) — 게임 목록 표지를 정리하고 마인크래프트를 통합하며 페이지 이동 상태를 표시한다. · 2026-12-05

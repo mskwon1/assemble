@@ -1,5 +1,5 @@
 import { lockCatalogGame } from '../games/catalog-lock.server.js'
-import { isCatalogGameId } from '../games/catalog-id.js'
+import { canonicalGameId, isCatalogGameId } from '../games/catalog-id.js'
 import { offerDiscordConsent } from '../identity/discord-delivery.js'
 import { Pool, type PoolClient } from 'pg'
 import { freshSteamPrice, type SteamPrice } from '../games/store-price.js'
@@ -92,9 +92,10 @@ export async function createEvent(input: CreateEventInput, context: EventCommand
     await activeMember(client, context.actorMemberId)
     const replay = await existingCommand<EventCommandResult>(client, context, input.commandId, 'create', payload); if (replay) return replay
     if (period) assertPeriodAvailable(period)
-    if (!(await lockCatalogGame(client, input.gameAppId))) throw new EventError('Game is unavailable.')
+    const gameId = canonicalGameId(input.gameAppId)
+    if (!(await lockCatalogGame(client, gameId))) throw new EventError('Game is unavailable.')
     const created = await client.query<{ readonly id: string }>(`INSERT INTO events (game_app_id,host_member_id,period_kind,period_starts_at,period_ends_at,description,minimum,capacity,duration_minutes,recruitment_mode)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [input.gameAppId, context.actorMemberId, period?.kind ?? 'undecided', period?.startsAt ?? null, period?.endsAt ?? null, description, input.minimum, input.capacity, input.durationMinutes, input.recruitmentMode ?? 'open'])
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [gameId, context.actorMemberId, period?.kind ?? 'undecided', period?.startsAt ?? null, period?.endsAt ?? null, description, input.minimum, input.capacity, input.durationMinutes, input.recruitmentMode ?? 'open'])
     const eventId = created.rows[0]!.id
     await client.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [eventId, context.actorMemberId])
     const initial: EventRow = { recruitmentMode: input.recruitmentMode ?? 'open', id: eventId, hostMemberId: context.actorMemberId, recruitmentStatus: 'open', phase: 'uncoordinated', capacity: input.capacity, durationMinutes: input.durationMinutes, periodKind: period?.kind ?? 'undecided', currentRoundId: null, currentProposalId: null }

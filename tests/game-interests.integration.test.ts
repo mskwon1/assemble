@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
@@ -72,10 +73,10 @@ describe('game interests (real PostgreSQL)', () => {
     await expect(listInterestGames(viewer.id)).resolves.toEqual([])
   })
 
-  it('retains per-source foreign keys and isolates an interest in a Minecraft edition', async () => {
+  it('retains per-source foreign keys and merges older Minecraft selections', async () => {
     const viewer = await member('viewer')
     await expect(setInterest(viewer.id, -1, true)).resolves.toMatchObject({ interested: true, officialUrl: expect.stringContaining('minecraft.net') })
-    await expect(interestGame(viewer.id, -2)).resolves.toMatchObject({ interested: false })
+    await expect(interestGame(viewer.id, -2)).resolves.toMatchObject({ appId: -1, interested: true })
     await expect(setInterest(viewer.id, -987654, true)).rejects.toThrow('Game is unavailable')
     await db(async client => {
       await client.query('BEGIN')
@@ -88,8 +89,28 @@ describe('game interests (real PostgreSQL)', () => {
         }
         await client.query('DELETE FROM curated_games WHERE app_id=-1')
         expect((await client.query('SELECT 1 FROM game_interests WHERE member_id=$1', [viewer.id])).rowCount).toBe(0)
-        await client.query("INSERT INTO events(game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes) VALUES(-2,$1,'undecided',2,4,60)", [viewer.id])
-        await expect(client.query('DELETE FROM curated_games WHERE app_id=-2')).rejects.toMatchObject({ code: '23503' })
+        await client.query("INSERT INTO events(game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes) VALUES(-3,$1,'undecided',2,4,60)", [viewer.id])
+        await expect(client.query('DELETE FROM curated_games WHERE app_id=-3')).rejects.toMatchObject({ code: '23503' })
+      } finally { await client.query('ROLLBACK') }
+    })
+  })
+
+  it('moves existing Bedrock events and preserves each member’s earliest interest', async () => {
+    const both = await member('both')
+    const bedrock = await member('bedrock')
+    const migration = await readFile(new URL('../drizzle/0029_unify_minecraft_covers.sql', import.meta.url), 'utf8')
+    await db(async client => {
+      await client.query('BEGIN')
+      try {
+        await client.query("INSERT INTO curated_games(app_id,name,aliases,official_url) VALUES(-2,'베드락',ARRAY['Bedrock'],'https://www.minecraft.net/')")
+        await client.query("INSERT INTO game_interests(member_id,app_id,created_at) VALUES($1,-1,'2026-01-02'),($1,-2,'2026-01-01'),($2,-2,'2026-01-03')", [both.id,bedrock.id])
+        const event = await client.query("INSERT INTO events(game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes) VALUES(-2,$1,'undecided',2,4,60) RETURNING id", [both.id])
+        await client.query(migration)
+        expect((await client.query('SELECT game_app_id FROM events WHERE id=$1',[event.rows[0].id])).rows[0].game_app_id).toBe(-1)
+        expect((await client.query("SELECT app_id,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS day FROM game_interests ORDER BY created_at")).rows).toEqual([
+          { app_id: -1, day: '2026-01-01' }, { app_id: -1, day: '2026-01-03' },
+        ])
+        expect((await client.query('SELECT 1 FROM curated_games WHERE app_id=-2')).rowCount).toBe(0)
       } finally { await client.query('ROLLBACK') }
     })
   })

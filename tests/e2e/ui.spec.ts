@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { applySessionCookie, prepareBrowserDatabase, seedBrowserMember } from './identity-fixtures'
 
-const viewports = [360, 390, 430, 1280] as const
+const viewports = [320, 360, 390, 430, 1280] as const
 
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(async ({ page }) => {
@@ -120,4 +120,27 @@ test('집중 입력 화면은 하단 행동 영역만 보이며 주요 탐색을
   await expect(page.getByLabel('가능한 시간')).toBeVisible()
   await expect(page.getByRole('link', { name: '검토 화면으로 돌아가기' })).toBeVisible()
   await expect(page.getByRole('link', { name: '검토 화면으로 돌아가기' }).evaluate((link) => link.getBoundingClientRect().height >= 44)).resolves.toBe(true)
+})
+
+test('page navigation shows feedback while loading and cleans up after a replacement navigation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  const progress = page.getByRole('progressbar', { name: '페이지 이동 중' })
+  const nav = page.getByRole('navigation', { name: '주요 탐색' })
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/_serverFn/**', async route => { await gate; await route.continue().catch(() => {}) })
+  try {
+    await nav.getByRole('link', { name: '게임' }).hover()
+    await page.waitForTimeout(200)
+    await expect(progress).toHaveCount(0)
+    await nav.getByRole('link', { name: '게임' }).click()
+    await expect(progress).toBeVisible()
+    await expect(progress.locator('span')).toHaveCSS('animation-name', 'none')
+    await nav.getByRole('link', { name: '캘린더' }).click()
+  } finally { release() }
+  await expect(page).toHaveURL(/\/calendar(?:\?|$)/)
+  await expect(page.getByRole('heading', { name: '캘린더', exact: true })).toBeVisible()
+  await expect(progress).toHaveCount(0)
 })

@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import favicon from '../assets/brand/fox-favicon.png?url&no-inline'
+import { NavigationProgress } from '../components/layout/navigation-progress'
 import '../styles.css'
 
 export const Route = createRootRoute({
@@ -25,6 +26,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <NavigationProgress />
         {children}
         <Scripts />
       </body>
