@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `구현중` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-12-05
+- `운영` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-12-05
 
 - `리뷰` [issue-179-scheduling-edges](issue-179-scheduling-edges/README.md) — 시간 입력 화면 이탈 시 초안을 복구하고 기간 변경·재참가·방장 양도 후 현재 회차와 참가 기록을 보호한다. · 2026-12-05
 
