@@ -1,6 +1,6 @@
 import type { InteractionCommand, InteractionReceipt, InteractionRegistry, InteractionStatusRegistry } from '../interactions.server.js'
 import { EventError } from '../../events/internal/command.server.js'
-import { answerProposal, getProposalWith } from '../../events/proposals.js'
+import { answerProposal, getProposalWith, ProposalResponseExpiredError } from '../../events/proposals.js'
 
 export const proposalActionPurposes = ['proposal.agree.v1', 'proposal.reject.v1'] as const
 type ProposalActionPurpose = typeof proposalActionPurposes[number]
@@ -33,6 +33,10 @@ function ended(value: ProposalPayload): InteractionReceipt {
   return { version: 1, content: ['이전 제안에는 이 버튼으로 응답할 수 없습니다.', webLink(value) ?? '웹에서 최신 상태를 확인하십시오.'].join('\n') }
 }
 
+function expired(value: ProposalPayload): InteractionReceipt {
+  return { version: 1, content: ['이 버튼의 응답 기한이 지났습니다. 웹에서 최신 제안을 확인하십시오.', webLink(value) ?? ''].filter(Boolean).join('\n') }
+}
+
 async function fresh(command: InteractionCommand): Promise<InteractionReceipt> {
   const value = payload(command.payload); const selected = purpose(command.bindingPurpose)
   if (!value || !selected) return { version: 1, content: '이 버튼은 더 이상 사용할 수 없습니다.', bindingTransition: { activateBindingIds: [], retireSource: false } }
@@ -44,6 +48,7 @@ async function fresh(command: InteractionCommand): Promise<InteractionReceipt> {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')
     await command.client.query('RELEASE SAVEPOINT discord_business')
     if (!(error instanceof EventError)) throw error
+    if (error instanceof ProposalResponseExpiredError) return { ...expired(value), bindingTransition: { activateBindingIds: [], retireSource: false } }
     return { version: 1, content: ['요청을 처리할 수 없습니다. 최신 상태를 확인하십시오.', webLink(value) ?? ''].filter(Boolean).join('\n'), bindingTransition: { activateBindingIds: [], retireSource: false } }
   }
   return { version: 1, content: ['처리했습니다.', webLink(value) ?? ''].filter(Boolean).join('\n'), bindingTransition: { activateBindingIds: [], retireSource: true } }
@@ -60,7 +65,7 @@ async function status(command: InteractionCommand): Promise<InteractionReceipt> 
   if (current.phase === 'final') return { version: 1, content: ['약속 시간이 확정되었습니다.', webLink(value) ?? ''].filter(Boolean).join('\n') }
   if (mine?.answer === 'agree') return { version: 1, content: ['이미 동의했습니다. 시간을 바꾸거나 다시 조율하려면 웹에서 진행하십시오.', webLink(value) ?? ''].filter(Boolean).join('\n') }
   if (mine?.answer === 'reject') return { version: 1, content: ['참여하기 어렵다고 응답했습니다. 웹에서 최신 조율 상태를 확인하십시오.', webLink(value) ?? ''].filter(Boolean).join('\n') }
-  return { version: 1, content: ['이 버튼의 응답 기한이 지났습니다. 웹에서 최신 제안을 확인하십시오.', webLink(value) ?? ''].filter(Boolean).join('\n') }
+  return expired(value)
 }
 
 export const proposalActionRegistry: InteractionRegistry = new Map(proposalActionPurposes.map((item) => [item, fresh] as const))

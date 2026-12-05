@@ -131,6 +131,23 @@ describe('Discord proposal DM actions (real PostgreSQL)', () => {
     await expect(answerProposal({ commandId: 'late-web-reject', eventId: value.eventId, proposalId: value.proposalId, participationId: participation.id, answer: 'reject' }, { actorMemberId: value.guests[0]!.id })).resolves.toMatchObject({ phase: 'availability' })
   })
 
+  it.each(['agree', 'reject'] as const)('uses the shortened deadline for a delivered DM %s button', async (answer) => {
+    const value = await fixture()
+    const button = action(await deliver(), `proposal.${answer}.v1`)
+    // Advance only the proposal deadline. The original Discord card is still active.
+    await db(client => client.query("UPDATE event_schedule_proposals SET deadline_at=now() - interval '1 second' WHERE id=$1", [value.proposalId]))
+    const before = await domainSnapshot()
+    const click = `shortened-${answer}`
+    await receive(dm(click, value.guests[0]!.subject, button.actionKey, button.messageId, button.channelId))
+    await work()
+    expect(await domainSnapshot()).toEqual(before)
+    const receipt = await db(async client => (await client.query<{ receipt: string }>(
+      'SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id(click)],
+    )).rows[0]!.receipt)
+    expect(receipt).toContain('응답 기한이 지났습니다')
+    expect(receipt).toContain(`/parties/${value.eventId}/proposals/${value.proposalId}`)
+  })
+
   it('keeps sibling clicks coherent when agree and reject race before source retirement', async () => {
     const value = await fixture(3); const bindings = await deliver(2); const first = action(bindings, 'proposal.agree.v1', value.guests[0]!.id); const second = action(bindings, 'proposal.reject.v1', value.guests[0]!.id)
     await Promise.all([receive(dm('race-agree', value.guests[0]!.subject, first.actionKey, first.messageId, first.channelId)), receive(dm('race-reject', value.guests[0]!.subject, second.actionKey, second.messageId, second.channelId))]); await work()

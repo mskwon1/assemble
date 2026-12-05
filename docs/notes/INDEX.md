@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `구현중` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-12-05
+
 - `리뷰` [issue-179-scheduling-edges](issue-179-scheduling-edges/README.md) — 시간 입력 화면 이탈 시 초안을 복구하고 기간 변경·재참가·방장 양도 후 현재 회차와 참가 기록을 보호한다. · 2026-12-05
 
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 모집·게임·캘린더를 한 줄로 탐색하고, 프로필에서 내 약속과 계정·서버 메뉴를 연다. · 2026-12-04
@@ -53,7 +55,6 @@
 
 - `완료` [issue-55-soft-design](issue-55-soft-design/README.md) — Discord를 닮은 어두운 테마와 Steam 커버, 둥근 공통 UI와 일관된 여백으로 게임 약속 화면을 정리한다. · 2026-11-16
 
-- `구현중` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-11-14
 - `구현중` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-14
 - `완료` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-13
 - `구현중` [issue-21-discord-interactions](issue-21-discord-interactions/README.md) — 서명된 Discord 요청을 같은 서비스 회원과 업무 명령으로 안전하게 연결한다. · 2026-11-13
