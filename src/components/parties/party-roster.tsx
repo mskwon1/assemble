@@ -9,10 +9,11 @@ import { Icon } from '../ui/icon'
 export type RosterMember = { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
 type Participant = { readonly id: string; readonly member: RosterMember; readonly isHost: boolean }
 
-export function ParticipantStack({ participants }: { participants: readonly Participant[] }) {
-  return <ul aria-label="참가자 명단" className="participant-list roster-grid">{participants.map(({ id, member, isHost }) =>
+export function ParticipantStack({ participants, detail = false }: { participants: readonly Participant[]; detail?: boolean }) {
+  return <ul aria-label="참가자 명단" className={`participant-list ${detail ? 'detail-roster' : 'roster-grid'}`} tabIndex={detail ? 0 : undefined}>{participants.map(({ id, member, isHost }) =>
     <li key={id}><Avatar name={member.displayName} src={member.profileImageUrl ?? undefined} />
-      <span>{member.displayName}{isHost ? ' · 방장' : ''}</span>
+      <span>{member.displayName}{isHost && !detail ? ' · 방장' : ''}</span>
+      {detail && isHost ? <span aria-label="방장" className="roster-crown" role="img" title="방장"><Icon name="crown" size={16} /></span> : null}
     </li>)}</ul>
 }
 

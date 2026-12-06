@@ -96,3 +96,9 @@ Don't Starve Together 운영 화면에서 표지의 윗변이 카드보다 7px �
 [내 약속의 방장 카드](findings/member-action-list.png) · [휴대폰 모집 상세의 두 가지 할 일](findings/member-action-detail-mobile.png)
 
 실제 PostgreSQL 통합 테스트 43개와 헤드리스 Chromium 모집·시간 입력·제안·방장 양도·재조율 테스트 53개를 통과했다. 제안에 이미 동의한 회원, 기한과 시작 시각의 경계, 서버별 회원 분리, 기간 설정 모달과 동시 양도 요청을 검증했다. 타입 검사, 린트와 디자인 토큰 동기화 검사도 통과했다. 설계와 구현을 각각 독립 검토했다.
+
+## 모집 상세 참가자 명단
+
+12월 6일 헤드리스 Chromium에서 방장 한 명일 때 명단 높이가 한 행과 같은지 확인했다. 참가자 열 명을 넣고 1280px와 360px에서 행의 위치와 가로 넘침을 측정했다. 각 행은 이전 행 아래에 놓였고, 왕관의 접근 가능한 이름은 ‘방장’이었다. 명단에 키보드 초점을 두고 End를 누르면 마지막 참가자까지 이동했다. 기존 모집 카드에서 전체 명단 모달을 열고 닫는 회귀 시험도 통과했다.
+
+[데스크톱](findings/detail-roster-desktop.png) · [휴대폰](findings/detail-roster-mobile.png)
