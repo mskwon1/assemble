@@ -226,7 +226,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   const link = canonicalEventUrl(result.eventId)
   const store = await storeForGame(command.client, canonicalGameId(gameAppId))
   return withDmNudge(command, { version: 1, content: content([
-    '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), store,
+    '모집을 만들었습니다. 지정 채널에 모집 공지가 게시됩니다.', recruitmentModeLabel(recruitmentMode), store,
     description ? `설명: ${escapedDescription(description)}` : '',
     period.kind === 'day' ? '플레이 날짜: ' + period.date : '',
     period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',

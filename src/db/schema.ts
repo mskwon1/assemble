@@ -58,6 +58,7 @@ export const guildWorkspaces = pgTable('guild_workspaces', {
   channelId: text('channel_id'),
   name: text().notNull(),
   setupSubject: text('setup_subject'),
+  recruitmentRateLimitedUntil: timestamp('recruitment_rate_limited_until', { withTimezone: true }),
   nameCheckedAt: timestamp('name_checked_at', { withTimezone: true }),
 }, (table) => [check('guild_workspaces_bound_target', sql`(${table.guildId} IS NOT NULL AND ${table.channelId} IS NOT NULL) OR (${table.id}=1 AND ${table.guildId} IS NULL AND ${table.channelId} IS NULL)`)])
 
@@ -403,6 +404,18 @@ export const discordChannelStatusSettings = pgTable('discord_channel_status_sett
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const discordRecruitmentAnnouncements = pgTable('discord_recruitment_announcements', {
+  eventId: uuid('event_id').primaryKey().references(() => events.id, { onDelete: 'cascade' }),
+  guildId: text('guild_id').notNull(),
+  channelId: text('channel_id').notNull(),
+  messageId: text('message_id'),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).defaultNow(),
+  leaseToken: uuid('lease_token'),
+  leaseUntil: timestamp('lease_until', { withTimezone: true }),
+  firstPostAt: timestamp('first_post_at', { withTimezone: true }),
+  errorCode: text('error_code'),
+}, table => [index('discord_recruitment_announcements_due').on(table.nextAttemptAt).where(sql`${table.nextAttemptAt} IS NOT NULL`)])
 
 export const discordChannelStatusBindings = pgTable('discord_channel_status_bindings', {
   id: uuid().defaultRandom().primaryKey(),

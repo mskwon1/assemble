@@ -151,6 +151,7 @@ export function RecruitmentForm({ defaults, initialGame, viewer, editing }: {
           {message && <p className="field-error" role="alert">{message}</p>}
           {original && capacity !== original.capacity && capacity === original.participantCount && <p className="field-help">현재 참가 인원과 정원이 같습니다. 저장하면 모집이 마감됩니다.</p>}
           {original && message && <Button variant="secondary" onClick={() => window.location.reload()}>최신 내용 불러오기</Button>}
+          {!original && <p className="field-help">새 모집은 서버의 지정 Discord 채널에 공개됩니다.</p>}
           <div className="form-actions">
             <Link className="button button-secondary" to={original ? '/parties/$eventId' : '/'} params={{ eventId: original?.id ?? '' }}>취소</Link>
             <Button disabled={!hydrated || pending} type="submit">{original ? (pending ? '저장 중' : '변경 저장') : (pending ? '만드는 중' : '모집 만들기')}</Button>

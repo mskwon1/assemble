@@ -1,3 +1,4 @@
+import { bindTestWorkspace } from '../helpers/workspace-fixture'
 import { setDate } from './input-form-helpers'
 import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
@@ -16,7 +17,18 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await seedCatalogGame()
   await applySessionCookie({ cookie: host.cookie, page })
 
-  const eventId = await createParty(page, { capacity: 2 })
+  const guild = '600000000000000188'
+  const restoreWorkspace = await bindTestWorkspace(guild)
+  let eventId: string
+  try {
+    eventId = await createParty(page, { capacity: 2 })
+    const db = new Client({ connectionString })
+    await db.connect()
+    try {
+      expect((await db.query('SELECT guild_id,channel_id FROM discord_recruitment_announcements WHERE event_id=$1', [eventId])).rows)
+        .toEqual([{ guild_id: guild, channel_id: '600000000000000119' }])
+    } finally { await db.end() }
+  } finally { await restoreWorkspace() }
   await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible()
   await expect(page.getByText('1/2명 · 최소 2명')).toBeVisible()
   await page.reload()

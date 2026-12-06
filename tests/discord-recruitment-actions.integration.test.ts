@@ -190,6 +190,9 @@ describe('Discord recruitment actions', () => {
         expect((await client.query('SELECT duration_minutes,period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ duration_minutes: 120, period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 합니다\n`편하게`' }])
         const receipt = await client.query<{ readonly receipt: string }>('SELECT receipt FROM discord_interaction_inbox WHERE interaction_id=$1', [id('undecided-create')])
         const content = JSON.parse(receipt.rows[0]!.receipt).content as string
+        expect(content).toContain('지정 채널에 모집 공지가 게시됩니다.')
+        expect((await client.query('SELECT guild_id,channel_id FROM discord_recruitment_announcements')).rows)
+          .toEqual([{ guild_id: configuration.guildId, channel_id: configuration.commandChannelId }])
         expect(content).toContain('일정은 아직 정하지 않았습니다.')
         expect(content).toContain('설명: 같이 합니다\n\\`편하게\\`')
       })
