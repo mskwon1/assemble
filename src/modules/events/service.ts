@@ -102,6 +102,9 @@ export async function createEvent(input: CreateEventInput, context: EventCommand
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [gameId, context.actorMemberId, period?.kind ?? 'undecided', period?.startsAt ?? null, period?.endsAt ?? null, description, input.minimum, input.capacity, input.durationMinutes, input.recruitmentMode ?? 'open'])
     const eventId = created.rows[0]!.id
     await client.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [eventId, context.actorMemberId])
+    await client.query(`INSERT INTO discord_recruitment_announcements(event_id,guild_id,channel_id)
+      SELECT e.id,w.guild_id,w.channel_id FROM events e JOIN guild_workspaces w ON w.id=e.workspace_id
+      WHERE e.id=$1 AND w.guild_id IS NOT NULL AND w.channel_id IS NOT NULL`, [eventId])
     const result = { eventId, phase: 'uncoordinated' as const, recruitmentStatus: 'open' as const }
     return saveParticipationReceipt(client, context, input.commandId, result)
   })

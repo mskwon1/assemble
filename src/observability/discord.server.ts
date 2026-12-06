@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
 
-type Operation = 'dm' | 'recruitment_card' | 'scheduled_event' | 'channel_card'
+type Operation = 'dm' | 'recruitment_card' | 'scheduled_event' | 'channel_card' | 'recruitment_announcement'
 type Outcome = 'retry' | 'attention' | 'recipient_unavailable'
 type Report = { operation: Operation; outcome: Outcome; cause: string }
 const pending = new WeakMap<PoolClient, Report[]>()

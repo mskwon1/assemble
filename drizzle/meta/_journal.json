@@ -158,6 +158,7 @@
     {"idx":27,"version":"7","when":1796420000000,"tag":"0027_steam_kr_store_items","breakpoints":true},
     {"idx":28,"version":"7","when":1796430000000,"tag":"0028_curated_games","breakpoints":true},
     {"idx":29,"version":"7","when":1796431000000,"tag":"0029_unify_minecraft_covers","breakpoints":true},
-    {"idx":30,"version":"7","when":1796500600000,"tag":"0030_day_play_period","breakpoints":true}
+    {"idx":30,"version":"7","when":1796500600000,"tag":"0030_day_play_period","breakpoints":true},
+    {"idx":31,"version":"7","when":1796540000000,"tag":"0031_recruitment_announcements","breakpoints":true}
   ]
 }
