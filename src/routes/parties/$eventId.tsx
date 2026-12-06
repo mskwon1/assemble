@@ -210,6 +210,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
               title="같은 멤버로 다음 약속 만들기" disabled={busy} error={message} action={followUp}
               description="같은 게임과 플레이 시간으로 새 약속을 만듭니다. 현재 참가 중인 활성 멤버는 모두 참가한 상태로 시작하고, 이번에 쉬는 사람은 새 약속에서 불참할 수 있습니다. 다음 화면에서 기간을 정하면 시간 조율을 시작합니다."
             >같은 멤버로 다음 약속 만들기</ConfirmAction> : null}
+            {party.host.id === viewer.id && party.recruitmentStatus === 'open' && party.phase === 'uncoordinated' && <Link className="button button-secondary" to="/parties/$eventId/edit" params={{ eventId: party.id }}><Icon name="edit" size={16} />모집 수정</Link>}
             {party.canSetPeriod && !hasScheduleTask ? <SetPeriodDialog closed={party.recruitmentStatus === 'closed'} defaults={defaults} disabled={busy} eventId={party.id} /> : null}
             {party.phase === 'final' && schedule && party.host.id === viewer.id && party.period.kind !== 'undecided' ? <RescheduleDialog disabled={busy} durationMinutes={party.durationMinutes} eventId={party.id} finalSchedule={schedule} onPendingChange={(isPending) => setPending(isPending ? 'reschedule' : undefined)} period={party.period} /> : null}
             {party.host.id === viewer.id && party.phase !== 'cancelled' && hostTransferCandidates.length > 0 ? <HostTransferControls candidates={hostTransferCandidates} disabled={busy} onRequest={requestTransfer} pendingTransfer={party.pendingHostTransfer} /> : null}

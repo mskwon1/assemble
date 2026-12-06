@@ -6,36 +6,32 @@ import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Icon } from '../ui/icon'
 
-type Person = { readonly subject: string; readonly displayName: string; readonly memberId?: string; readonly profileImageUrl?: string | null }
-type Recipient = Person & { readonly commandId: string }
+type Person = { readonly subject: string; readonly displayName: string; readonly username?: string; readonly memberId?: string; readonly profileImageUrl?: string | null }
+type Recipient = Person & { readonly commandId: string; readonly selectedLabel?: string }
 type Outcome = { kind: 'dm' } | { kind: 'link'; url: string } | { kind: 'error'; message: string }
 
-function duplicateNames(people: readonly Person[]) {
-  const seen = new Set<string>()
-  const duplicates = new Set<string>()
-  for (const { displayName } of people) {
-    if (seen.has(displayName)) duplicates.add(displayName)
-    seen.add(displayName)
-  }
-  return duplicates
+function personLabel(person: Person, people: readonly Person[]): string {
+  const sameName = people.filter(other => other.displayName === person.displayName)
+  if (sameName.length < 2) return person.displayName
+  const qualifier = person.username ? '@' + person.username : String(sameName.findIndex(other => other.subject === person.subject) + 1)
+  return person.displayName + ' (' + qualifier + ')'
 }
 
 function People({ people, selected, onToggle }: {
-  people: readonly Person[]; selected: readonly Recipient[]; onToggle: (person: Person) => void
+  people: readonly Person[]; selected: readonly Recipient[]; onToggle: (person: Person, label: string) => void
 }) {
-  const showId = duplicateNames(people)
   const checked = new Set(selected.map(person => person.subject))
   return <div className="invite-people">
     {people.map(person => <label className="invite-person" key={person.subject}>
-      <input type="checkbox" checked={checked.has(person.subject)} onChange={() => onToggle(person)} />
+      <input type="checkbox" checked={checked.has(person.subject)} onChange={() => onToggle(person, personLabel(person, people))} />
       <span aria-hidden="true" className="invite-avatar"><Avatar name={person.displayName} src={person.profileImageUrl ?? undefined} /></span>
-      <span>{person.displayName}{(!person.memberId || showId.has(person.displayName)) && <small>{person.subject}</small>}</span>
+      <span>{personLabel(person, people)}</span>
     </label>)}
   </div>
 }
 
 function GuildSearch({ eventId, selected, onToggle }: {
-  eventId: string; selected: readonly Recipient[]; onToggle: (person: Person) => void
+  eventId: string; selected: readonly Recipient[]; onToggle: (person: Person, label: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [composing, setComposing] = useState(false)
@@ -107,13 +103,12 @@ export function RecruitmentInviteDialog({ eventId, candidates, onClose }: {
 
   const usingDirectory = directory || !candidates.length
   const failed = selected.filter(person => outcomes.get(person.subject)?.kind === 'error')
-  const ambiguous = duplicateNames(selected)
-  function recipientName(person: Person) {
-    return ambiguous.has(person.displayName) ? `${person.displayName} (${person.subject})` : person.displayName
+  function recipientName(person: Recipient) {
+    return person.selectedLabel ?? personLabel(person, selected)
   }
-  function toggle(person: Person) {
+  function toggle(person: Person, label?: string) {
     if (locked.current) return
-    const entry = { ...person, commandId: crypto.randomUUID() }
+    const entry = { ...person, commandId: crypto.randomUUID(), selectedLabel: label !== person.displayName ? label : undefined }
     setSelected(current => current.some(p => p.subject === person.subject)
       ? current.filter(p => p.subject !== person.subject) : [...current, entry])
   }

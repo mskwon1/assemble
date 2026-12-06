@@ -12,7 +12,8 @@ import { cancelScheduleReminders, enqueueScheduleReminders } from './internal/re
 import { cancelPendingHostTransfers, cancelPendingHostTransfersForParticipation } from './internal/transfer-transitions.server.js'
 import { recordPublicationCleanupIntent } from '../discord-events/transitions.server.js'
 import { memberActions, withMemberActionFacts, type PartyAction, type MemberActionFacts } from './member-actions.js'
-import { minimumRecruitmentPeople } from './recruitment-size.js'
+import { maximumWebRecruitmentPeople, minimumRecruitmentPeople } from './recruitment-size.js'
+import { isRecruitmentHourPreset } from './availability-duration.js'
 import { normalizeDescription } from './description.js'
 
 import type { RecruitmentMode } from './recruitment-mode.js'
@@ -28,7 +29,7 @@ export type RecruitmentPeriod = { readonly kind: 'undecided' } | { readonly kind
 export type CreateEventInput = { readonly recruitmentMode?: RecruitmentMode; readonly commandId: string; readonly gameAppId: number; readonly period: RecruitmentPeriodInput; readonly description?: string | null; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number }
 export type EventCommandResult = { readonly dmNudge?: true; readonly eventId: string; readonly phase: EventPhase; readonly recruitmentStatus: 'open' | 'closed' }
 export type EventSummary = { readonly recruitmentMode: RecruitmentMode; readonly invitationRequired: boolean; readonly id: string; readonly game: { readonly appId: number; readonly name: string | null; readonly imageUrl: string | null; readonly officialUrl?: string; readonly price: SteamPrice | null }; readonly host: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly period: RecruitmentPeriod; readonly description: string | null; readonly minimum: number; readonly capacity: number; readonly durationMinutes: number; readonly recruitmentStatus: 'open' | 'closed'; readonly phase: EventPhase; readonly participantCount: number; readonly joined: boolean; readonly canJoin: boolean; readonly canLeave: boolean; readonly canClose: boolean; readonly canCancel: boolean; readonly canReopen: boolean; readonly canSetPeriod: boolean; readonly canAcceptFinalTime: boolean; readonly finalSchedule: { readonly proposalId: string; readonly startsAt: string; readonly endsAt: string } | null; readonly currentRoundId: string | null; readonly currentProposalId: string | null; readonly createdAt: string; readonly cancelledAt: string | null }
-export type EventDetail = EventSummary & { readonly nextActions: readonly PartyAction[]; readonly previousEventId: string | null; readonly nextEventId: string | null; readonly participants: readonly { readonly id: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly joinedAt: string; readonly isHost: boolean }[]; readonly pendingHostTransfer: { readonly transferId: string; readonly targetParticipationId: string; readonly targetMemberId: string; readonly targetDisplayName: string; readonly createdAt: string } | null }
+export type EventDetail = EventSummary & { readonly editVersion: string; readonly nextActions: readonly PartyAction[]; readonly previousEventId: string | null; readonly nextEventId: string | null; readonly participants: readonly { readonly id: string; readonly member: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }; readonly joinedAt: string; readonly isHost: boolean }[]; readonly pendingHostTransfer: { readonly transferId: string; readonly targetParticipationId: string; readonly targetMemberId: string; readonly targetDisplayName: string; readonly createdAt: string } | null }
 
 export type EventRow = { readonly recruitmentMode: RecruitmentMode; readonly id: string; readonly hostMemberId: string; readonly recruitmentStatus: 'open' | 'closed'; readonly phase: EventPhase; readonly capacity: number; readonly durationMinutes: number; readonly periodKind: 'day' | 'week' | 'month' | 'undecided'; readonly currentRoundId: string | null; readonly currentProposalId: string | null }
 
@@ -71,11 +72,12 @@ async function beginAvailabilityRound(client: PoolClient, event: EventRow): Prom
   if (event.currentRoundId) await client.query(`INSERT INTO availability_responses (round_id,participation_id)
     SELECT $1,p.id FROM event_participations p WHERE p.event_id=$2 AND p.left_at IS NULL`, [roundId, event.id])
   if (event.currentRoundId) await client.query(`INSERT INTO availability_ranges (response_id,kind,starts_at,ends_at)
-    SELECT target.id,'draft',ranges.starts_at,ranges.ends_at FROM availability_responses target
+    SELECT target.id,'draft',greatest(ranges.starts_at,e.period_starts_at),least(ranges.ends_at,e.period_ends_at) FROM availability_responses target
+    JOIN events e ON e.id=$2
     JOIN event_participations current_participation ON current_participation.id=target.participation_id AND current_participation.event_id=$2 AND current_participation.left_at IS NULL
     JOIN availability_responses source ON source.round_id=$3 AND source.participation_id=target.participation_id
     JOIN availability_ranges ranges ON ranges.response_id=source.id AND ranges.kind='draft'
-    WHERE target.round_id=$1`, [roundId, event.id, event.currentRoundId])
+    WHERE target.round_id=$1 AND ranges.starts_at<e.period_ends_at AND ranges.ends_at>e.period_starts_at`, [roundId, event.id, event.currentRoundId])
   await client.query("UPDATE events SET recruitment_status='closed',phase='availability',current_round_id=$2,updated_at=now() WHERE id=$1", [event.id, roundId])
   await enqueueAvailability(client, roundId, deadlineAt)
   return { eventId: event.id, phase: 'availability', recruitmentStatus: 'closed' }
@@ -102,6 +104,63 @@ export async function createEvent(input: CreateEventInput, context: EventCommand
     await client.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [eventId, context.actorMemberId])
     const result = { eventId, phase: 'uncoordinated' as const, recruitmentStatus: 'open' as const }
     return saveParticipationReceipt(client, context, input.commandId, result)
+  })
+}
+
+export type EditEventInput = CreateEventInput & { readonly eventId: string; readonly expectedVersion: string }
+
+export async function editEvent(input: EditEventInput, context: EventCommandContext): Promise<EventCommandResult> {
+  const period = validateCreate(input)
+  const description = normalizeDescription(input.description)
+  const gameId = canonicalGameId(input.gameAppId)
+  const mode = input.recruitmentMode ?? 'open'
+  const payload = stablePayload({ eventId: input.eventId, version: input.expectedVersion, fields: stableCreatePayload(input, period, description) })
+
+  return useTransaction(context, async client => {
+    const event = await lockedEvent(client, input.eventId, context.actorMemberId)
+    if (event.hostMemberId !== context.actorMemberId) throw new EventError('Only the host can edit the event.')
+    const replay = await existingCommand<EventCommandResult>(client, context, input.commandId, 'edit', payload)
+    if (replay) return replay
+    if (event.recruitmentStatus !== 'open' || event.phase !== 'uncoordinated') throw new EventError('Event is closed.')
+
+    const current = (await client.query<{ version: string; gameId: number; minimum: number; start: Date | null; participants: number }>(
+      `SELECT xmin::text AS version,game_app_id AS "gameId",minimum,period_starts_at AS start,
+        (SELECT count(*)::int FROM event_participations WHERE event_id=$1 AND left_at IS NULL) AS participants
+       FROM events WHERE id=$1`, [event.id])).rows[0]!
+    if (current.version !== input.expectedVersion) throw new EventError('Recruitment edit is stale.')
+    if (input.capacity < current.participants) throw new EventError('Capacity is below current attendance.')
+    if ((input.minimum !== current.minimum || input.capacity !== event.capacity)
+      && (input.minimum < minimumRecruitmentPeople || input.capacity > maximumWebRecruitmentPeople)) throw new EventError('Invalid web recruitment size.')
+    if (input.durationMinutes !== event.durationMinutes && !isRecruitmentHourPreset(input.durationMinutes / 60)) throw new EventError('Invalid web recruitment duration.')
+    if (period && (period.kind !== event.periodKind || period.startsAt.getTime() !== current.start?.getTime() || input.durationMinutes !== event.durationMinutes)) assertPeriodAvailable(period)
+    if (gameId !== current.gameId && !(await lockCatalogGame(client, gameId))) throw new EventError('Game is unavailable.')
+
+    if (event.recruitmentMode === 'open' && mode === 'invite') {
+      // Older open recruitments only recorded these invitations in their delivery history.
+      await client.query(`INSERT INTO event_recruitment_invitations(event_id,member_id)
+        SELECT e.id,m.id FROM events e JOIN members m ON m.workspace_id=e.workspace_id
+        JOIN notification_outbox n ON n.resolved_recipient_member_id=m.id
+          AND n.kind='recruitment-invitation.v1' AND n.semantic_key='event:'||e.id::text
+        WHERE e.id=$1
+        UNION
+        SELECT e.id,m.id FROM events e JOIN guild_recruitment_invites g ON g.event_id=e.id
+        JOIN invitations i ON i.id=g.invitation_id AND i.workspace_id=e.workspace_id
+        JOIN members m ON m.workspace_id=e.workspace_id AND m.discord_subject=g.subject AND m.auth_user_id=i.consumed_by_user_id
+        WHERE e.id=$1 AND i.consumed_at IS NOT NULL AND i.revoked_at IS NULL
+        ON CONFLICT DO NOTHING`, [event.id])
+    }
+    const kind = input.period.kind
+    await client.query(`UPDATE events SET game_app_id=$2,recruitment_mode=$3,description=$4,minimum=$5,capacity=$6,
+      duration_minutes=$7,period_kind=$8,period_starts_at=$9,period_ends_at=$10,
+      current_round_id=CASE WHEN $8='undecided' THEN NULL ELSE current_round_id END,updated_at=now() WHERE id=$1`,
+      [event.id,gameId,mode,description,input.minimum,input.capacity,input.durationMinutes,kind,period?.startsAt ?? null,period?.endsAt ?? null])
+    let result: EventCommandResult = { eventId: event.id, phase: 'uncoordinated', recruitmentStatus: 'open' }
+    if (input.capacity !== event.capacity && input.capacity === current.participants) {
+      const updated = { ...event, capacity: input.capacity, periodKind: kind, durationMinutes: input.durationMinutes }
+      result = kind === 'undecided' ? await closeUndecidedEvent(client, updated) : await beginAvailabilityRound(client, updated)
+    }
+    await saveResult(client, context.actorMemberId, input.commandId, result)
+    return result
   })
 }
 
@@ -236,6 +295,6 @@ export async function listEventPage(client: PoolClient, input: { readonly actorM
 export async function getEventDetail(actorMemberId: string, eventId: string): Promise<EventDetail | undefined> { return withPool(async (client) => { await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ'); try { const summary = (await listWith(client, actorMemberId, 'WHERE e.id=$2', [eventId], true))[0]; if (!summary) { await client.query('COMMIT'); return undefined } const people = await client.query<{ readonly id: string; readonly memberId: string; readonly displayName: string; readonly profileImageUrl: string | null; readonly joinedAt: Date }>('SELECT p.id,p.member_id AS "memberId",m.display_name AS "displayName",m.profile_image_url AS "profileImageUrl",p.joined_at AS "joinedAt" FROM event_participations p JOIN members m ON m.id=p.member_id WHERE p.event_id=$1 AND p.left_at IS NULL ORDER BY p.joined_at', [eventId]); const pending = await client.query<{ readonly transferId: string; readonly targetParticipationId: string; readonly targetMemberId: string; readonly targetDisplayName: string; readonly createdAt: Date }>(`SELECT t.id AS "transferId",t.to_participation_id AS "targetParticipationId",p.member_id AS "targetMemberId",m.display_name AS "targetDisplayName",t.created_at AS "createdAt"
       FROM event_host_transfers t JOIN event_participations p ON p.id=t.to_participation_id JOIN members m ON m.id=p.member_id
       WHERE t.event_id=$1 AND t.status='pending' AND (t.from_member_id=$2 OR p.member_id=$2)`, [eventId, actorMemberId])
-    const links = await client.query<{ previousEventId: string | null; nextEventId: string | null }>(`SELECT e.previous_event_id AS "previousEventId",n.id AS "nextEventId"
+    const links = await client.query<{ editVersion: string; previousEventId: string | null; nextEventId: string | null }>(`SELECT e.xmin::text AS "editVersion",e.previous_event_id AS "previousEventId",n.id AS "nextEventId"
       FROM events e LEFT JOIN events n ON n.previous_event_id=e.id AND n.phase<>'cancelled' WHERE e.id=$1`, [eventId])
     await client.query('COMMIT'); const transfer = pending.rows[0]; return { ...summary, ...links.rows[0]!, participants: people.rows.map((person) => ({ id: person.id, member: { id: person.memberId, displayName: person.displayName, profileImageUrl: person.profileImageUrl }, joinedAt: person.joinedAt.toISOString(), isHost: person.memberId === summary.host.id })), pendingHostTransfer: transfer ? { transferId: transfer.transferId, targetParticipationId: transfer.targetParticipationId, targetMemberId: transfer.targetMemberId, targetDisplayName: transfer.targetDisplayName, createdAt: transfer.createdAt.toISOString() } : null } } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error } }) }

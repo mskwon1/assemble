@@ -85,7 +85,7 @@ export async function inviteGuildPerson(input: { eventId: string; commandId: str
         ON CONFLICT(event_id,subject) DO UPDATE SET invitation_id=EXCLUDED.invitation_id,guild_id=EXCLUDED.guild_id,display_name=EXCLUDED.display_name`, [id,event.id,guild,person.subject,person.displayName])
     }
     if (target) {
-      if (event.recruitmentMode === 'invite') await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [event.id, target.id])
+      await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [event.id, target.id])
       await client.query('UPDATE invitations SET consumed_at=COALESCE(consumed_at,now()),consumed_by_user_id=$2 WHERE id=$1 AND revoked_at IS NULL', [id, target.authUserId])
       return { kind: 'link', path: '/parties/' + event.id }
     }

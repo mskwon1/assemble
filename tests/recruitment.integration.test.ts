@@ -4,7 +4,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
-import { type CreateEventInput, EventError, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, listMyEvents, reopenRecruitment, setEventPeriod } from '../src/modules/events/service.js'
+import { type CreateEventInput, EventError, editEvent, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, listMyEvents, reopenRecruitment, setEventPeriod } from '../src/modules/events/service.js'
+import { inviteRecruitmentMember } from '../src/modules/events/invitations.server.js'
+import { requestHostTransfer, respondHostTransfer } from '../src/modules/events/transfers.js'
 import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
 
@@ -63,6 +65,79 @@ describe('recruitment commands (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(async () => { process.env.DISCORD_BOT_TOKEN = 'test-token'; process.env.BETTER_AUTH_URL = 'https://schedule.example.test/ignored-path'; await reset(); await seedGame() })
   afterAll(reset)
+
+  async function editInput(host: Member, eventId: string) {
+    const detail = (await getEventDetail(host.id, eventId))!
+    return { eventId, expectedVersion: detail.editVersion, commandId: randomUUID(), gameAppId: 730, minimum: 2, capacity: 3,
+      durationMinutes: 60, recruitmentMode: 'open' as const, description: '새 모집 설명', period: { kind: 'week' as const, monday: '2099-01-05' } }
+  }
+
+  it('edits the same recruitment, preserving members and invitations and enforcing the new mode', async () => {
+    const host = await member('host'), guest = await member('guest'), invited = await member('invited'), outsider = await member('outsider')
+    const event = await create(host, { capacity: 5 })
+    await joinEvent({ eventId: event.eventId, commandId: randomUUID() }, { actorMemberId: guest.id })
+    await inviteRecruitmentMember({ eventId: event.eventId, targetMemberId: invited.id, commandId: randomUUID() }, { actorMemberId: host.id })
+    // Older open recruitments retained only the delivery record for a DM invitation.
+    await withClient(client => client.query('DELETE FROM event_recruitment_invitations WHERE event_id=$1', [event.eventId]))
+    await seedGame(731)
+    const data = { ...await editInput(host,event.eventId), gameAppId: 731, durationMinutes: 240, capacity: 4,
+      recruitmentMode: 'invite' as const, period: { kind: 'day' as const, date: '2099-01-08' } }
+    await expect(editEvent(data,{ actorMemberId: guest.id })).rejects.toThrow('Only the host')
+    await editEvent(data,{ actorMemberId: host.id })
+    expect(await getEventDetail(guest.id,event.eventId)).toMatchObject({ id: event.eventId, recruitmentMode: 'invite', game: { appId: 731 }, durationMinutes: 240, capacity: 4, participantCount: 2, joined: true, period: { kind: 'day' }, description: data.description })
+    await expect(joinEvent({ eventId: event.eventId, commandId: randomUUID() }, { actorMemberId: outsider.id })).rejects.toThrow('invitation required')
+    await expect(joinEvent({ eventId: event.eventId, commandId: randomUUID() }, { actorMemberId: invited.id })).resolves.toHaveProperty('eventId')
+  })
+
+  it('rejects a former host with an open edit form after an accepted transfer', async () => {
+    const host = await member('former host')
+    const successor = await member('new host')
+    const { eventId } = await create(host)
+    await joinEvent({ eventId, commandId: randomUUID() }, { actorMemberId: successor.id })
+    const form = await editInput(host, eventId)
+    const detail = (await getEventDetail(host.id, eventId))!
+    const targetParticipationId = detail.participants.find(p => p.member.id === successor.id)!.id
+    const offer = await requestHostTransfer({ eventId, commandId: randomUUID(), targetParticipationId }, { actorMemberId: host.id })
+    await respondHostTransfer({ eventId, commandId: randomUUID(), transferId: offer.transferId, answer: 'accept' }, { actorMemberId: successor.id })
+    await expect(editEvent(form, { actorMemberId: host.id })).rejects.toThrow('Only the host')
+    await expect(editEvent(await editInput(successor, eventId), { actorMemberId: successor.id })).resolves.toHaveProperty('eventId', eventId)
+  })
+
+  it('serializes edits against one revision and replays the winner', async () => {
+    const host = await member('host'), event = await create(host), ctx = { actorMemberId: host.id }
+    const data = await editInput(host,event.eventId)
+    const updates = [data, { ...data, commandId: randomUUID(), description: '두 번째 편집' }]
+    const results = await Promise.allSettled(updates.map(change => editEvent(change,ctx)))
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter(result => result.status === 'rejected')[0]).toMatchObject({ reason: new Error('Recruitment edit is stale.') })
+    const winner = updates[results.findIndex(result => result.status === 'fulfilled')]!
+    await expect(editEvent(winner,ctx)).resolves.toHaveProperty('eventId',event.eventId)
+    await expect(editEvent({ ...winner, description: '다른 요청' },ctx)).rejects.toThrow('reused')
+  })
+
+  it.each(['week', 'undecided'] as const)('auto-closes once at current attendance with a %s period', async kind => {
+    const host = await member('host'), first = await member('first'), second = await member('second')
+    const event = await create(host, { capacity: 5 })
+    for (const guest of [first,second]) await joinEvent({ eventId: event.eventId, commandId: randomUUID() }, { actorMemberId: guest.id })
+    const data = await editInput(host,event.eventId), ctx = { actorMemberId: host.id }
+    await expect(editEvent({ ...data, capacity: 2 },ctx)).rejects.toThrow('below current attendance')
+    const change = { ...data, period: kind === 'week' ? data.period : { kind: 'undecided' as const } }
+    const result = await editEvent(change,ctx)
+    expect(result).toMatchObject({ recruitmentStatus: 'closed', phase: kind === 'week' ? 'availability' : 'uncoordinated' })
+    expect(await editEvent(change,ctx)).toEqual(result)
+    expect(await count('availability_rounds')).toBe(kind === 'week' ? 1 : 0)
+    await expect(editEvent({ ...change, commandId: randomUUID(), description: '마감 후' },ctx)).rejects.toThrow('closed')
+  })
+
+  it('keeps historical sizes and durations on unrelated edits and rejects new unsupported values', async () => {
+    const host = await member('host'), event = await create(host), ctx = { actorMemberId: host.id }
+    await withClient(client => client.query('UPDATE events SET minimum=1,capacity=24,duration_minutes=90 WHERE id=$1',[event.eventId]).then(() => undefined))
+    const data = { ...await editInput(host,event.eventId), minimum: 1, capacity: 24, durationMinutes: 90 }
+    await expect(editEvent({ ...data, capacity: 25 },ctx)).rejects.toThrow('size')
+    await expect(editEvent({ ...data, durationMinutes: 180 },ctx)).rejects.toThrow('duration')
+    await editEvent(data,ctx)
+    expect(await getEventDetail(host.id,event.eventId)).toMatchObject({ minimum: 1, capacity: 24, durationMinutes: 90, description: data.description })
+  })
 
   it('shares one Korean price across existing recruitments and keeps a stale-price recruitment joinable', async () => {
     const host = await member('price-host')

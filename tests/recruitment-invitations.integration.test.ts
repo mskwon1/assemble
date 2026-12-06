@@ -8,7 +8,7 @@ import { activateMember, assertEnrollmentIntent, beginEnrollment, redeemedRecrui
 import { inviteGuildPerson, searchRecruitmentGuild } from '../src/modules/events/guild-invitations.server.js'
 import { syncRecruitmentCards } from '../src/modules/notifications/recruitment-cards.server.js'
 import { createDiscordClient } from '../src/modules/notifications/discord-client.js'
-import { EventError, acceptFinalTime, cancelEvent, closeEvent, createEvent, getEventDetail, joinEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
+import { EventError, acceptFinalTime, cancelEvent, closeEvent, createEvent, editEvent, getEventDetail, joinEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 import { submitAvailability, getAvailability } from '../src/modules/events/availability.js'
 import { proposeSchedule } from '../src/modules/events/proposals.js'
 import { inviteRecruitmentMember, listRecruitmentInvites } from '../src/modules/events/invitations.server.js'
@@ -168,6 +168,13 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       expect(await listRecruitmentInvites(eventId,context)).toMatchObject({ candidates: [], invitations: [{ state: 'link' }] })
       await expect(inviteRecruitmentMember({ commandId:randomUUID(), eventId, targetMemberId:target.id }, context)).rejects.toThrow('already sent')
       expect(await db(async c => (await c.query("SELECT 1 FROM notification_outbox WHERE kind='recruitment-invitation.v1'")).rowCount)).toBe(0)
+      // Before editing was introduced, a shared link in an open party had no separate join permission.
+      await db(c => c.query('DELETE FROM event_recruitment_invitations WHERE event_id=$1', [eventId]))
+      const original = (await getEventDetail(host.id, eventId))!
+      await editEvent({ eventId, commandId: randomUUID(), expectedVersion: original.editVersion, gameAppId: original.game.appId,
+        durationMinutes: original.durationMinutes, minimum: original.minimum, capacity: original.capacity,
+        recruitmentMode: 'invite', description: null, period: { kind: 'undecided' } }, context)
+      await expect(joinEvent({ eventId, commandId: randomUUID() }, { actorMemberId: target.id })).resolves.toHaveProperty('eventId', eventId)
       const another = await event(host)
       const retry = () => inviteGuildPerson({ eventId:another.eventId, commandId:randomUUID(), subject:person.subject },context,async()=>person)
       expect(await retry()).toEqual({kind:'dm'})

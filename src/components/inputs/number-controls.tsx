@@ -1,18 +1,7 @@
 import { useId } from 'react'
 import { Label, Slider, SliderFill, SliderOutput, SliderThumb, SliderTrack } from 'react-aria-components'
 import { minimumRecruitmentPeople, maximumWebRecruitmentPeople } from '../../modules/events/recruitment-size.js'
-const hourPresets = [
-  { value: 1, label: '1시간 이하' },
-  { value: 2, label: '2시간' },
-  { value: 4, label: '4시간' },
-  { value: 6, label: '6시간' },
-  { value: 8, label: '8시간 이상' },
-] as const
-
-export function isRecruitmentHourPreset(value: number): boolean {
-  return hourPresets.some(preset => preset.value === value)
-}
-
+import { durationLabel, hourPresets, isRecruitmentHourPreset } from '../../modules/events/availability-duration.js'
 type ParticipantRangeProps = {
   readonly minimum: number
   readonly capacity: number
@@ -44,17 +33,21 @@ export function ParticipantRange({ minimum, capacity, disabled, error, onChange 
   </Slider>
 }
 
-export function DurationPicker({ disabled, error, value, onChange }: {
+export function DurationPicker({ disabled, error, value, onChange, originalHours }: {
   readonly disabled: boolean
   readonly error?: string
+  readonly originalHours?: number
   readonly value: number
   readonly onChange: (hours: number) => void
 }) {
   const errorId = useId()
+  const options = originalHours !== undefined && !isRecruitmentHourPreset(originalHours)
+    ? [...hourPresets, { value: originalHours, label: durationLabel(originalHours * 60) }]
+    : hourPresets
   return <fieldset className="duration-picker" disabled={disabled} aria-describedby={error ? errorId : undefined}>
     <legend>필요한 플레이 시간</legend>
     <div className="duration-chips">
-      {hourPresets.map(preset => <label className="duration-chip" key={preset.value}>
+      {options.map(preset => <label className="duration-chip" key={preset.value}>
         <input type="radio" name="durationHours" value={preset.value} checked={value === preset.value} onChange={() => onChange(preset.value)} />
         <span>{preset.label}</span>
       </label>)}

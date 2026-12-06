@@ -1,3 +1,15 @@
+export const hourPresets = [
+  { value: 1, label: '1시간 이하' },
+  { value: 2, label: '2시간' },
+  { value: 4, label: '4시간' },
+  { value: 6, label: '6시간' },
+  { value: 8, label: '8시간 이상' },
+] as const
+
+export function isRecruitmentHourPreset(value: number): boolean {
+  return hourPresets.some(preset => preset.value === value)
+}
+
 export function durationLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const remainder = minutes % 60

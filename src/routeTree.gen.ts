@@ -30,6 +30,7 @@ import { Route as PartiesNewRouteImport } from './routes/parties/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDiscordInteractionsRouteImport } from './routes/api/discord/interactions'
 import { Route as PartiesEventIdAvailabilityRouteImport } from './routes/parties_.$eventId.availability'
+import { Route as PartiesEventIdEditRouteImport } from './routes/parties_.$eventId.edit'
 import { Route as PartiesEventIdProposalsProposalIdRouteImport } from './routes/parties_.$eventId.proposals.$proposalId'
 import { Route as PartiesEventIdTransfersTransferIdRouteImport } from './routes/parties_.$eventId.transfers.$transferId'
 
@@ -140,6 +141,11 @@ const PartiesEventIdAvailabilityRoute =
     path: '/parties/$eventId/availability',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PartiesEventIdEditRoute = PartiesEventIdEditRouteImport.update({
+  id: '/parties_/$eventId/edit',
+  path: '/parties/$eventId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PartiesEventIdProposalsProposalIdRoute =
   PartiesEventIdProposalsProposalIdRouteImport.update({
     id: '/parties_/$eventId/proposals/$proposalId',
@@ -175,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
+  '/parties/$eventId/edit': typeof PartiesEventIdEditRoute
   '/parties/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
   '/parties/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
@@ -200,6 +207,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
+  '/parties/$eventId/edit': typeof PartiesEventIdEditRoute
   '/parties/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
   '/parties/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties_/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
+  '/parties_/$eventId/edit': typeof PartiesEventIdEditRoute
   '/parties_/$eventId/proposals/$proposalId': typeof PartiesEventIdProposalsProposalIdRoute
   '/parties_/$eventId/transfers/$transferId': typeof PartiesEventIdTransfersTransferIdRoute
 }
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties/$eventId/availability'
+    | '/parties/$eventId/edit'
     | '/parties/$eventId/proposals/$proposalId'
     | '/parties/$eventId/transfers/$transferId'
   fileRoutesByTo: FileRoutesByTo
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties/$eventId/availability'
+    | '/parties/$eventId/edit'
     | '/parties/$eventId/proposals/$proposalId'
     | '/parties/$eventId/transfers/$transferId'
   id:
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties_/$eventId/availability'
+    | '/parties_/$eventId/edit'
     | '/parties_/$eventId/proposals/$proposalId'
     | '/parties_/$eventId/transfers/$transferId'
   fileRoutesById: FileRoutesById
@@ -329,6 +341,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDiscordInteractionsRoute: typeof ApiDiscordInteractionsRoute
   PartiesEventIdAvailabilityRoute: typeof PartiesEventIdAvailabilityRoute
+  PartiesEventIdEditRoute: typeof PartiesEventIdEditRoute
   PartiesEventIdProposalsProposalIdRoute: typeof PartiesEventIdProposalsProposalIdRoute
   PartiesEventIdTransfersTransferIdRoute: typeof PartiesEventIdTransfersTransferIdRoute
 }
@@ -482,6 +495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartiesEventIdAvailabilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parties_/$eventId/edit': {
+      id: '/parties_/$eventId/edit'
+      path: '/parties/$eventId/edit'
+      fullPath: '/parties/$eventId/edit'
+      preLoaderRoute: typeof PartiesEventIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/parties_/$eventId/proposals/$proposalId': {
       id: '/parties_/$eventId/proposals/$proposalId'
       path: '/parties/$eventId/proposals/$proposalId'
@@ -521,6 +541,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDiscordInteractionsRoute: ApiDiscordInteractionsRoute,
   PartiesEventIdAvailabilityRoute: PartiesEventIdAvailabilityRoute,
+  PartiesEventIdEditRoute: PartiesEventIdEditRoute,
   PartiesEventIdProposalsProposalIdRoute:
     PartiesEventIdProposalsProposalIdRoute,
   PartiesEventIdTransfersTransferIdRoute:
