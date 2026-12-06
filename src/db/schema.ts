@@ -406,6 +406,8 @@ export const discordChannelStatusSettings = pgTable('discord_channel_status_sett
 })
 
 export const discordRecruitmentAnnouncements = pgTable('discord_recruitment_announcements', {
+  cardVersion: integer('card_version').notNull().default(1),
+  shareDescription: boolean('share_description').notNull().default(false),
   eventId: uuid('event_id').primaryKey().references(() => events.id, { onDelete: 'cascade' }),
   guildId: text('guild_id').notNull(),
   channelId: text('channel_id').notNull(),
@@ -415,7 +417,11 @@ export const discordRecruitmentAnnouncements = pgTable('discord_recruitment_anno
   leaseUntil: timestamp('lease_until', { withTimezone: true }),
   firstPostAt: timestamp('first_post_at', { withTimezone: true }),
   errorCode: text('error_code'),
-}, table => [index('discord_recruitment_announcements_due').on(table.nextAttemptAt).where(sql`${table.nextAttemptAt} IS NOT NULL`)])
+}, table => [
+  index('discord_recruitment_announcements_due').on(table.nextAttemptAt).where(sql`${table.nextAttemptAt} IS NOT NULL`),
+  index('discord_recruitment_announcements_upgrade').on(table.eventId)
+    .where(sql`${table.cardVersion} < 2 AND ${table.messageId} IS NOT NULL AND ${table.errorCode} IS NULL`),
+])
 
 export const discordChannelStatusBindings = pgTable('discord_channel_status_bindings', {
   id: uuid().defaultRandom().primaryKey(),

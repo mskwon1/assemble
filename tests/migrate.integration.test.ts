@@ -132,6 +132,7 @@ describe('runtime migration', () => {
     try {
       await client.query('BEGIN')
       // Restore the pre-0017 events shape within this rolled-back transaction.
+      await client.query('DROP TRIGGER recruitment_announcement_changed ON events')
       await client.query('ALTER TABLE events DROP CONSTRAINT events_period_bounds_check, DROP CONSTRAINT events_description_check, DROP CONSTRAINT events_period_kind_check, DROP COLUMN description, ALTER COLUMN period_starts_at SET NOT NULL, ALTER COLUMN period_ends_at SET NOT NULL')
       await client.query("ALTER TABLE events ADD CONSTRAINT events_period_kind_check CHECK (period_kind IN ('week','month'))")
       await client.query("INSERT INTO \"user\" (id,name,email) VALUES ('migration-host','Migration host','migration@fixture.invalid')")

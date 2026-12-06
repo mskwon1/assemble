@@ -32,7 +32,7 @@ function mondayIsValid(value: string, minimum: string): boolean {
   return date.getUTCDay() === 1 && date.toISOString().slice(0, 10) === value
 }
 
-type EditableParty = Pick<Party, 'id' | 'game' | 'recruitmentMode' | 'period' | 'durationMinutes' | 'minimum' | 'capacity' | 'description' | 'participantCount'> & { readonly editVersion: string }
+type EditableParty = Pick<Party, 'id' | 'game' | 'recruitmentMode' | 'period' | 'durationMinutes' | 'minimum' | 'capacity' | 'description' | 'participantCount'> & { readonly editVersion: string; readonly shareDescription: boolean }
 
 export function RecruitmentForm({ defaults, initialGame, viewer, editing }: {
   defaults: ReturnType<typeof kstPeriodDefaults>; initialGame?: GameChoice; viewer: Viewer; editing?: EditableParty
@@ -146,12 +146,11 @@ export function RecruitmentForm({ defaults, initialGame, viewer, editing }: {
             {original && original.participantCount <= maximumWebRecruitmentPeople && <Button disabled={pending} variant="secondary" onClick={() => { setLegacySize(false); setMinimum(Math.max(minimumRecruitmentPeople, Math.min(minimum, maximumWebRecruitmentPeople))); setCapacity(Math.min(maximumWebRecruitmentPeople, Math.max(minimumRecruitmentPeople, capacity))); changed() }}>인원 변경</Button>}
           </section> : <ParticipantRange disabled={pending} error={errors.minimum ?? errors.capacity} minimum={minimum} capacity={capacity} onChange={(low, high) => { setMinimum(low); setCapacity(high); changed() }} />}
           <DurationPicker originalHours={original && original.durationMinutes / 60} disabled={pending} error={errors.durationHours} value={durationHours} onChange={value => { setDurationHours(value); changed() }} />
-          <TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자 · 줄바꿈 가능`} label="모집 설명 (선택)" onChange={event => { setDescription(event.target.value); changed(); setErrors(current => ({ ...current, description: undefined })) }} placeholder="오세요 오세요 다 오세요" rows={4} value={description} />
+          <TextareaField disabled={pending} error={errors.description} hint={`${descriptionLength}/${maximumEventDescriptionLength}자${!original || original.shareDescription ? ' · 지정 Discord 채널에 공개됩니다.' : ''}`} label="모집 설명 (선택)" onChange={event => { setDescription(event.target.value); changed(); setErrors(current => ({ ...current, description: undefined })) }} placeholder="오세요 오세요 다 오세요" rows={4} value={description} />
           {Object.values(errors).some(Boolean) && <p className="field-error" role="alert">입력한 내용을 확인하십시오.</p>}
           {message && <p className="field-error" role="alert">{message}</p>}
           {original && capacity !== original.capacity && capacity === original.participantCount && <p className="field-help">현재 참가 인원과 정원이 같습니다. 저장하면 모집이 마감됩니다.</p>}
           {original && message && <Button variant="secondary" onClick={() => window.location.reload()}>최신 내용 불러오기</Button>}
-          {!original && <p className="field-help">새 모집은 서버의 지정 Discord 채널에 공개됩니다.</p>}
           <div className="form-actions">
             <Link className="button button-secondary" to={original ? '/parties/$eventId' : '/'} params={{ eventId: original?.id ?? '' }}>취소</Link>
             <Button disabled={!hydrated || pending} type="submit">{original ? (pending ? '저장 중' : '변경 저장') : (pending ? '만드는 중' : '모집 만들기')}</Button>

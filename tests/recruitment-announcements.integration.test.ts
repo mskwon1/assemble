@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { publishRecruitmentAnnouncements } from '../src/modules/discord/recruitment-announcements.server.js'
 import type { DiscordChannelStatusClient } from '../src/modules/discord-channel-status/types.js'
-import { cancelEvent, closeEvent, createEvent, editEvent, getEventDetail, reopenRecruitment } from '../src/modules/events/service.js'
+import { cancelEvent, closeEvent, createEvent, editEvent, getEventDetail, joinEvent, leaveEvent, reopenRecruitment } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const pool = new Pool({ connectionString })
@@ -28,7 +28,7 @@ async function batch(discord: DiscordChannelStatusClient) {
 }
 function inputs() {
   return { commandId: randomUUID(), gameAppId: 730, minimum: 2, capacity: 4, durationMinutes: 60,
-    period: { kind: 'undecided' as const }, recruitmentMode: 'invite' as const, description: '회원 전용 모집 설명' }
+    period: { kind: 'undecided' as const }, recruitmentMode: 'invite' as const, description: '같이 농장 꾸며요!\n초보 환영 @everyone' }
 }
 async function job(eventId: string) {
   return (await pool.query('SELECT * FROM discord_recruitment_announcements WHERE event_id=$1', [eventId])).rows[0]!
@@ -73,15 +73,25 @@ describe('public recruitment announcements', () => {
     expect(discord.create).toHaveBeenCalledTimes(1)
     const sent = discord.create.mock.calls[0]![0]
     expect(sent.channelId).toBe(channelId)
-    expect(sent.message.content).toContain('초대 모집 · 모집 중 · 희망 인원 2~4명')
+    expect(sent.message.content).toContain('초대 모집 · **모집 중**')
+    expect(sent.message.embeds).toEqual([{
+      title: 'Game @\u200beveryone', color: 0x5865f2, description: '같이 농장 꾸며요!\n초보 환영 @\u200beveryone',
+      image: { url: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/730/header.jpg' },
+      fields: [
+        { name: '플레이 기간', value: '일정 미정', inline: true },
+        { name: '플레이 시간', value: '1시간', inline: true },
+        { name: '참가 인원', value: '1/4명 · 최소 2명', inline: true },
+      ],
+    }])
     expect(sent.message.content).not.toContain('@everyone')
-    expect(sent.message.content).not.toContain(form.description)
+    expect(JSON.stringify(sent.message)).not.toContain('@everyone')
     expect(sent.message.allowed_mentions).toEqual({ parse: [] })
     expect(sent.message.components[0]?.components[0]?.url).toBe('https://assemble.example/parties/' + eventId)
     expect(await job(eventId)).toMatchObject({ message_id: messageId, next_attempt_at: null })
     await editEvent({ ...form, commandId: randomUUID(), eventId, expectedVersion: (await getEventDetail(actorMemberId,eventId))!.editVersion, capacity: 5, recruitmentMode: 'open' },ctx)
     await batch(discord)
-    expect(discord.edit.mock.lastCall![0].message.content).toContain('자유 모집 · 모집 중 · 희망 인원 2~5명')
+    expect(discord.edit.mock.lastCall![0].message.content).toContain('자유 모집 · **모집 중**')
+    expect(discord.edit.mock.lastCall![0].message.embeds![0]!.fields[2]!.value).toBe('1/5명 · 최소 2명')
     await closeEvent({ eventId, commandId: randomUUID() },ctx)
     await batch(discord)
     expect(discord.edit.mock.lastCall![0]).toMatchObject({ channelId, messageId, message: { content: expect.stringContaining('모집 마감') } })
@@ -89,6 +99,77 @@ describe('public recruitment announcements', () => {
     await batch(discord)
     expect(discord.edit.mock.lastCall![0].message.content).toContain('모집 취소')
     expect(discord.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('updates play period, duration and descriptions independently, including removing a published description', async () => {
+    const discord = transport(), ctx = { actorMemberId }, form = inputs()
+    const { eventId } = await createEvent(form, ctx)
+    const message = () => discord.edit.mock.lastCall![0].message.embeds![0]!
+    await batch(discord)
+    let values: Parameters<typeof editEvent>[0] = { ...form, eventId, expectedVersion: '' }
+    async function update(changes: Partial<Parameters<typeof editEvent>[0]>) {
+      const detail = (await getEventDetail(actorMemberId, eventId))!
+      expect(detail.shareDescription).toBe(true)
+      values = { ...values, ...changes, expectedVersion: detail.editVersion, commandId: randomUUID() }
+      await editEvent(values, ctx)
+      expect(await batch(discord)).toBe(1)
+      expect(discord.edit.mock.lastCall![0].messageId).toBe(messageId)
+    }
+    await update({ period: { kind: 'day', date: '2099-01-01' } })
+    expect(message().fields[0]!.value).toBe('2099년 1월 1일 (목)')
+    await update({ period: { kind: 'week', monday: '2098-12-29' } })
+    expect(message().fields[0]!.value).toBe('12월 29일–1월 4일')
+    await update({ period: { kind: 'month', year: 2099, month: 1 } })
+    expect(message().fields[0]!.value).toBe('2099년 1월')
+    await update({ durationMinutes: 120 })
+    expect(message().fields[1]!.value).toBe('2시간')
+    await update({ description: '[링크](https://example.org) <@123>' })
+    expect(message().description).not.toMatch(/https:\/\/|<@|\]\(/)
+    await update({ description: null })
+    expect(message().description).toBeUndefined()
+  })
+
+  it('refreshes active seat counts when someone joins or leaves below capacity', async () => {
+    const discord = transport()
+    const { eventId } = await createEvent({ ...inputs(), recruitmentMode: 'open' }, { actorMemberId })
+    await batch(discord)
+    const user = randomUUID()
+    await pool.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [user, '참가자', user+'@fixture.invalid'])
+    const member = await pool.query("INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$2,'참가자','active') RETURNING id", [workspace,user])
+    const ctx = { actorMemberId: member.rows[0].id }
+    await joinEvent({ commandId: randomUUID(), eventId }, ctx)
+    expect(await batch(discord)).toBe(1)
+    expect(discord.edit.mock.lastCall![0].message.embeds![0]!.fields[2]!.value).toBe('2/4명 · 최소 2명')
+    await leaveEvent({ commandId: randomUUID(), eventId }, ctx)
+    expect(await batch(discord)).toBe(1)
+    expect(discord.edit.mock.lastCall![0].message.embeds![0]!.fields[2]!.value).toBe('1/4명 · 최소 2명')
+    expect(discord.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('upgrades a legacy public message without publishing its description, through backoff and later edits', async () => {
+    const discord = transport(), ctx = { actorMemberId }, form = inputs()
+    const { eventId } = await createEvent(form, ctx)
+    await pool.query("UPDATE discord_recruitment_announcements SET message_id=$2,next_attempt_at=NULL,share_description=false WHERE event_id=$1",[eventId,messageId])
+    discord.edit.mockResolvedValueOnce({ ok: false, failure: { code: 'rate-limited', retryAfterSeconds: 5 } })
+    await batch(discord)
+    const row = await job(eventId)
+    expect(row).toMatchObject({ card_version: 1, error_code: 'rate-limited' })
+    await pool.query('UPDATE guild_workspaces SET recruitment_rate_limited_until=NULL WHERE id=$1',[workspace])
+    expect(await batch(discord)).toBe(0)
+    await retry(eventId)
+    await batch(discord)
+    expect(await job(eventId)).toMatchObject({ card_version: 2, next_attempt_at: null, share_description: false })
+    expect(await batch(discord)).toBe(0)
+    const detail = (await getEventDetail(actorMemberId, eventId))!
+    expect(detail.shareDescription).toBe(false)
+    await editEvent({ ...form, eventId, commandId: randomUUID(), expectedVersion: detail.editVersion, description: '비공개 내용 수정' },ctx)
+    await batch(discord)
+    expect(discord.edit).toHaveBeenCalledTimes(3)
+    for (const [request] of discord.edit.mock.calls) {
+      expect(request.messageId).toBe(messageId)
+      expect(request.message.embeds![0]!.description).toBeUndefined()
+    }
+    expect(discord.create).not.toHaveBeenCalled()
   })
 
   it.each(['close','move','other guild'] as const)('stops the initial POST when the final scope check sees %s', async action => {
@@ -146,7 +227,7 @@ describe('public recruitment announcements', () => {
     await pool.query("UPDATE notification_provider_controls SET global_rate_limited_until=NULL WHERE provider='discord'")
     await batch(discord); await batch(discord)
     expect(new Set(discord.create.mock.calls.map(([request]) => request.nonce)).size).toBe(1)
-    expect(discord.edit.mock.lastCall![0]).toMatchObject({ messageId, message: { content: expect.stringContaining('2~6명') } })
+    expect(discord.edit.mock.lastCall![0]).toMatchObject({ messageId, message: { embeds: [{ fields: expect.arrayContaining([expect.objectContaining({ value: '1/6명 · 최소 2명' })]) }] } })
   })
 
   it('rechecks global backoff after channel verification and before the final POST', async () => {
@@ -188,7 +269,11 @@ describe('public recruitment announcements', () => {
     await reopenRecruitment({eventId,commandId:randomUUID()},ctx)
     await batch(discord)
     expect(discord.edit.mock.lastCall![0].message.content).toContain('일정 확정 · 빈자리 모집 중')
-    expect((await job(eventId)).next_attempt_at).toEqual(new Date('2099-01-06T10:00:00Z'))
+    expect(discord.edit.mock.lastCall![0].message.embeds![0]!.fields[0]).toMatchObject({ name: '확정 일정', value: `<t:${Date.parse('2099-01-06T10:00:00Z') / 1000}:F>` })
+    await pool.query('UPDATE discord_recruitment_announcements SET card_version=1 WHERE event_id=$1',[eventId])
+    await batch(discord)
+    expect(await job(eventId)).toMatchObject({ card_version: 2, next_attempt_at: new Date('2099-01-06T10:00:00Z') })
+    expect(await batch(discord)).toBe(0)
     await closeEvent({eventId,commandId:randomUUID()},ctx)
     await batch(discord)
     expect(discord.edit.mock.lastCall![0].message.content).toContain('일정 확정 · 모집 마감')
