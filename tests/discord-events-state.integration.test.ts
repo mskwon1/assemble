@@ -102,7 +102,7 @@ async function actualFinalFixture(): Promise<ActualFinalFixture> {
   const host = await readyPerson('command-host')
   const departing = await readyPerson('command-departing')
   const successor = await readyPerson('command-successor')
-  const created = await createEvent({ commandId: `actual-create:${randomUUID()}`, gameAppId: 701, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 4, durationMinutes: 60 }, { actorMemberId: host.id })
+  const created = await createEvent({ commandId: `actual-create:${randomUUID()}`, gameAppId: 701, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 4, durationMinutes: 60 }, { actorMemberId: host.id })
   await joinEvent({ commandId: `actual-join-departing:${randomUUID()}`, eventId: created.eventId }, { actorMemberId: departing.id })
   await joinEvent({ commandId: `actual-join-successor:${randomUUID()}`, eventId: created.eventId }, { actorMemberId: successor.id })
   await closeEvent({ commandId: `actual-close:${randomUUID()}`, eventId: created.eventId }, { actorMemberId: host.id })
@@ -159,6 +159,21 @@ describe('Discord event publication state (real PostgreSQL)', () => {
     expect(unchanged.enabled).toBe(true)
     expect(unchanged.bindings).toEqual(settingsB.bindings)
     await pool.query('DELETE FROM discord_event_publication_settings WHERE id=$1', [workspace!.id])
+  })
+
+  it('uses the published event link to check the configured origin even when the description contains another URL', async () => {
+    const value = await fixture()
+    await enableSettings(value.memberId)
+    const earlierOrigin = process.env.DISCORD_EVENTS_PUBLIC_ORIGIN
+    try {
+      const newOrigin = 'https://new.assemble.example'
+      await pool.query('UPDATE events SET description=$1 WHERE id=$2', [newOrigin, value.eventId])
+      await db(client => recordFinalPublicationIntent(client, value))
+      process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = newOrigin
+      await expect(setPublicationEnabled({ enabled: true, expectedRevision: 3, exposureAcknowledged: true }, { actorMemberId: value.memberId })).rejects.toThrow('cleanup must finish')
+    } finally {
+      process.env.DISCORD_EVENTS_PUBLIC_ORIGIN = earlierOrigin
+    }
   })
 
   it('rolls back binding and jobs with the caller transaction', async () => {

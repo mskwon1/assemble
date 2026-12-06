@@ -1,3 +1,4 @@
+import { escapedDescription, takeText } from '../discord/text.js'
 import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -29,7 +30,7 @@ type ClaimedJob = {
   readonly desiredPayload: string
 }
 
-type DesiredPayload = { readonly gameName: string; readonly startsAt: string; readonly endsAt: string; readonly location: string; readonly marker: string }
+type DesiredPayload = { readonly gameName: string; readonly recruitmentDescription?: string; readonly startsAt: string; readonly endsAt: string; readonly location: string; readonly marker: string }
 type CanonicalPayload = { readonly name: string; readonly description: string; readonly location: string }
 
 const leaseSeconds = 60
@@ -59,6 +60,7 @@ function parsePayload(value: string): DesiredPayload | undefined {
   try {
     const payload = JSON.parse(value) as Partial<DesiredPayload>
     if (typeof payload.gameName !== 'string' || typeof payload.startsAt !== 'string' || typeof payload.endsAt !== 'string' || typeof payload.location !== 'string' || typeof payload.marker !== 'string') return undefined
+    if (payload.recruitmentDescription !== undefined && typeof payload.recruitmentDescription !== 'string') return undefined
     return payload as DesiredPayload
   } catch { return undefined }
 }
@@ -75,7 +77,12 @@ function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined
   const name = safeText(payload.gameName).slice(0, 100) || 'Steam 게임'
   const suffix = `\n${fullLocation}\n\n${marker}`
   if (suffix.length > 1000) return undefined
-  const description = `${safeText(payload.gameName).slice(0, 1000 - suffix.length)}${suffix}`
+  const note = payload.recruitmentDescription?.trim()
+  const budget = 1000 - suffix.length
+  const body = note
+    ? takeText(escapedDescription(note.replaceAll('@', '@\u200b').replaceAll('<#', '<\u200b#')), budget)
+    : safeText(payload.gameName).slice(0, budget)
+  const description = body + suffix
   return { name, description, location }
 }
 

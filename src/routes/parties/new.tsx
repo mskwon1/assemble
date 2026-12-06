@@ -4,7 +4,8 @@ import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-ro
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GameStoreLink } from '../../components/games/steam-price'
 import { GameCover, GamePicker, type GameChoice } from '../../components/games/game-picker'
-import { DurationPicker, isRecruitmentHourPreset, maximumRecruitmentPeople, ParticipantRange } from '../../components/inputs/number-controls'
+import { DurationPicker, isRecruitmentHourPreset, ParticipantRange } from '../../components/inputs/number-controls'
+import { minimumRecruitmentPeople, maximumWebRecruitmentPeople } from '../../modules/events/recruitment-size.js'
 import { PeriodPicker } from '../../components/inputs/period-picker'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
 import { gameName } from '../../components/parties/party-ui'
@@ -106,8 +107,8 @@ function NewParty() {
     const [year = Number.NaN, month = Number.NaN] = monthValue.split('-').map(Number)
     const next: FormErrors = {}
     if (!selected) next.game = '모집에 사용할 게임을 선택하십시오.'
-    if (!Number.isInteger(nextMinimum) || nextMinimum < 1) next.minimum = '최소 인원은 1명 이상으로 입력하십시오.'
-    if (!Number.isInteger(nextCapacity) || nextCapacity < 1 || nextCapacity > maximumRecruitmentPeople) next.capacity = '최대 인원은 1~20명으로 선택하십시오.'
+    if (!Number.isInteger(nextMinimum) || nextMinimum < minimumRecruitmentPeople) next.minimum = `최소 인원은 ${minimumRecruitmentPeople}명 이상으로 선택하십시오.`
+    if (!Number.isInteger(nextCapacity) || nextCapacity < minimumRecruitmentPeople || nextCapacity > maximumWebRecruitmentPeople) next.capacity = `최대 인원은 ${minimumRecruitmentPeople}~${maximumWebRecruitmentPeople}명으로 선택하십시오.`
     else if (Number.isInteger(nextMinimum) && nextCapacity < nextMinimum) next.capacity = '최대 인원은 최소 인원보다 적을 수 없습니다.'
     if (!isRecruitmentHourPreset(nextDurationHours)) next.durationHours = '플레이 시간을 선택하십시오.'
     let normalizedDescription: string | null = null

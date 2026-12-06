@@ -12,6 +12,7 @@ import { cancelScheduleReminders, enqueueScheduleReminders } from './internal/re
 import { cancelPendingHostTransfers, cancelPendingHostTransfersForParticipation } from './internal/transfer-transitions.server.js'
 import { recordPublicationCleanupIntent } from '../discord-events/transitions.server.js'
 import { memberActions, withMemberActionFacts, type PartyAction, type MemberActionFacts } from './member-actions.js'
+import { minimumRecruitmentPeople } from './recruitment-size.js'
 import { normalizeDescription } from './description.js'
 
 import type { RecruitmentMode } from './recruitment-mode.js'
@@ -91,6 +92,7 @@ export async function createEvent(input: CreateEventInput, context: EventCommand
   return useTransaction(context, async (client) => {
     await activeMember(client, context.actorMemberId)
     const replay = await existingCommand<EventCommandResult>(client, context, input.commandId, 'create', payload); if (replay) return replay
+    if (input.minimum < minimumRecruitmentPeople) throw new EventError('Recruitment needs at least two people.')
     if (period) assertPeriodAvailable(period)
     const gameId = canonicalGameId(input.gameAppId)
     if (!(await lockCatalogGame(client, gameId))) throw new EventError('Game is unavailable.')
@@ -98,8 +100,7 @@ export async function createEvent(input: CreateEventInput, context: EventCommand
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [gameId, context.actorMemberId, period?.kind ?? 'undecided', period?.startsAt ?? null, period?.endsAt ?? null, description, input.minimum, input.capacity, input.durationMinutes, input.recruitmentMode ?? 'open'])
     const eventId = created.rows[0]!.id
     await client.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [eventId, context.actorMemberId])
-    const initial: EventRow = { recruitmentMode: input.recruitmentMode ?? 'open', id: eventId, hostMemberId: context.actorMemberId, recruitmentStatus: 'open', phase: 'uncoordinated', capacity: input.capacity, durationMinutes: input.durationMinutes, periodKind: period?.kind ?? 'undecided', currentRoundId: null, currentProposalId: null }
-    const result = input.capacity === 1 && period ? await beginAvailabilityRound(client, initial) : input.capacity === 1 ? await closeUndecidedEvent(client, initial) : { eventId, phase: 'uncoordinated' as const, recruitmentStatus: 'open' as const }
+    const result = { eventId, phase: 'uncoordinated' as const, recruitmentStatus: 'open' as const }
     return saveParticipationReceipt(client, context, input.commandId, result)
   })
 }

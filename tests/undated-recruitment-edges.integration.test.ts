@@ -37,7 +37,7 @@ async function member(name: string, active = true): Promise<Member> {
 }
 
 function undecidedCreate(commandId: string, overrides: Partial<Parameters<typeof createEvent>[0]> = {}) {
-  return { commandId, gameAppId: 730, period: { kind: 'undecided' as const }, minimum: 1, capacity: 2, durationMinutes: 60, ...overrides }
+  return { commandId, gameAppId: 730, period: { kind: 'undecided' as const }, minimum: 2, capacity: 2, durationMinutes: 60, ...overrides }
 }
 
 async function count(table: string, where = 'TRUE', values: unknown[] = []): Promise<number> {
@@ -59,12 +59,19 @@ describe('undated recruitment edge commands (real PostgreSQL)', () => {
       capacity: 2,
       durationMinutes: 60,
     }
-    const created = await createEvent(input, { actorMemberId: host.id })
+    const created = await createEvent({ ...input, minimum: 2 }, { actorMemberId: host.id })
+    await db(async client => {
+      await client.query('UPDATE events SET minimum=1 WHERE id=$1', [created.eventId])
+      await client.query(`UPDATE event_commands SET normalized_payload=replace(normalized_payload, '"minimum":2', '"minimum":1')
+        WHERE actor_member_id=$1 AND command_id=$2`, [host.id, input.commandId])
+    })
     const receipt = await db(async (client) => (await client.query<{ readonly payload: string }>("SELECT normalized_payload AS payload FROM event_commands WHERE actor_member_id=$1 AND command_id='legacy-create-receipt'", [host.id])).rows[0]!.payload)
     expect(receipt).toBe('{"capacity":2,"durationMinutes":60,"gameAppId":730,"minimum":1,"period":{"endsAt":"2099-01-11T15:00:00.000Z","kind":"week","startsAt":"2099-01-04T15:00:00.000Z"}}')
     await expect(createEvent({ ...input, description: null }, { actorMemberId: host.id })).resolves.toEqual(created)
     await expect(createEvent({ ...input, description: '  \r\n  ' }, { actorMemberId: host.id })).resolves.toEqual(created)
     await expect(createEvent({ ...input, description: '새 설명' }, { actorMemberId: host.id })).rejects.toThrow('reused')
+    await expect(createEvent({ ...input, commandId: 'new-minimum-one' }, { actorMemberId: host.id })).rejects.toThrow('at least two')
+    expect(await count('event_commands')).toBe(1)
     expect(await count('events')).toBe(1)
   })
 

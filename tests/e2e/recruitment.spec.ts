@@ -131,9 +131,9 @@ test('host creates a month recruitment with period, people, and duration presets
   await expect(readEventInput(eventId)).resolves.toEqual({ capacity: 5, durationMinutes: 240, minimum: 3, periodKind: 'month' })
 })
 
-for (const boundary of [1, 20]) {
+for (const boundary of [2, 20]) {
   test(`creates a party for exactly ${boundary} people using a duration boundary`, async ({ browser }, info) => {
-    const mobile = boundary === 1
+    const mobile = boundary === 2
     const context = await browser.newContext({ hasTouch: mobile, viewport: { width: mobile ? 360 : 1100, height: 860 } })
     try {
       const page = await context.newPage()
@@ -145,6 +145,10 @@ for (const boundary of [1, 20]) {
       const form = page.locator('.party-create-fields')
       const low = form.getByRole('slider', { name: /희망 최소 인원/ })
       const high = form.getByRole('slider', { name: /최대 인원/ })
+      await expect(low).toHaveValue('2')
+      await expect(high).toHaveValue('4')
+      await low.press('ArrowLeft')
+      await expect(low).toHaveValue('2')
       await expect(form.getByPlaceholder('오세요 오세요 다 오세요')).toBeVisible()
       await expect(form.getByRole('group', { name: '필요한 플레이 시간' }).getByRole('radio')).toHaveCount(5)
       if (process.env.CAPTURE_CREATE_CONTROLS) {
@@ -164,7 +168,7 @@ for (const boundary of [1, 20]) {
       await track.scrollIntoViewIfNeeded()
       const box = await track.boundingBox()
       if (!box) throw new Error('Missing participant slider')
-      const x = (value: number) => box.x + box.width * (value - 1) / 19
+      const x = (value: number) => box.x + box.width * (value - 2) / 18
       const y = box.y + box.height / 2
       if (mobile) await page.touchscreen.tap(x(10), y)
       else {

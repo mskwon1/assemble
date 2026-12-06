@@ -1,7 +1,6 @@
 import { useId } from 'react'
 import { Label, Slider, SliderFill, SliderOutput, SliderThumb, SliderTrack } from 'react-aria-components'
-
-export const maximumRecruitmentPeople = 20
+import { minimumRecruitmentPeople, maximumWebRecruitmentPeople } from '../../modules/events/recruitment-size.js'
 const hourPresets = [
   { value: 1, label: '1시간 이하' },
   { value: 2, label: '2시간' },
@@ -26,7 +25,7 @@ export function ParticipantRange({ minimum, capacity, disabled, error, onChange 
   const noteId = useId()
   const errorId = useId()
   return <Slider className="party-size" data-equal={minimum === capacity || undefined} aria-describedby={error ? `${noteId} ${errorId}` : noteId}
-    minValue={1} maxValue={maximumRecruitmentPeople} step={1} isDisabled={disabled}
+    minValue={minimumRecruitmentPeople} maxValue={maximumWebRecruitmentPeople} step={1} isDisabled={disabled}
     value={[minimum, capacity]} onChange={([low, high]) => onChange(low!, high!)}>
     <div className="party-size__header">
       <Label className="party-choice-title">희망 인원</Label>
@@ -39,7 +38,7 @@ export function ParticipantRange({ minimum, capacity, disabled, error, onChange 
         <SliderThumb className="party-size__thumb" index={0} name="minimum" aria-label="희망 최소 인원" />
         <SliderThumb className="party-size__thumb" index={1} name="capacity" aria-label="최대 인원" />
       </SliderTrack>
-      <div aria-hidden="true" className="party-size__ends"><span>1명</span><span>{maximumRecruitmentPeople}명</span></div>
+      <div aria-hidden="true" className="party-size__ends"><span>{minimumRecruitmentPeople}명</span><span>{maximumWebRecruitmentPeople}명</span></div>
     </div>
     {error && <span className="field-error" id={errorId}>{error}</span>}
   </Slider>

@@ -40,7 +40,7 @@ async function person(name: string): Promise<Person> {
 
 async function fixture(people = 3): Promise<Fixture> {
   const host = await person('host'); const target = await person('target'); const other = people === 3 ? await person('other') : target
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: people, durationMinutes: 60 }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: people, durationMinutes: 60 }, { actorMemberId: host.id })
   await joinEvent({ commandId: `join-target:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: target.id })
   if (people === 3) await joinEvent({ commandId: `join-other:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: other.id })
   const participations = await db(async (client) => Promise.all([host, target, other].slice(0, people).map(async (member) => (await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, member.id])).rows[0]!.id)))
@@ -49,7 +49,7 @@ async function fixture(people = 3): Promise<Fixture> {
 
 async function openFixture(): Promise<Fixture> {
   const host = await person('open-host'); const target = await person('open-target'); const other = await person('open-other')
-  const event = await createEvent({ commandId: `create-open:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create-open:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host.id })
   await joinEvent({ commandId: `join-open-target:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: target.id })
   const participations = await db(async (client) => Promise.all([host, target].map(async (member) => (await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, member.id])).rows[0]!.id)))
   return { eventId: event.eventId, host, target, other, participations }

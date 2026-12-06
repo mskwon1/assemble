@@ -31,7 +31,7 @@ describe('the same Discord account participates separately in two servers', () =
     b = members.rows.find(row => row.workspace_id===workspace)!.id
     await pool.query('INSERT INTO discord_delivery_preferences(member_id,generation,consent_at,confirmed_at) SELECT id,1,now(),now() FROM members WHERE auth_user_id=$1', [userId])
     await pool.query('INSERT INTO steam_games(app_id,name) VALUES ($1,$2)', [gameId, '서버별 시험 게임'])
-    const options = { commandId:'same-command', gameAppId:gameId, period: { kind:'week' as const, monday:'2099-01-05' }, minimum:1, capacity:3, durationMinutes:60 }
+    const options = { commandId:'same-command', gameAppId:gameId, period: { kind:'week' as const, monday:'2099-01-05' }, minimum:2, capacity:3, durationMinutes:60 }
     eventId = (await createEvent(options, { actorMemberId:b })).eventId
     await createEvent(options, { actorMemberId:a })
   })

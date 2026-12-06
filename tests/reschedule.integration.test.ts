@@ -6,7 +6,7 @@ import { migrateDatabase } from '../src/db/migrate.js'
 import { submitAvailability } from '../src/modules/events/availability.js'
 import { listConfirmedSchedules } from '../src/modules/events/calendar.js'
 import { answerProposal, proposeSchedule, rescheduleEvent } from '../src/modules/events/proposals.js'
-import { createEvent, joinEvent } from '../src/modules/events/service.js'
+import { closeEvent, createEvent, joinEvent } from '../src/modules/events/service.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
 import type { DiscordClient } from '../src/modules/notifications/discord-client.js'
 
@@ -22,8 +22,9 @@ async function reset(): Promise<void> { await withClient(async (client) => { awa
 async function member(name: string): Promise<Member> { return withClient(async (client) => { const userId = randomUUID(); await client.query('INSERT INTO "user" (id,name,email) VALUES ($1,$2,$3)', [userId, name, `${userId}@fixture.invalid`]); const row = await client.query<{ readonly id: string }>("INSERT INTO members (auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,'active') RETURNING id", [userId, `subject-${userId}`, name]); await client.query('INSERT INTO discord_delivery_preferences (member_id,generation,consent_at,confirmed_at) VALUES ($1,1,now(),now())', [row.rows[0]!.id]); return { id: row.rows[0]!.id } }) }
 async function fixture(people = 2): Promise<Fixture> {
   const host = await member('host'); const guests = await Promise.all([...Array(people - 1)].map((_, index) => member(`guest-${index}`)))
-  const created = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: people, durationMinutes: 60 }, { actorMemberId: host.id })
+  const created = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: Math.max(2, people), durationMinutes: 60 }, { actorMemberId: host.id })
   for (const guest of guests) await joinEvent({ commandId: `join:${randomUUID()}`, eventId: created.eventId }, { actorMemberId: guest.id })
+  if (people === 1) await closeEvent({ commandId: 'close-solo', eventId: created.eventId }, { actorMemberId: host.id })
   const values = [host, ...guests]
   const rows = await withClient(async (client) => ({ roundId: (await client.query<{ readonly id: string }>('SELECT current_round_id AS id FROM events WHERE id=$1', [created.eventId])).rows[0]!.id, participants: await Promise.all(values.map(async (person) => (await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2', [created.eventId, person.id])).rows[0]!.id)) }))
   return { eventId: created.eventId, roundId: rows.roundId, host, guests, participants: rows.participants }

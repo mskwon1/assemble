@@ -46,7 +46,7 @@ async function member(name: string): Promise<Member> {
 async function availabilityEvent(durationMinutes = 60, monday = '2099-01-05'): Promise<{ readonly host: Member; readonly guest: Member; readonly eventId: string; readonly roundId: string; readonly hostParticipationId: string; readonly guestParticipationId: string }> {
   const host = await member('host')
   const guest = await member('guest')
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday }, minimum: 1, capacity: 2, durationMinutes }, { actorMemberId: host.id })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday }, minimum: 2, capacity: 2, durationMinutes }, { actorMemberId: host.id })
   const closed = await joinEvent({ commandId: `join:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: guest.id })
   const roundId = closed.phase === 'availability' ? await currentRound(event.eventId) : (() => { throw new Error('fixture did not close') })()
   return { host, guest, eventId: event.eventId, roundId, hostParticipationId: await participationId(event.eventId, host.id), guestParticipationId: await participationId(event.eventId, guest.id) }

@@ -297,7 +297,7 @@ describe('Discord interaction ingress and worker', () => {
     })
     expect((await handleDiscordInteraction({ request: request(command('fenced')), configuration, allowedCommands })).status).toBe(200)
     const registry: InteractionRegistry = new Map([['fixture', async ({ client, actorMemberId, commandId }) => {
-      const result = await createEvent({ commandId, gameAppId: 98765, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId, client })
+      const result = await createEvent({ commandId, gameAppId: 98765, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 2, durationMinutes: 60 }, { actorMemberId, client })
       await client.query('UPDATE discord_interaction_inbox SET lease_token=gen_random_uuid() WHERE interaction_id=$1', [fixtureId('fenced')])
       return { version: 1, content: result.eventId }
     }]])

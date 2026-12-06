@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
+import { recordFinalPublicationIntent } from '../src/modules/discord-events/transitions.server.js'
 import { runDiscordEventSyncBatch } from '../src/modules/discord-events/worker.server.js'
 import type { DiscordScheduledEvent, DiscordScheduledEventClient } from '../src/modules/discord-events/client.server.js'
 import { requestPublicationAction } from '../src/modules/discord-events/service.js'
@@ -102,6 +103,42 @@ describe('Discord event worker', () => {
     await withClient(client => client.query("UPDATE guild_workspaces SET guild_id='guild-1',channel_id='worker-channel' WHERE id=1"))
   })
   afterAll(() => { delete process.env.DISCORD_GUILD_ID; delete process.env.DISCORD_EVENTS_PUBLIC_ORIGIN })
+
+  it.each(['두 번째 보스부터 시작합니다.\n@everyone <#123>', '🎮'.repeat(500), ''])('publishes the saved recruitment description and can inspect the same event', async note => {
+    const item = await fixture()
+    await withClient(async db => {
+      await db.query('DELETE FROM discord_event_sync_jobs WHERE binding_id=$1', [item.bindingId])
+      await db.query('DELETE FROM discord_event_bindings WHERE id=$1', [item.bindingId])
+      await db.query('UPDATE events SET description=$1 WHERE id=$2', [note || null, item.eventId])
+      await recordFinalPublicationIntent(db, item)
+      await db.query("UPDATE events SET description='변경된 설명' WHERE id=$1", [item.eventId])
+    })
+    const binding = await withClient(async db => (await db.query<{ id: string; marker: string }>(
+      'SELECT id,marker FROM discord_event_bindings WHERE event_id=$1', [item.eventId])).rows[0]!)
+    let published = remote()
+    const discord = client({
+      createExternal: async input => {
+        published = { ...published, name: input.name, description: input.description, location: input.location }
+        return { ok: true, event: published }
+      },
+      get: async () => ({ ok: true, event: published }),
+    })
+    await withClient(db => runDiscordEventSyncBatch({ client: db, discord }))
+    const suffix = '\nhttps://assemble.example/parties/' + item.eventId + '\n\n[assemble:' + binding.marker + ']'
+    const body = published.description!
+    expect(body.endsWith(suffix)).toBe(true)
+    expect(body.length).toBeLessThanOrEqual(1000)
+    const prefix = body.slice(0, -suffix.length)
+    if (note.startsWith('🎮')) {
+      expect(prefix).toMatch(/^(?:🎮)+$/u)
+      expect(body.length).toBeGreaterThanOrEqual(999)
+    } else {
+      expect(prefix).toBe(note ? '두 번째 보스부터 시작합니다.\n@\u200beveryone <\u200b#123\\>' : 'Fixture game')
+    }
+    await enqueue({ ...item, bindingId: binding.id }, 'inspect', { target: published.id })
+    await withClient(db => runDiscordEventSyncBatch({ client: db, discord }))
+    expect(await jobState(binding.id, 'inspect')).toMatchObject({ state: 'succeeded', error: null })
+  })
 
   it('routes creates to their owning guild and blocks a misbound cleanup before contacting Discord', async () => {
     const secondGuild = randomUUID()
