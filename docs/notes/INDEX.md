@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-188-public-recruitment](issue-188-public-recruitment/README.md) — 새 모집을 지정 Discord 채널에 공개 게시한다. · 2026-12-06
+- `운영` [issue-188-public-recruitment](issue-188-public-recruitment/README.md) — 새 모집을 지정 Discord 채널에 공개 게시한다. · 2026-12-06
 
 - `운영` [issue-186-edit-recruitment](issue-186-edit-recruitment/README.md) — 방장이 기존 모집 조건을 편집한다. · 2026-12-06
 - `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-12-06
