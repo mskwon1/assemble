@@ -1,3 +1,4 @@
+import { playPeriodLabel } from '../../modules/events/play-period-label'
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { GameCover, type GameChoice } from '../games/game-picker'
@@ -46,21 +47,9 @@ export type Party = {
   readonly cancelledAt: string | null
 }
 
-const korea = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })
-
 export function gameName(game: GameChoice): string { return game.name ?? '이름 없는 게임' }
 export function periodLabel(party: Party): string {
-  if (party.period.kind === 'undecided') return '일정 미정'
-  const startsAt = new Date(party.period.startsAt)
-  const endsAt = new Date(party.period.endsAt)
-  if (party.period.kind === 'day') {
-    const date = startsAt.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })
-    const weekday = startsAt.toLocaleDateString('ko-KR', { weekday: 'short', timeZone: 'Asia/Seoul' })
-    return `${date} (${weekday})`
-  }
-  if (party.period.kind === 'month') return `${startsAt.toLocaleString('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' })}`
-  const end = new Date(endsAt.getTime() - 1)
-  return `${korea.format(startsAt)}–${korea.format(end)}`
+  return playPeriodLabel(party.period)
 }
 export function recruitmentLabel(party: Pick<Party, 'phase' | 'recruitmentStatus'>): string {
   if (party.recruitmentStatus === 'closed') return '모집 마감'

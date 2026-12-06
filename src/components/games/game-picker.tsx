@@ -1,3 +1,4 @@
+import { gameCoverSource } from '../../modules/games/game-cover'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { CatalogCursor } from '../../modules/games/service'
 import { Button } from '../ui/button'
@@ -11,15 +12,6 @@ export type GameChoice = {
   readonly localizedName?: string
   readonly reviewCount?: number
   readonly currentPlayers?: number
-}
-
-const maximumSteamAppId = 2_147_483_647
-
-function gameCoverSource({ appId, imageUrl }: GameChoice): string | undefined {
-  const provided = imageUrl?.trim()
-  if (provided) return provided
-  if (!Number.isSafeInteger(appId) || appId < 1 || appId > maximumSteamAppId) return undefined
-  return `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
 }
 
 export function GameCover({ game }: { readonly game: GameChoice }) {

@@ -16,7 +16,7 @@ const fields = {
 } as const
 const labels = {
   minimum: '최소 인원', capacity: '최대 인원', duration: '플레이 시간 (분, 30분 단위)',
-  period: '모집 기간 (예: 내일, 12/9 하루, 다음 주)', description: '모집 설명', game: '게임 ID (검색 결과의 괄호 안 숫자)',
+  period: '모집 기간 (예: 내일, 12/9 하루, 다음 주)', description: '모집 설명 (지정 채널에 공개)', game: '게임 ID (검색 결과의 괄호 안 숫자)',
 }
 export type Correction = keyof typeof fields
 export type DraftBinding = { v: 1; draft: CreateDraft; correction: Correction | 'retry' }

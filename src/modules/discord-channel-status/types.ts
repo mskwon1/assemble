@@ -37,6 +37,13 @@ export type DiscordActionRow = {
 
 export type ChannelStatusMessage = {
   readonly content: string
+  readonly embeds?: readonly {
+    readonly title: string
+    readonly color: number
+    readonly description?: string
+    readonly fields: readonly { readonly name: string; readonly value: string; readonly inline: boolean }[]
+    readonly image?: { readonly url: string }
+  }[]
   readonly components: readonly DiscordActionRow[]
   readonly allowed_mentions: DiscordAllowedMentions
 }

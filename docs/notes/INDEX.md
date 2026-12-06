@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-190-rich-announcements](issue-190-rich-announcements/README.md) — 지정 채널의 공개 모집 카드에서 게임 표지, 일정과 참가 인원을 확인한다. · 2026-12-06
+
 - `운영` [issue-188-public-recruitment](issue-188-public-recruitment/README.md) — 새 모집을 지정 Discord 채널에 공개 게시한다. · 2026-12-06
 
 - `운영` [issue-186-edit-recruitment](issue-186-edit-recruitment/README.md) — 방장이 기존 모집 조건을 편집한다. · 2026-12-06

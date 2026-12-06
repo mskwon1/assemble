@@ -2,19 +2,18 @@ import type { PoolClient } from 'pg'
 import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { createDiscordChannelStatusClient } from '../discord-channel-status/client.server.js'
 import { channelStatusConfiguration } from '../discord-channel-status/config.server.js'
-import type { ChannelStatusMessage, DiscordChannelStatusClient, DiscordChannelStatusFailure } from '../discord-channel-status/types.js'
-import { recruitmentModeLabel, type RecruitmentMode } from '../events/recruitment-mode.js'
+import type { DiscordChannelStatusClient, DiscordChannelStatusFailure } from '../discord-channel-status/types.js'
 import { discordProviderBlocked, recordDiscordProviderFailure } from '../notifications/service.js'
-import { escapedDescription, takeText } from './text.js'
+import { publicRecruitmentCard, type PublicRecruitment } from './public-recruitment-card.js'
 
 type Job = { eventId: string; guildId: string; channelId: string; messageId: string | null; lease: string; recovering: boolean }
-type Party = { name: string; mode: RecruitmentMode; minimum: number; capacity: number; phase: string; finalStart: Date | null; status: 'open' | 'closed' }
 
 // Discord enforces create nonces for only a few minutes. Keep the first attempted POST as the fixed time origin.
 const recoverySeconds = 90
 async function claim(client: PoolClient): Promise<Job | undefined> {
   const result = await client.query<Job>(`WITH due AS (
-    SELECT a.event_id FROM discord_recruitment_announcements a WHERE next_attempt_at <= now()
+    SELECT a.event_id FROM discord_recruitment_announcements a WHERE (next_attempt_at <= now()
+      OR (card_version < 2 AND message_id IS NOT NULL AND error_code IS NULL))
       AND NOT EXISTS (SELECT 1 FROM guild_workspaces w WHERE w.guild_id=a.guild_id AND w.channel_id=a.channel_id AND w.recruitment_rate_limited_until>now())
       AND (lease_until IS NULL OR lease_until <= now()) ORDER BY next_attempt_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
   ) UPDATE discord_recruitment_announcements a SET lease_token=gen_random_uuid(), lease_until=clock_timestamp()+interval '30 seconds'
@@ -25,6 +24,7 @@ async function claim(client: PoolClient): Promise<Job | undefined> {
 
 async function finish(client: PoolClient, job: Job, result: { error?: string; retrySeconds?: number; refreshAt?: Date; messageId?: string; clearAttempt?: boolean }) {
   await client.query(`UPDATE discord_recruitment_announcements SET message_id=COALESCE($3,message_id), error_code=$4,
+    card_version=CASE WHEN $3::text IS NOT NULL THEN 2 ELSE card_version END,
     next_attempt_at=COALESCE(clock_timestamp()+make_interval(secs=>$5),$7::timestamptz), first_post_at=CASE WHEN $6 THEN NULL ELSE first_post_at END,
     lease_token=NULL, lease_until=NULL WHERE event_id=$1 AND lease_token=$2`,
   [job.eventId, job.lease, result.messageId ?? null, result.error ?? null, result.retrySeconds ?? null, result.clearAttempt ?? false, result.refreshAt ?? null])
@@ -51,17 +51,6 @@ async function failure(client: PoolClient, job: Job, error: DiscordChannelStatus
   })
 }
 
-function card(job: Job, party: Party, origin: string, refill: boolean): ChannelStatusMessage {
-  const name = escapedDescription(takeText(party.name.replace(/\s+/g, ' ').replaceAll('@', '@\u200b').replaceAll('<', '‹').replaceAll('>', '›'), 150)).replace(/[[\]()]/g, '\\$&')
-  const state = party.phase === 'cancelled' ? '모집 취소' : party.phase === 'final' ? (refill ? '일정 확정 · 빈자리 모집 중' : '일정 확정 · 모집 마감') : party.status === 'open' ? '모집 중' : '모집 마감'
-  const seats = party.minimum === party.capacity ? party.capacity : `${party.minimum}~${party.capacity}`
-  return {
-    content: `🎮 **${name}**\n${recruitmentModeLabel(party.mode)} · ${state} · 희망 인원 ${seats}명`,
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: '모집 보기', url: `${origin}/parties/${job.eventId}` }] }],
-    allowed_mentions: { parse: [] },
-  }
-}
-
 async function publish(client: PoolClient, job: Job, discord: DiscordChannelStatusClient, signal?: AbortSignal) {
   let config
   try { config = channelStatusConfiguration(job) } catch { /* A corrected deployment setting can resume the job. */ }
@@ -86,8 +75,15 @@ async function publish(client: PoolClient, job: Job, discord: DiscordChannelStat
   await transaction(client, async () => {
     // A channel move or party mutation either commits before this snapshot or waits for the bounded Discord write.
     const workspace = await client.query(scopeSql + ' FOR NO KEY UPDATE OF w', scopeArgs)
-    const party = await client.query<Party>(`SELECT g.name,e.recruitment_mode AS mode,e.minimum,e.capacity,e.phase,e.recruitment_status AS status,p.starts_at AS "finalStart"
-      FROM events e JOIN game_catalog g ON g.app_id=e.game_app_id LEFT JOIN event_schedule_proposals p ON p.id=e.current_proposal_id AND p.status='final' WHERE e.id=$1 FOR SHARE OF e`, [job.eventId])
+    // Acquire the event lock before taking the snapshot that also counts participation rows.
+    await client.query('SELECT id FROM events WHERE id=$1 FOR SHARE', [job.eventId])
+    const party = await client.query<PublicRecruitment>(`SELECT g.name,g.app_id AS "appId",g.image_url AS "imageUrl",
+      CASE WHEN a.share_description THEN e.description END AS description,
+      e.recruitment_mode AS mode,e.minimum,e.capacity,e.phase,e.recruitment_status AS status,p.starts_at AS "finalStart",
+      e.period_kind AS "periodKind",e.period_starts_at AS "startsAt",e.period_ends_at AS "endsAt",e.duration_minutes AS "durationMinutes",
+      (SELECT count(*)::int FROM event_participations ep WHERE ep.event_id=e.id AND ep.left_at IS NULL) AS "participantCount"
+      FROM events e JOIN game_catalog g ON g.app_id=e.game_app_id JOIN discord_recruitment_announcements a ON a.event_id=e.id
+      LEFT JOIN event_schedule_proposals p ON p.id=e.current_proposal_id AND p.status='final' WHERE e.id=$1`, [job.eventId])
     const permit = await client.query<{ timely: boolean }>(`SELECT first_post_at > clock_timestamp()-make_interval(secs=>$3) AS timely
       FROM discord_recruitment_announcements WHERE event_id=$1 AND lease_token=$2 AND lease_until>clock_timestamp()
       FOR UPDATE`, [job.eventId, job.lease, recoverySeconds])
@@ -107,7 +103,7 @@ async function publish(client: PoolClient, job: Job, discord: DiscordChannelStat
       return finish(client, job, { error: job.recovering ? 'create_outcome_unknown' : 'closed_before_post' })
     }
     if (!job.messageId && !permit.rows[0]!.timely) return finish(client, job, { error: 'create_outcome_unknown' })
-    const message = card(job, view, config.publicOrigin, Boolean(refreshAt))
+    const message = publicRecruitmentCard(view, `${config.publicOrigin}/parties/${job.eventId}`, Boolean(refreshAt))
     const input = { channelId: job.channelId, message, signal }
     const sent = job.messageId ? await discord.edit({ ...input, messageId: job.messageId })
       : await discord.create({ ...input, nonce: Buffer.from(job.eventId.replaceAll('-', ''), 'hex').toString('base64url') })
