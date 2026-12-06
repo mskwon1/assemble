@@ -7,12 +7,13 @@ import { GameCover, GamePicker, type GameChoice } from '../../components/games/g
 import { DurationPicker, isRecruitmentHourPreset, ParticipantRange } from '../../components/inputs/number-controls'
 import { minimumRecruitmentPeople, maximumWebRecruitmentPeople } from '../../modules/events/recruitment-size.js'
 import { isDate } from '../../components/inputs/date-utils'
+import { ChoiceCard, PeriodUnitCards } from '../../components/inputs/choice-card'
 import { PeriodPicker } from '../../components/inputs/period-picker'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
 import { gameName } from '../../components/parties/party-ui'
 import { maximumEventDescriptionLength, normalizeDescription } from '../../modules/events/description'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
-import { Icon, type IconName } from '../../components/ui/icon'
+import { Icon } from '../../components/ui/icon'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { TextareaField } from '../../components/ui/textarea-field'
@@ -52,28 +53,6 @@ function mondayIsValid(value: string, minimum: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < minimum) return false
   const date = new Date(`${value}T00:00:00.000Z`)
   return date.toISOString().slice(0, 10) === value && date.getUTCDay() === 1
-}
-
-function ChoiceCard({ group, label, description, icon, value, checked, onSelect }: {
-  readonly group: string
-  readonly label: string
-  readonly description: string
-  readonly icon: IconName
-  readonly value: string
-  readonly checked: boolean
-  readonly onSelect: () => void
-}) {
-  const id = `${group}-${value}`
-  return <label className="party-option">
-    <input type="radio" name={group} value={value} checked={checked} onChange={onSelect}
-      aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} />
-    <Icon name={icon} size={21} />
-    <span className="party-option__text">
-      <strong id={`${id}-title`}>{label}</strong>
-      <span id={`${id}-description`}>{description}</span>
-    </span>
-    <span className="party-option__check" aria-hidden="true">{checked && <Icon name="check" size={14} viewBox="0 -0.5 24 24" />}</span>
-  </label>
 }
 
 function NewParty() {
@@ -166,9 +145,7 @@ function NewParty() {
             <legend>플레이 기간</legend>
             <div className="party-options party-options--period">
               <ChoiceCard group="periodKind" value="undecided" icon="clock" label="일정 미정" description="참가자를 모은 뒤 결정" checked={periodKind === 'undecided'} onSelect={() => { setPeriodKind('undecided'); changed() }} />
-              <ChoiceCard group="periodKind" value="day" icon="calendar" label="일 단위" description="고른 하루 안에서 조율" checked={periodKind === 'day'} onSelect={() => { setPeriodKind('day'); changed() }} />
-              <ChoiceCard group="periodKind" value="week" icon="calendar" label="주 단위" description="선택한 주 안에서 조율" checked={periodKind === 'week'} onSelect={() => { setPeriodKind('week'); changed() }} />
-              <ChoiceCard group="periodKind" value="month" icon="calendar" label="월 단위" description="선택한 달 안에서 조율" checked={periodKind === 'month'} onSelect={() => { setPeriodKind('month'); changed() }} />
+              <PeriodUnitCards group="periodKind" value={periodKind} onChange={kind => { setPeriodKind(kind); changed() }} />
             </div>
             {periodKind === 'day' && <PeriodPicker disabled={pending} error={errors.day} kind="day" min={defaults.today} onChange={value => { setDayValue(value); changed() }} value={dayValue} />}
             {periodKind === 'week' && <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={value => { setWeekValue(value); changed() }} value={weekValue} />}

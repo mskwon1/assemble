@@ -545,6 +545,8 @@ test('failed host deadline and period forms retain entered values, and a pending
     const monday = nextMondayAfter(event.period)
     await hostPage.getByRole('button', { name: '기간 변경' }).click()
     const periodDialog = hostPage.getByRole('dialog', { name: '플레이 기간 변경' })
+    await expect(periodDialog.getByRole('radio')).toHaveCount(3)
+    await expect(periodDialog.getByRole('radio', { name: '주 단위' })).toBeChecked()
     await periodDialog.getByRole('button', { name: '다음', exact: true }).click()
     await expect(periodDialog.getByText('현재와 다른 플레이 기간을 선택하십시오.')).toBeVisible()
     await setDate(hostPage, '플레이 주', monday)

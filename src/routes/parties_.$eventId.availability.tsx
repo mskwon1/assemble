@@ -19,6 +19,7 @@ import { CommonWeek, ProposedTime } from '../components/scheduling/common-week'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
 import { isDate, mondayFor } from '../components/inputs/date-utils'
 import type { EventPeriodInput } from '../modules/events/period'
+import { PeriodUnitCards } from '../components/inputs/choice-card'
 import { PeriodPicker } from '../components/inputs/period-picker'
 import { AppShell, PartyBackLink, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
@@ -960,59 +961,44 @@ function PeriodDialog({
       }}
       open={open}
     >
-      <DialogContent>
-        <DialogTitle className="section-title">플레이 기간 변경</DialogTitle>
-        <DialogDescription className="support-text">
-          현재 기간: {toKstDateTime(previous.startsAt).slice(0, 10)}
-          {previous.kind !== 'day' && '–' + toKstDateTime(
-            new Date(new Date(previous.endsAt).getTime() - 1).toISOString(),
-          ).slice(0, 10)}
-          . 전원에게 다시 입력을 요청하고 기한은 24시간으로 시작합니다. 겹치는
-          기존 시간은 초안으로만 남고 모두 다시 제출해야 합니다.
-        </DialogDescription>
-        {confirming ? (
-          <p className="support-text">
-            새 기간: {selectedLabel}. 새 회차에서 전원이 다시 제출해야 합니다.
-          </p>
-        ) : (
-          <>
-            <div className="segment-control">
-              <label><input checked={kind === 'day'} disabled={disabled} name="period-kind" onChange={() => onKind('day')} type="radio" /> 일</label>
-              <label>
-                <input
-                  checked={kind === 'week'}
-                  disabled={disabled}
-                  name="period-kind"
-                  onChange={() => onKind('week')}
-                  type="radio"
-                />{' '}
-                주
-              </label>
-              <label>
-                <input
-                  checked={kind === 'month'}
-                  disabled={disabled}
-                  name="period-kind"
-                  onChange={() => onKind('month')}
-                  type="radio"
-                />{' '}
-                월
-              </label>
-            </div>
-            <PeriodPicker
-              disabled={disabled}
-              error={error}
-              kind={kind}
-              onChange={kind === 'day' ? onDay : kind === 'week' ? onMonday : onMonth}
-              value={kind === 'day' ? day : kind === 'week' ? monday : month}
-            />
-          </>
-        )}
-        {requestError ? (
-          <p className="field-error" role="alert">
-            {requestError}
-          </p>
-        ) : null}
+      <DialogContent className="period-dialog">
+        <header className="period-dialog__header">
+          <DialogTitle className="section-title">플레이 기간 변경</DialogTitle>
+          <DialogDescription className="support-text">
+            현재 기간: {toKstDateTime(previous.startsAt).slice(0, 10)}
+            {previous.kind !== 'day' && '–' + toKstDateTime(
+              new Date(new Date(previous.endsAt).getTime() - 1).toISOString(),
+            ).slice(0, 10)}
+            . 전원에게 다시 입력을 요청하고 기한은 24시간으로 시작합니다. 겹치는
+            기존 시간은 초안으로만 남고 모두 다시 제출해야 합니다.
+          </DialogDescription>
+        </header>
+        <div className="period-dialog__body">
+          {confirming ? (
+            <p className="support-text">
+              새 기간: {selectedLabel}. 새 회차에서 전원이 다시 제출해야 합니다.
+            </p>
+          ) : (
+            <fieldset className="party-choice-group" disabled={disabled}>
+              <legend>입력 가능한 기간</legend>
+              <div className="party-options party-options--period">
+                <PeriodUnitCards group="period-kind" value={kind} onChange={onKind} />
+              </div>
+              <PeriodPicker
+                disabled={disabled}
+                error={error}
+                kind={kind}
+                onChange={kind === 'day' ? onDay : kind === 'week' ? onMonday : onMonth}
+                value={kind === 'day' ? day : kind === 'week' ? monday : month}
+              />
+            </fieldset>
+          )}
+          {requestError ? (
+            <p className="field-error" role="alert">
+              {requestError}
+            </p>
+          ) : null}
+        </div>
         <div className="dialog-actions">
           <Button disabled={disabled} onClick={onClose} variant="secondary">
             취소
