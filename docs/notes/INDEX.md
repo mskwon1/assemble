@@ -2,7 +2,7 @@
 
 - `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-12-06
 
-- `운영` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식과 기간을 카드로 고르고, 방장을 포함한 2~20명의 희망 인원과 플레이 시간을 정한다. · 2026-12-06
+- `운영` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식과 일·주·월·미정 기간을 카드로 고르고, 방장을 포함한 2~20명의 희망 인원과 플레이 시간을 정한다. · 2026-12-06
 
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-06
 

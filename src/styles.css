@@ -749,7 +749,7 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 }
 .party-options { display: grid; gap: 8px; margin-block-start: 10px; }
 .party-options--mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.party-options--period { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.party-options--period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .party-options + * { margin-block-start: var(--space-card); }
 .party-option, .duration-chip {
   position: relative; cursor: pointer; color: var(--foreground);

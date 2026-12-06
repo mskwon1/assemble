@@ -26,6 +26,7 @@ function weekSlots(windows: readonly AvailabilityRange[], duration: number) {
 }
 
 type Props = {
+  singleDate?: string
   windows: readonly AvailabilityRange[]
   duration: number
   members: number
@@ -36,7 +37,7 @@ type Props = {
   onPersonal: () => void
 }
 
-export function CommonWeek({ windows, duration, members, canPropose, disabled, selected, onPick, onPersonal }: Props) {
+export function CommonWeek({ singleDate, windows, duration, members, canPropose, disabled, selected, onPick, onPersonal }: Props) {
   const weeks = useMemo(() => weekSlots(windows, duration), [windows, duration])
   const [requestedWeek, setRequestedWeek] = useState('')
   const [preview, setPreview] = useState<number>()
@@ -44,13 +45,15 @@ export function CommonWeek({ windows, duration, members, canPropose, disabled, s
   const monday = weeks.has(requestedWeek) ? requestedWeek : mondays[0]
   if (!monday) return null
   const slots = weeks.get(monday)!
-  const days = [monday]
-  for (let i = 1; i < 7; i++) days.push(nextDate(days[i - 1]!))
+  const days = [singleDate ?? monday]
+  if (!singleDate) {
+    while (days.length < 7) days.push(nextDate(days[days.length - 1]!))
+  }
   const activeDays = new Set([...slots.keys()].map(local => local.slice(0, 10)))
   const index = mondays.indexOf(monday)
   const rows = halfHourTimes.flatMap((time, i) => days.some(day => slots.has(day + 'T' + time)) ? [i] : [])
   const startOfSelection = preview ?? (selected ? Date.parse(selected) : NaN)
-  const last = days[6]!
+  const last = days[days.length - 1]!
   const shortDate = (date: string) => Number(date.slice(5, 7)) + '월 ' + Number(date.slice(8)) + '일'
 
   return <section className="common-review" aria-labelledby="common-week-title">
@@ -64,7 +67,7 @@ export function CommonWeek({ windows, duration, members, canPropose, disabled, s
     <div className="common-board">
       <div className="common-board-toolbar">
         <div className="common-week-nav">
-          <h2>{shortDate(monday)} – {last.slice(5, 7) === monday.slice(5, 7) ? Number(last.slice(8)) + '일' : shortDate(last)}</h2>
+          <h2>{singleDate ? shortDate(singleDate) : shortDate(monday) + ' – ' + (last.slice(5, 7) === monday.slice(5, 7) ? Number(last.slice(8)) + '일' : shortDate(last))}</h2>
           {mondays.length > 1 && <div>
             <Button compact variant="ghost" aria-label="이전 공통 시간 주" disabled={disabled || index === 0} onClick={() => setRequestedWeek(mondays[index - 1]!)}><Icon name="chevron-left" size={16} /></Button>
             <Button compact variant="ghost" aria-label="다음 공통 시간 주" disabled={disabled || index === mondays.length - 1} onClick={() => setRequestedWeek(mondays[index + 1]!)}><Icon name="chevron-right" size={16} /></Button>
@@ -73,10 +76,10 @@ export function CommonWeek({ windows, duration, members, canPropose, disabled, s
         <span className="support-text">한국 시간</span>
       </div>
       <div className="common-grid-scroll">
-        <table style={{ '--common-days': activeDays.size } as CSSProperties} className="common-grid" aria-label="전원 공통 주간 시간표" onPointerLeave={() => setPreview(undefined)}>
-          <thead><tr><th scope="col">시간</th>{days.map((date, i) => <th scope="col" key={date} data-empty-day={!activeDays.has(date)}><span>{weekdays[i]}</span><strong>{Number(date.slice(8))}</strong></th>)}</tr></thead>
+        <table style={{ '--common-days': activeDays.size } as CSSProperties} className="common-grid" aria-label={singleDate ? '전원 공통 일간 시간표' : '전원 공통 주간 시간표'} onPointerLeave={() => setPreview(undefined)}>
+          <thead><tr><th scope="col">시간</th>{days.map((date, i) => <th scope="col" key={date} data-empty-day={!activeDays.has(date)}><span>{weekdays[singleDate ? (new Date(singleDate + 'T00:00:00Z').getUTCDay() + 6) % 7 : i]}</span><strong>{Number(date.slice(8))}</strong></th>)}</tr></thead>
           <tbody>{rows.map((row, i) => <Fragment key={row}>
-            {i > 0 && row > rows[i - 1]! + 1 && <tr className="common-gap"><td className="common-desktop-gap" colSpan={8}>중간 시간대 생략</td><td className="common-mobile-gap" colSpan={activeDays.size + 1}>중간 시간대 생략</td></tr>}
+            {i > 0 && row > rows[i - 1]! + 1 && <tr className="common-gap"><td className="common-desktop-gap" colSpan={days.length + 1}>중간 시간대 생략</td><td className="common-mobile-gap" colSpan={activeDays.size + 1}>중간 시간대 생략</td></tr>}
             <tr className={row % 2 ? 'common-half' : undefined}><th scope="row">{halfHourTimes[row]}</th>{days.map(day => {
               const local = day + 'T' + halfHourTimes[row]
               const slot = slots.get(local)

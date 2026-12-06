@@ -17,6 +17,8 @@ import {
 import { SubmissionRoster } from '../components/scheduling/submission-roster'
 import { CommonWeek, ProposedTime } from '../components/scheduling/common-week'
 import { DeadlinePicker } from '../components/inputs/deadline-picker'
+import { isDate, mondayFor } from '../components/inputs/date-utils'
+import type { EventPeriodInput } from '../modules/events/period'
 import { PeriodPicker } from '../components/inputs/period-picker'
 import { AppShell, PartyBackLink, type Viewer } from '../components/layout/app-shell'
 import { Button } from '../components/ui/button'
@@ -342,12 +344,11 @@ function CurrentAvailability({
   const [deadlineError, setDeadlineError] = useState<string>()
   const [periodOpen, setPeriodOpen] = useState(false)
   const [periodConfirm, setPeriodConfirm] = useState(false)
-  const [periodKind, setPeriodKind] = useState<'week' | 'month'>(
+  const [periodKind, setPeriodKind] = useState<'day' | 'week' | 'month'>(
     view.period.kind,
   )
-  const [monday, setMonday] = useState(
-    toKstDateTime(view.period.startsAt).slice(0, 10),
-  )
+  const [day, setDay] = useState(toKstDateTime(view.period.startsAt).slice(0, 10))
+  const [monday, setMonday] = useState(mondayFor(day))
   const [month, setMonth] = useState(
     toKstDateTime(view.period.startsAt).slice(0, 7),
   )
@@ -488,10 +489,8 @@ function CurrentAvailability({
       setPending(undefined)
     }
   }
-  const selectedPeriod = ():
-    | { readonly kind: 'week'; readonly monday: string }
-    | { readonly kind: 'month'; readonly year: number; readonly month: number }
-    | undefined => {
+  const selectedPeriod = (): EventPeriodInput | undefined => {
+    if (periodKind === 'day') return isDate(day) ? { kind: 'day', date: day } : undefined
     if (periodKind === 'week')
       return isKstMonday(monday) ? { kind: 'week', monday } : undefined
     const parts = /^(\d{4})-(\d{2})$/.exec(month)
@@ -501,18 +500,19 @@ function CurrentAvailability({
   }
   const validPeriod = () => {
     const selected = selectedPeriod()
+    if (!selected && periodKind === 'day') return '플레이할 날짜를 선택하십시오.'
     if (!selected)
       return periodKind === 'week'
         ? '실제 월요일 날짜를 선택하십시오.'
         : '유효한 연도와 월을 선택하십시오.'
     const currentStart = toKstDateTime(view.period.startsAt)
-    if (selected.kind === view.period.kind && (selected.kind === 'week'
+    if (selected.kind === view.period.kind && (selected.kind === 'day' ? selected.date === currentStart.slice(0, 10) : selected.kind === 'week'
       ? selected.monday === currentStart.slice(0, 10)
       : month === currentStart.slice(0, 7))) return '현재와 다른 플레이 기간을 선택하십시오.'
     const end =
-      selected.kind === 'week'
-        ? new Date(`${selected.monday}T00:00:00+09:00`).getTime() +
-          7 * 86_400_000
+      selected.kind !== 'month'
+        ? new Date(`${selected.kind === 'day' ? selected.date : selected.monday}T00:00:00+09:00`).getTime() +
+          (selected.kind === 'day' ? 1 : 7) * 86_400_000
         : new Date(
             Date.UTC(selected.year, selected.month, 1) - 9 * 3_600_000,
           ).getTime()
@@ -651,14 +651,14 @@ function CurrentAvailability({
   </div>
   const periodStart = toKstDateTime(view.period.startsAt).slice(0, 10)
   const periodEnd = toKstDateTime(new Date(Date.parse(view.period.endsAt) - 1).toISOString()).slice(0, 10)
-  const playPeriod = `${playDateLabel(periodStart)} – ${playDateLabel(periodEnd, periodStart)}`
+  const playPeriod = view.period.kind === 'day' ? playDateLabel(periodStart) : `${playDateLabel(periodStart)} – ${playDateLabel(periodEnd, periodStart)}`
   const deadlineKst = toKstDateTime(view.deadlineAt)
   const deadlineLabel = `${playDateLabel(deadlineKst.slice(0, 10))} ${deadlineKst.slice(11)}`
   return (
     <AppShell focusBack={back} focusTitle={reviewing ? view.game.name ?? '게임 약속' : undefined} showNavigation={false} viewer={viewer}>
       <div className={reviewing ? 'focus-shell' : 'focus-shell input-focus'}>
         <main className={reviewing ? 'page stack availability-page' : 'page availability-page input-workspace'}>
-          {hasCommon && <div id="common-times" hidden={!reviewing}><CommonWeek windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
+          {hasCommon && <div id="common-times" hidden={!reviewing}><CommonWeek singleDate={view.period.kind === 'day' ? periodStart : undefined} windows={view.commonWindows} duration={view.durationMinutes} members={view.requiredCount}
             canPropose={view.actions.canPropose} disabled={!hydrated || Boolean(pending)} selected={proposalStart}
             onPersonal={openPersonal} onPick={start => { setProposalStart(start); setProposalError(undefined); setProposalOpen(true) }} /></div>}
           {!reviewing && <header className="input-intro">
@@ -792,6 +792,8 @@ function CurrentAvailability({
         confirming={periodConfirm}
         disabled={dialogLocked}
         error={periodError}
+        day={day}
+        onDay={setDay}
         kind={periodKind}
         monday={monday}
         month={month}
@@ -806,7 +808,7 @@ function CurrentAvailability({
         previous={view.period}
         requestError={managementError}
         selectedLabel={
-          periodKind === 'week' ? `${monday}부터 7일` : `${month} 전체`
+          periodKind === 'day' ? day : periodKind === 'week' ? `${monday}부터 7일` : `${month} 전체`
         }
       />
       <CancelDialog
@@ -919,6 +921,8 @@ function PeriodDialog({
   disabled,
   error,
   kind,
+  day,
+  onDay,
   monday,
   month,
   onClose,
@@ -934,11 +938,13 @@ function PeriodDialog({
   readonly confirming: boolean
   readonly disabled: boolean
   readonly error?: string
-  readonly kind: 'week' | 'month'
+  readonly kind: 'day' | 'week' | 'month'
+  readonly day: string
+  readonly onDay: (value: string) => void
   readonly monday: string
   readonly month: string
   readonly onClose: () => void
-  readonly onKind: (kind: 'week' | 'month') => void
+  readonly onKind: (kind: 'day' | 'week' | 'month') => void
   readonly onMonday: (value: string) => void
   readonly onMonth: (value: string) => void
   readonly onSubmit: () => void
@@ -957,8 +963,8 @@ function PeriodDialog({
       <DialogContent>
         <DialogTitle className="section-title">플레이 기간 변경</DialogTitle>
         <DialogDescription className="support-text">
-          현재 기간: {toKstDateTime(previous.startsAt).slice(0, 10)}–
-          {toKstDateTime(
+          현재 기간: {toKstDateTime(previous.startsAt).slice(0, 10)}
+          {previous.kind !== 'day' && '–' + toKstDateTime(
             new Date(new Date(previous.endsAt).getTime() - 1).toISOString(),
           ).slice(0, 10)}
           . 전원에게 다시 입력을 요청하고 기한은 24시간으로 시작합니다. 겹치는
@@ -971,6 +977,7 @@ function PeriodDialog({
         ) : (
           <>
             <div className="segment-control">
+              <label><input checked={kind === 'day'} disabled={disabled} name="period-kind" onChange={() => onKind('day')} type="radio" /> 일</label>
               <label>
                 <input
                   checked={kind === 'week'}
@@ -996,9 +1003,8 @@ function PeriodDialog({
               disabled={disabled}
               error={error}
               kind={kind}
-              label={kind === 'week' ? '플레이 주' : '플레이 월'}
-              onChange={kind === 'week' ? onMonday : onMonth}
-              value={kind === 'week' ? monday : month}
+              onChange={kind === 'day' ? onDay : kind === 'week' ? onMonday : onMonth}
+              value={kind === 'day' ? day : kind === 'week' ? monday : month}
             />
           </>
         )}

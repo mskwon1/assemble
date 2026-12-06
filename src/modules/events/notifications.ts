@@ -30,7 +30,7 @@ function invitationGameName(value: string | null): string {
 }
 function invitationCapacity(minimum: number, capacity: number): string { return minimum === capacity ? `${minimum}명` : `최소 ${minimum}명 · 최대 ${capacity}명` }
 type InvitationSchedule = {
-  readonly periodKind: 'week' | 'month' | 'undecided'
+  readonly periodKind: 'day' | 'week' | 'month' | 'undecided'
   readonly periodStart: Date | null
   readonly periodEnd: Date | null
   readonly finalStart: Date | null
@@ -45,6 +45,7 @@ function invitationScheduleLine(schedule: InvitationSchedule): string | undefine
   if (schedule.finalStart && schedule.finalEnd) {
     return `확정 일정(한국 시간): ${koreanDateTime.formatRange(schedule.finalStart, schedule.finalEnd)}`
   }
+  if (schedule.periodKind === 'day' && schedule.periodStart) return `플레이 날짜: ${invitationDate.format(schedule.periodStart)}`
   if (schedule.periodKind === 'month' && schedule.periodStart) return `예정 기간: ${invitationMonth.format(schedule.periodStart)}`
   if (schedule.periodKind === 'week' && schedule.periodStart && schedule.periodEnd) {
     const lastDay = new Date(schedule.periodEnd.getTime() - 1)

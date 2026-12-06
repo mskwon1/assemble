@@ -1,3 +1,4 @@
+import { setDate } from './input-form-helpers'
 import { openAccountMenu } from './shell-helpers'
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
@@ -109,6 +110,43 @@ test('recruitment consistently shows the Korean Steam price and sale state', asy
   await expect(price).toHaveText('가격 확인 불가')
 })
 
+test('creates a single-day party and schedules only that Korean date', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '하루 모집 방장', role: 'member' })
+  await seedCatalogGame()
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.setViewportSize({ width: 360, height: 844 })
+  await page.goto('/parties/new')
+  await waitForApplication(page)
+  await selectGame(page)
+  await page.getByRole('radio', { name: '일 단위', exact: true }).check()
+  await setDate(page, '플레이 날짜', '2099-01-11')
+  await page.getByRole('button', { name: '플레이 날짜 달력 열기' }).click()
+  const selected = page.locator('[role="gridcell"][aria-selected="true"]')
+  await expect(selected).toHaveCount(1)
+  await selected.click()
+  await page.getByRole('radio', { name: '1시간 이하' }).check()
+  await page.getByRole('button', { name: '모집 만들기', exact: true }).click()
+  await expect(page).toHaveURL(/\/parties\/[0-9a-f-]+$/)
+  const eventId = page.url().split('/').at(-1)!
+  await expect(readEventInput(eventId)).resolves.toMatchObject({ periodKind: 'day' })
+  await expect(page.locator('dt').filter({ hasText: '플레이 기간' }).locator('..').locator('dd')).toHaveText('2099년 1월 11일 (일)')
+  await page.getByRole('button', { name: '모집 마감', exact: true }).click()
+  await page.getByRole('dialog', { name: '모집 마감' }).getByRole('button', { name: '모집 마감', exact: true }).click()
+  await page.locator('a[href*="/availability"]').first().click()
+  await expect(page.getByRole('table', { name: '2099년 1월 11일', exact: true }).getByRole('columnheader')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '달력 날짜로 이동 달력 열기' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const grid = page.getByRole('table', { name: '30분 단위 일간 시간표' })
+  await expect(grid.getByRole('columnheader')).toHaveCount(2)
+  await grid.getByRole('button', { name: '2099-01-11 23:00' }).press('Space')
+  await grid.getByRole('button', { name: '2099-01-11 23:30' }).press('Space')
+  await page.getByRole('button', { name: '제출하기', exact: true }).click()
+  const common = page.getByRole('table', { name: '전원 공통 일간 시간표' })
+  await expect(common.getByRole('columnheader')).toHaveCount(2)
+  await expect(common.getByRole('button', { name: '2099-01-11 23:00 시작' })).toBeVisible()
+  await expect(common.getByRole('button', { name: '2099-01-11 23:30 시작' })).toHaveCount(0)
+})
+
 test('host creates a month recruitment with period, people, and duration presets', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '빠른 입력 방장', role: 'member' })
   await seedCatalogGame()
@@ -158,8 +196,9 @@ for (const boundary of [2, 20]) {
           const start = await form.boundingBox()
           const end = await form.locator('.duration-picker').boundingBox()
           if (!start || !end) throw new Error('Missing creation fields')
+          const scrollY = await page.evaluate(() => window.scrollY)
           await page.screenshot({ path: info.outputPath('guide-controls.png'), fullPage: true, clip: {
-            x: start.x - 12, y: start.y - 8, width: start.width + 24, height: end.y + end.height - start.y + 20,
+            x: start.x - 12, y: scrollY + start.y - 8, width: start.width + 24, height: end.y + end.height - start.y + 20,
           } })
         }
       }
@@ -288,6 +327,14 @@ test('guest waits for an undecided closed recruitment without host controls', as
   await page.reload()
   await expect(page.getByRole('button', { name: '기간 정하기', exact: true })).toBeVisible()
   await expect(countAvailabilityRoundAndRequests(eventId)).resolves.toEqual({ requests: 0, rounds: 0 })
+  await page.getByRole('button', { name: '기간 정하기', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '시간 입력 기간 정하기' })
+  await dialog.getByRole('radio', { name: '일 단위' }).check()
+  await dialog.getByRole('button', { name: '내일', exact: true }).click()
+  await dialog.getByRole('button', { name: '기간을 정하고 시간 요청 보내기' }).click()
+  await expect(page.getByText('시간 입력 중', { exact: true })).toBeVisible()
+  await expect(readEventPeriod(eventId)).resolves.toMatchObject({ periodKind: 'day' })
+  await expect(countAvailabilityRoundAndRequests(eventId)).resolves.toEqual({ requests: 2, rounds: 1 })
 })
 
 test('description preserves 500 Unicode code points and rejects 501 without truncation', async ({ page }) => {

@@ -3,7 +3,7 @@ import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { getViewerForRequest } from './identity.functions.js'
 
-type PeriodInput = { readonly kind: 'week'; readonly monday: string } | { readonly kind: 'month'; readonly year: number; readonly month: number }
+import type { EventPeriodInput as PeriodInput } from '../modules/events/period.js'
 type RecruitmentPeriodInput = PeriodInput | { readonly kind: 'undecided' }
 type CommandInput = { readonly commandId: string; readonly eventId: string }
 type RecruitmentInviteInput = CommandInput & { readonly targetMemberId: string }
@@ -26,6 +26,7 @@ function recruitmentInvite(value: unknown): RecruitmentInviteInput {
 }
 function periodInput(value: unknown, required: boolean): PeriodInput | undefined {
   const period = record(value)
+  if (period?.kind === 'day' && typeof period.date === 'string') return { kind: 'day', date: period.date }
   if (period?.kind === 'week' && typeof period.monday === 'string') return { kind: 'week', monday: period.monday }
   const year = number(period?.year); const month = number(period?.month)
   if (period?.kind === 'month' && year && month) return { kind: 'month', year, month }

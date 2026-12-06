@@ -21,7 +21,8 @@ export function SetPeriodDialog({
   readonly eventId: string
 }) {
   const [open, setOpen] = useState(false)
-  const [kind, setKind] = useState<'week' | 'month'>('week')
+  const [kind, setKind] = useState<'day' | 'week' | 'month'>('week')
+  const [day, setDay] = useState(defaults.today)
   const [week, setWeek] = useState(defaults.monday)
   const [month, setMonth] = useState(`${defaults.year}-${String(defaults.month).padStart(2, '0')}`)
   const [error, setError] = useState<string>()
@@ -29,11 +30,11 @@ export function SetPeriodDialog({
   const command = useRef<{ readonly id: string; readonly payload: string } | undefined>(undefined)
 
   const minMonth = `${defaults.year}-${String(defaults.month).padStart(2, '0')}`
-  const payload = kind === 'week'
+  const payload = kind === 'day' ? { kind: 'day' as const, date: day } : kind === 'week'
     ? { kind: 'week' as const, monday: week }
     : { kind: 'month' as const, year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) }
 
-  function change(next: 'week' | 'month') {
+  function change(next: 'day' | 'week' | 'month') {
     setKind(next)
     setError(undefined)
     command.current = undefined
@@ -44,6 +45,10 @@ export function SetPeriodDialog({
   }
 
   async function submit() {
+    if (kind === 'day' && (!day || day < defaults.today)) {
+      setError('오늘 또는 이후의 날짜를 선택해 주십시오.')
+      return
+    }
     const request = JSON.stringify(payload)
     if (command.current?.payload !== request) command.current = { id: crypto.randomUUID(), payload: request }
     setPending(true)
@@ -73,10 +78,13 @@ export function SetPeriodDialog({
       <fieldset className="party-fieldset">
         <legend>입력 가능한 기간</legend>
         <div className="segment-control">
+          <label><input checked={kind === 'day'} disabled={pending} name="set-period-kind" onChange={() => change('day')} type="radio" /> 일 단위</label>
           <label><input checked={kind === 'week'} disabled={pending} name="set-period-kind" onChange={() => change('week')} type="radio" /> 주 단위</label>
           <label><input checked={kind === 'month'} disabled={pending} name="set-period-kind" onChange={() => change('month')} type="radio" /> 월 단위</label>
         </div>
-        {kind === 'week'
+        {kind === 'day'
+          ? <PeriodPicker disabled={pending} error={error} kind="day" min={defaults.today} onChange={value => { setDay(value); setError(undefined); command.current = undefined }} value={day} />
+          : kind === 'week'
           ? <PeriodPicker disabled={pending} error={error} kind="week" label="시간 입력 주" min={defaults.monday} onChange={(value) => { setWeek(value); setError(undefined); command.current = undefined }} value={week} />
           : <PeriodPicker disabled={pending} error={error} kind="month" label="시간 입력 월" min={`${minMonth}-01`} onChange={(value) => { setMonth(value); setError(undefined); command.current = undefined }} value={month} />}
       </fieldset>

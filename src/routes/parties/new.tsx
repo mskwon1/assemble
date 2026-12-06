@@ -6,6 +6,7 @@ import { GameStoreLink } from '../../components/games/steam-price'
 import { GameCover, GamePicker, type GameChoice } from '../../components/games/game-picker'
 import { DurationPicker, isRecruitmentHourPreset, ParticipantRange } from '../../components/inputs/number-controls'
 import { minimumRecruitmentPeople, maximumWebRecruitmentPeople } from '../../modules/events/recruitment-size.js'
+import { isDate } from '../../components/inputs/date-utils'
 import { PeriodPicker } from '../../components/inputs/period-picker'
 import { kstPeriodDefaults } from '../../components/parties/party-date'
 import { gameName } from '../../components/parties/party-ui'
@@ -20,7 +21,7 @@ import { searchGames } from '../../server/games.functions'
 import { getViewer } from '../../server/identity.functions'
 import { getInterestGame } from '../../server/game-interests.functions'
 
-type FormErrors = Partial<Record<'capacity' | 'description' | 'durationHours' | 'game' | 'minimum' | 'month' | 'monday', string>>
+type FormErrors = Partial<Record<'capacity' | 'day' | 'description' | 'durationHours' | 'game' | 'minimum' | 'month' | 'monday', string>>
 type NewPartySearch = { readonly gameAppId?: number }
 
 function appIdSearch(value: unknown): number | undefined {
@@ -82,7 +83,8 @@ function NewParty() {
   const [hydrated, setHydrated] = useState(false)
   const [selected, setSelected] = useState<GameChoice | undefined>(initialGame)
   const [recruitmentMode, setRecruitmentMode] = useState<'open' | 'invite'>('open')
-  const [periodKind, setPeriodKind] = useState<'undecided' | 'week' | 'month'>('undecided')
+  const [periodKind, setPeriodKind] = useState<'undecided' | 'day' | 'week' | 'month'>('undecided')
+  const [dayValue, setDayValue] = useState(defaults.today)
   const [weekValue, setWeekValue] = useState(defaults.monday)
   const [monthValue, setMonthValue] = useState(`${defaults.year}-${String(defaults.month).padStart(2, '0')}`)
   const [minimum, setMinimum] = useState(2)
@@ -113,6 +115,7 @@ function NewParty() {
     if (!isRecruitmentHourPreset(nextDurationHours)) next.durationHours = '플레이 시간을 선택하십시오.'
     let normalizedDescription: string | null = null
     try { normalizedDescription = normalizeDescription(description) } catch { next.description = `모집 설명은 ${maximumEventDescriptionLength}자 이내의 일반 텍스트로 입력하십시오.` }
+    if (periodKind === 'day' && (!isDate(dayValue) || dayValue < defaults.today)) next.day = '오늘 또는 이후의 날짜를 선택하십시오.'
     if (periodKind === 'week' && !mondayIsValid(monday, defaults.monday)) next.monday = `이번 주 또는 이후의 월요일을 선택하십시오. 기준일은 ${defaults.monday}입니다.`
     if (periodKind === 'month') {
       if (!Number.isInteger(year) || !Number.isInteger(month) || year < defaults.year || (year === defaults.year && month < defaults.month)) next.month = '이번 달 또는 이후 월을 선택하십시오.'
@@ -121,7 +124,7 @@ function NewParty() {
     if (Object.keys(next).length) return
     identifier.current ??= commandId()
     setPending(true); setMessage(undefined)
-    const period = periodKind === 'undecided' ? { kind: 'undecided' as const } : periodKind === 'week' ? { kind: 'week' as const, monday } : { kind: 'month' as const, year, month }
+    const period = periodKind === 'undecided' ? { kind: 'undecided' as const } : periodKind === 'day' ? { kind: 'day' as const, date: dayValue } : periodKind === 'week' ? { kind: 'week' as const, monday } : { kind: 'month' as const, year, month }
     try {
       const result = await createRecruitmentEvent({ data: { commandId: identifier.current, gameAppId: selected!.appId, recruitmentMode, minimum: nextMinimum, capacity: nextCapacity, durationMinutes: nextDurationHours * 60, period, description: normalizedDescription } })
       if (!result.ok) { setMessage(result.message); return }
@@ -163,9 +166,11 @@ function NewParty() {
             <legend>플레이 기간</legend>
             <div className="party-options party-options--period">
               <ChoiceCard group="periodKind" value="undecided" icon="clock" label="일정 미정" description="참가자를 모은 뒤 결정" checked={periodKind === 'undecided'} onSelect={() => { setPeriodKind('undecided'); changed() }} />
+              <ChoiceCard group="periodKind" value="day" icon="calendar" label="일 단위" description="고른 하루 안에서 조율" checked={periodKind === 'day'} onSelect={() => { setPeriodKind('day'); changed() }} />
               <ChoiceCard group="periodKind" value="week" icon="calendar" label="주 단위" description="선택한 주 안에서 조율" checked={periodKind === 'week'} onSelect={() => { setPeriodKind('week'); changed() }} />
               <ChoiceCard group="periodKind" value="month" icon="calendar" label="월 단위" description="선택한 달 안에서 조율" checked={periodKind === 'month'} onSelect={() => { setPeriodKind('month'); changed() }} />
             </div>
+            {periodKind === 'day' && <PeriodPicker disabled={pending} error={errors.day} kind="day" min={defaults.today} onChange={value => { setDayValue(value); changed() }} value={dayValue} />}
             {periodKind === 'week' && <PeriodPicker disabled={pending} error={errors.monday} kind="week" label="플레이 주" min={defaults.monday} onChange={value => { setWeekValue(value); changed() }} value={weekValue} />}
             {periodKind === 'month' && <PeriodPicker disabled={pending} error={errors.month} kind="month" label="플레이 월" min={`${defaults.year}-${String(defaults.month).padStart(2, '0')}-01`} onChange={value => { setMonthValue(value); changed() }} value={monthValue} />}
           </fieldset>
