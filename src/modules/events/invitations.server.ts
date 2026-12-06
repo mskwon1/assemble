@@ -101,9 +101,7 @@ export async function inviteRecruitmentMember(input: { readonly commandId: strin
     if (target.rowCount !== 1) throw new EventError('Invitation target is unavailable.')
     const linked = await client.query('SELECT 1 FROM guild_recruitment_invites g JOIN members m ON m.discord_subject=g.subject WHERE g.event_id=$1 AND m.id=$2', [event.id, input.targetMemberId])
     if (linked.rowCount) throw new EventError('Invitation was already sent.')
-    if (event.recruitmentMode === 'invite') {
-      await client.query('INSERT INTO event_recruitment_invitations (event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [event.id, input.targetMemberId])
-    }
+    await client.query('INSERT INTO event_recruitment_invitations (event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [event.id, input.targetMemberId])
     const result = { eventId: event.id, targetMemberId: input.targetMemberId }
     await enqueueNotification(client, { kind: invitationKind, payloadVersion: 1, payload: { eventId: event.id, hostMemberId: context.actorMemberId, targetMemberId: input.targetMemberId }, semanticKey: `event:${event.id}`, recipientKey: `member:${input.targetMemberId}`, recipientMemberId: input.targetMemberId, deliveryGeneration: target.rows[0]!.generation, scheduledAt: new Date(), expiresAt: new Date(Date.now() + invitationLifetimeMilliseconds) })
     await saveResult(client, context.actorMemberId, input.commandId, result)

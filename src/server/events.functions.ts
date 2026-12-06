@@ -60,6 +60,11 @@ function publicError(error: unknown): string {
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인하십시오.'
   if (error.message === 'Current participation is unavailable.') return '참가 상태가 변경되었습니다. 새로고침한 뒤 다시 확인하십시오.'
   if (error.message === 'Recruitment needs at least two people.') return '방장을 포함해 최소 2명부터 모집할 수 있습니다.'
+  if (error.message === 'Only the host can edit the event.') return '현재 방장만 모집을 수정할 수 있습니다.'
+  if (error.message === 'Recruitment edit is stale.') return '편집 중 모집이 변경되었습니다. 최신 내용을 불러온 뒤 다시 수정하십시오.'
+  if (error.message === 'Capacity is below current attendance.') return '최대 인원은 현재 참가 인원보다 작을 수 없습니다.'
+  if (error.message === 'Invalid web recruitment size.') return '희망 인원은 2~20명 사이에서 선택하십시오.'
+  if (error.message === 'Invalid web recruitment duration.') return '플레이 시간을 다시 선택하십시오.'
   if (error.message === 'Event is full.') return '방금 정원이 찼습니다. 최신 모집 상태를 확인하십시오.'
   if (error.message === 'Only the host can create a follow-up.') return '현재 방장만 다음 약속을 만들 수 있습니다.'
   if (error.message === 'A final schedule is required.') return '이전 일정이 최종 확정된 뒤에 다음 약속을 만들 수 있습니다.'
@@ -166,6 +171,18 @@ export const createRecruitmentEvent = createServerFn({ method: 'POST' })
     const id = await memberId()
     const { createEvent } = await eventModule()
     return execute(() => createEvent(data, { actorMemberId: id }))
+  })
+
+export const editRecruitmentEvent = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const input = record(value)
+    if (!input || typeof input.expectedVersion !== 'string' || !/^\d{1,10}$/.test(input.expectedVersion)
+      || !input.period || !input.recruitmentMode || input.description === undefined) throw new Error('수정할 모집 내용을 다시 확인하십시오.')
+    return { ...createInput(value), ...command(value), expectedVersion: input.expectedVersion }
+  }).handler(async ({ data }) => {
+    const actorMemberId = await memberId()
+    const { editEvent } = await eventModule()
+    return execute(() => editEvent(data, { actorMemberId }))
   })
 
 export const createFollowUp = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {

@@ -45,6 +45,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 | --- | --- | --- |
 | `/` | 모집 홈 | 내 응답 요청 → 곧 시작할 내 약속 → 열린 모집 |
 | `/me/parties` | 내 약속 | 응답 필요 → 조율 중 → 확정·이전 약속 |
+| `/parties/:eventId/edit` | 모집 수정 | 방장이 조율 전 열린 모집의 기존 값을 확인하고 변경 저장 |
 | `/parties/new` | 모집 만들기 | 게임 → 미정/일·주·월 기간 → 희망 최소/최대 → 연속 플레이 시간 → 선택 설명 |
 | `/parties/$partyId` | 약속 상세 | 게임·일정 → 모집/일정 상태 → 내 행동 → 참가자·관리 |
 | `/parties/$partyId/availability` | 시간 입력 | 기간·기한·필요 시간 → 내 구간 → 제출 |

@@ -1,6 +1,6 @@
 import { type SVGProps } from 'react'
 
-export type IconName = 'arrow-left' | 'arrow-right' | 'calendar' | 'check' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'clock' | 'crown' | 'gamepad' | 'invite' | 'link' | 'people' | 'plus' | 'heart' | 'search' | 'steam' | 'settings' | 'log-out'
+export type IconName = 'arrow-left' | 'arrow-right' | 'calendar' | 'check' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'clock' | 'crown' | 'gamepad' | 'invite' | 'link' | 'people' | 'plus' | 'heart' | 'search' | 'steam' | 'settings' | 'log-out' | 'edit'
 
 export function Icon({ name, size = 20, ...props }: { readonly name: IconName; readonly size?: number } & SVGProps<SVGSVGElement>) {
   const common = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, strokeWidth: 1.8 }
@@ -11,6 +11,7 @@ export function Icon({ name, size = 20, ...props }: { readonly name: IconName; r
       {name === 'clock' ? <><circle {...common} cx="12" cy="12" r="8" /><path {...common} d="M12 7.8v4.6l3.1 1.9" /></> : null}
       {name === 'crown' ? <path {...common} d="m3 7 5 4 4-7 4 7 5-4-2 10H5L3 7Zm3 13h12" /> : null}
       {name === 'people' ? <><circle {...common} cx="9" cy="9" r="3" /><path {...common} d="M3.5 19c.6-3 2.5-4.6 5.5-4.6s4.9 1.6 5.5 4.6M16.3 7.2a2.7 2.7 0 0 1 0 5.2M17.2 14.7c1.8.7 2.9 2.1 3.3 4.3" /></> : null}
+      {name === 'edit' ? <><path {...common} d="m14 5 5 5M4 20l4.5-1 12-12a2 2 0 0 0-3.5-3.5l-12 12L4 20Z" /></> : null}
       {name === 'settings' ? <><path {...common} d="m9.5 3-.6 2.3-1.6.9-2.2-.6-2 3.4 1.6 1.7v1.9L3.1 15l2 3.4 2.2-.6 1.6.9.6 2.3h4.1l.6-2.3 1.6-.9 2.2.6 2-3.4-1.6-1.7v-1.9L20 9l-2-3.4-2.2.6-1.6-.9-.6-2.3z" /><circle {...common} cx="11.6" cy="12" r="3" /></> : null}
       {name === 'log-out' ? <><path {...common} d="M10 4H5v16h5m-1-8h12m-4-4 4 4-4 4" /></> : null}
       {name === 'chevron-down' ? <path {...common} d="m5 8.5 7 7 7-7" /> : null}

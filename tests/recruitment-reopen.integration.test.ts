@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { saveAvailabilityDraft } from '../src/modules/events/availability.js'
 import { answerProposal } from '../src/modules/events/proposals.js'
-import { acceptFinalTime, closeEvent, createEvent, getEventDetail, joinEvent, leaveEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
+import { acceptFinalTime, closeEvent, createEvent, editEvent, getEventDetail, joinEvent, leaveEvent, listEvents, reopenRecruitment } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 process.env.DATABASE_URL = connectionString
@@ -21,6 +21,32 @@ describe('recruitment reopen and final refill (real PostgreSQL)', () => {
   beforeAll(() => migrateDatabase({ purpose: 'test' }))
   beforeEach(reset)
   afterAll(reset)
+
+  it('clips reopened drafts to an edited single Korean day and keeps the old round intact', async () => {
+    const host = await person('host')
+    const guest = await person('guest')
+    const ctx = { actorMemberId: host.id }
+    const fields = { gameAppId: 1, minimum: 2, capacity: 2, durationMinutes: 60, recruitmentMode: 'open' as const, description: null }
+    const { eventId } = await createEvent({ ...fields, commandId: randomUUID(), period: { kind: 'week', monday: '2099-01-05' } }, ctx)
+    await joinEvent({ eventId, commandId: randomUUID() }, { actorMemberId: guest.id })
+    const participationId = await activeParticipation(eventId, host.id)
+    const currentRound = async () => (await withClient(client => client.query<{ id: string }>('SELECT current_round_id AS id FROM events WHERE id=$1', [eventId]))).rows[0]!.id
+    const oldRound = await currentRound()
+    const ranges = [
+      { startAt: '2099-01-05T03:00:00Z', endAt: '2099-01-05T04:00:00Z' },
+      { startAt: '2099-01-06T14:00:00Z', endAt: '2099-01-06T16:00:00Z' },
+    ]
+    await saveAvailabilityDraft({ commandId: randomUUID(), eventId, roundId: oldRound, participationId, ranges }, ctx)
+    await leaveEvent({ eventId, commandId: randomUUID() }, { actorMemberId: guest.id })
+    await reopenRecruitment({ eventId, commandId: randomUUID() }, ctx)
+    await editEvent({ ...fields, eventId, commandId: randomUUID(), expectedVersion: (await getEventDetail(host.id, eventId))!.editVersion,
+      period: { kind: 'day', date: '2099-01-07' } }, ctx)
+    await closeEvent({ eventId, commandId: randomUUID() }, ctx)
+    const drafts = (round: string) => withClient(client => client.query(
+      "SELECT r.starts_at,r.ends_at FROM availability_ranges r JOIN availability_responses a ON a.id=r.response_id WHERE a.round_id=$1 AND a.participation_id=$2 AND r.kind='draft' ORDER BY r.starts_at", [round, participationId]))
+    expect((await drafts(await currentRound())).rows).toEqual([{ starts_at: new Date('2099-01-06T15:00:00Z'), ends_at: new Date('2099-01-06T16:00:00Z') }])
+    expect((await drafts(oldRound)).rows).toEqual(ranges.map(range => ({ starts_at: new Date(range.startAt), ends_at: new Date(range.endAt) })))
+  })
 
   it('keeps a closed availability round only as draft source until the host recloses', async () => {
     const host = await person('host'); const guest = await person('guest'); const created = await createEvent({ commandId: 'create', gameAppId: 1, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 2, durationMinutes: 60 }, { actorMemberId: host.id }); await joinEvent({ commandId: 'join', eventId: created.eventId }, { actorMemberId: guest.id })

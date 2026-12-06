@@ -9,6 +9,22 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
+test('duplicate friend names keep their candidate labels when selected in reverse order', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  await seedAdditionalReadyBrowserMember({ displayName: '같은 이름', role: 'member' })
+  await seedAdditionalReadyBrowserMember({ displayName: '같은 이름', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto('/parties/' + eventId)
+  await page.getByRole('button', { name: '친구 초대하기' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox', { name: '같은 이름 (2)', exact: true }).check()
+  await dialog.getByRole('checkbox', { name: '같은 이름 (1)', exact: true }).check()
+  await expect(dialog.getByRole('group', { name: '선택한 사람' }).getByRole('button')).toHaveText(['같은 이름 (2) ×', '같은 이름 (1) ×'])
+  await dialog.getByRole('button', { name: '2명 초대하기' }).click()
+  await expect(dialog.locator('.invite-results strong')).toHaveText(['같은 이름 (2)', '같은 이름 (1)'])
+})
+
 test('a host sends one recruitment invitation and sees its delivery status', async ({ browser }, info) => {
   const host = await seedReadyBrowserMember({ displayName: '초대하는 방장', role: 'member' })
   const target = await seedAdditionalReadyBrowserMember({ displayName: '초대받는 친구', role: 'member' })
@@ -159,8 +175,8 @@ test('one selection spans sources and searches, and each directory link can be c
         return
       }
       const people = name.includes('directory-fixture-one')
-        ? [{ displayName: '등록된 친구', subject: accounts[0] }, { displayName: '동명', subject: accounts[1] }]
-        : [{ displayName: '동명', subject: accounts[2] }]
+        ? [{ displayName: '등록된 친구', subject: accounts[0] }, { displayName: '동명', username: 'friend.one', subject: accounts[1] }]
+        : [{ displayName: '동명', username: 'friend.two', subject: accounts[2] }]
       await route.fulfill({ json: { result: { ok: true, value: people } } })
       return
     }
@@ -176,6 +192,7 @@ test('one selection spans sources and searches, and each directory link can be c
   const query = dialog.getByLabel('서버 멤버 이름 또는 Discord ID')
   await expect(dialog.getByRole('checkbox')).toHaveCount(10)
   await expect(dialog.locator('.invite-avatar img')).toHaveCount(10)
+  await expect(dialog.locator('.invite-people')).not.toContainText(/\d{17,20}/)
   await expect(dialog.getByRole('button', { name: '서버 멤버 검색' })).toHaveCount(0)
   await query.dispatchEvent('compositionstart')
   await query.fill('한')
@@ -200,10 +217,12 @@ test('one selection spans sources and searches, and each directory link can be c
   expect(queries).toEqual(['', 'directory-fixture-one', 'directory-fixture-slow', 'directory-fixture-two', ''])
   await dialog.getByRole('button', { name: '친구 목록' }).click()
   await expect(dialog.getByRole('checkbox', { name: '등록된 친구' })).toBeChecked()
+  await expect(dialog.getByRole('group', { name: '선택한 사람' })).not.toContainText(/\d{17,20}/)
   await dialog.getByRole('button', { name: '3명 초대하기' }).click()
   await expect(dialog.getByText('DM 발송 요청')).toHaveCount(1)
+  await expect(dialog.locator('.invite-results strong')).not.toContainText([/\d{17,20}/])
   for (const id of accounts.slice(1)) {
-    const label = `동명 (${id})`
+    const label = id === accounts[1] ? '동명 (@friend.one)' : '동명 (@friend.two)'
     const expected = `https://example.invalid/invite/${id}`
     await expect(dialog.getByRole('textbox', { name: `${label}에게 보낼 초대 링크` })).toHaveValue(expected)
     await dialog.getByRole('button', { name: `${label} 초대 링크 복사` }).click()

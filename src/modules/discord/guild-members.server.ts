@@ -1,7 +1,7 @@
 import { failureFromResponse, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
 import type { PoolClient } from 'pg'
 
-export type GuildPerson = { readonly subject: string; readonly displayName: string; readonly profileImageUrl?: string }
+export type GuildPerson = { readonly subject: string; readonly displayName: string; readonly username?: string; readonly profileImageUrl?: string }
 
 export type GuildProfile = GuildPerson & { readonly profileImageUrl: string }
 
@@ -31,7 +31,7 @@ function person(record: GuildRecord, guildId: string): GuildProfile | undefined 
   const avatarBase = record.avatar ? `guilds/${guildId}/users/${user.id}/avatars` : `avatars/${user.id}`
   const defaultIndex = user.discriminator === '0' ? Number((BigInt(user.id) >> 22n) % 6n) : Number(user.discriminator) % 5
   const profileImageUrl = hash ? `${cdn}/${avatarBase}/${hash}.${hash.startsWith('a_') ? 'gif' : 'webp'}?size=128` : `${cdn}/embed/avatars/${defaultIndex}.png`
-  return { subject: user.id, displayName: record.nick?.trim() || user.global_name?.trim() || user.username, profileImageUrl }
+  return { subject: user.id, username: user.username, displayName: record.nick?.trim() || user.global_name?.trim() || user.username, profileImageUrl }
 }
 
 async function readGuild(guildId: string, path: string, signal?: AbortSignal): Promise<unknown> {
