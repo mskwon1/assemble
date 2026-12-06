@@ -1,6 +1,6 @@
 # Discord 공개 모집 카드
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-06
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/issue-190-rich-announcements
