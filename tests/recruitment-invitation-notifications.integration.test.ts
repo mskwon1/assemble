@@ -87,6 +87,11 @@ describe('recruitment invitation notifications (real PostgreSQL worker)', () => 
     expect((await db((client) => client.query<{ readonly state: string }>("SELECT state FROM notification_outbox WHERE kind='recruitment-invitation.v1'"))).rows).toEqual([{ state: 'delivered' }])
   })
 
+  it('includes only the selected Korean date in a single-day invitation', async () => {
+    await fixture({ capacity: 4, period: { kind: 'day', date: '2099-01-01' } })
+    expect((await deliver()).requests[1]?.body.content).toContain('플레이 날짜: 2099년 1월 1일\n')
+  })
+
   it('uses the selected Korean calendar month even when its UTC start is in the previous year', async () => {
     await fixture({ capacity: 4, period: { kind: 'month', year: 2099, month: 1 } })
     expect((await deliver()).requests[1]?.body.content).toContain('예정 기간: 2099년 1월\n')

@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react'
 import { Button } from '../ui/button'
 import { DatePicker } from './date-picker'
 import { Icon } from '../ui/icon'
-import { isDate, mondayFor, monthFor, weekRange } from './date-utils'
+import { isDate, mondayFor, monthFor, nextDate, weekRange } from './date-utils'
 
 export type PeriodPickerProps = {
-  readonly kind: 'week' | 'month'
+  readonly kind: 'day' | 'week' | 'month'
   readonly value: string
   readonly onChange: (value: string) => void
   readonly disabled?: boolean
@@ -29,7 +29,7 @@ function kstToday(): string {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
-export function PeriodPicker({ disabled = false, error, kind, label = kind === 'week' ? '플레이 주' : '플레이 월', min, onChange, value }: PeriodPickerProps) {
+export function PeriodPicker({ disabled = false, error, kind, label = kind === 'day' ? '플레이 날짜' : kind === 'week' ? '플레이 주' : '플레이 월', min, onChange, value }: PeriodPickerProps) {
   const [pickedDate, setPickedDate] = useState(value)
   const dateValue = mondayFor(pickedDate) === value ? pickedDate : value
   const selectDate = (next: string) => {
@@ -50,6 +50,13 @@ export function PeriodPicker({ disabled = false, error, kind, label = kind === '
   const valueYear = Number((/^\d{4}/.exec(value) ?? /^\d{4}/.exec(min ?? '') ?? ['1970'])[0])
   const [visibleYear, setVisibleYear] = useState(valueYear)
   useEffect(() => setVisibleYear(valueYear), [valueYear])
+  if (kind === 'day') return <div className="period-picker stack-small">
+    <div className="preset-list" aria-label={label + ' 빠른 선택'}>
+      <Button compact disabled={disabled} onClick={() => onChange(kstToday())} variant="secondary">오늘</Button>
+      <Button compact disabled={disabled} onClick={() => onChange(nextDate(kstToday()))} variant="secondary">내일</Button>
+    </div>
+    <DatePicker disabled={disabled} error={error} label={label} min={min ?? kstToday()} onChange={onChange} value={value} />
+  </div>
   return <div className="period-picker stack-small">
     <div className="preset-list" aria-label={`${label} 빠른 선택`}><Button compact disabled={disabled} onClick={() => quick(0)} variant="secondary">이번 {kind === 'week' ? '주' : '달'}</Button><Button compact disabled={disabled} onClick={() => quick(1)} variant="secondary">다음 {kind === 'week' ? '주' : '달'}</Button></div>
     {kind === 'week' ? (

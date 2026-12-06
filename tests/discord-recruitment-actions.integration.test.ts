@@ -165,15 +165,16 @@ describe('Discord recruitment actions', () => {
     })
   })
 
-  it('creates valid week and month recruitments after period guidance validation', async () => {
+  it('creates single-day, week and month recruitments after period guidance validation', async () => {
     await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (75,'Valid period fixture')"))
     for (const [label, period] of [
+      ['valid-day', [{ name: '모집기간', value: 'day:2099-01-11' }]],
       ['valid-week', [{ name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }]],
       ['valid-month', [{ name: '기간', value: 'month' }, { name: '연도', value: 2099 }, { name: '월', value: 1 }]],
     ] as const) await receive(slash(label, 'host', { name: '만들기', options: [{ name: '게임', value: '75' }, ...period, { name: '최소인원', value: 2 }, { name: '최대인원', value: 3 }, { name: '플레이시간', value: 60 }] })); await work()
     await db(async (client) => {
-      expect((await client.query('SELECT period_kind FROM events ORDER BY period_kind')).rows).toEqual([{ period_kind: 'month' }, { period_kind: 'week' }])
-      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(2)
+      expect((await client.query('SELECT period_kind FROM events ORDER BY period_kind')).rows).toEqual([{ period_kind: 'day' }, { period_kind: 'month' }, { period_kind: 'week' }])
+      expect((await client.query('SELECT 1 FROM event_commands')).rowCount).toBe(3)
     })
   })
 

@@ -1,4 +1,5 @@
 export type KstPeriodDefaults = {
+  readonly today: string
   readonly monday: string
   readonly month: number
   readonly year: number
@@ -19,5 +20,5 @@ export function kstPeriodDefaults(now: Date): KstPeriodDefaults {
   const calendarDay = new Date(Date.UTC(current.year, current.month - 1, current.day))
   const monday = new Date(calendarDay)
   monday.setUTCDate(calendarDay.getUTCDate() - ((calendarDay.getUTCDay() + 6) % 7))
-  return { monday: isoDate(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate()), month: current.month, year: current.year }
+  return { today: isoDate(current.year, current.month, current.day), monday: isoDate(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate()), month: current.month, year: current.year }
 }

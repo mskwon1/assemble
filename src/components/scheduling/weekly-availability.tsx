@@ -18,7 +18,7 @@ type Props = {
   ranges: readonly AvailabilityRange[]
   commonWindows: readonly AvailabilityRange[]
   disabled: boolean
-  period: { startsAt: string; endsAt: string }
+  period: { kind: 'day' | 'week' | 'month'; startsAt: string; endsAt: string }
   focusedRange?: AvailabilityRange
   onInspect: (range: AvailabilityRange, anchor: HTMLElement, slot: AvailabilityRange) => void
   onChange: (next: readonly AvailabilityRange[]) => void
@@ -63,7 +63,10 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   useLayoutEffect(() => {
     if (hint.current) positionHint(hint.current, cursor.current)
   }, [preview])
-  const [first, limit] = bands[band]
+  const singleDay = period.kind === 'day'
+  const [first, bandEnd] = bands[band]
+  const limit = singleDay ? Math.min(bandEnd, 48) : bandEnd
+  const dayIndexes = weekdays.map((_, index) => index).filter(day => !singleDay || week + day * dayLength === start)
   const dates = Array.from({ length: 8 }, (_, day) => dateOf(week + day * dayLength))
   const cellStart = (cell: Cell) => week + cell.day * dayLength + cell.slot * halfHour
   function valid(cell: Cell) {
@@ -161,25 +164,26 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   const previewIntervals = preview ? strokeIntervals(preview) : []
   const showingStroke = preview && (!preview.erase || preview.origin.day !== preview.end.day || preview.origin.slot !== preview.end.slot)
   const displayedRanges = showingStroke ? paintRanges(ranges, previewIntervals, preview.erase) : ranges
-  return <section className="week-paint" aria-label="주간 시간 칠하기">
+  return <section className="week-paint" aria-label={singleDay ? '하루 시간 칠하기' : '주간 시간 칠하기'}>
     <div className="week-paint-toolbar">
       <div className="week-paint-week">
+        {singleDay ? <strong>{dateOf(start)} ({kstWeekday.format(start)})</strong> : <>
         <Button compact variant="ghost" aria-label="이전 주" disabled={week <= dayStart(mondayFor(dateOf(start)))} onClick={() => setWeek(week - 7 * dayLength)}><Icon name="chevron-left" size={16} /></Button>
         <strong>{dates[0]!.slice(5).replace('-', '/')} – {dates[6]!.slice(5).replace('-', '/')}</strong>
-        <Button compact variant="ghost" aria-label="다음 주" disabled={week + 7 * dayLength >= end} onClick={() => setWeek(week + 7 * dayLength)}><Icon name="chevron-right" size={16} /></Button>
+        <Button compact variant="ghost" aria-label="다음 주" disabled={week + 7 * dayLength >= end} onClick={() => setWeek(week + 7 * dayLength)}><Icon name="chevron-right" size={16} /></Button></>}
       </div>
       <label className="week-paint-band">한국 시간 <select className="field-input" aria-label="표시할 시간대" value={band} onChange={e => setBand(e.target.value as Band)}>
         <option value="afternoon">정오 12:00 – 자정 00:00</option>
-        <option value="evening">저녁 18시 – 다음 날 06시</option><option value="morning">새벽 00시 – 06시</option><option value="daytime">낮 06시 – 18시</option>
+        <option value="evening">{singleDay ? '저녁 18시 – 자정 00시' : '저녁 18시 – 다음 날 06시'}</option><option value="morning">새벽 00시 – 06시</option><option value="daytime">낮 06시 – 18시</option>
       </select></label>
     </div>
     <p className="support-text">빈 칸에서 드래그해 칠합니다. 칠한 칸을 누르면 구간 상세가 열리고, 드래그하면 지나간 칸을 지웁니다.</p>
     <div className="week-paint-scroll">
-      <table ref={table} aria-label="30분 단위 주간 시간표" onPointerMove={e => track(e)} onPointerUp={e => track(e, true)} onLostPointerCapture={cancelStroke} onPointerCancel={cancelStroke} onKeyDown={keyMove}>
-        <thead><tr><th scope="col">시간</th>{weekdays.map((weekday, i) => <th key={weekday} scope="col">{weekday} {Number(dates[i]!.slice(8))}</th>)}</tr></thead>
+      <table ref={table} aria-label={singleDay ? '30분 단위 일간 시간표' : '30분 단위 주간 시간표'} onPointerMove={e => track(e)} onPointerUp={e => track(e, true)} onLostPointerCapture={cancelStroke} onPointerCancel={cancelStroke} onKeyDown={keyMove}>
+        <thead><tr><th scope="col">시간</th>{dayIndexes.map(i => <th key={i} scope="col">{weekdays[i]} {Number(dates[i]!.slice(8))}</th>)}</tr></thead>
         <tbody>{rows.map(slot => <Fragment key={slot}>
           {slot === 48 ? <tr className="week-paint-midnight"><th colSpan={8}>다음 날 새벽</th></tr> : null}
-          <tr><th scope="row">{clock(slot)}</th>{weekdays.map((_,day) => {
+          <tr><th scope="row">{clock(slot)}</th>{dayIndexes.map(day => {
             const cell = { day, slot }, stamp = new Date(cellStart(cell)).toISOString()
             const mine = includes(ranges, stamp), common = includes(commonWindows, stamp)
             const editable = valid(cell)

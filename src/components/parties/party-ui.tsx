@@ -23,7 +23,7 @@ export type Party = {
   readonly id: string
   readonly game: GameChoice & { readonly price?: SteamPrice | null }
   readonly host: { readonly id: string; readonly displayName: string; readonly profileImageUrl: string | null }
-  readonly period: { readonly kind: 'undecided' } | { readonly kind: 'week' | 'month'; readonly startsAt: string; readonly endsAt: string }
+  readonly period: { readonly kind: 'undecided' } | { readonly kind: 'day' | 'week' | 'month'; readonly startsAt: string; readonly endsAt: string }
   readonly description: string | null
   readonly minimum: number
   readonly capacity: number
@@ -53,6 +53,11 @@ export function periodLabel(party: Party): string {
   if (party.period.kind === 'undecided') return '일정 미정'
   const startsAt = new Date(party.period.startsAt)
   const endsAt = new Date(party.period.endsAt)
+  if (party.period.kind === 'day') {
+    const date = startsAt.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })
+    const weekday = startsAt.toLocaleDateString('ko-KR', { weekday: 'short', timeZone: 'Asia/Seoul' })
+    return `${date} (${weekday})`
+  }
   if (party.period.kind === 'month') return `${startsAt.toLocaleString('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' })}`
   const end = new Date(endsAt.getTime() - 1)
   return `${korea.format(startsAt)}–${korea.format(end)}`

@@ -48,6 +48,7 @@ function content(lines: readonly string[]): string { return lines.filter(Boolean
 function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력하십시오. 연도와 월은 입력하지 않아도 됩니다.' : '월 단위 모집은 연도와 월(1~12)을 입력하십시오. 기준일은 입력하지 않아도 됩니다.' }
 function periodText(event: EventSummary): string {
   if (event.period.kind === 'undecided') return undecidedPeriodText[event.phase === 'cancelled' ? 'cancelled' : event.recruitmentStatus]
+  if (event.period.kind === 'day') return '플레이 날짜: ' + korea(event.period.startsAt)
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
 }
 function priceText(event: EventSummary): string {
@@ -129,7 +130,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     return { version: 1, content: content([
       '**어셈블 명령어**',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
-      '`/약속 만들기` — 게임, 인원, 소요시간(예: 2는 2시간)을 정해 모집을 엽니다. 모집기간은 `다음 주` 또는 `12/9`처럼 입력할 수 있습니다. 오류가 나오면 수정 버튼을 누르십시오.',
+      '`/약속 만들기` — 게임, 인원, 소요시간(예: 2는 2시간)을 정해 모집을 엽니다. 모집기간은 `오늘`, `내일` 또는 `다음 주`를 고를 수 있습니다. 날짜를 검색하면 하루와 해당 주가 표시됩니다. 오류가 나오면 수정 버튼을 누르십시오.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
       '`/약속 마감` — 방장인 내가 마감할 수 있는 모집을 확인합니다.',
       origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
@@ -191,8 +192,9 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   if (capacity < minimum) return correct('counts', `최대 인원은 ${minimum}명 이상이어야 합니다.`)
   if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', inHours ? '플레이 시간은 1시간 이상의 정수로 입력하십시오.' : '플레이 시간은 30분 단위로 입력하십시오.')
   if (draft.legacyPeriodError) return correct('period', periodGuidance(draft.legacyPeriodError))
-  if (!selectedPeriod) return correct('period', '모집 기간에 다음 주, 12/9, YYYY-MM-DD 또는 YYYY-MM을 입력하십시오.')
+  if (!selectedPeriod) return correct('period', '모집 기간에 오늘, 내일, 12/9 하루, 다음 주 또는 YYYY-MM을 입력하십시오.')
   const period = selectedPeriod === 'undecided' ? { kind: 'undecided' as const }
+    : selectedPeriod.startsWith('day:') ? { kind: 'day' as const, date: selectedPeriod.slice(4) }
     : selectedPeriod.length === 7 ? { kind: 'month' as const, year: Number(selectedPeriod.slice(0, 4)), month: Number(selectedPeriod.slice(5)) }
     : { kind: 'week' as const, monday: selectedPeriod }
   let interval: ReturnType<typeof validateEventPeriod> | undefined
@@ -226,6 +228,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   return withDmNudge(command, { version: 1, content: content([
     '모집을 만들었습니다.', recruitmentModeLabel(recruitmentMode), store,
     description ? `설명: ${escapedDescription(description)}` : '',
+    period.kind === 'day' ? '플레이 날짜: ' + period.date : '',
     period.kind === 'undecided' ? '일정은 아직 정하지 않았습니다. 모집을 마감한 뒤 웹 상세에서 기간을 정하면 시간 조율을 시작합니다.' : '',
     link ?? '웹 주소 설정이 필요합니다.',
   ]) }, result.dmNudge)

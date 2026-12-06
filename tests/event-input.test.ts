@@ -10,6 +10,17 @@ describe('event period validation', () => {
     })
   })
 
+  it.each([
+    ['2028-02-29', '2028-02-28', '2028-02-29'],
+    ['2028-12-31', '2028-12-30', '2028-12-31'],
+  ])('uses a single Korean calendar day for %s', (date, start, end) => {
+    expect(validateEventPeriod({ kind: 'day', date })).toEqual({ kind: 'day', startsAt: start + 'T15:00:00.000Z', endsAt: end + 'T15:00:00.000Z' })
+  })
+
+  it('rejects an impossible single date', () => {
+    expect(() => validateEventPeriod({ kind: 'day', date: '2027-02-29' })).toThrow(EventError)
+  })
+
   it('rejects normalized-looking dates that are not real Mondays', () => {
     expect(() => validateEventPeriod({ kind: 'week', monday: '2026-02-30' })).toThrow(EventError)
     expect(() => validateEventPeriod({ kind: 'week', monday: '2026-11-10' })).toThrow(EventError)

@@ -60,7 +60,7 @@ T07에서 다음 공통 조합을 구현했다. 현재 일정 단계는 조율 �
 | --- | --- |
 | PartyCard / PartyStatusPair / ParticipantStack | `src/components/parties/party-ui.tsx`: 모집 홈·내 약속·상세의 같은 정보·상태·참가자 표시 |
 | ConfirmAction / CopyPartyLink | 같은 파일: 영향 설명을 가진 확인 dialog와 clipboard 실패 시 직접 복사 대안 |
-| KST 기간 기본값 | `src/components/parties/party-date.ts`: 서버가 계산해 전달한 현재 주 월요일·연·월 기본값으로 hydration과 시간대를 일치시킴 |
+| KST 기간 기본값 | `src/components/parties/party-date.ts`: 서버가 계산해 전달한 오늘 날짜·현재 주 월요일·연·월 기본값으로 hydration과 시간대를 일치시킴 |
 | HostTransferControls | `src/components/parties/host-transfer.tsx`: 현재 후보 선택·양도 요청/교체·수락 대기 안내; 기존 Dialog/Button/Avatar와 입력 토큰을 재사용 |
 | DiscordEventPublication | `src/components/parties/discord-event-publication.tsx`: 약속 확정과 분리된 Discord 게시 상태·현재 이벤트 링크·재조회 행동; 기존 Card/Badge/Button 재사용 |
 
@@ -184,7 +184,7 @@ FullCalendar 등 캘린더 구현을 제품 조합에서 격리한다. 이 계�
 ### CommonWeek
 
 - 모든 참여자가 응답하고 공통 구간이 있으면 주간 시간표를 먼저 연다. 개인 편집·초안 저장·다시 제출은 ‘내 시간표 보기’에서 진행한다.
-- 같은 주의 요일과 30분 칸을 비교한다. 플레이 길이를 확보하는 시작 칸에는 시각을 쓰고, 연속 플레이만 가능한 끝부분에는 사선을 표시한다. 월간 모집은 공통 시간이 있는 주를 오갈 수 있다.
+- 일 단위 모집은 고른 날짜 한 열만, 주·월 단위 모집은 같은 주의 요일별 30분 칸을 비교한다. 플레이 길이를 확보하는 시작 칸에는 시각을 쓰고, 연속 플레이만 가능한 끝부분에는 사선을 표시한다. 월간 모집은 공통 시간이 있는 주를 오갈 수 있다.
 - 칸 하나를 누르면 한국 시간 시작·종료를 확인한다. 방장은 확인창에서 제안하고 다른 참가자는 조회한다. 성공 전까지 제안을 전송한 것으로 표시하지 않는다.
 - 제출 대기와 공통 시간 없음은 각각 필요한 다음 행동을 안내한다.
 
@@ -236,7 +236,7 @@ AppShell은 같은 실제 탐색/계정 조작을 유지하면서 브랜드·탐
 | DatePicker | ko-KR Gregorian 날짜 세그먼트·달력, 비어 있음/부분 입력/오류/disabled, 포커스 복귀 |
 | TimePicker | 30분 목록과 직접 HH:mm 입력, 키보드 선택, 후보가 없어도 오류를 숨기지 않음 |
 | DateTimePicker | KST 날짜+시각 조합, 브라우저 시간대에 의존하지 않는 문자열 |
-| PeriodPicker | 이번/다음 주·달, 임의 날짜의 월요일 정규화, 월요일부터 일요일까지 선택 주 강조 및 기간 안내, 연도 이동+월 격자 |
+| PeriodPicker | 단일 날짜(오늘/내일), 이번/다음 주·달, 임의 날짜의 월요일 정규화, 월요일부터 일요일까지 선택 주 강조 및 기간 안내, 연도 이동+월 격자 |
 | TimeRangePicker | 하나의 시작 날짜와 시작/종료, 당일/다음 날/다른 종료 날짜, 넓은 범위 보존 |
 | ParticipantCountField | 2~20명 이중 손잡이 슬라이더, 같은 값 허용, 키보드·터치 지원 |
 | DurationPicker | 1시간 이하·2시간·4시간·6시간·8시간 이상 단일 선택 칩 |
@@ -247,7 +247,7 @@ AvailabilityEditor의 직접 입력은 TimeRangePicker로 조합하고 같은 �
 ## 미정 모집 입력 (#64)
 
 - `TextareaField` (`src/components/ui/textarea-field.tsx`): label·hint·error·disabled·controlled value·글자수 설명을 기존 Field 토큰으로 제공한다. 사용자 텍스트를 HTML로 렌더링하지 않는다.
-- `SetPeriodDialog` (`src/components/parties/set-period-dialog.tsx`): 기존 Dialog/PeriodPicker로 주·월 입력 범위를 지정한다. 열린 모집은 저장, 마감 모집은 조율 시작의 영향을 안내한다. 처리 중 중복 행동을 막고 오류 시 입력·재시도 식별자를 보존한다.
+- `SetPeriodDialog` (`src/components/parties/set-period-dialog.tsx`): 모집 작성 및 조율 중 기간 변경 화면과 PeriodUnitCards를 공유하고, PeriodPicker로 일·주·월 입력 범위를 지정한다. 열린 모집은 저장, 마감 모집은 조율 시작의 영향을 안내한다. 처리 중 중복 행동을 막고 오류 시 입력·재시도 식별자를 보존한다.
 - PartyCard 설명은 두 줄 요약, 상세 설명은 원래 줄바꿈을 보존한다. 미정 기간은 `일정 미정`, 마감 대기는 `기간 지정 대기`로 표현한다.
 
 게임 찾기의 관심 버튼은 누름 상태를 `aria-pressed`로 알린다. 관심 회원의 프로필에는 표시 이름을 대체 텍스트로 제공한다. 게임 태그는 누를 수 없는 라벨로 보여준다. 관심 게임의 모집 만들기는 기존 작성 화면으로 연결한다.

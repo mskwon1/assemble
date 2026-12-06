@@ -4,6 +4,7 @@ import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { EventError, cancelEvent, createEvent, joinEvent, leaveEvent } from '../src/modules/events/service.js'
+import { proposeSchedule } from '../src/modules/events/proposals.js'
 import { changeAvailabilityPeriod, getAvailability, saveAvailabilityDraft, setAvailabilityDeadline, submitAvailability } from '../src/modules/events/availability.js'
 import { requestHostTransfer, respondHostTransfer } from '../src/modules/events/transfers.js'
 import { productionNotificationRegistry, runNotificationBatch } from '../src/modules/notifications/service.js'
@@ -65,6 +66,24 @@ describe('availability commands (real PostgreSQL)', () => {
   beforeAll(async () => { await migrateDatabase({ purpose: 'test' }) })
   beforeEach(reset)
   afterAll(reset)
+
+  it('changes a week to one day and enforces its midnight for availability and proposals', async () => {
+    const f = await availabilityEvent(30)
+    const people = [[f.host.id, f.hostParticipationId], [f.guest.id, f.guestParticipationId]] as const
+    for (const [actorMemberId, participationId] of people) {
+      await submitAvailability({ eventId: f.eventId, roundId: f.roundId, commandId: randomUUID(), participationId, ranges: [] }, { actorMemberId })
+    }
+    const next = await changeAvailabilityPeriod({ eventId: f.eventId, roundId: f.roundId, commandId: randomUUID(), period: { kind: 'day', date: '2099-01-11' } }, { actorMemberId: f.host.id })
+    const round = { eventId: f.eventId, roundId: next.roundId }
+    const valid = { startAt: '2099-01-11T23:30:00+09:00', endAt: '2099-01-12T00:00:00+09:00' }
+    for (const [actorMemberId, participationId] of people) {
+      const input = { ...round, participationId, commandId: randomUUID() }
+      await expect(submitAvailability({ ...input, ranges: [{ ...valid, endAt: '2099-01-12T00:30:00+09:00' }] }, { actorMemberId })).rejects.toBeInstanceOf(EventError)
+      await submitAvailability({ ...input, ranges: [valid] }, { actorMemberId })
+    }
+    await expect(proposeSchedule({ ...round, commandId: randomUUID(), startAt: valid.endAt }, { actorMemberId: f.host.id })).rejects.toBeInstanceOf(EventError)
+    await expect(proposeSchedule({ ...round, commandId: randomUUID(), startAt: valid.startAt }, { actorMemberId: f.host.id })).resolves.toHaveProperty('proposalId')
+  })
 
   it('keeps drafts separate from submissions, supports an explicit empty response, and does not expose another member ranges', async () => {
     const fixture = await availabilityEvent()
