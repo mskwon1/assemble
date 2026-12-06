@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-06
+
 - `운영` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-12-05
 
 - `리뷰` [issue-179-scheduling-edges](issue-179-scheduling-edges/README.md) — 시간 입력 화면 이탈 시 초안을 복구하고 기간 변경·재참가·방장 양도 후 현재 회차와 참가 기록을 보호한다. · 2026-12-05
@@ -10,7 +12,6 @@
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 프로필 사진과 서버 미리보기·자동 검색으로 여러 친구를 골라 초대한다. · 2026-12-05
 
-- `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-04
 
 - `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹·Discord에서 원제, 한국 상점명 및 별칭을 검색하고 이름 매칭과 상점 리뷰 수로 정렬한다. · 2026-12-05
 

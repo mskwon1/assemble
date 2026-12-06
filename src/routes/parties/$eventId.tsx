@@ -195,7 +195,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
           {message ? <p className="field-error" role="alert">{message} {message.includes('Discord 알림 수신') ? <Link to="/settings" search={{ party: party.id }}>Discord 수신 설정 열기</Link> : null} <a href={`/parties/${party.id}`}>최신 상태 새로고침</a></p> : null}
           <section className="stack-small">
             <h2 className="section-title">참가자</h2>
-            <ParticipantStack participants={party.participants} />
+            <ParticipantStack detail participants={party.participants} />
           </section>
           {party.host.id === viewer.id && invites && (party.recruitmentStatus === 'open' || invites.invitations.length > 0) ? <RecruitmentInvites openForInvites={party.recruitmentStatus === 'open'} disabled={busy} eventId={party.id} invites={invites} /> : null}
           {party.host.id === viewer.id && invitesError ? <section className="state-panel state-panel-error" aria-labelledby="recruitment-invite-error"><h2 className="section-title" id="recruitment-invite-error">친구 초대를 불러오지 못했습니다</h2><p className="support-text">{invitesError}</p><Button disabled={!hydrated} onClick={() => window.location.reload()} variant="secondary">다시 시도</Button></section> : null}

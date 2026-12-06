@@ -317,7 +317,7 @@ test('the whole card opens detail and the stacked three avatars open all five pa
     await expect(page.getByText('플레이 기간', { exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (process.env.CAPTURE_147) {
-      await page.locator('.back-link').evaluate(el => el.scrollIntoView({ block: 'start' }))
+      await page.getByRole('heading', { name: 'Stardew Valley', exact: true }).scrollIntoViewIfNeeded()
       await page.screenshot({ path: info.outputPath(`party-detail-${width}.png`), animations: 'disabled' })
     }
   }
@@ -335,6 +335,47 @@ test('the whole card opens detail and the stacked three avatars open all five pa
   await expect(roster.getByText('만두 · 방장')).toBeVisible()
   await expect(roster.getByText(/ · 방장$/)).toHaveCount(1)
 
+})
+
+test('detail roster fits a solo host and scrolls one participant per row on desktop and mobile', async ({ page }, info) => {
+  const host = await seedReadyBrowserMember({ displayName: '하루', role: 'member' })
+  const eventId = await seedRecruitmentEvent(host.member.id!)
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${eventId}`)
+  const roster = page.getByRole('list', { name: '참가자 명단' })
+  const rows = roster.getByRole('listitem')
+  await expect(rows).toHaveCount(1)
+  expect(await roster.evaluate(el => el.clientHeight)).toBe(await rows.first().evaluate(el => el.clientHeight))
+
+  const friends = ['만두', '수아', '은하수를건너서가장멀리있는별을찾으러가는모험가', '라온', '산들', '봄비', '도담', '초롱', '여름']
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query('UPDATE events SET capacity=$2 WHERE id=$1', [eventId, friends.length + 1])
+    for (const displayName of friends) {
+      const friend = await seedAdditionalReadyBrowserMember({ displayName, role: 'member' })
+      await db.query('INSERT INTO event_participations (event_id,member_id) VALUES ($1,$2)', [eventId, friend.member.id])
+    }
+  } finally { await db.end() }
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.reload()
+    await expect(rows).toHaveCount(10)
+    await expect(roster.getByRole('img', { name: '방장', exact: true })).toHaveCount(1)
+    await expect(rows.filter({ hasText: '하루' }).getByRole('img', { name: '방장', exact: true })).toBeVisible()
+    const boxes = await rows.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
+    boxes.slice(1).forEach((box, i) => {
+      expect(box.left).toBe(boxes[0]!.left)
+      expect(box.top).toBeGreaterThanOrEqual(boxes[i]!.bottom)
+    })
+    expect(await roster.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth === el.clientWidth)).toBe(true)
+    await roster.evaluate(el => { el.scrollTop = 0 })
+    await expect(rows.last()).not.toBeInViewport()
+    if (process.env.CAPTURE_147) await roster.locator('..').screenshot({ path: info.outputPath(`detail-roster-${width}.png`) })
+    await roster.focus()
+    await page.keyboard.press('End')
+    await expect(rows.last()).toBeInViewport()
+  }
 })
 
 test('detail artwork aligns with the title and keeps its space when the cover fails', async ({ page }, info) => {

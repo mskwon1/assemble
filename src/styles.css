@@ -481,6 +481,9 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .avatar-pile .avatar { border: 2px solid var(--surface); width: 30px; height: 30px; margin-inline-start: -7px; font-size: 11px; }
 .roster-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); gap: var(--space-medium); }
 .roster-grid li { min-width: 0; overflow-wrap: anywhere; }
+.detail-roster { grid-template-columns: minmax(0, 1fr); max-height: 14rem; overflow-y: auto; }
+.detail-roster li { min-width: 0; overflow-wrap: anywhere; }
+.roster-crown { display: inline-flex; flex: none; color: var(--warning); }
 .party-detail-header { display: grid; grid-template-columns: clamp(9rem, 28%, 12rem) minmax(0, 1fr); column-gap: var(--space-compact); }
 .party-detail-art { align-self: start; overflow: hidden; border-radius: var(--radius-control); }
 .party-detail-art .game-cover { display: block; width: 100%; border-radius: 0; }
