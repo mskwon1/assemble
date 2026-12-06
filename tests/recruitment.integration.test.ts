@@ -36,7 +36,7 @@ async function seedGame(appId = 730): Promise<void> {
 }
 
 async function create(host: Member, overrides: Partial<Parameters<typeof createEvent>[0]> = {}) {
-  return createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60, ...overrides }, { actorMemberId: host.id })
+  return createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60, ...overrides }, { actorMemberId: host.id })
 }
 
 async function count(table: string, where = 'TRUE', values: unknown[] = []): Promise<number> {
@@ -94,6 +94,8 @@ describe('recruitment commands (real PostgreSQL)', () => {
       { ...baseCreate(), period: { kind: 'week' as const, monday: '2099-01-06' } },
       { ...baseCreate(), period: { kind: 'month' as const, year: 2099, month: 13 } },
       { ...baseCreate(), period: { kind: 'day' } as never },
+      { ...baseCreate(), minimum: 1, capacity: 1 },
+      { ...baseCreate(), minimum: 1, capacity: 4 },
       { ...baseCreate(), minimum: 3, capacity: 2 },
       { ...baseCreate(), durationMinutes: 45 },
       { ...baseCreate(), durationMinutes: 7 * 24 * 60 + 30 },
@@ -193,7 +195,8 @@ describe('recruitment commands (real PostgreSQL)', () => {
     const host = await member('host')
     await withClient(async (client) => {
       await client.query('BEGIN')
-      await createEvent({ ...baseCreate(), capacity: 1 }, { actorMemberId: host.id, client })
+      const event = await createEvent(baseCreate(), { actorMemberId: host.id, client })
+      await closeEvent({ eventId: event.eventId, commandId: 'close-rollback' }, { actorMemberId: host.id, client })
       await client.query('ROLLBACK')
     })
     for (const table of ['events', 'event_participations', 'event_commands', 'availability_rounds', 'notification_outbox']) expect(await count(table)).toBe(0)
@@ -214,9 +217,10 @@ describe('recruitment commands (real PostgreSQL)', () => {
     expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(2)
   })
 
-  it('auto-closes capacity one and treats concurrent manual/automatic close as one round', async () => {
+  it('notifies the host on manual close and treats concurrent manual/automatic close as one round', async () => {
     const host = await member('host')
-    const singleton = await create(host, { capacity: 1 })
+    const created = await create(host, { capacity: 2 })
+    const singleton = await closeEvent({ eventId: created.eventId, commandId: 'close-before-join' }, { actorMemberId: host.id })
     expect(singleton).toMatchObject({ phase: 'availability', recruitmentStatus: 'closed' })
     expect(await count('availability_rounds', 'event_id=$1', [singleton.eventId])).toBe(1)
     const availabilityMessages: string[] = []
@@ -262,17 +266,16 @@ describe('recruitment commands (real PostgreSQL)', () => {
     expect(await getEventDetail(host.id, event.eventId)).toMatchObject({ period: { kind: 'week', startsAt: '2099-01-04T15:00:00.000Z', endsAt: '2099-01-11T15:00:00.000Z' }, canSetPeriod: false, phase: 'availability' })
   })
 
-  it('lets a host set an undated period while recruitment remains open, and closes undated capacity-one/manual closes without requests', async () => {
+  it('lets a host set an undated period while recruitment remains open, and closes an undated recruitment without requests', async () => {
     const host = await member('host')
     const open = await create(host, { period: { kind: 'undecided' }, capacity: 3 })
     await expect(setEventPeriod({ eventId: open.eventId, commandId: 'set-open-period', period: { kind: 'month', year: 2099, month: 1 } }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'open', phase: 'uncoordinated' })
     expect(await count('availability_rounds', 'event_id=$1', [open.eventId])).toBe(0)
 
-    const singleton = await create(host, { period: { kind: 'undecided' }, capacity: 1 })
-    expect(singleton).toMatchObject({ recruitmentStatus: 'closed', phase: 'uncoordinated' })
+    await expect(create(host, { period: { kind: 'undecided' }, minimum: 1, capacity: 1 })).rejects.toThrow('at least two')
     const manual = await create(host, { period: { kind: 'undecided' }, capacity: 3 })
     await expect(closeEvent({ eventId: manual.eventId, commandId: 'close-undated' }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'closed', phase: 'uncoordinated' })
-    expect(await count('availability_rounds', 'event_id IN ($1,$2)', [singleton.eventId, manual.eventId])).toBe(0)
+    expect(await count('availability_rounds', 'event_id=$1', [manual.eventId])).toBe(0)
     expect(await count('notification_outbox', "kind='availability-request.v1'")).toBe(0)
   })
 
@@ -376,7 +379,8 @@ describe('recruitment commands (real PostgreSQL)', () => {
         await reset()
         await seedGame()
         const host = await member(`misconfigured-${baseUrl ?? 'missing'}`)
-        await create(host, { capacity: 1 })
+        const event = await create(host, { capacity: 2 })
+        await closeEvent({ eventId: event.eventId, commandId: 'close-for-notification' }, { actorMemberId: host.id })
         if (baseUrl === undefined) delete process.env.BETTER_AUTH_URL
         else process.env.BETTER_AUTH_URL = baseUrl
         const messages: string[] = []
@@ -407,5 +411,5 @@ describe('recruitment commands (real PostgreSQL)', () => {
 })
 
 function baseCreate(): CreateEventInput {
-  return { commandId: `command:${randomUUID()}`, gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }
+  return { commandId: `command:${randomUUID()}`, gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60 }
 }

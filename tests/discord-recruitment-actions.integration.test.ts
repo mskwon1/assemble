@@ -70,8 +70,9 @@ describe('Discord recruitment actions', () => {
       ...component(label, 'host', modal, message), type: 5, message: undefined,
       data: { custom_id: modal, components: entries.map(([name, value]) => ({ type: 18, component: { type: 4, custom_id: name, value } })) },
     })
+    const badMinimum = option === '소요시간' ? 1 : 4
     await receive(slash('bad-counts', 'host', { name: '만들기', options: [
-      { name: '게임', value: '-1' }, { name: '최소인원', value: 4 }, { name: '최대인원', value: 3 },
+      { name: '게임', value: '-1' }, { name: '최소인원', value: badMinimum }, { name: '최대인원', value: 3 },
       { name: option, value: invalid }, { name: '모집방식', value: 'invite' }, { name: '설명', value: '회차 2' }, { name: '모집기간', value: '2099-01-08' },
     ] }))
     await work()
@@ -80,7 +81,7 @@ describe('Discord recruitment actions', () => {
     expect((await dispatch(component('other-message', 'host', key, '123'))).status).toBe(403)
     const first = await open('open', key)
     expect(first).toMatchObject({ type: 9, data: { title: '인원 수정', components: [
-      { component: { custom_id: 'minimum', value: '4' } }, { component: { custom_id: 'capacity', value: '3' } },
+      { component: { custom_id: 'minimum', value: String(badMinimum) } }, { component: { custom_id: 'capacity', value: '3' } },
     ] } })
     expect(await open('reopen', key)).toEqual(first)
     const counts = submit('correct-counts', first.data.custom_id, [['minimum','4'],['capacity','5']])
@@ -182,7 +183,7 @@ describe('Discord recruitment actions', () => {
     const previous = process.env.BETTER_AUTH_URL
     try {
       process.env.BETTER_AUTH_URL = 'https://cards.fixture/'
-      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '소요시간', value: 2 }, { name: '설명', value: '  같이 합니다\r\n`편하게`  ' }] }))
+      await receive(slash('undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '85' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 2 }, { name: '소요시간', value: 2 }, { name: '설명', value: '  같이 합니다\r\n`편하게`  ' }] }))
       await work()
       await db(async (client) => {
         expect((await client.query('SELECT duration_minutes,period_kind,period_starts_at,period_ends_at,description FROM events')).rows).toEqual([{ duration_minutes: 120, period_kind: 'undecided', period_starts_at: null, period_ends_at: null, description: '같이 합니다\n`편하게`' }])
@@ -205,7 +206,7 @@ describe('Discord recruitment actions', () => {
   it('accepts the explicit undecided period choice', async () => {
     await member('host')
     await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (87,'Explicit undecided fixture')"))
-    await receive(slash('explicit-undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '87' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '기간', value: 'undecided' }] }))
+    await receive(slash('explicit-undecided-create', 'host', { name: '만들기', options: [{ name: '게임', value: '87' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '기간', value: 'undecided' }] }))
     await work()
     await db(async (client) => {
       expect((await client.query('SELECT period_kind,period_starts_at,period_ends_at FROM events')).rows).toEqual([{ period_kind: 'undecided', period_starts_at: null, period_ends_at: null }])
@@ -219,7 +220,7 @@ describe('Discord recruitment actions', () => {
     await db(client => client.query("INSERT INTO steam_games(app_id, name) VALUES (812,'Legacy'),(813,'Pending'),(814,'Week'),(815,'Month')"))
     const openText = '일정 미정 · 방장이 웹에서 기간을 정할 수 있습니다.'
     const closedText = '일정 미정 · 방장이 웹에서 기간을 정하면 시간 조율을 시작합니다.'
-    const options = { minimum: 1, capacity: 3, durationMinutes: 60, description: closedText }
+    const options = { minimum: 2, capacity: 3, durationMinutes: 60, description: closedText }
     const actor = { actorMemberId: host }
     const pending = await createEvent({ ...options, commandId: 'pending', gameAppId: 813, period: { kind: 'undecided' } }, actor)
     for (const [gameAppId, period] of [
@@ -272,7 +273,7 @@ describe('Discord recruitment actions', () => {
     await member('host')
     await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (86,'Description fixture')"))
     const interaction = `invalid-description-${label}`
-    await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: '86' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '설명', value }] }))
+    await receive(slash(interaction, 'host', { name: '만들기', options: [{ name: '게임', value: '86' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }, { name: '설명', value }] }))
     await work()
     await db(async (client) => {
       expect((await client.query('SELECT 1 FROM events')).rowCount).toBe(0)
@@ -301,7 +302,7 @@ describe('Discord recruitment actions', () => {
     const host = await member('host')
     const guest = await member('guest')
     await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (811,'Reopened card')"))
-    const {eventId} = await createEvent({ commandId:'make', gameAppId:811, period:{kind:'undecided'}, minimum:1, capacity:3, durationMinutes:60 }, { actorMemberId:host })
+    const {eventId} = await createEvent({ commandId:'make', gameAppId:811, period:{kind:'undecided'}, minimum:2, capacity:3, durationMinutes:60 }, { actorMemberId:host })
     await joinEvent({ commandId:'join',eventId }, {actorMemberId:guest})
     await closeEvent({ commandId:'close',eventId }, {actorMemberId:host})
     await receive(slash('closed-list','guest',{ name:'목록',options:[] }))
@@ -317,7 +318,7 @@ describe('Discord recruitment actions', () => {
     const host = await member('host')
     const guest = await member('guest')
     await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (811,'Mixed controls')"))
-    const input = { gameAppId: 811, period: { kind: 'undecided' as const }, minimum: 1, capacity: 3, durationMinutes: 60 }
+    const input = { gameAppId: 811, period: { kind: 'undecided' as const }, minimum: 2, capacity: 3, durationMinutes: 60 }
     await createEvent({ ...input, commandId: 'with-controls' }, { actorMemberId: host })
     await createEvent({ ...input, commandId: 'without-controls', recruitmentMode: 'invite' }, { actorMemberId: host })
     await receive(slash('mixed-controls', 'guest', { name: '목록', options: [] }))
@@ -353,7 +354,7 @@ describe('Discord recruitment actions', () => {
     const host = await member('host')
     const guest = await member('guest')
     await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (810,'Card game')"))
-    const make = (commandId: string) => createEvent({ commandId, gameAppId: 810, period: { kind: 'undecided' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    const make = (commandId: string) => createEvent({ commandId, gameAppId: 810, period: { kind: 'undecided' }, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
     const ended = await make('first')
     const live = await make('second')
     await receive(slash('mixed-list', 'guest', { name: '목록', options: [] }))
@@ -453,7 +454,7 @@ describe('Discord recruitment actions', () => {
 
   it('keeps Discord pages at four items with a stable cursor while web listing stays unlimited', async () => {
     const host = await member('host'); await db((client) => client.query("INSERT INTO steam_games (app_id,name) VALUES (79,'Page fixture')"))
-    for (let index = 0; index < 5; index += 1) await createEvent({ commandId: `web-page-${index}`, gameAppId: 79, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+    for (let index = 0; index < 5; index += 1) await createEvent({ commandId: `web-page-${index}`, gameAppId: 79, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
     const first = await db((client) => listEventPage(client, { actorMemberId: host, mode: 'all' }))
     expect(first.events).toHaveLength(4); expect(first.nextCursor).not.toBeNull()
     const second = await db((client) => listEventPage(client, { actorMemberId: host, mode: 'all', cursor: first.nextCursor! }))
@@ -465,7 +466,7 @@ describe('Discord recruitment actions', () => {
     const host = await member('host')
     await db(client => client.query("INSERT INTO steam_games (app_id,name) VALUES (79,'Page fixture')"))
     for (let i = 0; i < 5; i++) {
-      await createEvent({ commandId: 'page-' + i, gameAppId: 79, period: { kind: 'undecided' }, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+      await createEvent({ commandId: 'page-' + i, gameAppId: 79, period: { kind: 'undecided' }, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
     }
     type Page = { content: string; components?: { components: { label: string; custom_id: string }[] }[] }
     const receipt = (label: string) => db(async client => {
@@ -507,7 +508,7 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       await client.query('INSERT INTO steam_games (app_id,name,kr_price,kr_price_checked_at) VALUES ($1,$2,$3,now())', [91, '가격 모집', JSON.stringify({ kind: 'paid', currentWon: 8000, originalWon: 16000, discountPercent: 50 })])
     })
-    await receive(slash('price-create', 'host', { name: '만들기', options: [{ name: '게임', value: '91' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 1 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] }))
+    await receive(slash('price-create', 'host', { name: '만들기', options: [{ name: '게임', value: '91' }, { name: '기간', value: 'week' }, { name: '기준일', value: '2099-01-05' }, { name: '최소인원', value: 2 }, { name: '최대인원', value: 2 }, { name: '플레이시간', value: 60 }] }))
     await work()
     await receive(slash('price-list', 'host', { name: '목록', options: [] }))
     await work()
@@ -526,8 +527,8 @@ describe('Discord recruitment actions', () => {
     await db(async (client) => {
       await client.query('INSERT INTO steam_games (app_id,name,kr_price,kr_price_checked_at) VALUES ($1,$2,$3,now()),($4,$5,NULL,NULL)', [92, '정가 모집', JSON.stringify({ kind: 'paid', currentWon: 16000, originalWon: 16000, discountPercent: 0 }), 93, '미확인 모집'])
     })
-    await createEvent({ commandId: 'regular-price', gameAppId: 92, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
-    await createEvent({ commandId: 'unknown-price', gameAppId: 93, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
+    await createEvent({ commandId: 'regular-price', gameAppId: 92, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
+    await createEvent({ commandId: 'unknown-price', gameAppId: 93, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
     await receive(slash('price-states', 'host', { name: '목록', options: [] }))
     await work()
     await db(async (client) => {
@@ -546,7 +547,7 @@ describe('Discord recruitment actions', () => {
       for (let index = 0; index < 4; index += 1) await client.query('INSERT INTO steam_games (app_id,name) VALUES ($1,$2)', [200 + index, `G${index}${'x'.repeat(300)}`])
     })
     for (let index = 0; index < 4; index += 1) {
-      await createEvent({ commandId: `long-card-${index}`, gameAppId: 200 + index, period: { kind: 'week', monday: '2099-01-05' }, description, minimum: 1, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
+      await createEvent({ commandId: `long-card-${index}`, gameAppId: 200 + index, period: { kind: 'week', monday: '2099-01-05' }, description, minimum: 2, capacity: 3, durationMinutes: 60 }, { actorMemberId: host })
     }
     await receive(slash('long-card-list', 'host', { name: '목록', options: [] }))
     await work()

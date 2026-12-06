@@ -73,6 +73,9 @@ describe('Discord command registration', () => {
     const create = managedCommand.options.find((option) => option.name === '만들기')!
     const game = create.options.find((option) => option.name === '게임')!
     expect(game).toMatchObject({ type: 3, required: true, autocomplete: true })
+    for (const name of ['최소인원', '최대인원']) {
+      expect(create.options.find(option => option.name === name)).toMatchObject({ type: 4, required: true, min_value: 2 })
+    }
     const required = create.options.filter((option) => option.required === true)
     const optional = create.options.filter((option) => option.required === false)
     expect(create.options).toEqual([...required, ...optional])

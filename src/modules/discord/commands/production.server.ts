@@ -1,3 +1,5 @@
+import { escapedDescription, takeText } from '../text.js'
+import { minimumRecruitmentPeople } from '../../events/recruitment-size.js'
 import { canonicalGameId, isCatalogGameId } from '../../games/catalog-id.js'
 import { changeDiscordConsent } from '../../identity/discord-delivery.js'
 import { durationLabel } from '../../events/availability-duration.js'
@@ -44,8 +46,6 @@ function webOrigin(): string | undefined { const raw = process.env.BETTER_AUTH_U
 function canonicalEventUrl(eventId: string): string | undefined { const origin = webOrigin(); return origin ? new URL(`/parties/${encodeURIComponent(eventId)}`, origin).toString() : undefined }
 function content(lines: readonly string[]): string { return lines.filter(Boolean).join('\n').slice(0, 2_000) }
 function periodGuidance(kind: 'week' | 'month'): string { return kind === 'week' ? '주 단위 모집은 기준일에 월요일 날짜(YYYY-MM-DD)를 입력하십시오. 연도와 월은 입력하지 않아도 됩니다.' : '월 단위 모집은 연도와 월(1~12)을 입력하십시오. 기준일은 입력하지 않아도 됩니다.' }
-function escapedDescription(value: string): string { return value.replace(/([\\`*_~|>])/g, '\\$1') }
-function takeText(value: string, maximumLength: number): string { let result = ''; for (const character of value) { if (result.length + character.length > maximumLength) break; result += character } return result }
 function periodText(event: EventSummary): string {
   if (event.period.kind === 'undecided') return undecidedPeriodText[event.phase === 'cancelled' ? 'cancelled' : event.recruitmentStatus]
   return `${event.period.kind === 'week' ? '주' : '월'}: ${korea(event.period.startsAt)}`
@@ -187,7 +187,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   const inHours = draft.durationUnit === 'hours'
   const durationMinutes = duration && (inHours ? duration * 60 : duration)
   if (!isCatalogGameId(gameAppId)) return correct('game', '게임 수정에서 검색 결과에 표시된 게임 ID를 입력하십시오.')
-  if (!minimum || !capacity) return correct('counts', '최소 인원과 최대 인원은 양의 정수로 입력하십시오.')
+  if (!minimum || !capacity || minimum < minimumRecruitmentPeople || capacity < minimumRecruitmentPeople) return correct('counts', `방장을 포함해 최소·최대 인원을 각각 ${minimumRecruitmentPeople}명 이상으로 입력하십시오.`)
   if (capacity < minimum) return correct('counts', `최대 인원은 ${minimum}명 이상이어야 합니다.`)
   if (!durationMinutes || durationMinutes % 30 !== 0) return correct('duration', inHours ? '플레이 시간은 1시간 이상의 정수로 입력하십시오.' : '플레이 시간은 30분 단위로 입력하십시오.')
   if (draft.legacyPeriodError) return correct('period', periodGuidance(draft.legacyPeriodError))

@@ -42,7 +42,7 @@ async function reset(): Promise<void> {
 }
 
 async function event(host: Member, capacity = 3) {
-  return createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity, durationMinutes: 60 }, { actorMemberId: host.id })
+  return createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity, durationMinutes: 60 }, { actorMemberId: host.id })
 }
 
 describe('recruitment invitations (real PostgreSQL)', () => {
@@ -104,7 +104,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     try {
       const host = await member('guild-host')
       const context = { actorMemberId: host.id }
-      const { eventId } = await createEvent({ commandId: randomUUID(), gameAppId: 730, period: { kind: 'undecided' }, minimum: 1, capacity: 2, durationMinutes: 60, recruitmentMode: 'invite' }, context)
+      const { eventId } = await createEvent({ commandId: randomUUID(), gameAppId: 730, period: { kind: 'undecided' }, minimum: 2, capacity: 2, durationMinutes: 60, recruitmentMode: 'invite' }, context)
       const subject = '123456789012345679'
       const person = { subject, displayName: '새 친구' }
       expect(await searchRecruitmentGuild(eventId, '친구', context, async () => [person])).toEqual([person])
@@ -220,7 +220,7 @@ describe('recruitment invitations (real PostgreSQL)', () => {
     const friend = await member('invited')
     const other = await member('other')
     const actor = (person: Member) => ({ actorMemberId: person.id })
-    const input = { commandId: randomUUID(), gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 1, capacity: 3, durationMinutes: 60 }
+    const input = { commandId: randomUUID(), gameAppId: 730, period: { kind: 'week' as const, monday: '2099-01-05' }, minimum: 2, capacity: 3, durationMinutes: 60 }
     const open = await createEvent(input, actor(host))
     expect(await createEvent({ ...input, recruitmentMode: 'open' }, actor(host))).toEqual(open)
     expect(await getEventDetail(other.id, open.eventId)).toMatchObject({ recruitmentMode: 'open', canJoin: true })

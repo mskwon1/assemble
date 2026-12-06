@@ -123,3 +123,7 @@ Voice/Stage·복수 guild·역동기화·Interested 자동 등록/이전·Gatewa
 ## 현재 실행 계약
 
 [IMPLEMENTATION-CONTRACT.md](IMPLEMENTATION-CONTRACT.md) §1–8과 [ADR-0002](ADR-0002-durable-attempts-and-server-settings.md)을 독립 소스/계약 검토를 통과한 현재 구현 경계로 따른다. 기존 목표·전원 동의·단방향·공개 범위·DM 분리 의미는 바뀌지 않는다. 구체화 사항은 attempt receipt 표, 원격 대상별 operation key, settings FOR SHARE 잠금, 서버 공개 origin snapshot, 기존 provider control API 재사용이다. 실제 구현/제공자 완료로 표시하지 않는다.
+
+## 신규 이벤트의 모집 설명
+
+확정 시 해당 모집의 설명을 게시 작업의 선택 필드로 저장한다. 이벤트 제목은 게임명이고 본문에는 설명을 우선 표시한다. 빈 설명과 이전 작업은 기존 본문을 유지한다. 줄바꿈을 보존하고 멘션을 일반 텍스트로 표시하며 길이를 조절할 때 상세 URL과 식별 줄을 온전히 남긴다. 생성·상태 확인·복원은 같은 본문을 사용한다. 게시 설정의 주소 변경 검사는 저장한 location만 대조한다.

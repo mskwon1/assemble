@@ -36,7 +36,7 @@ async function member(name: string): Promise<string> {
 async function fixture() {
   const host = await member('host')
   const target = await member('target')
-  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 1, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
+  const event = await createEvent({ commandId: `create:${randomUUID()}`, gameAppId: 730, period: { kind: 'week', monday: '2099-01-05' }, minimum: 2, capacity: 2, durationMinutes: 60 }, { actorMemberId: host })
   await joinEvent({ commandId: `join:${randomUUID()}`, eventId: event.eventId }, { actorMemberId: target })
   const participationId = await db(async (client) => (await client.query<{ readonly id: string }>('SELECT id FROM event_participations WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [event.eventId, target])).rows[0]!.id)
   return { eventId: event.eventId, host, target, participationId }

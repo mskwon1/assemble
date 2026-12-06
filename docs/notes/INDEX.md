@@ -1,5 +1,9 @@
 # 작업 기록
 
+- `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-12-06
+
+- `운영` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식과 기간을 카드로 고르고, 방장을 포함한 2~20명의 희망 인원과 플레이 시간을 정한다. · 2026-12-06
+
 - `운영` [issue-147-party-presentation](issue-147-party-presentation/README.md) — 모집 상세와 내 약속 카드에서 참가자 본인에게 필요한 다음 행동을 연다. · 2026-12-06
 
 - `운영` [issue-23-discord-proposal-actions](issue-23-discord-proposal-actions/README.md) — 본인에게 온 DM에서 현재 제안에 동의하거나 거절하고 웹과 같은 결과를 얻는다. · 2026-12-05
@@ -59,7 +63,6 @@
 - `구현중` [issue-22-discord-recruitment-actions](issue-22-discord-recruitment-actions/README.md) — 웹 모집 기능을 Discord 명령과 본인에게만 보이는 버튼에서도 사용한다. · 2026-11-14
 - `완료` [issue-24-complete-web-acceptance](issue-24-complete-web-acceptance/README.md) — Discord 명령이나 버튼 없이 웹에서 모든 약속 흐름을 완결하고 품질을 검증한다. · 2026-11-13
 - `구현중` [issue-21-discord-interactions](issue-21-discord-interactions/README.md) — 서명된 Discord 요청을 같은 서비스 회원과 업무 명령으로 안전하게 연결한다. · 2026-11-13
-- `구현중` [issue-36-discord-scheduled-events](issue-36-discord-scheduled-events/README.md) — 웹에서 전원 동의로 확정한 약속을 Discord 예약 이벤트로 게시하고 재조율·취소를 반영한다. · 2026-11-06
 - `완료` [issue-13-host-transfer](issue-13-host-transfer/README.md) — 방장이 불참해도 다른 참가자가 약속을 이어갈 수 있다. · 2026-11-06
 - `구현중` [20261104-mvp-delivery](20261104-mvp-delivery/README.md) — Discord 단일 로그인·완성형 웹·빠른 명령을 포함한 20개 작업의 의존성·산출물·완료 조건을 정의한다. · 2026-11-06
 - `완료` [issue-12-reschedule](issue-12-reschedule/README.md) — 이미 정한 시간을 바꿀 때 현재 참가자가 새 시간에 다시 동의하도록 한다. · 2026-11-05
@@ -77,5 +80,3 @@
 - `구현 완료` [issue-171-curated-games](issue-171-curated-games/README.md) — 마인크래프트 등 비Steam 게임을 웹과 Discord에서 검색하고 모집한다. · 2026-12-05
 
 - `구현 완료` [issue-173-game-covers-navigation](issue-173-game-covers-navigation/README.md) — 게임 목록 표지를 정리하고 마인크래프트를 통합하며 페이지 이동 상태를 표시한다. · 2026-12-05
-
-- `운영` [issue-175-creation-controls](issue-175-creation-controls/README.md) — 모집 방식·기간 카드, 인원 범위 슬라이더, 플레이 시간 칩을 제공한다. · 2026-12-05
