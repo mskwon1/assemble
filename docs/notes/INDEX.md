@@ -19,7 +19,7 @@
 
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 모집·게임·캘린더를 한 줄로 탐색하고, 프로필에서 내 약속과 계정·서버 메뉴를 연다. · 2026-12-04
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
-- `운영` [issue-8-availability](issue-8-availability/README.md) — 개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다. · 2026-12-04
+- `운영` [issue-8-availability](issue-8-availability/README.md) — 정오부터 열리는 연속 시간표에서 가능한 시간을 칠하고, 방장은 참가자별 제출 여부를 확인한다. · 2026-12-06
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 프로필 사진과 서버 미리보기·자동 검색으로 여러 친구를 골라 초대한다. · 2026-12-05
 

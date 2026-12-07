@@ -25,8 +25,7 @@ test('common submitted windows remain visible but do not intercept the availabil
   await page.goto(`/parties/${event.eventId}/availability?roundId=${event.roundId}`)
   await page.getByRole('button', { name: '내 시간표 보기' }).click()
   await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
-  await page.getByLabel('표시할 시간대').selectOption('evening')
-  await expect(page.getByRole('button', { name: '2099-11-07 00:30 전원 공통' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '2099-11-07 00:30 전원 공통', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: '달력 보기' }).click()
   const common = page.getByTestId('availability-calendar').locator('.availability-calendar__common')
   const mine = page.getByTestId('availability-calendar').locator('.availability-calendar__mine')
@@ -61,26 +60,31 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '�
     await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeHidden()
     if (view === '주') {
       await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
-      const select = page.getByLabel('표시할 시간대')
-      await expect(select).toHaveValue('afternoon')
+      await expect(page.getByLabel('표시할 시간대')).toHaveCount(0)
       const times = calendar.getByRole('rowheader')
-      await expect(times).toHaveCount(24)
-      await expect(times.first()).toHaveText('12:00')
-      await expect(times.last()).toHaveText('23:30')
+      await expect(times).toHaveCount(60)
+      await expect(times.first()).toHaveText('00:00')
+      await expect(times.last()).toHaveText('05:30')
+      const scroller = calendar.locator('.week-paint-scroll')
+      const initial = await scroller.evaluate(el => ({
+        top: el.scrollTop,
+        noonOffset: el.querySelector('[data-slot="24"]')!.getBoundingClientRect().top - el.querySelector('thead')!.getBoundingClientRect().bottom,
+      }))
+      expect(initial.top).toBeGreaterThan(0)
+      expect(Math.abs(initial.noonOffset)).toBeLessThanOrEqual(1)
+      const entry = calendar.locator('button[data-slot="24"][tabindex="0"]')
+      await entry.focus()
+      await page.keyboard.press('ArrowUp')
+      await expect(calendar.locator('button:focus')).toHaveAttribute('data-slot', '23')
+      const aboveHeader = () => scroller.evaluate(el => el.querySelector('button:focus')!.getBoundingClientRect().top < el.querySelector('thead')!.getBoundingClientRect().bottom - 1)
+      await expect.poll(aboveHeader).toBe(false)
       await expect(calendar.locator('button[data-painted="true"]')).toHaveCount(0)
       if (width === 1280 && process.env.NOON_EVIDENCE_PATH) {
+        await scroller.evaluate((el,top) => { el.scrollTop = top }, initial.top)
         await page.setViewportSize({ width, height: 1400 })
         await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.NOON_EVIDENCE_PATH })
         await page.setViewportSize({ width, height: 844 })
       }
-      const freeWidth = await select.evaluate((el: HTMLSelectElement) => {
-        const style = getComputedStyle(el)
-        const canvas = document.createElement('canvas').getContext('2d')!
-        canvas.font = style.font
-        const longest = Math.max(...Array.from(el.options, option => canvas.measureText(option.text).width))
-        return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - longest
-      })
-      expect(freeWidth).toBeGreaterThan(6)
     } else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
     if (view === '일') {
       await page.getByRole('button', { name: '시간 추가' }).press('Enter')
@@ -265,6 +269,61 @@ test('an expired round can locate its common time in the read-only weekly grid',
   await expect(target).toBeInViewport()
 })
 
+test('scrolls one grid across weeks and extends a drag with the wheel or at the edge', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '스크롤 방장', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!)
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query(`UPDATE events SET period_kind='month', period_starts_at='2099-11-01T00:00:00+09:00',
+      period_ends_at='2099-12-01T00:00:00+09:00' WHERE id=$1`, [event.eventId])
+  } finally { await db.end() }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto(`/parties/${event.eventId}/availability`)
+  const scroller = page.locator('.week-paint-scroll')
+  const scrollTop = () => scroller.evaluate(el => el.scrollTop)
+  await expect.poll(scrollTop).toBeGreaterThan(0)
+  await scroller.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const initial = await scrollTop()
+  await scroller.hover()
+  await page.mouse.wheel(0, -240)
+  await expect.poll(scrollTop).toBeLessThan(initial)
+  const morning = await scrollTop()
+  await page.getByRole('button', { name: '다음 주', exact: true }).click()
+  await expect(scroller.getByRole('columnheader', { name: '월 2' })).toBeVisible()
+  expect(await scrollTop()).toBe(morning)
+  await scroller.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const bounds = (await scroller.boundingBox())!
+  const header = scroller.locator('thead')
+  const headerTop = (await header.boundingBox())!.y
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2
+  const slotAtPointer = () => page.evaluate(({ x, y }) => document.elementFromPoint(x,y)?.closest('button')?.getAttribute('aria-label'), { x, y })
+  await page.mouse.move(x,y)
+  const from = (await slotAtPointer())!
+  await page.mouse.down()
+  await page.mouse.wheel(0,144)
+  await expect.poll(slotAtPointer).not.toBe(from)
+  const to = (await slotAtPointer())!
+  await expect(scroller.getByRole('button', { name: to, exact: true })).toHaveAttribute('data-painted','true')
+  await page.mouse.up()
+  await expect(scroller.getByRole('button', { name: from, exact: true })).toHaveAttribute('aria-pressed','true')
+  await expect(scroller.getByRole('button', { name: to, exact: true })).toHaveAttribute('aria-pressed','true')
+  expect((await header.boundingBox())!.y).toBeCloseTo(headerTop, 0)
+  await page.mouse.down()
+  const beforeEdge = await scrollTop()
+  const dock = (await page.locator('.focus-action-bar').boundingBox())!
+  await page.mouse.move(x, Math.min(bounds.y + bounds.height, dock.y) - 8, { steps: 4 })
+  await expect.poll(scrollTop).toBeGreaterThan(beforeEdge)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.getByRole('tooltip')).toBeHidden()
+  await expect(scroller.getByRole('button', { name: to, exact: true })).toHaveAttribute('aria-pressed','true')
+  const stopped = await scrollTop()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  expect(await scrollTop()).toBe(stopped)
+})
+
 test('the drag hint follows the pointer, clips at the period boundary and cancels without editing', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '드래그 안내 방장', role: 'member' })
   const event = await seedAvailabilityEvent(host.member.id!, '2100-12-27')
@@ -272,7 +331,6 @@ test('the drag hint follows the pointer, clips at the period boundary and cancel
   await page.setViewportSize({ width: 1024, height: 850 })
   await page.goto(`/parties/${event.eventId}/availability`)
   const grid = page.getByRole('table', { name: '30분 단위 주간 시간표' })
-  await page.getByLabel('표시할 시간대').selectOption('evening')
   const cell = (name: string) => grid.getByRole('button', { name, exact: true })
   const hint = page.getByRole('tooltip')
   const start = cell('2101-01-01 23:00')
@@ -281,7 +339,7 @@ test('the drag hint follows the pointer, clips at the period boundary and cancel
   await expect(hint).toBeHidden()
   await page.mouse.down()
   await expect(hint).toHaveText('토 23:00 → 토 23:30 · 30분')
-  const last = cell('2101-01-03 00:30')
+  const last = cell('다음 날 새벽 · 2101-01-03 00:30')
   await expect(last).toBeDisabled()
   const box = (await last.boundingBox())!
   const x = box.x + box.width - 5, y = box.y + box.height / 2
@@ -315,7 +373,10 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     const details = page.getByRole('dialog', { name: '선택한 시간' })
     const hint = page.getByRole('tooltip')
     async function expectRangeStarts(starts: string[]) {
-      await expect(grid.getByText('✓', { exact: true })).toHaveCount(starts.length)
+      await expect.poll(() => grid.getByText('✓', { exact: true }).evaluateAll(nodes => {
+        const labels = nodes.map(el => el.getAttribute('aria-label')!.replace('다음 날 새벽 · ', ''))
+        return [...new Set(labels)].sort()
+      })).toEqual([...starts].sort())
       for (const start of starts) await expect(cell(start)).toHaveText('✓')
     }
     async function drag(from: string, to: string, expected: string[], starts: string[]) {
@@ -340,13 +401,12 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
     await cell(fri + ' 23:30').press('Space')
     await expect(details).toContainText(sat + ' 00:00')
     await page.keyboard.press('Escape')
-    await page.getByLabel('표시할 시간대').selectOption('evening')
     await expect(cell(fri + ' 23:30')).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: '실행 취소' }).click()
     await expect(cell(fri + ' 23:00')).toHaveCSS('height', '24px')
-    await expect(cell('2101-01-03 00:00')).toBeDisabled()
+    await expect(cell('다음 날 새벽 · 2101-01-03 00:00')).toBeDisabled()
     const nightStarts = [fri + ' 23:00', sat + ' 23:00']
-    await drag(sun + ' 00:30', fri + ' 23:00', ['금 23:00 → 토 01:00 · 2시간', '토 23:00 → 일 01:00 · 2시간'], nightStarts)
+    await drag('다음 날 새벽 · ' + sun + ' 00:30', fri + ' 23:00', ['금 23:00 → 토 01:00 · 2시간', '토 23:00 → 일 01:00 · 2시간'], nightStarts)
     await cell(fri + ' 23:30').click()
     await expect(details).toContainText(fri + ' 23:00 (금) – ' + sat + ' 01:00 (토)')
     if (process.env.RANGE_DETAIL_EVIDENCE) {
@@ -370,10 +430,10 @@ test('paints and erases several nights in KST and saves real next-day endpoints'
       await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.PAINT_EVIDENCE_PATH })
       await page.setViewportSize({ width: 1280, height: 960 })
     }
-    await drag(sat + ' 00:00', sun + ' 00:00', ['지울 범위', '토 00:00 → 토 00:30 · 30분', '일 00:00 → 일 00:30 · 30분'], [...nightStarts, sat + ' 00:30', sun + ' 00:30'])
+    await drag('다음 날 새벽 · ' + sat + ' 00:00', '다음 날 새벽 · ' + sun + ' 00:00', ['지울 범위', '토 00:00 → 토 00:30 · 30분', '일 00:00 → 일 00:30 · 30분'], [...nightStarts, sat + ' 00:30', sun + ' 00:30'])
     await page.getByRole('button', { name: '실행 취소' }).click()
     await expectRangeStarts(nightStarts)
-    await page.getByLabel('표시할 시간대').selectOption('morning')
+    await expect(cell('다음 날 새벽 · ' + sat + ' 00:30')).toHaveAttribute('aria-pressed', 'true')
     await expect(cell(sat + ' 00:30')).toHaveAttribute('aria-pressed', 'true')
     const first = cell('2100-12-27 00:00')
     await first.focus()

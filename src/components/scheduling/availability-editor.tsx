@@ -156,7 +156,7 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
       if (range) inspect(range, el)
     }} eventDrop={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} eventResize={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} slotDuration="00:30:00" snapDuration="00:30:00" timeZone="Asia/Seoul" validRange={{ start: period.startsAt, end: period.endsAt }} /> : <p className="availability-calendar-loading" role="status">달력을 준비하고 있습니다.</p>}</div>
     </>}
-    <div className="week-paint-footer"><span className="support-text">{showPaint ? '한 칸 30분 · 한국 시간' : ''}</span>
+    <div className="week-paint-footer">
       <Button compact variant="ghost" disabled={disabled || !last || last.after !== ranges} onClick={undo}>실행 취소</Button>
     </div>
     {detail && !disabled && ranges.includes(detail) && <Popover triggerRef={anchor} isOpen onOpenChange={open => { if (!open) closeDetail() }} placement="bottom" className="availability-detail-popover" offset={6}>
