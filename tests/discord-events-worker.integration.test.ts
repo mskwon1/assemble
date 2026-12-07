@@ -110,7 +110,20 @@ describe('Discord event worker', () => {
       await db.query('DELETE FROM discord_event_sync_jobs WHERE binding_id=$1', [item.bindingId])
       await db.query('DELETE FROM discord_event_bindings WHERE id=$1', [item.bindingId])
       await db.query('UPDATE events SET description=$1 WHERE id=$2', [note || null, item.eventId])
+      await db.query("UPDATE members SET discord_subject='123456789012345678' WHERE id=$1", [item.memberId])
+      const other = randomUUID()
+      await db.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [other, 'guest', other+'@fixture.invalid'])
+      const guest = (await db.query("INSERT INTO members(auth_user_id,discord_subject,display_name) VALUES ($1,'234567890123456789','guest') RETURNING id", [other])).rows[0]!.id
+      await db.query("INSERT INTO event_participations(event_id,member_id,left_at) VALUES ($1,$2,now())", [item.eventId, guest])
+      await db.query("INSERT INTO event_participations(event_id,member_id,joined_at) VALUES ($1,$2,now()-interval '1 hour')", [item.eventId, guest])
+      for (const enrolled of [true, false]) {
+        const user = randomUUID()
+        await db.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [user, 'nonparticipant', user+'@fixture.invalid'])
+        const member = (await db.query('INSERT INTO members(auth_user_id,discord_subject,display_name) VALUES ($1,$2,$3) RETURNING id', [user, enrolled ? '345678901234567890' : '456789012345678901', 'nonparticipant'])).rows[0]!.id
+        if (enrolled) await db.query('INSERT INTO event_participations(event_id,member_id,left_at) VALUES ($1,$2,now())', [item.eventId, member])
+      }
       await recordFinalPublicationIntent(db, item)
+      await db.query('UPDATE event_participations SET left_at=now() WHERE event_id=$1 AND member_id=$2 AND left_at IS NULL', [item.eventId,guest])
       await db.query("UPDATE events SET description='변경된 설명' WHERE id=$1", [item.eventId])
     })
     const binding = await withClient(async db => (await db.query<{ id: string; marker: string }>(
@@ -122,9 +135,13 @@ describe('Discord event worker', () => {
         return { ok: true, event: published }
       },
       get: async () => ({ ok: true, event: published }),
+      restoreExternal: async input => {
+        expect(input.description).toBe(published.description)
+        return { ok: true, event: published }
+      },
     })
     await withClient(db => runDiscordEventSyncBatch({ client: db, discord }))
-    const suffix = '\nhttps://assemble.example/parties/' + item.eventId + '\n\n[assemble:' + binding.marker + ']'
+    const suffix = '\n\n확정 참가자 · <@123456789012345678> <@234567890123456789>\nhttps://assemble.example/parties/' + item.eventId + '\n\n[assemble:' + binding.marker + ']'
     const body = published.description!
     expect(body.endsWith(suffix)).toBe(true)
     expect(body.length).toBeLessThanOrEqual(1000)
@@ -138,6 +155,9 @@ describe('Discord event worker', () => {
     await enqueue({ ...item, bindingId: binding.id }, 'inspect', { target: published.id })
     await withClient(db => runDiscordEventSyncBatch({ client: db, discord }))
     expect(await jobState(binding.id, 'inspect')).toMatchObject({ state: 'succeeded', error: null })
+    await enqueue({ ...item, bindingId: binding.id }, 'restore', { target: published.id })
+    await withClient(db => runDiscordEventSyncBatch({ client: db, discord }))
+    expect(await jobState(binding.id, 'restore')).toMatchObject({ state: 'succeeded', error: null })
   })
 
   it('routes creates to their owning guild and blocks a misbound cleanup before contacting Discord', async () => {

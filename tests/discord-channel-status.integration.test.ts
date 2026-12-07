@@ -48,6 +48,7 @@ describe('Discord channel status worker', () => {
     try {
       await expect(runDiscordChannelStatusBatch({ client, discord: remote.client })).resolves.toBe(1)
       expect(remote.created).toHaveLength(1)
+      expect(remote.created[0]).toMatchObject({ message: { embeds: [{ title: 'Visible game', author: { name: '방장 · fixture' }, image: expect.anything() }], content: expect.stringContaining('<@123456789012345678>') } })
       expect(JSON.stringify(remote.created[0])).toContain('allowed_mentions')
       expect(JSON.stringify(remote.created[0])).toContain('8,000원 · 50% 할인 (정가 16,000원)')
       expect(JSON.stringify(remote.created[0])).toContain('https://store.steampowered.com/app/991/?cc=kr')

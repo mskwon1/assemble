@@ -4,7 +4,8 @@ import { createDiscordChannelStatusClient } from '../discord-channel-status/clie
 import { channelStatusConfiguration } from '../discord-channel-status/config.server.js'
 import type { DiscordChannelStatusClient, DiscordChannelStatusFailure } from '../discord-channel-status/types.js'
 import { discordProviderBlocked, recordDiscordProviderFailure } from '../notifications/service.js'
-import { publicRecruitmentCard, type PublicRecruitment } from './public-recruitment-card.js'
+import { publicRecruitmentCard } from './public-recruitment-card.js'
+import { recruitmentCardData, recruitmentParticipantSubjects } from './recruitment-snapshot.server.js'
 
 type Job = { eventId: string; guildId: string; channelId: string; messageId: string | null; lease: string; recovering: boolean }
 
@@ -77,19 +78,11 @@ async function publish(client: PoolClient, job: Job, discord: DiscordChannelStat
     const workspace = await client.query(scopeSql + ' FOR NO KEY UPDATE OF w', scopeArgs)
     // Acquire the event lock before taking the snapshot that also counts participation rows.
     await client.query('SELECT id FROM events WHERE id=$1 FOR SHARE', [job.eventId])
-    const party = await client.query<PublicRecruitment>(`SELECT g.name,h.display_name AS "hostName",g.app_id AS "appId",g.image_url AS "imageUrl",
-      CASE WHEN a.share_description THEN e.description END AS description,
-      e.recruitment_mode AS mode,e.minimum,e.capacity,e.phase,e.recruitment_status AS status,p.starts_at AS "finalStart",
-      e.period_kind AS "periodKind",e.period_starts_at AS "startsAt",e.period_ends_at AS "endsAt",e.duration_minutes AS "durationMinutes",
-      (SELECT count(*)::int FROM event_participations ep WHERE ep.event_id=e.id AND ep.left_at IS NULL) AS "participantCount"
-      FROM events e JOIN members h ON h.id=e.host_member_id AND h.workspace_id=e.workspace_id
-      JOIN game_catalog g ON g.app_id=e.game_app_id JOIN discord_recruitment_announcements a ON a.event_id=e.id
-      LEFT JOIN event_schedule_proposals p ON p.id=e.current_proposal_id AND p.status='final' WHERE e.id=$1`, [job.eventId])
+    const view = await recruitmentCardData(client, job.eventId)
     const permit = await client.query<{ timely: boolean }>(`SELECT first_post_at > clock_timestamp()-make_interval(secs=>$3) AS timely
       FROM discord_recruitment_announcements WHERE event_id=$1 AND lease_token=$2 AND lease_until>clock_timestamp()
       FOR UPDATE`, [job.eventId, job.lease, recoverySeconds])
     if (!permit.rowCount) return
-    const view = party.rows[0]
     if (!workspace.rowCount || !view) return finish(client, job, { error: scopeError })
     const resetAt = workspace.rows[0].rateLimitedUntil as Date | null
     if (resetAt && resetAt.getTime() > Date.now()) return finish(client, job, {
@@ -100,11 +93,12 @@ async function publish(client: PoolClient, job: Job, discord: DiscordChannelStat
       error: globalBlock.code, retrySeconds: Math.max(1, globalBlock.retryAfterSeconds ?? 60), clearAttempt: !job.recovering,
     })
     const refreshAt = view.phase === 'final' && view.status === 'open' && view.finalStart && view.finalStart.getTime() > Date.now() ? view.finalStart : undefined
-    if (!job.messageId && (view.status !== 'open' || view.phase === 'final' && !refreshAt)) {
+    if (!job.messageId && (view.phase === 'cancelled' || view.phase === 'final' && (!view.finalStart || view.finalStart <= new Date()) || job.recovering && view.status !== 'open')) {
       return finish(client, job, { error: job.recovering ? 'create_outcome_unknown' : 'closed_before_post' })
     }
     if (!job.messageId && !permit.rows[0]!.timely) return finish(client, job, { error: 'create_outcome_unknown' })
-    const message = publicRecruitmentCard(view, `${config.publicOrigin}/parties/${job.eventId}`, Boolean(refreshAt))
+    const subjects = await recruitmentParticipantSubjects(client, job.eventId)
+    const message = publicRecruitmentCard({ ...view, participantCount: subjects.length }, `${config.publicOrigin}/parties/${job.eventId}`, Boolean(refreshAt), subjects)
     const input = { channelId: job.channelId, message, signal }
     const sent = job.messageId ? await discord.edit({ ...input, messageId: job.messageId })
       : await discord.create({ ...input, nonce: Buffer.from(job.eventId.replaceAll('-', ''), 'hex').toString('base64url') })

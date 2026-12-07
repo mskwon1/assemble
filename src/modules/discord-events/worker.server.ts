@@ -1,4 +1,5 @@
 import { escapedDescription, takeText } from '../discord/text.js'
+import { participantMentions } from '../discord/participant-mentions.js'
 import { discordOutcome, transaction } from '../../observability/discord.server.js'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
@@ -30,7 +31,7 @@ type ClaimedJob = {
   readonly desiredPayload: string
 }
 
-type DesiredPayload = { readonly gameName: string; readonly recruitmentDescription?: string; readonly startsAt: string; readonly endsAt: string; readonly location: string; readonly marker: string }
+type DesiredPayload = { readonly gameName: string; readonly recruitmentDescription?: string; readonly participantSubjects?: readonly string[]; readonly startsAt: string; readonly endsAt: string; readonly location: string; readonly marker: string }
 type CanonicalPayload = { readonly name: string; readonly description: string; readonly location: string }
 
 const leaseSeconds = 60
@@ -61,6 +62,7 @@ function parsePayload(value: string): DesiredPayload | undefined {
     const payload = JSON.parse(value) as Partial<DesiredPayload>
     if (typeof payload.gameName !== 'string' || typeof payload.startsAt !== 'string' || typeof payload.endsAt !== 'string' || typeof payload.location !== 'string' || typeof payload.marker !== 'string') return undefined
     if (payload.recruitmentDescription !== undefined && typeof payload.recruitmentDescription !== 'string') return undefined
+    if (payload.participantSubjects !== undefined && (!Array.isArray(payload.participantSubjects) || !payload.participantSubjects.every(id => typeof id === 'string'))) return undefined
     return payload as DesiredPayload
   } catch { return undefined }
 }
@@ -75,7 +77,10 @@ function canonicalPayload(payload: DesiredPayload): CanonicalPayload | undefined
   if (!fullLocation || marker.length > 1000) return undefined
   const location = fullLocation.length <= 100 ? fullLocation : '약속 링크는 설명을 확인하십시오.'
   const name = safeText(payload.gameName).slice(0, 100) || 'Steam 게임'
-  const suffix = `\n${fullLocation}\n\n${marker}`
+  const linkAndMarker = `\n${fullLocation}\n\n${marker}`
+  const rosterLabel = '\n\n확정 참가자 · '
+  const mentions = participantMentions(payload.participantSubjects ?? [], 1000 - linkAndMarker.length - rosterLabel.length)
+  const suffix = (mentions ? rosterLabel + mentions : '') + linkAndMarker
   if (suffix.length > 1000) return undefined
   const note = payload.recruitmentDescription?.trim()
   const budget = 1000 - suffix.length

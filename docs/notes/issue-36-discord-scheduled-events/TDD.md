@@ -40,7 +40,7 @@ flowchart LR
 | 잠정/미응답/기한 연장 | 생성하지 않음 |
 | 확정 후 재조율·시간 변경 시작/전체 취소 | 이전 binding 취소/종료; 새 확정 전에는 없음 |
 | 새 제안 최종 확정 | 이전 binding 정리가 확인된 뒤 새 binding 생성 |
-| 확정 상태의 충원·개인 참가 취소·방장 양도 | 같은 binding/시간 유지; 참가 정보는 원격에 없으므로 갱신 불필요 |
+| 확정 상태의 충원·개인 참가 취소·방장 양도 | 기존 이벤트와 확정 시점 명단 유지. 재조율 후 다시 확정하면 새 명단으로 게시 |
 | 게시 중지 | 신규 생성 중단과 기존 binding 정리; 미확인 create도 조정 후 정리 |
 
 전체 취소·재조율은 T07/T12 등 명령의 같은 event lock/transaction에서 desired revision을 갱신한다. finalizer가 호출되는 모든 경로(T09 제안·동의·참가 취소·기한 연장)는 최종 확정 전이를 통해 한 번만 생성 의도를 남긴다. 처음 활성화할 때 기존 확정 약속을 소급 게시하지 않는다. 재활성화도 새 확정부터 적용하며 관리 복구로 기존 오류 작업을 재검사할 수 있다.
@@ -78,7 +78,7 @@ HTTP 직전·응답 후에는 현재 proposal/확정 상태·게시 설정 revis
 
 공식 endpoint/field 근거는 [API-RESEARCH](API-RESEARCH.md)를 따른다. 인증은 기존 서버 전용 bot token이며 사용자 OAuth scope를 늘리지 않는다.
 
-- POST guild scheduled event: `entity_type=EXTERNAL`, `privacy_level=GUILD_ONLY`, `channel_id=null`, UTC 시작/종료, 게임명, 웹 상세 링크, marker. location이 100자를 넘으면 안내 문구로 두고 description에 전체 링크를 넣는다. 제목/description 제한을 지키고 참가자 정보나 임의 mention을 넣지 않는다.
+- POST guild scheduled event: `entity_type=EXTERNAL`, `privacy_level=GUILD_ONLY`, `channel_id=null`, UTC 시작/종료, 게임명, 웹 상세 링크, marker. location이 100자를 넘으면 안내 문구로 두고 description에 전체 링크를 넣는다. 앱이 확인한 참가자 ID로만 멘션을 생성한다.
 - GET 단건/목록: 응답 유실 조정, 쓰기 전 현재 원격 상태, 관리자의 최신 상태 조회에 사용한다. 대상 guild·creator·marker·mapping을 확인하며 다른 봇/사용자의 이벤트는 관리하지 않는다.
 - PATCH: 정리할 SCHEDULED는 CANCELED, ACTIVE는 COMPLETED, terminal/확인된 삭제는 완료로 취급한다. API 호출 중 상태가 바뀌어 거절되면 GET 후 허용된 전이를 재평가한다. 종료된 이벤트를 SCHEDULED로 되돌리지 않는다.
 - 수동 수정/삭제: 관리 조회 또는 작업 실행 때 감지한다(실시간 탐지 없음). 앱의 시간·참여를 변경하지 않고 `불일치/삭제됨`을 표시한다. 관리 재시도는 SCHEDULED일 때 앱 시간/제목 복원을 허용하고, 삭제/terminal의 재생성은 명시적 복구로만 수행한다. 시작 시각 이후에는 새 이벤트를 생성하지 않는다.
@@ -123,6 +123,10 @@ Voice/Stage·복수 guild·역동기화·Interested 자동 등록/이전·Gatewa
 ## 현재 실행 계약
 
 [IMPLEMENTATION-CONTRACT.md](IMPLEMENTATION-CONTRACT.md) §1–8과 [ADR-0002](ADR-0002-durable-attempts-and-server-settings.md)을 독립 소스/계약 검토를 통과한 현재 구현 경계로 따른다. 기존 목표·전원 동의·단방향·공개 범위·DM 분리 의미는 바뀌지 않는다. 구체화 사항은 attempt receipt 표, 원격 대상별 operation key, settings FOR SHARE 잠금, 서버 공개 origin snapshot, 기존 provider control API 재사용이다. 실제 구현/제공자 완료로 표시하지 않는다.
+
+## 신규 이벤트의 참가자 멘션
+
+확정 트랜잭션에서 같은 워크스페이스의 현재 참가자 Discord ID를 방장 먼저, 이후 참가 순서로 저장한다. 생성·검사·복원이 저장된 명단을 함께 사용한다. 기존 게시 작업은 원래 본문으로 비교한다. 작성자가 입력한 멘션은 일반 텍스트로 처리한다. 본문 1,000자 안에서 모집 링크·식별자와 명단 공간을 먼저 확보한다. 전원을 담을 수 없는 대규모 모집은 온전한 멘션까지 싣고 나머지 인원 수와 전체 명단 링크를 제공한다. 유효한 Discord ID가 없는 테스트·이전 회원도 나머지 인원 수에 포함한다.
 
 ## 신규 이벤트의 모집 설명
 

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { recruitmentParticipantSubjects } from '../discord/recruitment-snapshot.server.js'
 import type { PoolClient } from 'pg'
 import { lockPublicationSettingsForShare } from './storage.server.js'
 
 type FinalProposal = { readonly eventId: string; readonly proposalId: string; readonly workspaceId: number; readonly gameName: string | null; readonly description: string | null; readonly startsAt: Date; readonly endsAt: Date }
 
-function payload(row: FinalProposal, origin: string, marker: string): string {
-  return JSON.stringify({ gameName: row.gameName ?? 'Steam 게임', ...(row.description ? { recruitmentDescription: row.description } : {}), startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), location: `${origin}/parties/${row.eventId}`, marker })
+function payload(row: FinalProposal, origin: string, marker: string, participantSubjects: readonly string[]): string {
+  return JSON.stringify({ gameName: row.gameName ?? 'Steam 게임', ...(row.description ? { recruitmentDescription: row.description } : {}), participantSubjects, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), location: `${origin}/parties/${row.eventId}`, marker })
 }
 
 export async function recordFinalPublicationIntent(client: PoolClient, input: { readonly eventId: string; readonly proposalId: string }): Promise<void> {
@@ -18,9 +19,10 @@ export async function recordFinalPublicationIntent(client: PoolClient, input: { 
   if (!settings?.enabled || !settings.guildId || !settings.publicOrigin) return
   const existing = await client.query<{ readonly id: string; readonly desiredState: string }>('SELECT id,desired_state AS "desiredState" FROM discord_event_bindings WHERE event_id=$1 AND proposal_id=$2 AND guild_id=$3 FOR UPDATE', [row.eventId, row.proposalId, settings.guildId])
   if (existing.rowCount) return
+  const participantSubjects = await recruitmentParticipantSubjects(client, row.eventId)
   const marker = randomUUID()
   const created = await client.query<{ readonly id: string }>(`INSERT INTO discord_event_bindings (event_id,proposal_id,guild_id,settings_revision,marker,desired_payload)
-    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [row.eventId, row.proposalId, settings.guildId, settings.revision, marker, payload(row, settings.publicOrigin, marker)])
+    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [row.eventId, row.proposalId, settings.guildId, settings.revision, marker, payload(row, settings.publicOrigin, marker, participantSubjects)])
   await client.query(`INSERT INTO discord_event_sync_jobs (binding_id,revision,operation,operation_key)
     VALUES ($1,1,'create','create') ON CONFLICT (binding_id,revision,operation_key) DO NOTHING`, [created.rows[0]!.id])
 }

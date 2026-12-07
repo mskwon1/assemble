@@ -30,7 +30,7 @@
 | `discord_event_sync_jobs` | binding/revision, operation(create/reconcile/inspect/restore/cleanup/adopt), operation_key, pending/leased/retry/blocked/succeeded/obsolete, next attempt, attempt count, lease token/expiry, 필요한 원격 대상 ID. `(binding, revision, operation_key)` unique |
 | `discord_event_sync_attempts` | job/binding/revision/operation, 고유 attempt ID, request_started_at, immutable request 대상/marker, 결과 분류·시각, candidate provider ID, lease와 분리된 관찰 receipt·관리자 해제 이력 |
 
-`(event, proposal, guild)`는 unique다. 기대 payload는 제목·UTC 시작/종료·웹 링크·location·marker만 포함한다. 참여자/응답/초대/DM 확인 토큰은 포함하지 않는다. 제목·길이·mention 표현은 Discord 제한에 맞게 처리한다.
+`(event, proposal, guild)`는 unique다. 기대 payload에는 게임명, 모집 설명, 확정 시점 참가자 Discord ID, UTC 시작/종료, 웹 링크·location·marker를 저장한다. 응답·초대·DM 확인 토큰은 제외한다. 제목·길이·멘션 표현은 Discord 제한에 맞게 처리한다.
 
 create는 같은 binding/revision에 하나다. 추가 원격 ID의 cleanup은 operation_key에 원격 ID를 포함해 서로 다른 정리 작업을 기록할 수 있다. 이 구체화는 기본 `(binding, revision, operation)` 의미 키에 원격 대상 구분을 더한 것이다. 같은 이벤트의 이전 binding이 정리되지 않았거나 POST 결과가 미확인이면 새 binding의 POST를 막는다.
 
