@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth.js'
-import { beginEnrollment, createInvitation, revokeInvitation } from '../src/modules/identity/service.js'
+import { beginEnrollment, createInvitation, revokeInvitation, selectWorkspaceForUser } from '../src/modules/identity/service.js'
 import { getViewerForRequest } from '../src/server/identity.functions.js'
 import { enrollmentCookieName, enrollmentFlow } from '../src/modules/identity/enrollment-flow.server.js'
 import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../src/lib/enrollment.js'
@@ -193,7 +193,26 @@ describe('Better Auth Discord enrollment boundary', () => {
       await expect(viewer('POST')).resolves.toBeNull()
       await expect(viewer('GET', '99999999')).resolves.toBeNull()
       const relogin = await completeDiscordOAuth(await startDiscordOAuth(), subject)
-      expect(sessionCookie(relogin)).toContain('session_token=')
+      const freshCookie = sessionCookie(relogin)
+      expect(freshCookie).toContain('session_token=')
+      expect(freshCookie).not.toContain('assemble_workspace=')
+      const home = (cookie: string) => getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie } }))
+      await expect(home(freshCookie)).resolves.toMatchObject({ workspaceId: workspaceB })
+      await expect(home(freshCookie + '; assemble_workspace=1')).resolves.toMatchObject({ workspaceId: workspaceB })
+      const { auth_user_id: userId } = (await query<{auth_user_id: string}>('SELECT auth_user_id FROM members WHERE discord_subject=$1 LIMIT 1', [subject]))[0]!
+      await expect(selectWorkspaceForUser(userId, 99999999)).rejects.toThrow()
+      const invite = await createInvitation({ workspaceId: 1 })
+      const failedIntent = await beginEnrollment(invite.token)
+      await completeDiscordOAuth(await startDiscordOAuth(failedIntent.intentId), subject, 404, 10007)
+      expect((await query('SELECT completed_at FROM enrollment_intents WHERE id=$1', [failedIntent.intentId]))[0]?.completed_at).toBeNull()
+      await expect(home(freshCookie)).resolves.toMatchObject({ workspaceId: workspaceB })
+      await execute("UPDATE members SET status='inactive' WHERE workspace_id=$1 AND auth_user_id=$2", [workspaceB, userId])
+      await expect(selectWorkspaceForUser(userId, workspaceB)).rejects.toThrow()
+      await expect(home(cookie)).resolves.toMatchObject({ workspaceId: 1 })
+      await execute("UPDATE members SET status='active' WHERE workspace_id=$1 AND auth_user_id=$2", [workspaceB, userId])
+      await execute('DELETE FROM account_workspace_preferences WHERE auth_user_id=$1', [userId])
+      await expect(home(freshCookie)).resolves.toMatchObject({ workspaceId: 1 })
+      await expect(home(cookie)).resolves.toMatchObject({ workspaceId: workspaceB })
       await execute("UPDATE members SET status='inactive' WHERE workspace_id=1 AND discord_subject=$1", [subject])
       const active = await completeDiscordOAuth(await startDiscordOAuth(), subject)
       await expect(getViewerForRequest(new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(active) } }))).resolves.toMatchObject({ workspaceId: workspaceB, role: 'member' })

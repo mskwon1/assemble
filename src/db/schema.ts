@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const runtimeSchemaVersion = pgTable('runtime_schema_version', {
   id: integer().primaryKey(),
@@ -112,6 +112,17 @@ export const members = pgTable('members', {
   index('members_account_memberships').on(table.authUserId, table.status),
   uniqueIndex('members_discord_subject_unique').on(table.workspaceId, table.discordSubject),
 ])
+
+export const accountWorkspacePreferences = pgTable('account_workspace_preferences', {
+  authUserId: text('auth_user_id').primaryKey(),
+  workspaceId: integer('workspace_id').notNull(),
+}, table => [
+  foreignKey({
+    name: 'account_workspace_preferences_membership_fk',
+    columns: [table.workspaceId, table.authUserId],
+    foreignColumns: [members.workspaceId, members.authUserId],
+  }).onDelete('cascade'),
+]).enableRLS()
 
 export const discordDeliveryPreferences = pgTable('discord_delivery_preferences', {
   memberId: uuid('member_id').primaryKey().references(() => members.id, { onDelete: 'cascade' }),
