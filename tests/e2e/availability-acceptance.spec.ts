@@ -55,13 +55,61 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
 
     await page.getByRole('button', { name: '다시 시도' }).click()
     await expect(page.getByRole('heading', { name: '시간 입력 요청을 불러오지 못했습니다' })).toHaveCount(0)
-    const requestLink = page.getByRole('link', { name: '가능한 시간 입력' })
+    await expect(page.getByRole('heading', { name: '수용 테스트 게임' })).toBeVisible()
+    const requestLink = page.getByRole('link', { name: '가능한 시간 입력 수용 테스트 게임' })
     await expect(requestLink).toHaveAttribute('href', `/parties/${request.eventId}/availability?roundId=${request.roundId}`)
     await expect(page.getByRole('link', { name: '모집 유지 테스트 게임', exact: true })).toBeVisible()
   } finally {
     if (tableRenamed) await restoreAvailabilityRoundsAfterHomeFailure()
     await context.close()
   }
+})
+
+test('home identifies each pending recruitment and links to its own current round', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '별빛', role: 'member' })
+  const friend = await seedAdditionalReadyBrowserMember({ displayName: '단풍', role: 'member' })
+  const own = await seedAvailabilityEvent({ hostMemberId: host.member.id! })
+  const repeat = await seedAvailabilityEvent({ hostMemberId: host.member.id! })
+  const day = await seedAvailabilityEvent({ hostMemberId: friend.member.id!, participantMemberIds: [host.member.id!] })
+  const otherGame = await seedAvailabilityEvent({ hostMemberId: host.member.id! })
+  await seedAvailabilityEvent({ hostMemberId: friend.member.id! })
+  await withClient(async (client) => {
+    await client.query("UPDATE steam_games SET name='Stardew Valley' WHERE app_id=990081")
+    await client.query("UPDATE events SET period_kind='day', period_ends_at=period_starts_at + interval '24 hours' WHERE id=$1", [day.eventId])
+    await client.query('UPDATE events SET game_app_id=-4 WHERE id=$1', [otherGame.eventId])
+  })
+  await applySessionCookie({ cookie: host.cookie, page })
+  await page.goto('/')
+  const list = page.getByRole('region', { name: '시간 입력 요청', exact: true })
+  await expect(list.getByRole('heading', { level: 3 })).toHaveCount(4)
+  for (const [event, heading, hostName] of [
+    [own, `Stardew Valley #${own.eventId.slice(0, 8)}`, '별빛'],
+    [repeat, `Stardew Valley #${repeat.eventId.slice(0, 8)}`, '별빛'],
+    [day, 'Stardew Valley', '단풍'],
+    [otherGame, '발로란트', '별빛'],
+  ] as const) {
+    const card = list.getByRole('region', { name: heading, exact: true })
+    await expect(card.getByRole('heading').getByRole('link')).toHaveAttribute('href', `/parties/${event.eventId}`)
+    const action = card.getByRole('link', { name: `가능한 시간 입력 ${heading}`, exact: true })
+    await expect(action).toHaveAttribute('href', `/parties/${event.eventId}/availability?roundId=${event.roundId}`)
+    await expect(action).toHaveAccessibleDescription(new RegExp(`플레이 기간 .*방장 ${hostName}`))
+    await expect(card.getByText(event === day ? /플레이 기간 .*\(월\)/ : /플레이 기간 .*–/)).toBeVisible()
+    await expect(card.getByText(/입력 마감/)).toBeVisible()
+  }
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.CAPTURE_REQUEST_CARDS === 'true') {
+      await list.screenshot({ path: `docs/notes/issue-8-availability/screenshots/request-cards-${width}.png` })
+    }
+  }
+  const dayCard = list.getByRole('region', { name: 'Stardew Valley', exact: true })
+  await dayCard.getByRole('link', { name: 'Stardew Valley', exact: true }).click()
+  await expect(page).toHaveURL(`/parties/${day.eventId}`)
+  await page.goBack()
+  await dayCard.getByRole('link', { name: /가능한 시간 입력/ }).click()
+  await expect(page).toHaveURL(availabilityURL(day))
+  await expect(page.getByRole('region', { name: '내 가능한 시간' })).toBeVisible()
 })
 
 test('personal time entry keeps the calendar first and account, status and submit actions reachable', async ({ page }) => {

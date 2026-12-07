@@ -21,7 +21,15 @@ export type AvailabilityCurrentView = AvailabilityEventSummary & { readonly stat
 export type AvailabilityStaleView = AvailabilityEventSummary & { readonly status: 'stale'; readonly requestedRoundId: string; readonly currentRoundId: string; readonly participant: false }
 export type AvailabilityForbiddenView = AvailabilityEventSummary & { readonly status: 'forbidden'; readonly currentRoundId: string; readonly participant: false }
 export type AvailabilityView = AvailabilityCurrentView | AvailabilityStaleView | AvailabilityForbiddenView
-export type AvailabilityRequest = { readonly eventId: string; readonly roundId: string; readonly deadlineAt: string }
+export type AvailabilityRequest = {
+  readonly eventId: string
+  readonly roundId: string
+  readonly deadlineAt: string
+  readonly gameName: string | null
+  readonly hostName: string
+  readonly period: AvailabilityEventSummary['period']
+  readonly showReference: boolean
+}
 
 type Current = { readonly participationId: string; readonly deadlineAt: Date; readonly closedAt: Date | null; readonly eventId: string; readonly hostMemberId: string; readonly periodStartsAt: Date; readonly periodEndsAt: Date; readonly durationMinutes: number; readonly phase: string; readonly currentRoundId: string | null }
 
@@ -198,4 +206,28 @@ export async function getAvailability(actorMemberId: string, input: { readonly e
     return { ...summary, status: 'current', roundId: value.roundId, deadlineAt: value.deadlineAt.toISOString(), participationId: mine.rows[0].participationId, participant: true, submittedAt: mine.rows[0].submittedAt?.toISOString() ?? null, draftRanges: ranges.rows.filter((row) => row.kind === 'draft').map((row) => ({ startAt: row.startAt.toISOString(), endAt: row.endAt.toISOString() })), submittedRanges: ranges.rows.filter((row) => row.kind === 'submitted').map((row) => ({ startAt: row.startAt.toISOString(), endAt: row.endAt.toISOString() })), participants, respondedCount: state.submittedCount, requiredCount: state.participationIds.length, commonWindows: state.complete ? state.windows : [], actions: { canSave: requestOpen, canSubmit: requestOpen, canCancel: summary.isHost, canChangeDeadline: summary.isHost, canChangePeriod: summary.isHost && allSubmittedWithoutCandidate, canPropose: summary.isHost && state.complete && state.windows.length > 0 } }
   })
 }
-export async function listAvailabilityRequests(actorMemberId: string): Promise<readonly AvailabilityRequest[]> { return read(async (client) => { await activeMember(client, actorMemberId); const rows = await client.query<{ readonly eventId: string; readonly roundId: string; readonly deadlineAt: Date }>(`SELECT e.id AS "eventId",r.id AS "roundId",r.deadline_at AS "deadlineAt" FROM events e JOIN availability_rounds r ON r.id=e.current_round_id JOIN event_participations p ON p.event_id=e.id AND p.member_id=$1 AND p.left_at IS NULL WHERE e.phase='availability' AND r.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM availability_responses a WHERE a.round_id=r.id AND a.participation_id=p.id AND a.submitted_at IS NOT NULL)` , [actorMemberId]); return rows.rows.map((row) => ({ ...row, deadlineAt: row.deadlineAt.toISOString() })) }) }
+export async function listAvailabilityRequests(actorMemberId: string): Promise<readonly AvailabilityRequest[]> {
+  return read(async (client) => {
+    await activeMember(client, actorMemberId)
+    const result = await client.query<Omit<AvailabilityRequest, 'deadlineAt' | 'period'> & {
+      deadlineAt: Date; periodKind: Period['kind']; startsAt: Date; endsAt: Date
+    }>(`SELECT e.id AS "eventId", r.id AS "roundId", r.deadline_at AS "deadlineAt",
+        g.name AS "gameName", host.display_name AS "hostName",
+        e.period_kind AS "periodKind", e.period_starts_at AS "startsAt", e.period_ends_at AS "endsAt",
+        count(*) OVER (PARTITION BY g.name, host.display_name, e.period_kind, e.period_starts_at, e.period_ends_at) > 1 AS "showReference"
+      FROM events e
+      JOIN availability_rounds r ON r.id = e.current_round_id AND r.event_id = e.id
+      JOIN event_participations p ON p.event_id = e.id AND p.member_id = $1 AND p.left_at IS NULL
+      JOIN members host ON host.id = e.host_member_id
+      JOIN game_catalog g ON g.app_id = e.game_app_id
+      WHERE e.phase = 'availability' AND r.closed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM availability_responses a
+          WHERE a.round_id = r.id AND a.participation_id = p.id AND a.submitted_at IS NOT NULL)
+      ORDER BY r.deadline_at, e.id`, [actorMemberId])
+    return result.rows.map(({ deadlineAt, periodKind, startsAt, endsAt, ...request }) => ({
+      ...request,
+      deadlineAt: deadlineAt.toISOString(),
+      period: { kind: periodKind, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+    }))
+  })
+}
