@@ -38,6 +38,7 @@ export type DiscordActionRow = {
 export type ChannelStatusMessage = {
   readonly content: string
   readonly embeds?: readonly {
+    readonly author: { readonly name: string }
     readonly title: string
     readonly color: number
     readonly description?: string

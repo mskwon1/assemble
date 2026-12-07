@@ -13,7 +13,7 @@ const recoverySeconds = 90
 async function claim(client: PoolClient): Promise<Job | undefined> {
   const result = await client.query<Job>(`WITH due AS (
     SELECT a.event_id FROM discord_recruitment_announcements a WHERE (next_attempt_at <= now()
-      OR (card_version < 2 AND message_id IS NOT NULL AND error_code IS NULL))
+      OR (card_version < 3 AND message_id IS NOT NULL AND error_code IS NULL))
       AND NOT EXISTS (SELECT 1 FROM guild_workspaces w WHERE w.guild_id=a.guild_id AND w.channel_id=a.channel_id AND w.recruitment_rate_limited_until>now())
       AND (lease_until IS NULL OR lease_until <= now()) ORDER BY next_attempt_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
   ) UPDATE discord_recruitment_announcements a SET lease_token=gen_random_uuid(), lease_until=clock_timestamp()+interval '30 seconds'
@@ -24,7 +24,7 @@ async function claim(client: PoolClient): Promise<Job | undefined> {
 
 async function finish(client: PoolClient, job: Job, result: { error?: string; retrySeconds?: number; refreshAt?: Date; messageId?: string; clearAttempt?: boolean }) {
   await client.query(`UPDATE discord_recruitment_announcements SET message_id=COALESCE($3,message_id), error_code=$4,
-    card_version=CASE WHEN $3::text IS NOT NULL THEN 2 ELSE card_version END,
+    card_version=CASE WHEN $3::text IS NOT NULL THEN 3 ELSE card_version END,
     next_attempt_at=COALESCE(clock_timestamp()+make_interval(secs=>$5),$7::timestamptz), first_post_at=CASE WHEN $6 THEN NULL ELSE first_post_at END,
     lease_token=NULL, lease_until=NULL WHERE event_id=$1 AND lease_token=$2`,
   [job.eventId, job.lease, result.messageId ?? null, result.error ?? null, result.retrySeconds ?? null, result.clearAttempt ?? false, result.refreshAt ?? null])
@@ -77,12 +77,13 @@ async function publish(client: PoolClient, job: Job, discord: DiscordChannelStat
     const workspace = await client.query(scopeSql + ' FOR NO KEY UPDATE OF w', scopeArgs)
     // Acquire the event lock before taking the snapshot that also counts participation rows.
     await client.query('SELECT id FROM events WHERE id=$1 FOR SHARE', [job.eventId])
-    const party = await client.query<PublicRecruitment>(`SELECT g.name,g.app_id AS "appId",g.image_url AS "imageUrl",
+    const party = await client.query<PublicRecruitment>(`SELECT g.name,h.display_name AS "hostName",g.app_id AS "appId",g.image_url AS "imageUrl",
       CASE WHEN a.share_description THEN e.description END AS description,
       e.recruitment_mode AS mode,e.minimum,e.capacity,e.phase,e.recruitment_status AS status,p.starts_at AS "finalStart",
       e.period_kind AS "periodKind",e.period_starts_at AS "startsAt",e.period_ends_at AS "endsAt",e.duration_minutes AS "durationMinutes",
       (SELECT count(*)::int FROM event_participations ep WHERE ep.event_id=e.id AND ep.left_at IS NULL) AS "participantCount"
-      FROM events e JOIN game_catalog g ON g.app_id=e.game_app_id JOIN discord_recruitment_announcements a ON a.event_id=e.id
+      FROM events e JOIN members h ON h.id=e.host_member_id AND h.workspace_id=e.workspace_id
+      JOIN game_catalog g ON g.app_id=e.game_app_id JOIN discord_recruitment_announcements a ON a.event_id=e.id
       LEFT JOIN event_schedule_proposals p ON p.id=e.current_proposal_id AND p.status='final' WHERE e.id=$1`, [job.eventId])
     const permit = await client.query<{ timely: boolean }>(`SELECT first_post_at > clock_timestamp()-make_interval(secs=>$3) AS timely
       FROM discord_recruitment_announcements WHERE event_id=$1 AND lease_token=$2 AND lease_until>clock_timestamp()

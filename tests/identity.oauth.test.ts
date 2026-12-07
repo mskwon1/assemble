@@ -49,6 +49,20 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(response.headers.has('location')).toBe(false)
   })
 
+  it('allows a self-join only for the invoking Discord account and consumes it as a regular membership', async () => {
+    const target = '100000000000000031'
+    const invite = await createInvitation({ workspaceId: 1 })
+    await execute('UPDATE invitations SET self_join_subject=$2 WHERE id=$1',[invite.id,target])
+    const wrong = await beginEnrollment(invite.token)
+    await completeDiscordOAuth(await startDiscordOAuth(wrong.intentId), '100000000000000032')
+    await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+    const valid = await beginEnrollment(invite.token)
+    const response = await completeDiscordOAuth(await startDiscordOAuth(valid.intentId),target)
+    expect(sessionCookie(response)).toBeTruthy()
+    expect(await query('SELECT workspace_id,discord_subject,role FROM members')).toEqual([{workspace_id:1,discord_subject:target,role:'member'}])
+    await expect(beginEnrollment(invite.token)).rejects.toThrow()
+  })
+
   it('keeps two invitation tabs and their concurrent OAuth states independent in one browser cookie jar', async () => {
     const workspaceB = (await query<{ id:number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES('600000000000000190','600000000000000191','B') RETURNING id"))[0]!.id
     try {

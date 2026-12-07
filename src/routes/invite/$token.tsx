@@ -17,6 +17,7 @@ export async function handleInvitationRequest(request: Request, token: string): 
     const intent = await beginEnrollmentOnServer(token)
     const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
     const search = new URLSearchParams({ flow: intent.flow })
+    if (intent.selfJoin) search.set('enrollment', 'self')
     if (intent.eventId) {
       search.set('enrollment', 'recruitment')
       search.set('returnTo', '/parties/' + intent.eventId)

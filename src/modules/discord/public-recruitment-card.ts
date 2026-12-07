@@ -7,6 +7,7 @@ import { escapedDescription, takeText } from './text.js'
 
 export type PublicRecruitment = {
   name: string
+  hostName: string
   appId: number
   imageUrl: string | null
   description: string | null
@@ -48,6 +49,7 @@ function coverUrl(party: PublicRecruitment): string | undefined {
 export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: string, refill: boolean): ChannelStatusMessage {
   const state = cardState(party, refill)
   const title = takeText(plainText(party.name.replace(/\s+/g, ' ').trim()), 255) || '게임 모집'
+  const host = party.hostName.replace(/\s+/g, ' ').trim().replaceAll('@', '@\u200b').replaceAll('<', '‹').replaceAll('>', '›')
   const image = coverUrl(party)
   const period = party.periodKind !== 'undecided' && party.startsAt && party.endsAt
     ? playPeriodLabel({ kind: party.periodKind, startsAt: party.startsAt, endsAt: party.endsAt })
@@ -56,6 +58,7 @@ export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: strin
   return {
     content: `${recruitmentModeLabel(party.mode)} · **${state.label}**`,
     embeds: [{
+      author: { name: takeText(`방장 · ${host}`, 256) },
       title,
       color: state.color,
       ...(party.description && { description: plainText(party.description) }),

@@ -32,7 +32,7 @@ function selectedTextChannel(input: SetupRequest): boolean {
   return channel?.type === 0 && channel.id === input.channelId && (channel.guild_id === undefined || channel.guild_id === input.guildId)
 }
 
-function invitationOrigin(): string {
+export function invitationOrigin(): string {
   const origin = new URL(process.env.BETTER_AUTH_URL ?? '')
   if (origin.username || origin.password || (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(origin.hostname)))) throw new Error('Web origin is unavailable.')
   return origin.origin

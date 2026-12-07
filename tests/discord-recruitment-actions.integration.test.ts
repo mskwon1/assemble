@@ -37,7 +37,7 @@ describe('Discord recruitment actions', () => {
       expect((await dispatch({ ...body, channel_id: 'other-channel' })).status).toBe(403)
       expect((await dispatch({ ...body, guild_id: 'other-guild' })).status).toBe(403)
       const onboarding = await dispatch(slash('guest-help', 'not-enrolled', { type: 1, name: '도움말' }))
-      expect(await onboarding.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('가입 초대') } })
+      expect(await onboarding.json()).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining('/어셈블 가입') } })
       expect(await (await dispatch(body)).json()).toMatchObject({ type: 5, data: { flags: 64 } })
       await work()
       await db(async (client) => {

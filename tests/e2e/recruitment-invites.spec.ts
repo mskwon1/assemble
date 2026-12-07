@@ -278,6 +278,29 @@ async function invitationCount(eventId: string, targetMemberId: string): Promise
   }
 }
 
+test('a single non-host portrait stays round and opens the two-person roster', async ({ page }) => {
+  const host = await seedReadyBrowserMember({ displayName: '방장', role: 'member' })
+  const imageUrl = 'https://cdn.discordapp.com/embed/avatars/1.png'
+  const other = await seedAdditionalReadyBrowserMember({ displayName: '친구', imageUrl, role: 'member' })
+  await seedRecruitmentEvent(host.member.id!, other.member.id!)
+  await page.route(imageUrl, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"/>' }))
+  await applySessionCookie({ cookie: host.cookie, page })
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 880 })
+    await page.goto('/')
+    const trigger = page.getByRole('button', { name: '참가자 2명 전체 보기' }).first()
+    const picture = trigger.locator('img.avatar')
+    await expect(picture).toBeVisible()
+    const bounds = await picture.boundingBox()
+    expect(bounds).toMatchObject({ width: 30, height: 30 })
+    await trigger.click()
+    const roster = page.getByRole('dialog', { name: '전체 참가자' })
+    await expect(roster.getByRole('listitem')).toHaveCount(2)
+    await expect(roster).toContainText('친구')
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('the whole card opens detail and the stacked three avatars open all five participants in place', async ({ page, browser }, info) => {
   const host = await seedReadyBrowserMember({ displayName: '하루', imageUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', role: 'member' })
   const eventId = await seedRecruitmentEvent(host.member.id!)

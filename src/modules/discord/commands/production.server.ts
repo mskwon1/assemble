@@ -129,6 +129,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
     const origin = webOrigin()
     return { version: 1, content: content([
       '**어셈블 명령어**',
+      '`/어셈블 가입` — 이 서버의 어셈블에 가입합니다.',
       '`/약속 목록` — 모집을 찾아 참가합니다.',
       '`/약속 만들기` — 게임, 인원, 소요시간(예: 2는 2시간)을 정해 모집을 엽니다. 모집기간은 `오늘`, `내일` 또는 `다음 주`를 고를 수 있습니다. 날짜를 검색하면 하루와 해당 주가 표시됩니다. 오류가 나오면 수정 버튼을 누르십시오.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
