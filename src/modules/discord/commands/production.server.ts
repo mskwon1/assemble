@@ -212,7 +212,7 @@ async function createFromDraft(command: InteractionCommand, draft: CreateDraft):
   await command.client.query('SAVEPOINT discord_business')
   let result
   try {
-    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period, description, recruitmentMode }, { actorMemberId: command.actorMemberId, client: command.client })
+    result = await createEvent({ commandId: command.commandId, gameAppId, minimum, capacity, durationMinutes, period, description, recruitmentMode }, { actorMemberId: command.actorMemberId, client: command.client }, 'discord')
     await command.client.query('RELEASE SAVEPOINT discord_business')
   } catch (error) {
     await command.client.query('ROLLBACK TO SAVEPOINT discord_business')

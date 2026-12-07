@@ -55,6 +55,19 @@ function validateCreate(input: CreateEventInput): Period | undefined {
   if (input.durationMinutes * 60_000 > period.endsAt.getTime() - period.startsAt.getTime()) throw new EventError('Event period is unavailable.')
   return period
 }
+
+type RecruitmentOptions = Pick<CreateEventInput, 'minimum' | 'capacity' | 'durationMinutes'>
+
+function validateWebRecruitmentOptions(input: RecruitmentOptions, previous?: RecruitmentOptions): void {
+  const sizeChanged = input.minimum !== previous?.minimum || input.capacity !== previous?.capacity
+  if (sizeChanged && (input.minimum < minimumRecruitmentPeople || input.capacity > maximumWebRecruitmentPeople)) {
+    throw new EventError('Invalid web recruitment size.')
+  }
+  if (input.durationMinutes !== previous?.durationMinutes && !isRecruitmentHourPreset(input.durationMinutes / 60)) {
+    throw new EventError('Invalid web recruitment duration.')
+  }
+}
+
 function assertPeriodAvailable(period: Period): void { if (period.endsAt <= new Date()) throw new EventError('Event period is unavailable.') }
 function stableCreatePayload(input: CreateEventInput, period: Period | undefined, description: string | null): string { return JSON.stringify({ capacity: input.capacity, durationMinutes: input.durationMinutes, gameAppId: input.gameAppId, minimum: input.minimum, period: period ? { endsAt: period.endsAt.toISOString(), kind: period.kind, startsAt: period.startsAt.toISOString() } : { kind: 'undecided' }, ...(description === null ? {} : { description }), ...(input.recruitmentMode === 'invite' ? { recruitmentMode: 'invite' } : {}) }) }
 export async function lockedEvent(client: PoolClient, eventId: string, actorMemberId: string): Promise<EventRow> { const result = await client.query<EventRow>('SELECT id,recruitment_mode AS "recruitmentMode",host_member_id AS "hostMemberId",recruitment_status AS "recruitmentStatus",phase,capacity,duration_minutes AS "durationMinutes",period_kind AS "periodKind",current_round_id AS "currentRoundId",current_proposal_id AS "currentProposalId" FROM events WHERE id=$1 AND workspace_id=(SELECT workspace_id FROM members WHERE id=$2) FOR UPDATE', [eventId, actorMemberId]); if (result.rowCount !== 1) throw new EventError('Event is unavailable.'); return result.rows[0]! }
@@ -89,12 +102,13 @@ async function saveParticipationReceipt(client: PoolClient, context: EventComman
   return receipt
 }
 
-export async function createEvent(input: CreateEventInput, context: EventCommandContext): Promise<EventCommandResult> {
+export async function createEvent(input: CreateEventInput, context: EventCommandContext, source: 'web' | 'discord' = 'web'): Promise<EventCommandResult> {
   const period = validateCreate(input); const description = normalizeDescription(input.description); const payload = stableCreatePayload(input, period, description)
   return useTransaction(context, async (client) => {
     await activeMember(client, context.actorMemberId)
     const replay = await existingCommand<EventCommandResult>(client, context, input.commandId, 'create', payload); if (replay) return replay
     if (input.minimum < minimumRecruitmentPeople) throw new EventError('Recruitment needs at least two people.')
+    if (source !== 'discord') validateWebRecruitmentOptions(input)
     if (period) assertPeriodAvailable(period)
     const gameId = canonicalGameId(input.gameAppId)
     if (!(await lockCatalogGame(client, gameId))) throw new EventError('Game is unavailable.')
@@ -132,9 +146,7 @@ export async function editEvent(input: EditEventInput, context: EventCommandCont
        FROM events WHERE id=$1`, [event.id])).rows[0]!
     if (current.version !== input.expectedVersion) throw new EventError('Recruitment edit is stale.')
     if (input.capacity < current.participants) throw new EventError('Capacity is below current attendance.')
-    if ((input.minimum !== current.minimum || input.capacity !== event.capacity)
-      && (input.minimum < minimumRecruitmentPeople || input.capacity > maximumWebRecruitmentPeople)) throw new EventError('Invalid web recruitment size.')
-    if (input.durationMinutes !== event.durationMinutes && !isRecruitmentHourPreset(input.durationMinutes / 60)) throw new EventError('Invalid web recruitment duration.')
+    validateWebRecruitmentOptions(input, { minimum: current.minimum, capacity: event.capacity, durationMinutes: event.durationMinutes })
     if (period && (period.kind !== event.periodKind || period.startsAt.getTime() !== current.start?.getTime() || input.durationMinutes !== event.durationMinutes)) assertPeriodAvailable(period)
     if (gameId !== current.gameId && !(await lockCatalogGame(client, gameId))) throw new EventError('Game is unavailable.')
 

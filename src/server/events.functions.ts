@@ -170,7 +170,7 @@ export const createRecruitmentEvent = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const id = await memberId()
     const { createEvent } = await eventModule()
-    return execute(() => createEvent(data, { actorMemberId: id }))
+    return execute(() => createEvent(data, { actorMemberId: id }, 'web'))
   })
 
 export const editRecruitmentEvent = createServerFn({ method: 'POST' })

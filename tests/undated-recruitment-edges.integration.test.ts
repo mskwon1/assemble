@@ -117,7 +117,7 @@ describe('undated recruitment edge commands (real PostgreSQL)', () => {
     const expiredEvent = await createEvent(undecidedCreate('expired-create'), { actorMemberId: host.id })
     await expect(setEventPeriod({ commandId: 'expired-set', eventId: expiredEvent.eventId, period: { kind: 'week', monday: '2000-01-03' } }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
 
-    const longEvent = await createEvent(undecidedCreate('long-create', { durationMinutes: 8 * 24 * 60 }), { actorMemberId: host.id })
+    const longEvent = await createEvent(undecidedCreate('long-create', { durationMinutes: 8 * 24 * 60 }), { actorMemberId: host.id }, 'discord')
     await expect(setEventPeriod({ commandId: 'too-short-set', eventId: longEvent.eventId, period: { kind: 'week', monday: '2099-01-05' } }, { actorMemberId: host.id })).rejects.toBeInstanceOf(EventError)
 
     expect(await count('event_commands', "kind='set-period'")).toBe(0)
