@@ -1,7 +1,7 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
 - **상태**: 운영
-- **갱신일**: 2026-12-04
+- **갱신일**: 2026-12-06
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/assemble/pull/53); 기존 서버 [#34](https://github.com/mskwon1/assemble/pull/34), 웹 [#35](https://github.com/mskwon1/assemble/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-개인 시간표에서 칠한 구간을 조정·삭제하고 방장은 참가자별 제출 여부를 확인한다.
+정오부터 열리는 연속 시간표에서 가능한 시간을 칠하고, 방장은 참가자별 제출 여부를 확인한다.
 
 ## 문서
 

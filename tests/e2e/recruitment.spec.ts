@@ -194,6 +194,8 @@ test('creates a single-day party and schedules only that Korean date', async ({ 
   await page.setViewportSize({ width: 1280, height: 900 })
   const grid = page.getByRole('table', { name: '30분 단위 일간 시간표' })
   await expect(grid.getByRole('columnheader')).toHaveCount(2)
+  await expect(grid.getByRole('rowheader')).toHaveCount(48)
+  await expect(grid.getByRole('button', { name: /다음 날 새벽/ })).toHaveCount(0)
   await grid.getByRole('button', { name: '2099-01-11 23:00' }).press('Space')
   await grid.getByRole('button', { name: '2099-01-11 23:30' }).press('Space')
   await page.getByRole('button', { name: '제출하기', exact: true }).click()

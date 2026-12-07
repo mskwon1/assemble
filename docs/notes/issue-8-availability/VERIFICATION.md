@@ -179,6 +179,12 @@ Chromium과 로컬 PostgreSQL로 시간표 시험 12개를 통과했다. PC 화�
 
 [PC 제출 현황](screenshots/host-submission-roster-1280.png) · [모바일 제출 현황](screenshots/host-submission-roster-360.png)
 
+## 연속 시간표
+
+헤드리스 Chromium에서 정오가 고정 날짜 헤더 바로 아래에 보이는지 확인했다. 휠로 지난 시각으로 이동하고 주를 바꿔도 스크롤 위치가 유지됐다. 드래그를 유지한 채 휠로 내렸을 때 포인터 아래 칸까지 칠해졌고, 가장자리 자동 스크롤과 Escape 취소도 확인했다.
+
+금요일 밤부터 토요일 새벽까지 입력한 실제 한국 시각을 저장 후 재조회했다. 부분 삭제와 되돌리기, 기간 마지막 자정, 하루 모집의 48칸, 읽기 전용 공통 시각 이동을 확인했다. [정오 화면](screenshots/continuous-noon.png) · [자정을 넘겨 칠한 화면](screenshots/continuous-night.png)
+
 ## 2026-12-04 후속 화면 설계
 
 독립 사전 검토 PASS. 기존 PRD·TDD·웹 계약·검증 태스크의 연결과 구현 경로를 확인했다. 종료 당시 권한 경계는 PostgreSQL에서 원본 timestamp와 참여 ID로 비교한다.

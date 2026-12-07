@@ -610,16 +610,16 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 }
 
 .availability-action-summary { display: none; }
-.availability-editor-heading, .week-paint-toolbar, .week-paint-week, .week-paint-band, .week-paint-footer { display: flex; align-items: center; gap: var(--space-small); }
-.availability-editor-heading, .week-paint-toolbar, .week-paint-footer { justify-content: space-between; }
+.availability-editor-heading, .week-paint-toolbar, .week-paint-week, .week-paint-footer { display: flex; align-items: center; gap: var(--space-small); }
+.availability-editor-heading, .week-paint-toolbar { justify-content: space-between; }
+.week-paint-footer { justify-content: flex-end; }
 .availability-editor-heading, .week-paint-toolbar { flex-wrap: wrap; }
 .availability-editor-tools { display: flex; align-items: center; gap: var(--space-small); }
 .week-paint { display: grid; gap: var(--space-small); min-width: 0; }
 .week-paint-week strong { font-variant-numeric: tabular-nums; }
-.week-paint-band { color: var(--muted-foreground); font-size: var(--type-support-font-size); }
-.week-paint-band select { width: auto; min-inline-size: 16em; flex-shrink: 0; }
-.week-paint-scroll { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: clip; }
-.week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: none; }
+.week-paint-scroll { max-height: min(62dvh, 39rem); overflow: auto; scroll-padding-top: 36px; scrollbar-gutter: stable; scrollbar-color: var(--control-border) var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.week-paint thead { position: sticky; top: 0; z-index: 1; }
+.week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: pan-y; }
 .week-paint th, .week-paint td { padding: 0; text-align: center; }
 .week-paint thead th { height: 36px; background: var(--surface-muted); font-size: var(--type-support-font-size); }
 .week-paint thead th:first-child { width: 64px; }
