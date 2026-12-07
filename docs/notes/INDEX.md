@@ -19,12 +19,12 @@
 
 - `완료` [issue-2-shared-ui](issue-2-shared-ui/README.md) — 모집·게임·캘린더를 한 줄로 탐색하고, 프로필에서 내 약속과 계정·서버 메뉴를 연다. · 2026-12-04
 - `구현중` [issue-4-discord-readiness](issue-4-discord-readiness/README.md) — 서버별로 첫 모집 생성·참가 직후 DM 알림을 선택하고 언제든 설정에서 변경한다. · 2026-12-04
-- `운영` [issue-8-availability](issue-8-availability/README.md) — 정오부터 열리는 연속 시간표에서 가능한 시간을 칠하고, 방장은 참가자별 제출 여부를 확인한다. · 2026-12-06
+- `운영` [issue-8-availability](issue-8-availability/README.md) — PC와 모바일에서 여러 날의 같은 시간대를 칠하고, 방장은 참가자별 제출 여부를 확인한다. · 2026-12-06
 
 - `운영` [issue-152-multi-invite](issue-152-multi-invite/README.md) — 방장이 모집 상세에서 프로필 사진과 서버 미리보기·자동 검색으로 여러 친구를 골라 초대한다. · 2026-12-05
 
 
-- `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹·Discord에서 원제, 한국 상점명 및 별칭을 검색하고 이름 매칭과 상점 리뷰 수로 정렬한다. · 2026-12-05
+- `운영` [issue-67-steam-search](issue-67-steam-search/README.md) — 웹·Discord에서 원제, 한국 상점명 및 별칭으로 검색하고 Discord 후보에는 게임 이름만 표시한다. · 2026-12-06
 
 - `운영` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02
 
