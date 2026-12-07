@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqual, verify } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { selfJoinCommandName, selfJoinResponse } from './self-join.server.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
 import { pageNavigationHint, undecidedPeriodText } from './recruitment-card.js'
 
@@ -421,6 +422,19 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
   const interaction = parseInteraction(rawBody)
   if (!interaction || interaction.applicationId !== configuration.applicationId) return new Response(null, { status: 400 })
   if (interaction.type === 1) return Response.json({ type: 1 })
+  if (interaction.type === 2 && interaction.commandName === selfJoinCommandName) {
+    const createdAt = interactionCreatedAt(interaction.id, input.now ?? new Date())
+    if (!createdAt) return new Response(null, { status: 400 })
+    try {
+      const result = await withAcknowledgementClient(acknowledgement, client => transaction(client, async () => {
+        const workspaceId = await guildWorkspace(client, interaction.guildId, interaction.channelId)
+        if (!workspaceId) return { content: '이 서버에 설정된 어셈블 채널에서 실행하십시오.' }
+        return selfJoinResponse(client, interaction, workspaceId, createdAt, configuration.encryptionKey)
+      }, acknowledgement))
+      if (!result) return new Response(null, { status: 400 })
+      return Response.json({ type: 4, data: { flags: 64, ...result, allowed_mentions: { parse: [] } } })
+    } catch { return new Response(null, { status: 503 }) }
+  }
   if (interaction.type === 2 && interaction.commandName === setupCommandName) {
     if (!interactionCreatedAt(interaction.id, input.now ?? new Date())) return new Response(null, { status: 400 })
     const signedSetup = { ...interaction, token: undefined }
@@ -452,7 +466,7 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (deadline.aborted) return new Response(null, { status: 503 })
     const componentPurposes = input.componentPurposes ?? new Set<string>()
     const outcome = await withAcknowledgementClient(acknowledgement, (client) => transaction(client, () => receive(client, interaction, configuration, input.now ?? new Date(), componentPurposes, input.statusComponentPurposes ?? new Set<string>()), acknowledgement))
-    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '관리자의 가입 초대 또는 모집 방장이 보낸 내 계정 전용 링크를 열어 주십시오. 웹에서 Discord로 로그인한 뒤 /약속 목록을 사용할 수 있습니다.', allowed_mentions: { parse: [] } } })
+    if (outcome === 'membership-required') return Response.json({ type: 4, data: { flags: 64, content: '먼저 이 채널에서 /어셈블 가입을 실행하십시오. 가입 후 /약속 목록을 사용할 수 있습니다.', allowed_mentions: { parse: [] } } })
     if (outcome === 'draft-expired') return Response.json({ type: 4, data: { flags: 64, content: expiredDraftMessage, allowed_mentions: { parse: [] } } })
     if (typeof outcome === 'object') return Response.json('type' in outcome ? outcome : { type: 7, data: outcome })
     if (outcome === 'conflict') return new Response(null, { status: 409 })

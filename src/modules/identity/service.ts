@@ -77,10 +77,10 @@ export async function redeemedRecruitmentForMember(token: string, memberId: stri
      WHERE v.token_hash=$1 AND viewer.id=$2 AND viewer.status='active' AND m.status='active' AND v.consumed_at IS NOT NULL AND v.revoked_at IS NULL`, [hashToken(token), memberId])).rows[0]?.eventId)
 }
 
-export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string }> {
+export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string; selfJoin?: true }> {
   return transaction(async client => {
-    const invitation = await client.query<{ id: string; eventId: string | null }>(
-      `SELECT v.id,g.event_id AS "eventId" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
+    const invitation = await client.query<{ id: string; eventId: string | null; selfJoin: boolean }>(
+      `SELECT v.id,g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
        LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
        LEFT JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id
        WHERE v.token_hash=$1 AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
@@ -88,18 +88,19 @@ export async function beginEnrollment(token: string): Promise<{ intentId: string
     const row = invitation.rows[0]
     if (!row) throw new IdentityError('Invitation is unavailable.')
     const intent = await client.query<{ id: string }>('INSERT INTO enrollment_intents (invitation_id,expires_at) VALUES ($1,$2) RETURNING id', [row.id, new Date(Date.now() + intentLifetimeMilliseconds)])
-    return { intentId: intent.rows[0]!.id, ...(row.eventId ? { eventId: row.eventId } : {}) }
+    return { intentId: intent.rows[0]!.id, ...(row.eventId ? { eventId: row.eventId } : {}), ...(row.selfJoin ? { selfJoin: true as const } : {}) }
   })
 }
 
-type Enrollment = { invitationId: string; workspaceId: number; guildId: string; eventId: string | null; adminSubject: string | null }
+type Enrollment = { invitationId: string; workspaceId: number; guildId: string; eventId: string | null; adminSubject: string | null; selfJoinSubject: string | null }
 
 async function readEnrollment(client: PoolClient, intentId: string, subject?: string, lock = false): Promise<Enrollment> {
   const row = (await client.query<Enrollment>(
-    `SELECT v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject"
+    `SELECT v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject",v.self_join_subject AS "selfJoinSubject"
      FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id JOIN guild_workspaces w ON w.id=v.workspace_id
      LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
      WHERE i.id=$1 AND i.completed_at IS NULL AND i.expires_at>now() AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
+     AND (v.self_join_subject IS NULL OR $2::text IS NULL OR v.self_join_subject=$2)
      AND (v.admin_subject IS NULL OR (v.admin_subject=w.setup_subject AND ($2::text IS NULL OR v.admin_subject=$2)))
      AND (NOT v.guild_recruitment_only OR (g.event_id IS NOT NULL AND ($2::text IS NULL OR g.subject=$2)))
      ${lock ? 'FOR UPDATE OF i,v' : ''}`, [intentId, subject ?? null])).rows[0]
@@ -176,7 +177,7 @@ export async function activateMember(input: Activation, lookup = lookupGuildPers
     }
     if (invitation.eventId) await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [invitation.eventId, memberId])
     // A current member following a general invite leaves the single-use link available to its recipient.
-    if (!existing.rowCount || invitation.eventId || invitation.adminSubject) {
+    if (!existing.rowCount || invitation.eventId || invitation.adminSubject || invitation.selfJoinSubject) {
       await client.query('UPDATE invitations SET consumed_at=now(),consumed_by_user_id=$1 WHERE id=$2', [input.authUserId, invitation.invitationId])
     }
     await client.query('UPDATE enrollment_intents SET completed_at=now() WHERE id=$1', [input.intentId])

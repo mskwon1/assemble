@@ -477,8 +477,9 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 .card-open-arrow { margin-inline-start: auto; flex-shrink: 0; color: var(--muted-foreground); }
 .roster-trigger { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; justify-content: center; padding-inline: 4px; color: var(--muted-foreground); border-radius: var(--radius-full); font-size: var(--type-label-font-size); }
 .roster-trigger:hover { background: var(--surface-muted); color: var(--foreground); }
-.avatar-pile { display: flex; padding-inline-start: 7px; }
-.avatar-pile .avatar { border: 2px solid var(--surface); width: 30px; height: 30px; margin-inline-start: -7px; font-size: 11px; }
+.avatar-pile { display: inline-flex; flex: none; }
+.avatar-pile .avatar { border: 2px solid var(--surface); width: 30px; height: 30px; flex: 0 0 30px; max-width: none; font-size: 11px; }
+.avatar-pile .avatar + .avatar { margin-inline-start: -7px; }
 .roster-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); gap: var(--space-medium); }
 .roster-grid li { min-width: 0; overflow-wrap: anywhere; }
 .detail-roster { grid-template-columns: minmax(0, 1fr); max-height: 14rem; overflow-y: auto; }

@@ -72,6 +72,7 @@ export const discordWorkspaceSetupReceipts = pgTable('discord_workspace_setup_re
 export const invitations = pgTable('invitations', {
   workspaceId: integer('workspace_id').notNull().default(1).references(() => guildWorkspaces.id),
   adminSubject: text('admin_subject'),
+  selfJoinSubject: text('self_join_subject'),
   guildRecruitmentOnly: boolean('guild_recruitment_only').notNull().default(false),
   id: uuid().defaultRandom().primaryKey(),
   tokenHash: text('token_hash').notNull(),
@@ -80,7 +81,10 @@ export const invitations = pgTable('invitations', {
   consumedAt: timestamp('consumed_at', { withTimezone: true }),
   consumedByUserId: text('consumed_by_user_id').references(() => authUser.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [uniqueIndex('invitations_token_hash_unique').on(table.tokenHash)])
+}, (table) => [
+  uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
+  check('invitations_self_join_scope', sql`${table.selfJoinSubject} IS NULL OR (${table.selfJoinSubject} ~ '^[0-9]{1,20}$' AND ${table.adminSubject} IS NULL AND NOT ${table.guildRecruitmentOnly})`),
+])
 
 export const enrollmentIntents = pgTable('enrollment_intents', {
   id: uuid().defaultRandom().primaryKey(),
@@ -420,7 +424,7 @@ export const discordRecruitmentAnnouncements = pgTable('discord_recruitment_anno
 }, table => [
   index('discord_recruitment_announcements_due').on(table.nextAttemptAt).where(sql`${table.nextAttemptAt} IS NOT NULL`),
   index('discord_recruitment_announcements_upgrade').on(table.eventId)
-    .where(sql`${table.cardVersion} < 2 AND ${table.messageId} IS NOT NULL AND ${table.errorCode} IS NULL`),
+    .where(sql`${table.cardVersion} < 3 AND ${table.messageId} IS NOT NULL AND ${table.errorCode} IS NULL`),
 ])
 
 export const discordChannelStatusBindings = pgTable('discord_channel_status_bindings', {

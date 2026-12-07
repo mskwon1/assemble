@@ -160,6 +160,8 @@
     {"idx":29,"version":"7","when":1796431000000,"tag":"0029_unify_minecraft_covers","breakpoints":true},
     {"idx":30,"version":"7","when":1796500600000,"tag":"0030_day_play_period","breakpoints":true},
     {"idx":31,"version":"7","when":1796540000000,"tag":"0031_recruitment_announcements","breakpoints":true},
-    {"idx":32,"version":"7","when":1796541000000,"tag":"0032_rich_announcements","breakpoints":true}
+    {"idx":32,"version":"7","when":1796541000000,"tag":"0032_rich_announcements","breakpoints":true},
+    {"idx":33,"version":"7","when":1796610000000,"tag":"0033_self_join","breakpoints":true},
+    {"idx":34,"version":"7","when":1796610100000,"tag":"0034_public_host","breakpoints":true}
   ]
 }

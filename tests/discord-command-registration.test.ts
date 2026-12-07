@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCommandRegistration, managedCommand, previewCommandRegistration, retireLegacyCommand, setupCommand } from '../src/cli/discord-commands.js'
+import { applyCommandRegistration, joinCommand, managedCommand, previewCommandRegistration, retireLegacyCommand, setupCommand } from '../src/cli/discord-commands.js'
 
 const configuration = { applicationId: 'app-id', botToken: 'token' }
 const endpoint = 'https://discord.com/api/v10/applications/app-id/commands'
@@ -7,23 +7,25 @@ const existing = { id: 'managed-id', name: '약속', type: 1, application_id: 'a
 const other = { ...existing, name: '다른명령', id: 'other-id' }
 
 describe('Discord command registration', () => {
-  it('only reads the global registry when previewing both guild-install commands', async () => {
+  it('only reads the global registry when previewing guild-install commands', async () => {
     const calls: string[] = []
     const fetcher: typeof fetch = async (url, init) => {
       calls.push((init?.method ?? 'GET') + ' ' + url)
       return Response.json([existing,other])
     }
-    expect(await previewCommandRegistration({ configuration, fetcher })).toEqual([{ name: '약속', id: 'managed-id' }, { name: '어셈블설정', id: undefined }])
+    expect(await previewCommandRegistration({ configuration, fetcher })).toEqual([{ name: '약속', id: 'managed-id' }, { name: '어셈블설정', id: undefined }, { name: '어셈블', id: undefined }])
     expect(calls).toEqual(['GET ' + endpoint])
-    for (const command of [managedCommand,setupCommand]) expect(command).toMatchObject({ integration_types: [0], contexts: [0] })
+    for (const command of [managedCommand,setupCommand,joinCommand]) expect(command).toMatchObject({ integration_types: [0], contexts: [0] })
+    expect(joinCommand).toMatchObject({ default_member_permissions: null, options: [{ type: 1, name: '가입' }] })
     expect(setupCommand).toMatchObject({ default_member_permissions: '32', options: [{ type: 7, name: '채널', required: true, channel_types: [0] }] })
   })
 
   it('keeps the registered setup command ID on retry', async () => {
     let registeredName: string = setupCommand.name
     const fetcher: typeof fetch = async (url, init) => {
-      if (!init?.method) return Response.json([existing, { ...existing, id: 'setup-id', name: registeredName }])
-      if (String(url) !== endpoint + '/managed-id') {
+      if (!init?.method) return Response.json([existing, { ...existing, id: 'setup-id', name: registeredName }, { ...existing, id: 'join-id', name: joinCommand.name }])
+      if (String(url) === endpoint + '/join-id') expect(init.method).toBe('PATCH')
+      else if (String(url) !== endpoint + '/managed-id') {
         expect([init.method, String(url)]).toEqual(['PATCH', endpoint + '/setup-id'])
         registeredName = JSON.parse(String(init.body)).name
       }
@@ -50,7 +52,7 @@ describe('Discord command registration', () => {
     await expect(applyCommandRegistration({ configuration,fetcher })).rejects.toThrow(setupCommand.name)
     await applyCommandRegistration({ configuration,fetcher })
     const expected = [['PATCH',endpoint+'/managed-id','약속'],['POST',endpoint,'어셈블설정']]
-    expect(writes).toEqual([...expected,...expected])
+    expect(writes).toEqual([...expected,...expected,['POST',endpoint,'어셈블']])
   })
 
   it('retires only the matching legacy guild command after both global commands have been verified', async () => {

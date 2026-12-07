@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { publicRecruitmentCard, type PublicRecruitment } from '../src/modules/discord/public-recruitment-card.js'
 
 const party: PublicRecruitment = {
-  appId: -3, name: '게임', imageUrl: null, description: null, mode: 'invite', phase: 'uncoordinated', status: 'open',
+  appId: -3, name: '게임', hostName: '방장', imageUrl: null, description: null, mode: 'invite', phase: 'uncoordinated', status: 'open',
   participantCount: 1, capacity: 4, minimum: 2, periodKind: 'undecided', startsAt: null, endsAt: null, finalStart: null,
   durationMinutes: 90,
 }

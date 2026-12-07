@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { handleDiscordInteraction, runDiscordInteractionBatch } from '../src/modules/discord/interactions.server.js'
+import { beginEnrollment, assertEnrollmentIntent, verifyEnrollmentGuild } from '../src/modules/identity/service.js'
 import { setupCommandName } from '../src/modules/discord/workspace-setup.server.js'
 
 const keys = generateKeyPairSync('ed25519')
@@ -51,6 +52,44 @@ afterEach(async () => { vi.unstubAllEnvs(); await clearFixtures() })
 afterAll(() => db.end())
 
 describe('Discord workspace setup and routing', () => {
+  it('issues an ephemeral account-bound join button in the configured channel only', async () => {
+    await receive(setup())
+    const workspace = (await db.query('SELECT id FROM guild_workspaces WHERE guild_id=$1',[guilds[0]])).rows[0].id
+    const outsider = '500000000000000009'
+    const request = { ...setup(guilds[0], channels[0], outsider), data: {name:'어셈블',options:[{type:1,name:'가입'}]} }
+    for (const other of [{ ...request, channel_id:channels[1] }, { ...request, guild_id:guilds[1] }, { ...request, guild_id:undefined }]) {
+      const result = (await (await receive(other)).json()).data
+      expect(result.flags).toBe(64)
+      expect(result.components).toBeUndefined()
+    }
+    expect((await receive({ ...request, data:{name:'어셈블',options:[]} })).status).toBe(400)
+    const [first, retry] = await Promise.all([receive(request), receive(request)])
+    const data = (await first.json()).data
+    expect((await retry.json()).data).toEqual(data)
+    expect(data).toMatchObject({flags:64,allowed_mentions:{parse:[]},components:[{components:[{style:5,label:'어셈블 가입하기'}]}]})
+    const link = new URL(data.components[0].components[0].url)
+    expect(link.origin).toBe('https://fixture.invalid')
+    const intent = await beginEnrollment(link.pathname.split('/').pop()!)
+    expect(intent.selfJoin).toBe(true)
+    await expect(assertEnrollmentIntent(intent.intentId, subject)).rejects.toThrow()
+    await expect(verifyEnrollmentGuild(intent.intentId, outsider, async () => null)).rejects.toThrow('Discord server membership')
+    const rows = await db.query('SELECT workspace_id,admin_subject,expires_at,id FROM invitations WHERE self_join_subject=$1',[outsider])
+    expect(rows.rows).toHaveLength(1)
+    expect(rows.rows[0]).toMatchObject({workspace_id:workspace,admin_subject:null})
+    expect(rows.rows[0].expires_at.getTime()-Date.now()).toBeLessThanOrEqual(600_000)
+    await db.query('UPDATE invitations SET revoked_at=now() WHERE id=$1',[rows.rows[0].id])
+    expect((await (await receive(request)).json()).data.components).toBeUndefined()
+    await expect(assertEnrollmentIntent(intent.intentId, outsider)).rejects.toThrow()
+    expect((await db.query('SELECT 1 FROM invitations WHERE self_join_subject=$1',[outsider])).rowCount).toBe(1)
+    await db.query(`INSERT INTO "user"(id,name,email) VALUES ('multi-guild-account','친구','friend@fixture.invalid')`)
+    await db.query(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status) VALUES ($1,'multi-guild-account',$2,'친구','active')`,[workspace,outsider])
+    expect((await (await receive(request)).json()).data.content).toContain('이미 이 서버')
+    await db.query("UPDATE members SET status='inactive' WHERE workspace_id=$1 AND discord_subject=$2",[workspace,outsider])
+    const inactive = (await (await receive(request)).json()).data
+    expect(inactive.content).toContain('비활성')
+    expect(inactive.components).toBeUndefined()
+  })
+
   it('checks server management, bot permissions and the current text channel for setup', async () => {
     const managers = setup()
     managers.member.permissions = '0'
