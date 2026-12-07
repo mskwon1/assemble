@@ -1,6 +1,6 @@
 # Discord 직접 가입과 모집 목록 아바타
 
-- **상태**: 리뷰
+- **상태**: 운영
 - **갱신일**: 2026-12-07
 - **대상 레포**: assemble (개인 github.com)
 - **브랜치**: feature/issue-192-self-join
