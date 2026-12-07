@@ -90,8 +90,7 @@ test('personal time entry keeps the calendar first and account, status and submi
   for (const width of [1280, 1024, 360]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(page.getByTestId('availability-calendar')).toHaveAttribute('aria-busy', 'false')
-    if (width >= 1024) await expect(editor.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
-    else await expect(editor.getByRole('tab', { name: '일' })).toHaveAttribute('aria-selected', 'true')
+    await expect(editor.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
     await expect(status.getByRole('progressbar')).toHaveAttribute('value', '4')
     const boardBox = (await editor.boundingBox())!
     const statusBox = (await status.boundingBox())!
@@ -249,8 +248,8 @@ test('save A then B then A persists the final normalized draft instead of reusin
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toHaveLength(2)
-    await page.locator('.availability-calendar__mine').nth(1).click()
-    await page.getByRole('dialog', { name: '선택한 시간' }).getByRole('button', { name: '구간 삭제' }).click()
+    const detail = await openRangeDetails(page, b.start)
+    await detail.getByRole('button', { name: '구간 삭제' }).click()
     await page.getByRole('button', { name: '초안 저장' }).click()
     await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
     await expect(readPersistedRange(event.roundId, host.member.id, 'draft')).resolves.toEqual([{ startAt: kstInstant(a.start), endAt: kstInstant(a.end) }])

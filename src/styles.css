@@ -619,7 +619,7 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .week-paint-week strong { font-variant-numeric: tabular-nums; }
 .week-paint-scroll { max-height: min(62dvh, 39rem); overflow: auto; scroll-padding-top: 36px; scrollbar-gutter: stable; scrollbar-color: var(--control-border) var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .week-paint thead { position: sticky; top: 0; z-index: 1; }
-.week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: pan-y; }
+.week-paint table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--surface); user-select: none; touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
 .week-paint th, .week-paint td { padding: 0; text-align: center; }
 .week-paint thead th { height: 36px; background: var(--surface-muted); font-size: var(--type-support-font-size); }
 .week-paint thead th:first-child { width: 64px; }
@@ -632,6 +632,16 @@ select.field-input { appearance: none; padding-inline-end: 2.55rem; background-i
 .week-paint tbody button:not(:disabled):hover, .week-paint tbody button:focus-visible, .week-paint tbody button[data-located="true"] { outline: 2px solid var(--selection-foreground); outline-offset: -2px; }
 .week-paint-midnight th { height: 24px; background: var(--surface-muted); color: var(--muted-foreground); font-size: var(--type-label-font-size); }
 .week-paint-hint { position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; padding: var(--space-small) var(--space-medium); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--background); color: var(--foreground); font-size: var(--type-support-font-size); line-height: var(--type-support-line-height); font-variant-numeric: tabular-nums; }
+.week-paint-touch-help { display: none; }
+@media (pointer: coarse) {
+  .week-paint-mouse-help { display: none; }
+  .week-paint-touch-help { display: inline; }
+  .week-paint tbody button { height: 34px; }
+}
+@media (max-width: 639px) {
+  .week-paint thead th:first-child { width: 44px; }
+  .week-paint tbody button { padding-inline: 3px; }
+}
 .week-paint-hint strong { color: var(--destructive); }
 @media (min-width: 1024px) {
   .availability-actions { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }

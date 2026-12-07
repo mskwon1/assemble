@@ -29,8 +29,9 @@ test('common submitted windows remain visible but do not intercept the availabil
   await page.getByRole('button', { name: '달력 보기' }).click()
   const common = page.getByTestId('availability-calendar').locator('.availability-calendar__common')
   const mine = page.getByTestId('availability-calendar').locator('.availability-calendar__mine')
-  await expect(common).toHaveCount(2)
-  await expect(mine).toHaveCount(2)
+  await setDate(page, '달력 날짜로 이동', '2099-11-06')
+  await expect(common).toHaveCount(1)
+  await expect(mine).toHaveCount(1)
   await expect(common.first()).toContainText('전원 공통')
   await expect(common.first()).toHaveCSS('pointer-events', 'none')
   await expect(common.first()).toHaveCSS('padding-inline-start', '4px')
@@ -38,6 +39,9 @@ test('common submitted windows remain visible but do not intercept the availabil
   await expect(common.first()).toContainText('21:30')
   await expect(common.first()).not.toContainText('~')
   await expect(page.getByRole('button', { name: '초안 저장' })).toBeEnabled()
+  await setDate(page, '달력 날짜로 이동', '2099-11-07')
+  await expect(common).toHaveCount(1)
+  await expect(mine).toHaveCount(1)
   expect(hydrationErrors).toEqual([])
   await capture(page, 't08-calendar-hydrated.png')
   await page.setViewportSize({ width: 360, height: 844 })
@@ -45,8 +49,8 @@ test('common submitted windows remain visible but do not intercept the availabil
   await capture(page, 't08-calendar-hydrated-360.png')
 })
 
-for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '주'], [1280, '주']] as const) {
-  test(`the initial ${width}px availability calendar applies the responsive view after client mount`, async ({ page }) => {
+for (const width of [360, 390, 430, 1024, 1280]) {
+  test(`the initial ${width}px availability calendar starts on the weekly paint grid`, async ({ page }) => {
     const host = await seedReadyBrowserMember({ displayName: `${width}px 초기 달력 방장`, role: 'member' })
     if (!host.member.id) throw new Error('Host member is required.')
     const event = await seedAvailabilityEvent(host.member.id)
@@ -58,40 +62,38 @@ for (const [width, view] of [[360, '일'], [390, '일'], [430, '일'], [1024, '�
     await expect(calendar).toHaveAttribute('aria-busy', 'false')
     await expect(page.getByRole('button', { name: '직접 입력' })).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeHidden()
-    if (view === '주') {
-      await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
-      await expect(page.getByLabel('표시할 시간대')).toHaveCount(0)
-      const times = calendar.getByRole('rowheader')
-      await expect(times).toHaveCount(60)
-      await expect(times.first()).toHaveText('00:00')
-      await expect(times.last()).toHaveText('05:30')
-      const scroller = calendar.locator('.week-paint-scroll')
-      const initial = await scroller.evaluate(el => ({
-        top: el.scrollTop,
-        noonOffset: el.querySelector('[data-slot="24"]')!.getBoundingClientRect().top - el.querySelector('thead')!.getBoundingClientRect().bottom,
-      }))
-      expect(initial.top).toBeGreaterThan(0)
-      expect(Math.abs(initial.noonOffset)).toBeLessThanOrEqual(1)
-      const entry = calendar.locator('button[data-slot="24"][tabindex="0"]')
-      await entry.focus()
-      await page.keyboard.press('ArrowUp')
-      await expect(calendar.locator('button:focus')).toHaveAttribute('data-slot', '23')
-      const aboveHeader = () => scroller.evaluate(el => el.querySelector('button:focus')!.getBoundingClientRect().top < el.querySelector('thead')!.getBoundingClientRect().bottom - 1)
-      await expect.poll(aboveHeader).toBe(false)
-      await expect(calendar.locator('button[data-painted="true"]')).toHaveCount(0)
-      if (width === 1280 && process.env.NOON_EVIDENCE_PATH) {
-        await scroller.evaluate((el,top) => { el.scrollTop = top }, initial.top)
-        await page.setViewportSize({ width, height: 1400 })
-        await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.NOON_EVIDENCE_PATH })
-        await page.setViewportSize({ width, height: 844 })
-      }
-    } else await expect(calendar.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true')
-    if (view === '일') {
-      await page.getByRole('button', { name: '시간 추가' }).press('Enter')
-      await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(calendar.getByRole('table', { name: '30분 단위 주간 시간표' })).toBeVisible()
+    await expect(page.getByLabel('표시할 시간대')).toHaveCount(0)
+    const times = calendar.getByRole('rowheader')
+    await expect(times).toHaveCount(60)
+    await expect(times.first()).toHaveText('00:00')
+    await expect(times.last()).toHaveText('05:30')
+    const scroller = calendar.locator('.week-paint-scroll')
+    const initial = await scroller.evaluate(el => ({
+      top: el.scrollTop,
+      noonOffset: el.querySelector('[data-slot="24"]')!.getBoundingClientRect().top - el.querySelector('thead')!.getBoundingClientRect().bottom,
+    }))
+    expect(initial.top).toBeGreaterThan(0)
+    expect(Math.abs(initial.noonOffset)).toBeLessThanOrEqual(1)
+    const entry = calendar.locator('button[data-slot="24"][tabindex="0"]')
+    await entry.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(calendar.locator('button:focus')).toHaveAttribute('data-slot', '23')
+    const aboveHeader = () => scroller.evaluate(el => el.querySelector('button:focus')!.getBoundingClientRect().top < el.querySelector('thead')!.getBoundingClientRect().bottom - 1)
+    await expect.poll(aboveHeader).toBe(false)
+    await expect(calendar.locator('button[data-painted="true"]')).toHaveCount(0)
+    if (width === 1280 && process.env.NOON_EVIDENCE_PATH) {
+      await scroller.evaluate((el,top) => { el.scrollTop = top }, initial.top)
+      await page.setViewportSize({ width, height: 1400 })
+      await page.getByRole('region', { name: '주간 시간 칠하기' }).screenshot({ path: process.env.NOON_EVIDENCE_PATH })
+      await page.setViewportSize({ width, height: 844 })
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.getByRole('button', { name: '달력 보기' }).click()
+    await page.getByRole('button', { name: '시간 추가' }).press('Enter')
+    await expect(page.getByRole('combobox', { name: '시작 시각' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
   })
 }
 
@@ -108,6 +110,82 @@ test('a mobile participant can jump to a date in the recruitment period without 
   await expect(page.getByTestId('availability-calendar').getByRole('columnheader', { name: '2099년 11월 7일' })).toBeVisible()
   await expect(page.locator('.availability-calendar__mine')).toHaveCount(0)
   await expect(await openRangeDetails(page, '2099-11-06')).toContainText('21:00')
+})
+
+test('touch scroll, tap, cancel and rectangular paint keep each Korean date separate', async ({ browser }) => {
+  const host = await seedReadyBrowserMember({ displayName: '터치 입력 방장', role: 'member' })
+  const event = await seedAvailabilityEvent(host.member.id!)
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 844 }, timezoneId: 'America/Los_Angeles' })
+  try {
+    const page = await context.newPage()
+    await applySessionCookie({ cookie: host.cookie, page })
+    await page.goto(`/parties/${event.eventId}/availability`)
+    const grid = page.locator('.week-paint-scroll')
+    await grid.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    const cdp = await context.newCDPSession(page)
+    const cell = (day: number, slot: number) => grid.locator(`button[data-day="${day}"][data-slot="${slot}"]`)
+    async function point(day: number, slot: number) {
+      const box = (await cell(day, slot).boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const from = await point(0, 30)
+    const before = await grid.evaluate(el => el.scrollTop)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+    for (const dy of [12, 32, 64]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x, y: from.y - dy }] })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(before)
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(0)
+
+    const start = cell(0, 40)
+    await start.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    await start.tap()
+    await expect(start).toHaveAttribute('aria-pressed', 'true')
+    await start.tap()
+    await page.getByRole('dialog', { name: '선택한 시간' }).getByRole('button', { name: '구간 삭제' }).tap()
+    await expect(start).toHaveAttribute('aria-pressed', 'false')
+
+    async function drag(cancel = false) {
+      await start.evaluate(el => el.scrollIntoView({ block: 'center' }))
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point(0, 40)] })
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [await point(1, 43)] })
+      await expect(cell(1, 43)).toHaveAttribute('data-painted', 'true')
+      await cdp.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] })
+    }
+    await drag(true)
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(0)
+    await drag()
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(8)
+    await page.getByRole('button', { name: '실행 취소' }).tap()
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(0)
+    await drag()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point(0, 40)] })
+    // A held painted cell begins an erase stroke as soon as it moves.
+    await expect(page.getByRole('tooltip')).toContainText('드래그해 지우기')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [await point(1, 41)] })
+    await expect(page.getByRole('tooltip')).toContainText('지울 범위')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(4)
+    await page.getByRole('button', { name: '실행 취소' }).tap()
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(8)
+    await start.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    if (process.env.MOBILE_PAINT_EVIDENCE) await grid.screenshot({ path: process.env.MOBILE_PAINT_EVIDENCE })
+    await page.getByRole('button', { name: '초안 저장' }).tap()
+    await expect(page.getByRole('status').filter({ hasText: '초안을 저장했습니다.' })).toBeVisible()
+    const db = new Client({ connectionString })
+    await db.connect()
+    try {
+      const result = await db.query<{ starts_at: Date; ends_at: Date }>(`SELECT starts_at, ends_at FROM availability_ranges r
+        JOIN availability_responses response ON response.id=r.response_id WHERE response.round_id=$1 AND r.kind='draft'
+        ORDER BY starts_at`, [event.roundId])
+      expect(result.rows.map(row => [row.starts_at.toISOString(), row.ends_at.toISOString()])).toEqual([
+        ['2099-11-02T11:00:00.000Z', '2099-11-02T13:00:00.000Z'],
+        ['2099-11-03T11:00:00.000Z', '2099-11-03T13:00:00.000Z'],
+      ])
+    } finally { await db.end() }
+  } finally { await context.close() }
 })
 
 test('a mobile tap opens a saved interval and can remove it from the draft', async ({ browser }) => {

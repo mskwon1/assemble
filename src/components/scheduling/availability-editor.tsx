@@ -6,7 +6,7 @@ import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import '@fullcalendar/react/themes/classic/palette.css'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog as PopoverDialog, Popover } from 'react-aria-components'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { normalizeRanges, paintRanges } from './paint-ranges'
@@ -31,14 +31,6 @@ function validationError(start: string, end: string, period: AvailabilityPeriod)
   return undefined
 }
 
-const desktopQuery = '(min-width: 1024px)'
-function subscribeDesktop(callback: () => void) {
-  const media = window.matchMedia(desktopQuery)
-  media.addEventListener('change', callback)
-  return () => media.removeEventListener('change', callback)
-}
-function isDesktop() { return window.matchMedia(desktopQuery).matches }
-
 export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, focusedRange, ranges, onChange, period }: { readonly commonWindows: readonly AvailabilityRange[]; readonly disabled: boolean; readonly durationMinutes: number; readonly focusedRange?: AvailabilityRange; readonly ranges: readonly AvailabilityRange[]; readonly onChange: (ranges: readonly AvailabilityRange[]) => void; readonly period: AvailabilityPeriod }) {
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
@@ -51,24 +43,20 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
   const [history, setHistory] = useState<readonly { before: readonly AvailabilityRange[]; after: readonly AvailabilityRange[] }[]>([])
   const [calendarDate, setCalendarDate] = useState(toKstDateTime(period.startsAt).slice(0, 10))
   const [calendarReady, setCalendarReady] = useState(false)
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false)
   const [classic, setClassic] = useState(false)
   const singleDay = period.kind === 'day'
-  const showPaint = calendarReady && desktop && !classic
+  const showPaint = calendarReady && !classic
   const calendar = useRef<CalendarRef>(null)
   const calendarDateRef = useRef(calendarDate)
   const calendarFrame = useRef<number | undefined>(undefined)
   useEffect(() => () => { if (calendarFrame.current !== undefined) cancelAnimationFrame(calendarFrame.current) }, [])
   useEffect(() => setCalendarReady(true), [])
   useEffect(() => {
-    if (calendarReady && !showPaint) calendar.current?.getApi().changeView(desktop && !singleDay ? 'timeGridWeek' : 'timeGridDay')
-  }, [calendarReady, desktop, showPaint, singleDay])
-  useEffect(() => {
     if (!calendarReady || !focusedRange) return
     const api = calendar.current?.getApi()
     api?.gotoDate(focusedRange.startAt)
     api?.scrollToTime(toKstDateTime(focusedRange.startAt).slice(11))
-  }, [calendarReady, focusedRange])
+  }, [calendarReady, focusedRange, showPaint])
   useEffect(() => {
     const next = toKstDateTime(period.startsAt).slice(0, 10)
     calendarDateRef.current = next
@@ -144,14 +132,14 @@ export function AvailabilityEditor({ commonWindows, disabled, durationMinutes, f
     <div className="availability-editor-heading"><h2 className="section-title">내 시간표</h2>
       <div className="availability-editor-tools">
         {!showPaint && <Button compact variant="secondary" ref={addButton} disabled={disabled || !calendarReady} onClick={() => openForm()}>시간 추가</Button>}
-        {desktop && calendarReady && <Button compact variant="ghost" onClick={() => setClassic(!classic)}>{showPaint ? '달력 보기' : singleDay ? '시간 칠하기' : '주간 칠하기'}</Button>}
+        {calendarReady && <Button compact variant="ghost" onClick={() => setClassic(!classic)}>{showPaint ? '달력 보기' : singleDay ? '시간 칠하기' : '주간 칠하기'}</Button>}
       </div>
     </div>
     {!showPaint && <p className="support-text">한국 시간 · 한 칸 30분. 내 가능 시간을 누르면 구간을 확인하거나 삭제할 수 있습니다.</p>}
     {commonWindows.length > 0 ? <ul aria-label="달력 범례" className="availability-legend"><li className="availability-legend__mine">내 가능 시간 (편집 가능)</li><li className="availability-legend__common">전원 공통 시간 (읽기 전용)</li></ul> : null}
     {showPaint ? <div aria-busy="false" data-testid="availability-calendar"><WeeklyAvailability commonWindows={commonWindows} disabled={disabled} focusedRange={focusedRange} onChange={update} onInspect={inspect} period={period} ranges={ranges} /></div> : <>
     {!singleDay && <DatePicker disabled={disabled} label="달력 날짜로 이동" max={toKstDateTime(new Date(new Date(period.endsAt).getTime() - 1).toISOString()).slice(0, 10)} min={toKstDateTime(period.startsAt).slice(0, 10)} onChange={(next) => { const instant = fromKstDateTime(`${next}T00:00`); if (!instant || instant < period.startsAt || instant >= period.endsAt) return; calendarDateRef.current = next; setCalendarDate(next); calendar.current?.getApi().gotoDate(next) }} value={calendarDate} />}
-    <div aria-busy={!calendarReady} className="availability-calendar" data-testid="availability-calendar">{calendarReady ? <FullCalendar allDaySlot={false} datesSet={({ start }) => syncCalendarDate(start)} editable={!disabled} eventOverlap events={events} firstDay={1} headerToolbar={singleDay ? { left: '', center: 'title', right: '' } : { left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek' }} headerToolbarClass="availability-calendar__toolbar" height={528} initialDate={period.startsAt} initialView={singleDay ? 'timeGridDay' : 'timeGridWeek'} views={{ timeGridWeek: { displayEventEnd: false, eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false } } }} locale="ko" locales={[koLocale]} plugins={[timeGridPlugin, interactionPlugin, classicTheme]} ref={calendar} scrollTime="18:00:00" select={(selection) => { if (!disabled) calendarChange(-1, selection.start.toISOString(), selection.end.toISOString()); selection.view.calendar.unselect() }} selectLongPressDelay={280} selectable={!disabled} selectAllow={(selection) => !disabled && validRange({ startAt: selection.start.toISOString(), endAt: selection.end.toISOString() }, period)} eventClick={({ event, el }) => {
+    <div aria-busy={!calendarReady} className="availability-calendar" data-testid="availability-calendar">{calendarReady ? <FullCalendar allDaySlot={false} datesSet={({ start }) => syncCalendarDate(start)} editable={!disabled} eventOverlap events={events} firstDay={1} headerToolbar={singleDay ? { left: '', center: 'title', right: '' } : { left: 'prev,next today', center: 'title', right: '' }} headerToolbarClass="availability-calendar__toolbar" height={528} initialDate={calendarDate} initialView="timeGridDay" views={{ timeGridDay: { displayEventEnd: false, eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false } } }} locale="ko" locales={[koLocale]} plugins={[timeGridPlugin, interactionPlugin, classicTheme]} ref={calendar} scrollTime="18:00:00" select={(selection) => { if (!disabled) calendarChange(-1, selection.start.toISOString(), selection.end.toISOString()); selection.view.calendar.unselect() }} selectLongPressDelay={280} selectable={!disabled} selectAllow={(selection) => !disabled && validRange({ startAt: selection.start.toISOString(), endAt: selection.end.toISOString() }, period)} eventClick={({ event, el }) => {
       const range = event.id.startsWith('mine-') && ranges[Number(event.id.slice(5))]
       if (range) inspect(range, el)
     }} eventDrop={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} eventResize={(change) => { if (!disabled && change.event.id.startsWith('mine-') && change.event.end && calendarChange(Number(change.event.id.slice(5)), change.event.start!.toISOString(), change.event.end.toISOString())) return; change.revert() }} slotDuration="00:30:00" snapDuration="00:30:00" timeZone="Asia/Seoul" validRange={{ start: period.startsAt, end: period.endsAt }} /> : <p className="availability-calendar-loading" role="status">달력을 준비하고 있습니다.</p>}</div>

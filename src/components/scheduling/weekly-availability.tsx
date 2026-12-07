@@ -11,6 +11,8 @@ const dayLength = 48 * halfHour
 const weekdays = ['월', '화', '수', '목', '금', '토', '일']
 const kstWeekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'short' })
 const noon = 24
+const touchHoldMs = 300
+const touchSlop = 8
 type Cell = { day: number; slot: number }
 type Stroke = { origin: Cell; end: Cell; erase: boolean; pointer: number; base: readonly AvailabilityRange[] }
 type Props = {
@@ -56,6 +58,7 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   const [focus, setFocus] = useState<Cell>()
   const [preview, setPreview] = useState<Stroke>()
   const stroke = useRef<Stroke | undefined>(undefined)
+  const pendingTouch = useRef<{ mark: Stroke; x: number; y: number; timer: number } | undefined>(undefined)
   const table = useRef<HTMLTableElement>(null)
   const hint = useRef<HTMLDivElement>(null)
   const hintId = useId()
@@ -90,10 +93,35 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
     if (scrollFrame.current !== undefined) cancelAnimationFrame(scrollFrame.current)
     scrollFrame.current = undefined
   }
-  function cancelStroke() { stopScrolling(); stroke.current = undefined; setPreview(undefined) }
+  function clearPendingTouch() {
+    window.clearTimeout(pendingTouch.current?.timer)
+    pendingTouch.current = undefined
+  }
+  function cancelStroke() {
+    clearPendingTouch()
+    stopScrolling()
+    stroke.current = undefined
+    setPreview(undefined)
+  }
   useEffect(() => {
+    const grid = table.current!
+    function touchStart(event: TouchEvent) {
+      if (event.touches.length > 1) cancelStroke()
+    }
+    function touchMove(event: TouchEvent) {
+      // Cancel native panning only after a stationary touch has started painting.
+      if (event.touches.length === 1 && stroke.current && event.cancelable) event.preventDefault()
+    }
     window.addEventListener('blur', cancelStroke)
-    return () => { window.removeEventListener('blur', cancelStroke); stopScrolling() }
+    window.addEventListener('touchstart', touchStart, { passive: true, capture: true })
+    grid.addEventListener('touchmove', touchMove, { passive: false })
+    return () => {
+      window.removeEventListener('blur', cancelStroke)
+      window.removeEventListener('touchstart', touchStart, true)
+      grid.removeEventListener('touchmove', touchMove)
+      clearPendingTouch()
+      stopScrolling()
+    }
   }, [])
   useEffect(() => {
     cancelStroke()
@@ -142,10 +170,27 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
   }
   function begin(cell: Cell, e: PointerEvent<HTMLButtonElement>) {
     if (disabled || !e.isPrimary || e.button !== 0 || !table.current) return
-    e.preventDefault(); e.currentTarget.focus({ preventScroll: true })
-    cursor.current = { x: e.clientX, y: e.clientY }
+    const point = { x: e.clientX, y: e.clientY }
     const mark = { origin: cell, end: cell, pointer: e.pointerId, base: ranges, erase: includes(ranges, new Date(cellStart(cell)).toISOString()) }
-    stroke.current = mark; setPreview(mark); table.current.setPointerCapture(e.pointerId)
+    const button = e.currentTarget
+    const activate = () => {
+      cursor.current = point
+      button.focus({ preventScroll: true })
+      stroke.current = mark
+      setPreview(mark)
+    }
+    if (e.pointerType === 'touch') {
+      clearPendingTouch()
+      const timer = window.setTimeout(() => {
+        pendingTouch.current = undefined
+        activate()
+      }, touchHoldMs)
+      pendingTouch.current = { mark, ...point, timer }
+      return
+    }
+    e.preventDefault()
+    activate()
+    table.current.setPointerCapture(e.pointerId)
   }
   function updateStrokeEnd() {
     const grid = table.current
@@ -180,6 +225,12 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
     }
   }
   function track(e: PointerEvent<HTMLTableElement>, finish = false) {
+    const pending = pendingTouch.current
+    if (pending && pending.mark.pointer === e.pointerId) {
+      if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > touchSlop) clearPendingTouch()
+      else if (finish) apply(pending.mark)
+      return
+    }
     if (e.pointerId !== stroke.current?.pointer) return
     cursor.current = { x: e.clientX, y: e.clientY }
     updateStrokeEnd()
@@ -214,9 +265,9 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
       </div>
       <span className="support-text">한국 시간 · 한 칸 30분</span>
     </div>
-    <p className="support-text">스크롤로 시간을 찾고 빈 칸에서 드래그해 칠합니다. 칠한 칸을 누르면 구간 상세가 열리고, 드래그하면 지나간 칸을 지웁니다.</p>
+    <p className="support-text"><span className="week-paint-mouse-help">빈 칸에서 드래그해 여러 날의 같은 시간대를 칠합니다.</span><span className="week-paint-touch-help">밀어서 스크롤하고, 칸을 길게 누른 채 드래그해 여러 날의 같은 시간대를 칠합니다.</span> 칠한 칸을 누르면 상세가 열리고, 그 칸에서 드래그하면 지웁니다.</p>
     <div className="week-paint-scroll" ref={viewport} onScroll={updateStrokeEnd}>
-      <table ref={table} aria-label={singleDay ? '30분 단위 일간 시간표' : '30분 단위 주간 시간표'} onPointerMove={e => track(e)} onPointerUp={e => track(e, true)} onLostPointerCapture={cancelStroke} onPointerCancel={cancelStroke} onKeyDown={keyMove}>
+      <table ref={table} aria-label={singleDay ? '30분 단위 일간 시간표' : '30분 단위 주간 시간표'} onPointerMove={e => track(e)} onPointerUp={e => track(e, true)} onContextMenu={e => { if (pendingTouch.current || stroke.current) e.preventDefault() }} onLostPointerCapture={cancelStroke} onPointerCancel={cancelStroke} onKeyDown={keyMove}>
         <thead><tr><th scope="col">시간</th>{dayIndexes.map(i => <th key={i} scope="col">{weekdays[i]} {Number(dates[i]!.slice(8))}</th>)}</tr></thead>
         <tbody>{rows.map(slot => <Fragment key={slot}>
           {slot === 48 ? <tr className="week-paint-midnight"><th colSpan={8}>다음 날 새벽</th></tr> : null}
@@ -237,8 +288,8 @@ export function WeeklyAvailability({ ranges, commonWindows, disabled, period, fo
         </Fragment>)}</tbody>
       </table>
     </div>
-    {showingStroke && <div className="week-paint-hint" role="tooltip" ref={hint} id={hintId}>
-      {preview.erase && <strong>지울 범위</strong>}
+    {preview && <div className="week-paint-hint" role="tooltip" ref={hint} id={hintId}>
+      {preview.erase && <strong>{showingStroke ? '지울 범위' : '드래그해 지우기'}</strong>}
       {previewIntervals.map(({ startAt, endAt }) => (
         <div key={startAt}>
           {hintTime(startAt)} → {hintTime(endAt)} · {durationLabel((Date.parse(endAt) - Date.parse(startAt)) / 60_000)}

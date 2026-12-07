@@ -281,7 +281,7 @@ function autocompleteGameName(game: Awaited<ReturnType<typeof searchCatalogGames
   const name = game.localizedName && game.localizedName !== originalName
     ? `${game.localizedName} · ${originalName}`
     : originalName
-  return `${name} (${game.appId})`.slice(0, 100)
+  return name.slice(0, 100)
 }
 function focusedOption(input: unknown): (Option & { value: string }) | undefined {
   const create = options(input).find(option => option.name === '만들기')

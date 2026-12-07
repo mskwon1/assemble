@@ -67,7 +67,7 @@ describe('Steam catalog search', () => {
       const remaining = await searchCatalogGames('Minecraft', { matchRank: -1, name: first.name, appId: first.appId, reviewCount: null, currentPlayers: null })
       expect(remaining.games).toEqual(games.slice(1))
       expect((await autocompleteGames(client, '자바')).map(choice => choice.value)).toEqual(['-1'])
-      expect((await autocompleteGames(client, '베드락')).map(choice => choice.value)).toEqual(['-1'])
+      expect(await autocompleteGames(client, '베드락')).toEqual([{ name: '마인크래프트', value: '-1' }])
       expect((await autocompleteGames(client, '롤토체스')).map(choice => choice.value)).toEqual(['-5'])
     })
   })
@@ -141,8 +141,8 @@ describe('Steam catalog search', () => {
 
     await withClient(async (client) => {
       await expect(autocompleteGames(client, '스타')).resolves.toEqual([
-        { name: '스타듀 밸리 · Stardew Valley (930001)', value: '930001' },
-        { name: '스타바운드 · Starbound (930002)', value: '930002' },
+        { name: '스타듀 밸리 · Stardew Valley', value: '930001' },
+        { name: '스타바운드 · Starbound', value: '930002' },
       ])
     })
   })
