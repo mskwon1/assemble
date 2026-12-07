@@ -115,9 +115,27 @@ export async function assertEnrollmentIntent(intentId: string, discordSubject?: 
 const memberColumns = `m.id,m.auth_user_id AS "authUserId",m.discord_subject AS "discordSubject",m.display_name AS "displayName",
    m.profile_image_url AS "profileImageUrl",m.role,w.id AS "workspaceId",COALESCE(NULLIF(w.name,''),w.guild_id) AS "workspaceName"`
 
-export async function membershipsForAuthUser(authUserId: string): Promise<ActiveMember[]> {
-  return withPool(async client => (await client.query<ActiveMember>(
-    `SELECT ${memberColumns} FROM members m JOIN guild_workspaces w ON w.id=m.workspace_id WHERE m.auth_user_id=$1 AND m.status='active' ORDER BY w.id`, [authUserId])).rows)
+type MembershipWithPreference = ActiveMember & { readonly preferredWorkspaceId: number | null }
+
+export async function membershipsForAuthUser(authUserId: string): Promise<MembershipWithPreference[]> {
+  return withPool(async client => (await client.query<MembershipWithPreference>(
+    `SELECT ${memberColumns},p.workspace_id AS "preferredWorkspaceId"
+     FROM members m JOIN guild_workspaces w ON w.id=m.workspace_id
+     LEFT JOIN account_workspace_preferences p ON p.auth_user_id=m.auth_user_id
+     WHERE m.auth_user_id=$1 AND m.status='active' ORDER BY w.id`, [authUserId])).rows)
+}
+
+async function saveWorkspacePreference(client: PoolClient, authUserId: string, workspaceId: number): Promise<void> {
+  const result = await client.query(
+    `INSERT INTO account_workspace_preferences (auth_user_id,workspace_id)
+     SELECT auth_user_id,workspace_id FROM members
+     WHERE auth_user_id=$1 AND workspace_id=$2 AND status='active' FOR SHARE
+     ON CONFLICT (auth_user_id) DO UPDATE SET workspace_id=EXCLUDED.workspace_id`, [authUserId, workspaceId])
+  if (!result.rowCount) throw new IdentityError('서버를 선택할 수 없습니다.')
+}
+
+export async function selectWorkspaceForUser(authUserId: string, workspaceId: number): Promise<void> {
+  await withPool(client => saveWorkspacePreference(client, authUserId, workspaceId))
 }
 
 export async function workspaceForParty(authUserId: string, eventId: string): Promise<number | undefined> {
@@ -180,6 +198,7 @@ export async function activateMember(input: Activation, lookup = lookupGuildPers
     if (!existing.rowCount || invitation.eventId || invitation.adminSubject || invitation.selfJoinSubject) {
       await client.query('UPDATE invitations SET consumed_at=now(),consumed_by_user_id=$1 WHERE id=$2', [input.authUserId, invitation.invitationId])
     }
+    await saveWorkspacePreference(client, input.authUserId, scope.workspaceId)
     await client.query('UPDATE enrollment_intents SET completed_at=now() WHERE id=$1', [input.intentId])
     return (await client.query<ActiveMember>(`SELECT ${memberColumns} FROM members m JOIN guild_workspaces w ON w.id=m.workspace_id WHERE m.id=$1`, [memberId])).rows[0]!
   })

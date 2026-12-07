@@ -11,19 +11,22 @@ export type Viewer = {
   readonly workspaces: readonly { id: number; name: string }[]
 }
 
-async function currentMemberships(request: Request) {
-  const [{ getAuth }, { membershipsForAuthUser }] = await identityModules()
+async function currentAuthUserId(request: Request) {
+  const [{ getAuth }] = await identityModules()
   let auth: ReturnType<typeof getAuth>
   try { auth = getAuth() } catch (error) {
-    if (error instanceof Error && error.message === 'BETTER_AUTH_SECRET is required.') return []
+    if (error instanceof Error && error.message === 'BETTER_AUTH_SECRET is required.') return undefined
     throw error
   }
   const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true, disableRefresh: true } })
-  return session ? membershipsForAuthUser(session.user.id) : []
+  return session?.user.id
 }
 
 export async function getViewerForRequest(request: Request): Promise<Viewer | null> {
-  const members = await currentMemberships(request)
+  const authUserId = await currentAuthUserId(request)
+  if (!authUserId) return null
+  const [, service] = await identityModules()
+  const members = await service.membershipsForAuthUser(authUserId)
   const first = members[0]
   if (!first) return null
   const bound = request.headers.get(workspaceHeader)
@@ -34,16 +37,15 @@ export async function getViewerForRequest(request: Request): Promise<Viewer | nu
     const party = /^\/parties\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?:\/|$)/i.exec(url.pathname)
     const token = url.pathname === '/notifications/confirm' ? url.searchParams.get('token') : null
     if (party || token) {
-      const [, service] = await identityModules()
-      if (party) id = await service.workspaceForParty(first.authUserId, party[1]!)
-      else if (token && /^[A-Za-z0-9_-]{32,128}$/.test(token)) id = await service.workspaceForConfirmation(first.authUserId, token)
+      if (party) id = await service.workspaceForParty(authUserId, party[1]!)
+      else if (token && /^[A-Za-z0-9_-]{32,128}$/.test(token)) id = await service.workspaceForConfirmation(authUserId, token)
     }
   }
   // A POST without a page binding is unambiguous only for a single active membership.
   if (!id && request.method !== 'GET' && members.length > 1) return null
   if (!id) {
     const raw = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith(workspaceCookie + '='))?.slice(workspaceCookie.length + 1)
-    const preferred = workspaceNumber(raw)
+    const preferred = first.preferredWorkspaceId ?? workspaceNumber(raw)
     id = members.some(member => member.workspaceId === preferred) ? preferred : first.workspaceId
   }
   const member = members.find(item => item.workspaceId === id)
@@ -60,7 +62,10 @@ export const selectWorkspace = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     const request = getRequest()
-    if (!(await currentMemberships(request)).some(member => member.workspaceId === data)) throw new Error('서버를 선택할 수 없습니다.')
+    const authUserId = await currentAuthUserId(request)
+    if (!authUserId) throw new Error('서버를 선택할 수 없습니다.')
+    const [, service] = await identityModules()
+    await service.selectWorkspaceForUser(authUserId, data)
     setCookie(workspaceCookie, String(data), { httpOnly: true, sameSite: 'lax', path: '/', secure: new URL(request.url).protocol === 'https:' })
     return { selected: true as const }
   })
