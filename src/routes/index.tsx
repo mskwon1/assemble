@@ -11,11 +11,13 @@ import { listAvailabilityRequests } from '../server/availability.functions'
 import { listProposalRequests } from '../server/proposals.functions'
 import { listHostTransferRequests } from '../server/transfers.functions'
 
-type AvailabilityRequest = {
-  readonly eventId: string
-  readonly roundId: string
-  readonly deadlineAt: string
-}
+import type { AvailabilityRequest } from '../modules/events/availability'
+import { playPeriodLabel } from '../modules/events/play-period-label'
+
+const inputDeadlineFormat = new Intl.DateTimeFormat('ko-KR', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
+})
+
 type ProposalRequest = { readonly eventId: string; readonly proposalId: string; readonly deadlineAt: string }
 type HostTransferRequest = { readonly eventId: string; readonly transferId: string; readonly createdAt: string; readonly gameName: string | null; readonly fromDisplayName: string }
 
@@ -171,21 +173,41 @@ function Home() {
             <div className="home-section-header">
               <div className="home-section-copy"><p className="eyebrow">응답이 필요합니다</p><h2 className="section-title">내 시간 입력 요청</h2></div>
             </div>
-            {requests.map((request) => <Card className="request-card" key={request.roundId}>
-              <span className="request-card-icon"><Icon name="calendar" size={24} /></span>
-              <div className="request-card-copy">
-                <strong>가능한 시간을 알려 주십시오</strong>
-                <p className="support-text request-card-deadline">기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p>
-              </div>
-              <Link
-                className="button button-primary request-card-action"
-                params={{ eventId: request.eventId }}
-                search={{ roundId: request.roundId }}
-                to="/parties/$eventId/availability"
-              >
-                가능한 시간 입력 <Icon name="arrow-right" size={18} />
-              </Link>
-            </Card>)}
+            {requests.map((request) => {
+              const titleId = `request-title-${request.roundId}`
+              const contextId = `request-context-${request.roundId}`
+              const actionId = `request-action-${request.roundId}`
+              return (
+                <Card aria-labelledby={titleId} className="request-card" key={request.roundId}>
+                  <span className="request-card-icon"><Icon name="calendar" size={24} /></span>
+                  <div className="request-card-copy">
+                    <h3 className="request-game-title" id={titleId}>
+                      <Link className="card-detail-link" params={{ eventId: request.eventId }} to="/parties/$eventId">
+                        {request.gameName ?? '이름 없는 게임'}
+                      </Link>
+                      {request.showReference && <small> #{request.eventId.slice(0, 8)}</small>}
+                    </h3>
+                    <p className="request-context support-text" id={contextId}>
+                      <span>플레이 기간 {playPeriodLabel(request.period)}</span>
+                      <span>방장 {request.hostName}</span>
+                    </p>
+                    <p className="support-text request-card-deadline">
+                      입력 마감 <time dateTime={request.deadlineAt}>{inputDeadlineFormat.format(new Date(request.deadlineAt))}</time>
+                    </p>
+                  </div>
+                  <Link
+                    aria-describedby={contextId}
+                    aria-labelledby={`${actionId} ${titleId}`}
+                    className="button button-primary request-card-action"
+                    params={{ eventId: request.eventId }}
+                    search={{ roundId: request.roundId }}
+                    to="/parties/$eventId/availability"
+                  >
+                    <span id={actionId}>가능한 시간 입력</span> <Icon name="arrow-right" size={18} />
+                  </Link>
+                </Card>
+              )
+            })}
           </section>
         ) : null}
         {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인 대기 중</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>제안된 시간을 확인하십시오</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}

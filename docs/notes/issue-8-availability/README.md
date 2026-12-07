@@ -1,7 +1,7 @@
 # issue-8-availability — 가능한 시간 입력·공통 구간·기한 관리
 
 - **상태**: 운영
-- **갱신일**: 2026-12-06
+- **갱신일**: 2026-12-07
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-8-duration-validation` (base `main` `a8fcf7f`) · **커밋**: 후속 수정 `db45058`, 병합 `f80f420` · **PR**: [#53](https://github.com/mskwon1/assemble/pull/53); 기존 서버 [#34](https://github.com/mskwon1/assemble/pull/34), 웹 [#35](https://github.com/mskwon1/assemble/pull/35)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-PC와 모바일에서 여러 날의 같은 시간대를 칠하고, 방장은 참가자별 제출 여부를 확인한다.
+홈에서 게임명·플레이 기간·방장을 보고 시간 입력 요청을 구분한다. 방장은 참가자별 제출 여부를 확인한다.
 
 ## 문서
 
@@ -75,3 +75,7 @@ PC 시간표의 기본 표시 구간을 한국 시간 정오부터 자정까지�
 칠한 구간을 누르면 날짜·시각을 확인하고 그 구간만 삭제할 수 있다. 별도 직접 입력 화면 없이 주간 칠하기, 달력과 키보드에서 조작한다.
 
 [검증 기록과 실제 화면](VERIFICATION.md#2026-12-04-후속-화면-설계)
+
+## 홈의 시간 입력 요청
+
+게임명에서 모집 상세를 열고, 시간 입력 버튼에서 해당 회차를 연다. 방장과 플레이 기간이 같은 동명 모집에는 짧은 모집 번호를 함께 표시한다. [PC 검증 화면](screenshots/request-cards-1280.png) · [모바일 검증 화면](screenshots/request-cards-360.png)

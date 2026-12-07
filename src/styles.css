@@ -110,6 +110,9 @@ a { color: inherit; }
 .request-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .request-card-icon { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 14px; background: var(--selection); color: var(--selection-foreground); }
 .request-card-copy, .party-card-main { display: grid; min-width: 0; gap: 4px; }
+.request-game-title { margin: 0; font-size: 1.05rem; line-height: 1.4; overflow-wrap: anywhere; }
+.request-game-title small { font-size: var(--type-support-font-size); font-weight: 500; color: var(--muted-foreground); }
+.request-context { display: flex; flex-wrap: wrap; column-gap: var(--space-medium); row-gap: 2px; overflow-wrap: anywhere; }
 .request-card-deadline { color: var(--warning); font-size: var(--type-support-font-size); }
 .request-card-action { grid-column: 1 / -1; justify-self: start; }
 .party-card-top { display: grid; gap: var(--space-compact); }
@@ -469,8 +472,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 .party-card { position: relative; isolation: isolate; }
-.card-detail-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-card); }
-.card-detail-link:focus-visible::after { outline: 3px solid var(--selection-foreground); outline-offset: 2px; }
+.party-card .card-detail-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-card); }
+.party-card .card-detail-link:focus-visible::after { outline: 3px solid var(--selection-foreground); outline-offset: 2px; }
 .party-card:has(.card-detail-link:hover) { border-color: var(--control-border); }
 .party-card .steam-store-link, .roster-trigger { position: relative; z-index: 2; }
 .party-card-footer { justify-content: flex-start; gap: var(--space-small); }
