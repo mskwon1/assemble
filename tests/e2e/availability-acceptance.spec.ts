@@ -99,6 +99,9 @@ test('home identifies each pending recruitment and links to its own current roun
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    for (const action of await list.getByRole('link', { name: /가능한 시간 입력/ }).all()) {
+      await action.click({ trial: true })
+    }
     if (process.env.CAPTURE_REQUEST_CARDS === 'true') {
       await list.screenshot({ path: `docs/notes/issue-8-availability/screenshots/request-cards-${width}.png` })
     }

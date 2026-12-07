@@ -472,8 +472,8 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 .party-card { position: relative; isolation: isolate; }
-.card-detail-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-card); }
-.card-detail-link:focus-visible::after { outline: 3px solid var(--selection-foreground); outline-offset: 2px; }
+.party-card .card-detail-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-card); }
+.party-card .card-detail-link:focus-visible::after { outline: 3px solid var(--selection-foreground); outline-offset: 2px; }
 .party-card:has(.card-detail-link:hover) { border-color: var(--control-border); }
 .party-card .steam-store-link, .roster-trigger { position: relative; z-index: 2; }
 .party-card-footer { justify-content: flex-start; gap: var(--space-small); }
