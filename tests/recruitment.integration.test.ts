@@ -129,14 +129,50 @@ describe('recruitment commands (real PostgreSQL)', () => {
     await expect(editEvent({ ...change, commandId: randomUUID(), description: '마감 후' },ctx)).rejects.toThrow('closed')
   })
 
+  it('enforces web options before writing the recruitment, roster, announcement or receipt', async () => {
+    const host = await member('web-host')
+    const ctx = { actorMemberId: host.id }
+    const input = baseCreate()
+    for (const options of [
+      { capacity: 21 }, { minimum: 21, capacity: 21 },
+      { durationMinutes: 30 }, { durationMinutes: 180 }, { durationMinutes: 540 },
+    ]) {
+      await expect(createEvent({ ...input, ...options }, ctx)).rejects.toBeInstanceOf(EventError)
+    }
+    for (const table of ['events', 'event_participations', 'discord_recruitment_announcements', 'event_commands']) {
+      expect(await count(table)).toBe(0)
+    }
+    for (const [index, durationMinutes] of [60, 120, 240, 360, 480].entries()) {
+      const people = index === 0 ? 2 : 20
+      const result = await createEvent({ ...input, commandId: index === 0 ? input.commandId : randomUUID(),
+        minimum: people, capacity: people, durationMinutes }, ctx)
+      expect(await getEventDetail(host.id, result.eventId)).toMatchObject({ minimum: people, capacity: people, durationMinutes })
+    }
+  })
+
+  it('keeps successful receipts for earlier nonstandard inputs when the web request is retried', async () => {
+    const host = await member('returning-host')
+    const ctx = { actorMemberId: host.id }
+    const input = { ...baseCreate(), capacity: 24, durationMinutes: 180 }
+    const original = await createEvent(input, ctx, 'discord')
+    await expect(createEvent(input, ctx)).resolves.toEqual(original)
+    await expect(createEvent({ ...input, commandId: randomUUID() }, ctx)).rejects.toThrow('size')
+    expect(await count('events')).toBe(1)
+  })
+
   it('keeps historical sizes and durations on unrelated edits and rejects new unsupported values', async () => {
     const host = await member('host'), event = await create(host), ctx = { actorMemberId: host.id }
     await withClient(client => client.query('UPDATE events SET minimum=1,capacity=24,duration_minutes=90 WHERE id=$1',[event.eventId]).then(() => undefined))
     const data = { ...await editInput(host,event.eventId), minimum: 1, capacity: 24, durationMinutes: 90 }
     await expect(editEvent({ ...data, capacity: 25 },ctx)).rejects.toThrow('size')
     await expect(editEvent({ ...data, durationMinutes: 180 },ctx)).rejects.toThrow('duration')
+    expect((await getEventDetail(host.id, event.eventId))?.editVersion).toBe(data.expectedVersion)
+    expect(await count('event_commands', 'command_id=$1', [data.commandId])).toBe(0)
     await editEvent(data,ctx)
     expect(await getEventDetail(host.id,event.eventId)).toMatchObject({ minimum: 1, capacity: 24, durationMinutes: 90, description: data.description })
+    const changeDuration = { ...data, commandId: randomUUID(), expectedVersion: (await getEventDetail(host.id, event.eventId))!.editVersion, durationMinutes: 240 }
+    await editEvent(changeDuration, ctx)
+    expect(await getEventDetail(host.id, event.eventId)).toMatchObject({ minimum: 1, capacity: 24, durationMinutes: 240 })
   })
 
   it('shares one Korean price across existing recruitments and keeps a stale-price recruitment joinable', async () => {
@@ -382,10 +418,12 @@ describe('recruitment commands (real PostgreSQL)', () => {
     await expect(cancelEvent({ eventId: event.eventId, commandId: 'cancel-undated' }, { actorMemberId: host.id })).resolves.toMatchObject({ recruitmentStatus: 'closed', phase: 'cancelled' })
   })
 
-  it('caps undecided durations at the longest selectable month', async () => {
+  it('caps Discord undecided durations at the longest selectable month', async () => {
     const host = await member('host')
-    await expect(create(host, { period: { kind: 'undecided' }, durationMinutes: 31 * 24 * 60 })).resolves.toMatchObject({ eventId: expect.any(String) })
-    await expect(create(host, { period: { kind: 'undecided' }, durationMinutes: 31 * 24 * 60 + 30 })).rejects.toBeInstanceOf(EventError)
+    const input = { ...baseCreate(), period: { kind: 'undecided' as const }, durationMinutes: 31 * 24 * 60 }
+    const ctx = { actorMemberId: host.id }
+    await expect(createEvent(input, ctx, 'discord')).resolves.toMatchObject({ eventId: expect.any(String) })
+    await expect(createEvent({ ...input, commandId: randomUUID(), durationMinutes: input.durationMinutes + 30 }, ctx, 'discord')).rejects.toBeInstanceOf(EventError)
   })
 
   it('allows below-minimum manual close and rejects inactive/non-host/host-leave command calls', async () => {
