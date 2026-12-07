@@ -4,6 +4,7 @@ import { playPeriodLabel } from '../events/play-period-label.js'
 import { recruitmentModeLabel, type RecruitmentMode } from '../events/recruitment-mode.js'
 import { gameCoverSource } from '../games/game-cover.js'
 import { escapedDescription, takeText } from './text.js'
+import { participantMentions } from './participant-mentions.js'
 
 export type PublicRecruitment = {
   name: string
@@ -46,7 +47,7 @@ function coverUrl(party: PublicRecruitment): string | undefined {
   return undefined
 }
 
-export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: string, refill: boolean): ChannelStatusMessage {
+export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: string, refill: boolean, subjects: readonly string[] = []): ChannelStatusMessage {
   const state = cardState(party, refill)
   const title = takeText(plainText(party.name.replace(/\s+/g, ' ').trim()), 255) || '게임 모집'
   const host = party.hostName.replace(/\s+/g, ' ').trim().replaceAll('@', '@\u200b').replaceAll('<', '‹').replaceAll('>', '›')
@@ -55,6 +56,8 @@ export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: strin
     ? playPeriodLabel({ kind: party.periodKind, startsAt: party.startsAt, endsAt: party.endsAt })
     : '일정 미정'
   const finalStart = party.phase === 'final' ? party.finalStart : null
+  const closed = party.phase !== 'cancelled' && (party.status === 'closed' || party.phase === 'final' && !refill)
+  const roster = closed ? participantMentions(subjects, 1024) : ''
   return {
     content: `${recruitmentModeLabel(party.mode)} · **${state.label}**`,
     embeds: [{
@@ -68,6 +71,7 @@ export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: strin
           : { name: '플레이 기간', value: period, inline: true },
         { name: '플레이 시간', value: durationLabel(party.durationMinutes), inline: true },
         { name: '참가 인원', value: `${party.participantCount}/${party.capacity}명 · 최소 ${party.minimum}명`, inline: true },
+        ...(roster ? [{ name: '참가자', value: roster, inline: false }] : []),
       ],
       ...(image && { image: { url: image } }),
     }],

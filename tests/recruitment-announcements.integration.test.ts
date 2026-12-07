@@ -179,18 +179,38 @@ describe('public recruitment announcements', () => {
     expect(discord.create).not.toHaveBeenCalled()
   })
 
-  it.each(['close','move','other guild'] as const)('stops the initial POST when the final scope check sees %s', async action => {
+  it.each(['cancel','move','other guild'] as const)('stops the initial POST when the final scope check sees %s', async action => {
     const ctx = { actorMemberId }
     const { eventId } = await createEvent(inputs(), ctx)
     const discord = transport()
     discord.getChannel.mockImplementationOnce(async () => {
-      if (action === 'close') await closeEvent({ eventId, commandId: randomUUID() }, ctx)
+      if (action === 'cancel') await cancelEvent({ eventId, commandId: randomUUID() }, ctx)
       if (action === 'move') await pool.query('UPDATE guild_workspaces SET channel_id=$2 WHERE id=$1', [workspace, '600000000000000199'])
       return { ok: true, channel: { id: channelId, guildId: action === 'other guild' ? '600000000000000299' : guildId, type: 0 } }
     })
     await batch(discord)
     expect(discord.create).not.toHaveBeenCalled()
     expect((await job(eventId)).next_attempt_at).toBeNull()
+  })
+
+  it.each(['manual','capacity'] as const)('publishes the rich %s closure with the current participants once', async mode => {
+    const discord = transport()
+    const { eventId } = await createEvent({ ...inputs(), recruitmentMode: 'open', capacity: mode === 'capacity' ? 2 : 4 }, { actorMemberId })
+    const host = '123456789012345678', peer = '234567890123456789', user = randomUUID()
+    await pool.query('UPDATE members SET discord_subject=$1 WHERE id=$2', [host,actorMemberId])
+    await pool.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [user,'guest',user+'@fixture.invalid'])
+    const guest = (await pool.query("INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status) VALUES ($1,$2,$3,'guest','active') RETURNING id",[workspace,user,peer])).rows[0]!.id
+    if (mode === 'manual') await batch(discord)
+    await joinEvent({eventId,commandId:randomUUID()},{actorMemberId:guest})
+    if (mode === 'manual') await closeEvent({eventId,commandId:randomUUID()},{actorMemberId})
+    await batch(discord)
+    const sent = mode === 'manual' ? discord.edit.mock.lastCall![0].message : discord.create.mock.lastCall![0].message
+    expect(sent.content).toContain('모집 마감')
+    expect(sent.embeds![0]!.fields).toContainEqual({ name:'참가자', value:`<@${host}> <@${peer}>`, inline:false })
+    expect(sent.embeds![0]!.image).toBeDefined()
+    expect(sent.allowed_mentions).toEqual({parse:[]})
+    expect(await batch(discord)).toBe(0)
+    expect(discord.create).toHaveBeenCalledTimes(1)
   })
 
   it('serializes a close during POST, then patches the acknowledged message', async () => {

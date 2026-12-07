@@ -1,4 +1,5 @@
 import type { ChannelStatusMessage, DiscordLinkButton, StatusSnapshot } from './types.js'
+import { publicRecruitmentCard } from '../discord/public-recruitment-card.js'
 import { formatSteamPrice, steamStoreUrl } from '../games/store-price.js'
 
 const maxParticipants = 40
@@ -51,7 +52,7 @@ function noMentions(): ChannelStatusMessage['allowed_mentions'] { return { parse
 
 export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonly publicOrigin: string; readonly now?: Date; readonly notify?: boolean }): RenderResult {
   if (!snapshot.enabled) {
-    return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했습니다.', components: [], allowed_mentions: noMentions() } }
+    return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했습니다.', embeds: [], components: [], allowed_mentions: noMentions() } }
   }
   const origin = safeOrigin(options.publicOrigin)
   if (!origin) return { ok: false, code: 'invalid_public_origin' }
@@ -62,6 +63,10 @@ export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonl
   const deadline = snapshot.deadlineAt === null ? undefined : new Date(snapshot.deadlineAt)
   const isAvailability = snapshot.phase === 'availability' && snapshot.recruitmentStatus === 'closed' && deadline !== undefined
   const liveAvailability = isAvailability && deadline.valueOf() > now.valueOf()
+  const closedCard = snapshot.recruitment && snapshot.recruitmentStatus === 'closed' && snapshot.phase !== 'cancelled'
+    ? publicRecruitmentCard(snapshot.recruitment, partyUrl(origin, snapshot.eventId, false), false, isAvailability ? [] : snapshot.participants.map(p => p.discordId))
+    : undefined
+  const embeds = closedCard?.embeds ?? []
   const completedIds = snapshot.participants.filter((participant) => participant.submitted).map((participant) => participant.discordId)
   const pendingIds = snapshot.participants.filter((participant) => !participant.submitted).map((participant) => participant.discordId)
   const completed = completedIds.map((discordId) => `<@${discordId}>`)
@@ -79,7 +84,7 @@ export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonl
       ? [`🎮 ${title}`, `시간 입력 기한이 지났습니다. (${deadlineLabel(snapshot.deadlineAt!)})`, '', ...responseDetails].join('\n')
       : `🎮 ${title}\n${terminalLabel(snapshot)}`
     return content.length <= maxContentLength
-      ? { ok: true, message: { content, components: [{ type: 1, components: [partyLink(origin, snapshot, false), ...storeLinks(snapshot)] }], allowed_mentions: noMentions() } }
+      ? { ok: true, message: { content, embeds, components: [{ type: 1, components: [partyLink(origin, snapshot, false), ...storeLinks(snapshot)] }], allowed_mentions: noMentions() } }
       : { ok: false, code: 'message_too_long' }
   }
 
@@ -91,5 +96,5 @@ export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonl
   ].join('\n')
   if (content.length > maxContentLength) return { ok: false, code: 'message_too_long' }
   const allowedMentions = options.notify ? { parse: [] as const, users: pendingIds } : noMentions()
-  return { ok: true, message: { content, components: [{ type: 1, components: [partyLink(origin, snapshot, true), ...storeLinks(snapshot)] }], allowed_mentions: allowedMentions } }
+  return { ok: true, message: { content, embeds, components: [{ type: 1, components: [partyLink(origin, snapshot, true), ...storeLinks(snapshot)] }], allowed_mentions: allowedMentions } }
 }
