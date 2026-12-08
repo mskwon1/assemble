@@ -1,3 +1,4 @@
+import { execute, seedEnrollmentInvitation } from './helpers/oauth-fixture.js'
 import { enrollmentCookieName, enrollmentFlow } from '../src/modules/identity/enrollment-flow.server.js'
 import { enrollmentFlowHeader } from '../src/lib/enrollment.js'
 import { bindTestWorkspace } from './helpers/workspace-fixture.js'
@@ -6,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url'
 import { migrateDatabase } from '../src/db/migrate'
 import { getAuth, resetAuthForTesting } from '../src/modules/identity/auth'
-import { IdentityError, activateMember as activateWithLookup, beginEnrollment, createInvitation, listActiveMembers, promoteAdministrator, revokeInvitation } from '../src/modules/identity/service'
+import { IdentityError, activateMember as activateWithLookup, beginEnrollment, listActiveMembers, promoteAdministrator } from '../src/modules/identity/service'
 import { getViewerForRequest } from '../src/server/identity.functions'
 import { handleInvitationRequest } from '../src/routes/invite/$token'
 
@@ -50,7 +51,7 @@ describe('invitation activation', () => {
     process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
     process.env.DISCORD_CLIENT_ID = 'test-client-id'
     process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
-    const invitation = await createInvitation({ workspaceId: 1 })
+    const invitation = await seedEnrollmentInvitation(1)
     const intent = await beginEnrollment(invitation.token)
     const flow = enrollmentFlow(intent.intentId)
     const request = (cookie?: string) => new Request('http://localhost:3000/api/auth/sign-in/social', {
@@ -99,7 +100,7 @@ describe('invitation activation', () => {
   })
 
   it('consumes one invite once and promotes only its exact active subject', async () => {
-    const invitation = await createInvitation({ workspaceId: 1 })
+    const invitation = await seedEnrollmentInvitation(1)
     const intent = await beginEnrollment(invitation.token)
     await createAuthUser('user-1', 'discord-1')
     const member = await activateMember({ authUserId: 'user-1', intentId: intent.intentId, discordSubject: 'discord-1' })
@@ -111,13 +112,13 @@ describe('invitation activation', () => {
   })
 
   it('rejects revoked invitation and only lets one concurrent activation consume it', async () => {
-    const revoked = await createInvitation({ workspaceId: 1 })
+    const revoked = await seedEnrollmentInvitation(1)
     const revokedIntent = await beginEnrollment(revoked.token)
-    await revokeInvitation(await invitationId(revokedIntent.intentId), 1)
+    await execute('UPDATE invitations SET revoked_at=now() WHERE id=$1', [revoked.id])
     await createAuthUser('user-2', 'discord-2')
     await expect(activateMember({ authUserId: 'user-2', intentId: revokedIntent.intentId, discordSubject: 'discord-2' })).rejects.toBeInstanceOf(IdentityError)
 
-    const invitation = await createInvitation({ workspaceId: 1 })
+    const invitation = await seedEnrollmentInvitation(1)
     const first = await beginEnrollment(invitation.token)
     const second = await beginEnrollment(invitation.token)
     await Promise.all([createAuthUser('user-3', 'discord-3'), createAuthUser('user-4', 'discord-4')])
@@ -129,19 +130,19 @@ describe('invitation activation', () => {
   })
 
   it('rejects expired intents, inactive members, and mismatched persisted Discord accounts', async () => {
-    const expired = await createInvitation({ workspaceId: 1 })
+    const expired = await seedEnrollmentInvitation(1)
     const expiredIntent = await beginEnrollment(expired.token)
     await createAuthUser('expired-user', 'expired-subject')
     await expireIntent(expiredIntent.intentId)
     await expect(activateMember({ authUserId: 'expired-user', intentId: expiredIntent.intentId, discordSubject: 'expired-subject' })).rejects.toBeInstanceOf(IdentityError)
 
-    const inactive = await createInvitation({ workspaceId: 1 })
+    const inactive = await seedEnrollmentInvitation(1)
     const inactiveIntent = await beginEnrollment(inactive.token)
     await createAuthUser('inactive-user', 'inactive-subject')
     await createInactiveMember('inactive-user', 'inactive-subject')
     await expect(activateMember({ authUserId: 'inactive-user', intentId: inactiveIntent.intentId, discordSubject: 'inactive-subject' })).rejects.toBeInstanceOf(IdentityError)
 
-    const mismatched = await createInvitation({ workspaceId: 1 })
+    const mismatched = await seedEnrollmentInvitation(1)
     const mismatchedIntent = await beginEnrollment(mismatched.token)
     await createAuthUser('mismatch-user', 'stored-subject')
     await expect(activateMember({ authUserId: 'mismatch-user', intentId: mismatchedIntent.intentId, discordSubject: 'callback-subject' })).rejects.toBeInstanceOf(IdentityError)
@@ -152,7 +153,7 @@ describe('invitation activation', () => {
     process.env.DISCORD_BOT_TOKEN = 'fixture-bot'
     process.env.DISCORD_CLIENT_ID = 'test-client-id'
     process.env.DISCORD_CLIENT_SECRET = 'test-client-secret'
-    const invitation = await createInvitation({ workspaceId: 1 })
+    const invitation = await seedEnrollmentInvitation(1)
     const intent = await beginEnrollment(invitation.token)
     await expireIntent(intent.intentId)
     await resetAuthForTesting()
@@ -185,7 +186,7 @@ describe('invitation activation', () => {
   })
 
   it('uses secure intent cookies only for HTTPS and redirects only expected invitation failures', async () => {
-    const invitation = await createInvitation({ workspaceId: 1 })
+    const invitation = await seedEnrollmentInvitation(1)
     const https = await handleInvitationRequest(new Request('https://example.test/invite/token'), invitation.token)
     expect(https.status).toBe(302)
     expect(https.headers.get('set-cookie')).toContain('; Secure')
@@ -204,16 +205,6 @@ describe('invitation activation', () => {
   })
 
 })
-
-async function invitationId(intentId: string): Promise<string> {
-  const client = new Client({ connectionString })
-  await client.connect()
-  try {
-    return (await client.query<{ readonly invitation_id: string }>('SELECT invitation_id FROM enrollment_intents WHERE id = $1', [intentId])).rows[0]!.invitation_id
-  } finally {
-    await client.end()
-  }
-}
 
 async function expireIntent(intentId: string): Promise<void> {
   const client = new Client({ connectionString })

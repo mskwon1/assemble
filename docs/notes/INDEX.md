@@ -79,7 +79,7 @@
 - `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 회원 홈에서 응답 요청과 내 약속을 확인하고, 모집 목록에서 열린 모집을 탐색한다. 모집·참가·시간 조율과 서버 관리자 전용 모집 관리를 지원한다. · 2026-12-08
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
-- `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 서버 관리자가 어셈블 회원, 가입 링크, 모집 초대의 전달·참가 현황을 조회한다. 로그인과 서버별 프로필 갱신을 지원한다. · 2026-12-08
+- `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 서버 관리자가 회원·초대 현황을 조회한다. 가입 링크 관리와 Discord 설정 조회 시 서버별 관리자 권한을 확인한다. 로그인과 서버별 프로필 갱신을 지원한다. · 2026-12-08
 - `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
 - `완료` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04

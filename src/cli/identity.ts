@@ -1,4 +1,4 @@
-import { createInvitation, listActiveMembers, promoteAdministrator } from '../modules/identity/service.js'
+import { createBootstrapInvitation, listActiveMembers, promoteAdministrator } from '../modules/identity/service.js'
 
 import { workspaceNumber } from '../lib/workspace.js'
 
@@ -8,7 +8,7 @@ async function main(): Promise<void> {
   const workspaceId = workspaceNumber(scope)
   if (!workspaceId) throw new Error('Specify the numeric workspace ID after the identity command.')
   if (command === 'bootstrap-invite') {
-    const invitation = await createInvitation({ bootstrap: true, workspaceId })
+    const invitation = await createBootstrapInvitation(workspaceId)
     process.stdout.write(`${invitation.token}\n`)
     return
   }

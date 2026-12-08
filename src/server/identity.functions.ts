@@ -102,14 +102,14 @@ const directoryModule = createServerOnlyFn(() => import('../modules/identity/adm
 export const listInvitations = createServerFn({ method: 'GET' }).handler(async () => {
   const viewer = await requireAdministrator(getRequest())
   const [, { listInvitations: readInvitations }] = await identityModules()
-  return readInvitations(viewer.workspaceId)
+  return readInvitations(viewer.id)
 })
 
 export const issueInvitation = createServerFn({ method: 'POST' }).handler(async () => {
   const request = getRequest()
   const viewer = await requireAdministrator(request)
   const [, { createInvitation }] = await identityModules()
-  const invitation = await createInvitation({ workspaceId: viewer.workspaceId, issuerId: viewer.id })
+  const invitation = await createInvitation(viewer.id)
   const url = new URL(`/invite/${invitation.token}`, request.url).toString()
   return { id: invitation.id, url, expiresAt: invitation.expiresAt }
 })
@@ -130,7 +130,7 @@ export const revokeInvitation = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const viewer = await requireAdministrator(getRequest())
     const [, { revokeInvitation: revoke }] = await identityModules()
-    await revoke(data.invitationId, viewer.workspaceId)
+    await revoke(data.invitationId, viewer.id)
     return { revoked: true as const }
   })
 

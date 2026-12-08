@@ -2,6 +2,7 @@ import { nextDiscordProfileDay } from '../discord/member-profile-day.server.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { adminWorkspace } from './admin-workspace.server.js'
 import { lookupGuildPerson } from '../discord/guild-members.server.js'
 
 const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000
@@ -45,27 +46,35 @@ async function transaction<T>(operation: (client: PoolClient) => Promise<T>): Pr
   })
 }
 
-export async function createInvitation({ workspaceId, bootstrap = false, issuerId }: { workspaceId: number; bootstrap?: boolean; issuerId?: string }): Promise<{ id: string; token: string; expiresAt: string }> {
+async function insertInvitation(client: PoolClient, workspaceId: number, issuerId: string | null) {
+  const token = randomBytes(32).toString('base64url')
+  const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds)
+  const invitation = await client.query<{ id: string }>(
+    'INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id) VALUES ($1,$2,$3,$4) RETURNING id',
+    [workspaceId, hashToken(token), expiresAt, issuerId])
+  return { id: invitation.rows[0]!.id, token, expiresAt: expiresAt.toISOString() }
+}
+
+export async function createInvitation(actorMemberId: string) {
   return transaction(async client => {
-    if (bootstrap) {
-      const workspace = await client.query('SELECT id FROM guild_workspaces WHERE id=$1 FOR UPDATE', [workspaceId])
-      if (!workspace.rowCount) throw new IdentityError('Workspace is unavailable.')
-      const admin = await client.query("SELECT 1 FROM members WHERE workspace_id=$1 AND role='admin' AND status='active' LIMIT 1", [workspaceId])
-      if (admin.rowCount) throw new IdentityError('Bootstrap invitations are unavailable after an administrator exists.')
-    }
-    if (issuerId) {
-      const issuer = await client.query("SELECT id FROM members WHERE id=$1 AND workspace_id=$2 AND status='active' AND role='admin' FOR SHARE", [issuerId, workspaceId])
-      if (!issuer.rowCount) throw new IdentityError('An active administrator is required.')
-    }
-    const token = randomBytes(32).toString('base64url')
-    const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds)
-    const invitation = await client.query<{ id: string }>('INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id) VALUES ($1,$2,$3,$4) RETURNING id', [workspaceId, hashToken(token), expiresAt, issuerId ?? null])
-    return { id: invitation.rows[0]!.id, token, expiresAt: expiresAt.toISOString() }
+    const workspaceId = await adminWorkspace(client, actorMemberId)
+    return insertInvitation(client, workspaceId, actorMemberId)
   })
 }
 
-export async function revokeInvitation(invitationId: string, workspaceId: number): Promise<void> {
-  await withPool(async client => {
+export async function createBootstrapInvitation(workspaceId: number) {
+  return transaction(async client => {
+    const workspace = await client.query('SELECT id FROM guild_workspaces WHERE id=$1 FOR UPDATE', [workspaceId])
+    if (!workspace.rowCount) throw new IdentityError('Workspace is unavailable.')
+    const admin = await client.query("SELECT 1 FROM members WHERE workspace_id=$1 AND role='admin' AND status='active' LIMIT 1", [workspaceId])
+    if (admin.rowCount) throw new IdentityError('Bootstrap invitations are unavailable after an administrator exists.')
+    return insertInvitation(client, workspaceId, null)
+  })
+}
+
+export async function revokeInvitation(invitationId: string, actorMemberId: string): Promise<void> {
+  await transaction(async client => {
+    const workspaceId = await adminWorkspace(client, actorMemberId)
     const result = await client.query('UPDATE invitations SET revoked_at=now() WHERE id=$1 AND workspace_id=$2 AND consumed_at IS NULL AND revoked_at IS NULL', [invitationId, workspaceId])
     if (result.rowCount !== 1) throw new IdentityError('Invitation is not available to revoke.')
   })
@@ -229,8 +238,9 @@ export async function promoteAdministrator(discordSubject: string, workspaceId: 
 
 export type InvitationSummary = { readonly consumedAt: string | null; readonly expiresAt: string; readonly id: string; readonly revokedAt: string | null }
 
-export async function listInvitations(workspaceId: number): Promise<readonly InvitationSummary[]> {
-  return withPool(async client => {
+export async function listInvitations(actorMemberId: string): Promise<readonly InvitationSummary[]> {
+  return transaction(async client => {
+    const workspaceId = await adminWorkspace(client, actorMemberId)
     const invitations = await client.query<{ consumed_at: Date | null; expires_at: Date; id: string; revoked_at: Date | null }>(
       'SELECT id,expires_at,revoked_at,consumed_at FROM invitations WHERE workspace_id=$1 ORDER BY created_at DESC', [workspaceId])
     return invitations.rows.map(row => ({ id: row.id, expiresAt: row.expires_at.toISOString(), revokedAt: row.revoked_at?.toISOString() ?? null, consumedAt: row.consumed_at?.toISOString() ?? null }))
