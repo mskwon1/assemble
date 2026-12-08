@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url'
 import { migrateDatabase } from '../src/db/migrate'
-import { lookupGuildPerson, searchGuildPeople } from '../src/modules/discord/guild-members.server'
+import { lookupGuildPerson, refreshWorkspaceName, searchGuildPeople } from '../src/modules/discord/guild-members.server'
 import { refreshOneMemberProfile } from '../src/modules/discord/member-profile-sync.server'
 
 const guild = '600000000000100001'
@@ -40,6 +40,28 @@ async function stored(id: string) {
 }
 
 describe('Discord guild display profiles', () => {
+  it('refreshes the guild icon daily and preserves it on failed lookup until Discord removes it', async () => {
+    const hash = 'ab'.repeat(16)
+    await db.query('UPDATE guild_workspaces SET name_checked_at=now()')
+    const due = () => db.query('UPDATE guild_workspaces SET name_checked_at=NULL WHERE guild_id=$1', [guild])
+    const profile = async () => (await db.query('SELECT name,icon_hash FROM guild_workspaces WHERE guild_id=$1', [guild])).rows[0]
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ id: guild, name: '게임방', icon: hash }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ id: guild, name: '새 게임방', icon: null }))
+    vi.stubGlobal('fetch', fetcher)
+    await due()
+    await refreshWorkspaceName(db)
+    await refreshWorkspaceName(db)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(await profile()).toEqual({ name: '게임방', icon_hash: hash })
+    await due()
+    await refreshWorkspaceName(db)
+    expect((await profile()).icon_hash).toBe(hash)
+    await due()
+    await refreshWorkspaceName(db)
+    expect(await profile()).toEqual({ name: '새 게임방', icon_hash: null })
+  })
+
   it.each([['2026-12-04T14:59:59Z','2026-12-04T15:00:00.000Z'],['2026-12-04T15:00:00Z','2026-12-05T15:00:00.000Z']])('uses the next Korean midnight for %s', async (now, expected) => {
     const result = await db.query(`SELECT ${nextDiscordProfileDay.replace('now()', '$1::timestamptz')} AS boundary`,[now])
     expect(result.rows[0].boundary.toISOString()).toBe(expected)

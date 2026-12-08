@@ -245,7 +245,7 @@ function CalendarPage() {
           <Card className="state-panel" data-testid="calendar-empty">
             <h2 className="section-title">확정된 일정이 없습니다</h2>
             <p className="support-text">전원 동의로 확정된 게임 약속만 이곳에 표시됩니다.</p>
-            <Link className="button button-secondary" to="/">모집 보러 가기</Link>
+            <Link className="button button-secondary" to="/parties">모집 보러 가기</Link>
           </Card>
         ) : null}
       </main>

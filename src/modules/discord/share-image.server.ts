@@ -1,0 +1,74 @@
+import { PNG } from 'pngjs'
+import { guildIconUrl } from '../../lib/guild-icon.js'
+import { isCurrentWorkspaceIcon } from '../identity/service.js'
+import template from '../../assets/brand/invitation-share.png?inline'
+
+const base = () => Buffer.from(template.slice(template.indexOf(',') + 1), 'base64')
+const cache = new Map<string, Buffer>()
+const imageLimit = 256 * 1024
+
+async function readIcon(url: string): Promise<PNG> {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) })
+  const reader = response.body?.getReader()
+  if (!response.ok || !reader) throw new Error('Icon unavailable')
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > imageLimit) { await reader.cancel(); throw new Error('Oversized icon') }
+    chunks.push(value)
+  }
+  const bytes = Buffer.concat(chunks)
+  if (bytes.length < 33 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes.toString('ascii', 12, 16) !== 'IHDR') throw new Error('Invalid icon')
+  const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20)
+  if (!width || width > 128 || !height || height > 128) throw new Error('Invalid icon size')
+  return PNG.sync.read(bytes)
+}
+
+function compose(icon: PNG) {
+  const image = PNG.sync.read(base())
+  const radius = 65, border = 5
+  for (let y = -radius; y < radius; y++) {
+    for (let x = -radius; x < radius; x++) {
+      const distance = Math.hypot(x + 0.5, y + 0.5)
+      if (distance >= radius) continue
+      const edge = Math.min(1, radius - distance)
+      const inner = radius - border
+      const at = ((y + 229) * image.width + x + 1005) * 4
+      const sx = Math.min(icon.width - 1, Math.max(0, Math.floor((x + inner) * icon.width / (2 * inner))))
+      const sy = Math.min(icon.height - 1, Math.max(0, Math.floor((y + inner) * icon.height / (2 * inner))))
+      const from = (sy * icon.width + sx) * 4
+      const opacity = Math.max(0, Math.min(1, inner - distance)) * icon.data[from + 3]! / 255
+      for (let c = 0; c < 3; c++) {
+        const inside = icon.data[from + c]! * opacity + 255 * (1 - opacity)
+        image.data[at + c] = Math.round(inside * edge + image.data[at + c]! * (1 - edge))
+      }
+    }
+  }
+  return PNG.sync.write(image)
+}
+
+export async function shareImageResponse(card: string, head: boolean) {
+  const match = /^v1-(\d{1,20})-((?:a_)?[a-f0-9]{32})\.png$/.exec(card)
+  const url = match && guildIconUrl(match[1]!, match[2]!)
+  if (!match || !url) return new Response(null, { status: 404 })
+  let bytes = cache.get(card)
+  if (!bytes) {
+    const current = await isCurrentWorkspaceIcon(match[1]!, match[2]!)
+    if (current) {
+      try {
+        bytes = compose(await readIcon(url))
+        if (cache.size >= 8) cache.delete(cache.keys().next().value!)
+        cache.set(card, bytes)
+      } catch { /* A removed or temporarily unavailable icon falls back to the brand card. */ }
+    }
+  }
+  const image = bytes ?? base()
+  return new Response(head ? null : new Uint8Array(image), { headers: {
+    'Content-Type': 'image/png', 'Content-Length': String(image.length),
+    'Cache-Control': bytes ? 'public, max-age=86400' : 'public, max-age=60',
+    'X-Content-Type-Options': 'nosniff',
+  } })
+}

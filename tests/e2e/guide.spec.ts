@@ -119,7 +119,7 @@ test('guide links each step to the relevant action', async ({ page }) => {
 
   const destinations = [
     { label: 'DM 수신 설정', path: '/settings', heading: '내 설정' },
-    { label: '열린 모집 보기', path: '/', heading: '어셈블' },
+    { label: '열린 모집 보기', path: '/parties', heading: '열린 모집' },
     { label: '모집 만들기', path: '/parties/new', heading: '모집 만들기' },
     { label: '캘린더 보기', path: '/calendar', heading: '캘린더' },
   ] as const

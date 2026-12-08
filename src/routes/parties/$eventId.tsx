@@ -233,7 +233,7 @@ function ScheduleStatus({ party, schedule, scheduleText, canUseProposalPage }: {
 }
 
 function PartyListLink() {
-  return <Link className="button button-secondary party-list-return" to="/"><Icon name="arrow-left" size={18} />모집 목록으로</Link>
+  return <Link className="button button-secondary party-list-return" to="/parties"><Icon name="arrow-left" size={18} />모집 목록으로</Link>
 }
 
 function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><PartyListLink /></Card></main> }

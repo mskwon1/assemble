@@ -15,7 +15,7 @@ export type Viewer = {
 }
 
 const navigation = [
-  { to: '/', label: '모집', icon: 'people' },
+  { to: '/parties', label: '모집', icon: 'people' },
   { to: '/games', label: '게임', icon: 'gamepad' },
   { to: '/calendar', label: '캘린더', icon: 'calendar' },
 ] as const
@@ -123,11 +123,11 @@ export function AppShell({ children, focusBack, focusTitle, showNavigation = tru
   return <div className="app-shell" data-workspace-id={viewer?.workspaceId} data-app-ready={hydrated ? 'true' : 'false'}>
     {(showNavigation || focusBack || viewer) && <header className="shell-header">
       <div className="shell-header-inner">
-        {focusBack ?? <Link aria-label="어셈블 모집" className="app-brand" to="/"><Brand /></Link>}
+        {focusBack ?? <Link activeOptions={{ exact: true }} aria-label="어셈블 홈" aria-current={pathname === '/' ? 'page' : undefined} className="app-brand" to="/"><Brand /></Link>}
         {focusTitle && <strong className="shell-focus-title" title={focusTitle}>{focusTitle}</strong>}
         {showNavigation && <nav aria-label="주요 탐색" className="primary-nav">
           {navigation.map(({ label, icon, to }) => <Link key={to} className="nav-link" to={to} activeOptions={{ exact: true }}
-            aria-current={pathname === to ? 'page' : to === '/' && pathname.startsWith('/parties/') ? 'location' : undefined}>
+            aria-current={pathname === to ? 'page' : to === '/parties' && pathname.startsWith('/parties/') ? 'location' : undefined}>
             <Icon name={icon} size={19} /><span>{label}</span>
           </Link>)}
         </nav>}

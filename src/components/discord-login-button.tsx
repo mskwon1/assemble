@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react'
+import { enrollmentFlowHeader } from '../lib/enrollment'
+import { safeReturnTo } from '../lib/safe-return-to'
+import { Button } from './ui/button'
+
+type LoginOptions = { flow?: string; enrollment?: string; returnTo?: string }
+export function DiscordLoginButton({ prepare, ...options }: LoginOptions & { prepare?: () => Promise<LoginOptions | undefined> }) {
+  const [ready, setReady] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<string>()
+  useEffect(() => setReady(true), [])
+  async function begin() {
+    setStarting(true); setError(undefined)
+    try {
+      const login = prepare ? await prepare() : options
+      if (!login) return
+      const returnTo = safeReturnTo(login.returnTo)
+      const retry = new URLSearchParams({ returnTo })
+      if (login.enrollment) retry.set('enrollment', login.enrollment)
+      if (login.flow) retry.set('flow', login.flow)
+      const response = await fetch('/api/auth/sign-in/social', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', ...(login.flow ? { [enrollmentFlowHeader]: login.flow } : {}) },
+        body: JSON.stringify({ provider: 'discord', callbackURL: returnTo, errorCallbackURL: '/login?' + retry }),
+      })
+      if (response.status === 400 && login.flow) {
+        setError('이 탭의 초대를 확인할 수 없습니다. 받은 초대 링크를 다시 여십시오.')
+        setStarting(false)
+        return
+      }
+      const payload = await response.json()
+      if (!response.ok || typeof payload?.url !== 'string') throw new Error('Discord sign-in unavailable')
+      window.location.assign(payload.url)
+    } catch {
+      setError('Discord 로그인을 시작하지 못했습니다. 설정을 확인한 뒤 다시 시도하십시오.')
+      setStarting(false)
+    }
+  }
+  return <>{error && <p className="field-error" role="alert">{error}</p>}
+    <Button disabled={!ready || starting} onClick={begin}>{starting ? 'Discord 로그인으로 이동 중' : 'Discord로 로그인'}</Button></>
+}

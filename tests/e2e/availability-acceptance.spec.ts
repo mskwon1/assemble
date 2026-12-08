@@ -30,6 +30,7 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
     await restoreAvailabilityRoundsAfterHomeFailure()
     tableRenamed = false
 
+    const requests = page.getByRole('region', { name: '시간 입력 요청', exact: true })
     let releaseAbort!: () => void
     let observeRequest!: () => void
     const retryRequestObserved = new Promise<void>((resolve) => { observeRequest = resolve })
@@ -46,14 +47,14 @@ test('home keeps recruitment cards when availability requests fail, keeps retry 
       await page.unroute('**/*', abortRetry)
     }
     await page.route('**/*', abortRetry)
-    await page.getByRole('button', { name: '다시 시도' }).click()
+    await requests.getByRole('button', { name: '다시 시도' }).click()
     await retryRequestObserved
-    await expect(page.getByRole('button', { name: '다시 불러오는 중' })).toBeVisible()
+    await expect(requests.getByRole('button', { name: '다시 불러오는 중' })).toBeVisible()
     releaseAbort()
     await expect(page.getByRole('heading', { name: '시간 입력 요청을 불러오지 못했습니다' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '다시 시도' })).toBeEnabled()
+    await expect(requests.getByRole('button', { name: '다시 시도' })).toBeEnabled()
 
-    await page.getByRole('button', { name: '다시 시도' }).click()
+    await requests.getByRole('button', { name: '다시 시도' }).click()
     await expect(page.getByRole('heading', { name: '시간 입력 요청을 불러오지 못했습니다' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '수용 테스트 게임' })).toBeVisible()
     const requestLink = page.getByRole('link', { name: '가능한 시간 입력 수용 테스트 게임' })
@@ -114,6 +115,63 @@ test('home identifies each pending recruitment and links to its own current roun
   await expect(page).toHaveURL(availabilityURL(day))
   await expect(page.getByRole('region', { name: '내 가능한 시간' })).toBeVisible()
 })
+
+test('home previews the existing cards and opens the complete recruitment list', async ({ page }) => {
+  const viewer = await seedReadyBrowserMember({ displayName: '별빛', role: 'member' })
+  const host = await seedAdditionalReadyBrowserMember({ displayName: '단풍', role: 'member' })
+  const request = await seedAvailabilityEvent({ hostMemberId: viewer.member.id! })
+  const ids = await seedOpenParties([viewer.member.id!, host.member.id!])
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  await page.goto('/')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-app-ready', 'true')
+  const mine = page.getByRole('region', { name: '내 약속', exact: true })
+  const open = page.getByRole('region', { name: '열린 모집', exact: true })
+  const cardLinks = (section: typeof mine) => section.locator('.party-card .card-detail-link')
+  await expect(cardLinks(mine)).toHaveCount(3)
+  await expect(cardLinks(open)).toHaveCount(3)
+  for (const [section, expected] of [[mine, ids.slice(0, 3)], [open, ids.slice(4, 7)]] as const) {
+    for (const [index, id] of expected.entries()) await expect(cardLinks(section).nth(index)).toHaveAttribute('href', `/parties/${id}`)
+  }
+  await expect(mine.locator(`a[href="/parties/${request.eventId}"]`)).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '시간 입력 요청', exact: true }).getByRole('link', { name: /가능한 시간 입력/ })).toBeVisible()
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.CAPTURE_HOME === 'true') await page.screenshot({ path: `.artifacts/home-existing-cards-${width}.png`, fullPage: true })
+  }
+  await open.getByRole('link', { name: '모집 전체 보기' }).click()
+  await expect(page).toHaveURL('/parties')
+  await expect(page.locator('.party-card')).toHaveCount(8)
+  await expect(page.getByRole('region', { name: /시간 입력 요청|일정 동의 요청|방장 요청/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /가능한 시간 입력/ })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: '주요 탐색' }).getByRole('link', { name: '모집', exact: true })).toHaveAttribute('aria-current', 'page')
+  if (process.env.CAPTURE_HOME === 'true') {
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.screenshot({ path: `.artifacts/recruitment-list-${width}.png` })
+    }
+  }
+  await page.locator(`.party-card a[href="/parties/${ids[7]}"]`).click()
+  await expect(page).toHaveURL(`/parties/${ids[7]}`)
+  await page.getByRole('link', { name: '모집 목록으로' }).click()
+  await expect(page).toHaveURL('/parties')
+  await page.getByRole('link', { name: '어셈블 홈' }).click()
+  await expect(page).toHaveURL('/')
+})
+
+async function seedOpenParties([viewer, otherHost]: [string, string]): Promise<string[]> {
+  const games = [-1, -3, -4, -5, -6, -7, -3, -4]
+  const ids = games.map(() => randomUUID())
+  await withClient(async client => {
+    for (const [index, game] of games.entries()) {
+      const host = index < 4 ? viewer : otherHost
+      await client.query(`INSERT INTO events (id, game_app_id, host_member_id, minimum, capacity, duration_minutes, period_kind, created_at)
+        VALUES ($1, $2, $3, 2, 4, 120, 'undecided', now() - $4 * interval '1 hour')`, [ids[index], game, host, index])
+      await client.query('INSERT INTO event_participations (id,event_id,member_id) VALUES ($1,$2,$3)', [randomUUID(), ids[index], host])
+    }
+  })
+  return ids
+}
 
 test('personal time entry keeps the calendar first and account, status and submit actions reachable', async ({ page }) => {
   const host = await seedReadyBrowserMember({ displayName: '별빛', role: 'admin' })

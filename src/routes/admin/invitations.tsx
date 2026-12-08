@@ -1,12 +1,12 @@
 import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppShell } from '../../components/layout/app-shell'
 import { Avatar } from '../../components/ui/avatar'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import type { DirectoryTab, JoinLinkRow, RecruitmentRow } from '../../modules/identity/admin-directory.server'
-import { getAdminDirectory, getViewer, issueInvitation, revokeInvitation } from '../../server/identity.functions'
+import { getAdminDirectory, getViewer, issueInvitation, issueSharedInvitation, revealSharedInvitation, revokeInvitation } from '../../server/identity.functions'
 
 const tabs = { members: '어셈블 회원', links: '가입 링크', recruitment: '모집 초대' }
 const statusLabels: Record<DirectoryTab,Record<string,string>> = {
@@ -14,7 +14,7 @@ const statusLabels: Record<DirectoryTab,Record<string,string>> = {
   links: {available:'사용 가능',used:'사용·연결',expired:'만료',revoked:'회수'},
   recruitment: {none:'미참가',current:'참가 중',left:'참가 후 이탈'},
 }
-const linkKinds = { general: '일반 초대', self: '직접 가입', admin: '서버 관리자 설정', recruitment: '모집 연계 초대' }
+const linkKinds = { shared: '서버 공용', general: '일반 초대', self: '직접 가입', admin: '서버 관리자 설정', recruitment: '모집 연계 초대' }
 const date = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 const formatDate = (value: string) => date.format(new Date(value))
 const delivery: Record<string,string> = {
@@ -69,20 +69,32 @@ function DirectoryContent() {
   const navigate = Route.useNavigate()
   const router = useRouter()
   const [issued, setIssued] = useState<{id:string;url:string}>()
+  const [revealed, setRevealed] = useState<{id:string;url:string}>()
   const [message, setMessage] = useState<string>()
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState<string>()
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
   const workspace = viewer.workspaces.find(w => w.id === viewer.workspaceId)?.name
   const filters = { tab, q:query || undefined, status:filterStatus }
-  async function issue() {
-    setPending('issue'); setMessage(undefined); setError(undefined)
+  async function issue(shared = false) {
+    setPending(shared ? 'shared' : 'issue'); setMessage(undefined); setError(undefined)
     try {
-      const invitation = await issueInvitation()
+      const invitation = shared ? await issueSharedInvitation() : await issueInvitation()
       setIssued(invitation)
-      setMessage('새 초대를 발급했습니다. 링크는 지금 한 번만 표시됩니다.')
+      setRevealed(undefined)
+      setMessage(shared ? '공용 링크를 발급했습니다. 가입 링크 목록에서 다시 볼 수 있습니다.' : '새 초대를 발급했습니다. 링크는 지금 한 번만 표시됩니다.')
       if (page > 1 || query || filterStatus) await navigate({search:{}})
       await router.invalidate()
     } catch { setError('초대 발급 결과를 확인할 수 없습니다. 목록을 다시 확인하십시오.') }
+    finally { setPending(undefined) }
+  }
+  async function reveal(id: string) {
+    setPending(id); setMessage(undefined); setError(undefined); setRevealed(undefined); setIssued(undefined)
+    try {
+      const url = await revealSharedInvitation({ data: { invitationId: id } })
+      setRevealed({ id, url })
+    } catch { setError('공용 링크를 열 수 없습니다. 링크 상태와 관리자 권한을 확인하십시오.') }
     finally { setPending(undefined) }
   }
   async function revoke(id: string) {
@@ -90,14 +102,14 @@ function DirectoryContent() {
     try {
       await revokeInvitation({ data: { invitationId: id } })
       if (issued?.id === id) setIssued(undefined)
+      if (revealed?.id === id) setRevealed(undefined)
       setMessage('초대를 회수했습니다.')
       await router.invalidate()
     } catch { setError('초대를 회수하지 못했습니다. 이미 사용되었거나 상태가 바뀌었을 수 있습니다.') }
     finally { setPending(undefined) }
   }
-  async function copy() {
-    if (!issued) return
-    try { await navigator.clipboard.writeText(issued.url); setMessage('초대 링크를 복사했습니다.') }
+  async function copy(url: string) {
+    try { await navigator.clipboard.writeText(url); setMessage('초대 링크를 복사했습니다.') }
     catch { setError('링크를 선택해 직접 복사하십시오.') }
   }
   return <main className="page stack settings-page">
@@ -108,9 +120,11 @@ function DirectoryContent() {
         className={`button button-compact button-${key === tab ? 'primary' : 'secondary'}`}>{tabs[key]}</Link>)}</nav>
     {tab === 'links' && <Card className="stack-small">
       <div className="moderation-row"><div><h2 className="section-title">새 친구 초대</h2><p className="support-text">7일 동안 한 번 사용할 수 있습니다.</p></div>
-        <Button disabled={Boolean(pending)} onClick={issue}>{pending === 'issue' ? '초대 발급 중' : '초대 발급'}</Button></div>
-      {issued && <div className="issued-invitation"><label className="field"><span className="field-label">방금 발급한 초대 링크</span>
-        <input className="field-input" value={issued.url} readOnly/></label><Button onClick={copy} variant="secondary">링크 복사</Button></div>}
+        <Button disabled={!ready || Boolean(pending)} onClick={() => issue()}>{pending === 'issue' ? '초대 발급 중' : '초대 발급'}</Button></div>
+      <div className="moderation-row"><div><h2 className="section-title">서버 공용 가입 링크</h2>
+        <p className="support-text">{workspace ?? '이 서버'}의 Discord 멤버가 7일 동안 같은 링크로 가입할 수 있습니다.</p></div>
+        <Button variant="secondary" disabled={!ready || Boolean(pending)} onClick={() => issue(true)}>{pending === 'shared' ? '공용 링크 발급 중' : '공용 링크 발급'}</Button></div>
+      {issued && <InvitationAddress label="방금 발급한 초대 링크" url={issued.url} onCopy={copy} />}
     </Card>}
     {message && <p role="status" className="support-text">{message}</p>}
     {error && <p role="alert" className="field-error">{error}</p>}
@@ -140,13 +154,16 @@ function DirectoryContent() {
               <Badge tone={member.status === 'active' ? 'success' : 'neutral'}>{member.status === 'active' ? '활성' : member.status === 'inactive' ? '비활성' : member.status === 'pending' ? '가입 대기' : '상태 미확인'}</Badge></div></li>)}
           {data.tab === 'links' && data.items.map(link=>{
             const status = linkStatus(link)
-            const target = link.target ?? (link.kind === 'general' ? '대상 미지정' : link.kind === 'self' ? '가입 명령 실행자' : link.kind === 'admin' ? '서버 설정자' : '대상 기록 없음')
+            const target = link.target ?? (link.kind === 'shared' ? '모든 서버 멤버' : link.kind === 'general' ? '대상 미지정' : link.kind === 'self' ? '가입 명령 실행자' : link.kind === 'admin' ? '서버 설정자' : '대상 기록 없음')
             const issuer = link.kind === 'self' ? '직접 가입' : link.kind === 'admin' ? '서버 설치' : link.issuer ?? '기록 없음'
             return <li key={link.id} className="directory-item"><div className="directory-copy"><strong>{target} · {linkKinds[link.kind]}</strong>
-              {link.game && <span>{link.game}</span>}<span className="support-text">발급자 {issuer} · 발급 {formatDate(link.createdAt)}</span>
-              <span className="support-text">{link.revokedAt ? '회수 '+formatDate(link.revokedAt) : link.consumedAt ? status+' '+formatDate(link.consumedAt) : '만료 '+formatDate(link.expiresAt)}</span></div>
+              {link.kind === 'shared' && <span>신규 가입 {link.joinedCount}명</span>}{link.game && <span>{link.game}</span>}<span className="support-text">발급자 {issuer} · 발급 {formatDate(link.createdAt)}</span>
+              <span className="support-text">{link.revokedAt ? '회수 '+formatDate(link.revokedAt) : link.consumedAt ? status+' '+formatDate(link.consumedAt) : '만료 '+formatDate(link.expiresAt)}</span>
+              {link.kind === 'shared' && status === '사용 가능' && revealed?.id === link.id && <InvitationAddress label="공용 가입 링크 주소" url={revealed.url} onCopy={copy} />}</div>
               <div className="directory-badges"><Badge tone={status === '사용 가능' ? 'success' : 'neutral'}>{status}</Badge>
-                {status === '사용 가능' && <Button compact variant="destructive" disabled={Boolean(pending)} onClick={()=>revoke(link.id)}>회수</Button>}</div></li>
+                {link.kind === 'shared' && status === '사용 가능' && <Button compact variant="secondary" disabled={!ready || Boolean(pending)}
+                  onClick={() => revealed?.id === link.id ? setRevealed(undefined) : void reveal(link.id)}>{revealed?.id === link.id ? '주소 닫기' : '링크 보기'}</Button>}
+                {status === '사용 가능' && <Button compact variant="destructive" disabled={!ready || Boolean(pending)} onClick={()=>revoke(link.id)}>회수</Button>}</div></li>
           })}
           {data.tab === 'recruitment' && data.items.map(item=><RecruitmentItem key={item.channel+item.id} item={item}/>)}
         </ul></Card>}
@@ -156,4 +173,10 @@ function DirectoryContent() {
       </nav>}
     </section>
   </main>
+}
+
+function InvitationAddress({ label, url, onCopy }: { label: string; url: string; onCopy: (url: string) => Promise<void> }) {
+  return <div className="issued-invitation"><label className="field"><span className="field-label">{label}</span>
+    <input className="field-input" value={url} readOnly onFocus={event => event.currentTarget.select()} /></label>
+    <Button onClick={() => void onCopy(url)} variant="secondary">링크 복사</Button></div>
 }

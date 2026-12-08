@@ -1,3 +1,4 @@
+import { guildIconUrl } from '../lib/guild-icon.js'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { workspaceNumber, workspaceHeader, workspaceCookie } from '../lib/workspace.js'
 import { getRequest, setCookie } from '@tanstack/react-start/server'
@@ -7,6 +8,7 @@ export type Viewer = {
   readonly id: string
   readonly profileImageUrl: string | null
   readonly role: 'admin' | 'member'
+  readonly workspaceIconUrl: string | null
   readonly workspaceId: number
   readonly workspaces: readonly { id: number; name: string }[]
 }
@@ -50,7 +52,7 @@ export async function getViewerForRequest(request: Request): Promise<Viewer | nu
   }
   const member = members.find(item => item.workspaceId === id)
   return member ? {
-    id: member.id, displayName: member.displayName, profileImageUrl: member.profileImageUrl, role: member.role, workspaceId: member.workspaceId,
+    id: member.id, workspaceIconUrl: guildIconUrl(member.guildId, member.iconHash), displayName: member.displayName, profileImageUrl: member.profileImageUrl, role: member.role, workspaceId: member.workspaceId,
     workspaces: members.map(item => ({ id: item.workspaceId, name: item.workspaceName })),
   } : null
 }
@@ -102,35 +104,50 @@ const directoryModule = createServerOnlyFn(() => import('../modules/identity/adm
 export const listInvitations = createServerFn({ method: 'GET' }).handler(async () => {
   const viewer = await requireAdministrator(getRequest())
   const [, { listInvitations: readInvitations }] = await identityModules()
-  return readInvitations(viewer.workspaceId)
+  return readInvitations(viewer.id)
 })
 
-export const issueInvitation = createServerFn({ method: 'POST' }).handler(async () => {
+async function issueServerInvitation(shared: boolean) {
   const request = getRequest()
   const viewer = await requireAdministrator(request)
   const [, { createInvitation }] = await identityModules()
-  const invitation = await createInvitation({ workspaceId: viewer.workspaceId, issuerId: viewer.id })
+  const invitation = await createInvitation(viewer.id, shared)
   const url = new URL(`/invite/${invitation.token}`, request.url).toString()
   return { id: invitation.id, url, expiresAt: invitation.expiresAt }
-})
+}
+
+export const issueInvitation = createServerFn({ method: 'POST' }).handler(() => issueServerInvitation(false))
+export const issueSharedInvitation = createServerFn({ method: 'POST' }).handler(() => issueServerInvitation(true))
+
+function invitationReference(data: unknown) {
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !('invitationId' in data) ||
+    typeof data.invitationId !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.invitationId)
+  ) {
+    throw new Error('A valid invitation ID is required.')
+  }
+  return { invitationId: data.invitationId }
+}
+
+export const revealSharedInvitation = createServerFn({ method: 'POST' })
+  .validator(invitationReference)
+  .handler(async ({ data }) => {
+    const request = getRequest()
+    const viewer = await requireAdministrator(request)
+    const [, { readSharedInvitation }] = await identityModules()
+    const token = await readSharedInvitation(data.invitationId, viewer.id)
+    return new URL('/invite/' + token, request.url).toString()
+  })
 
 export const revokeInvitation = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => {
-    if (
-      !data ||
-      typeof data !== 'object' ||
-      !('invitationId' in data) ||
-      typeof data.invitationId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.invitationId)
-    ) {
-      throw new Error('A valid invitation ID is required.')
-    }
-    return { invitationId: data.invitationId }
-  })
+  .validator(invitationReference)
   .handler(async ({ data }) => {
     const viewer = await requireAdministrator(getRequest())
     const [, { revokeInvitation: revoke }] = await identityModules()
-    await revoke(data.invitationId, viewer.workspaceId)
+    await revoke(data.invitationId, viewer.id)
     return { revoked: true as const }
   })
 

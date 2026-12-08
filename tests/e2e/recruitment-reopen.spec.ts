@@ -196,7 +196,7 @@ test('final vacancy detail survives direct SSR access and reload, then returns t
     await page.reload()
     await expect(page.getByText('시간이 정해졌습니다.')).toBeVisible()
     await page.getByRole('link', { name: '모집 목록으로' }).click()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/parties')
     await page.getByRole('link', { name: '확정 충원 브라우저 게임', exact: true }).click()
     await expect(page).toHaveURL(`/parties/${event.eventId}`)
     await expect(page.getByRole('button', { name: '이 시간에 동의하고 참가' })).toBeVisible()

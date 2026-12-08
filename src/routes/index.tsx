@@ -1,66 +1,60 @@
-import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import { Avatar } from '../components/ui/avatar'
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { AppShell, type Viewer } from '../components/layout/app-shell'
-import { PartyCard, type Party } from '../components/parties/party-ui'
+import { AppShell } from '../components/layout/app-shell'
+import { PartyCard } from '../components/parties/party-ui'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Icon } from '../components/ui/icon'
-import { listRecruitmentEvents } from '../server/events.functions'
+import { PartyNextActions } from '../components/parties/party-next-actions'
+import { kstPeriodDefaults } from '../components/parties/party-date'
+import { listMyRecruitmentEvents, listRecruitmentEvents } from '../server/events.functions'
 import { getViewer } from '../server/identity.functions'
+import { getDiscordReadiness } from '../server/discord.functions'
 import { listAvailabilityRequests } from '../server/availability.functions'
 import { listProposalRequests } from '../server/proposals.functions'
 import { listHostTransferRequests } from '../server/transfers.functions'
 
-import type { AvailabilityRequest } from '../modules/events/availability'
 import { playPeriodLabel } from '../modules/events/play-period-label'
 
 const inputDeadlineFormat = new Intl.DateTimeFormat('ko-KR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
 })
 
-type ProposalRequest = { readonly eventId: string; readonly proposalId: string; readonly deadlineAt: string }
-type HostTransferRequest = { readonly eventId: string; readonly transferId: string; readonly createdAt: string; readonly gameName: string | null; readonly fromDisplayName: string }
+const previewLimit = 3
+
+function sectionFailure() {
+  return { ok: false as const, message: '연결을 확인한 뒤 다시 시도해 주십시오.' }
+}
 
 export const Route = createFileRoute('/')({
-  loader: async (): Promise<{
-    readonly viewer: Viewer
-    readonly parties: readonly Party[]
-    readonly requests: readonly AvailabilityRequest[]
-    readonly proposalRequests: readonly ProposalRequest[]
-    readonly hostTransferRequests: readonly HostTransferRequest[]
-    readonly error?: string
-    readonly requestsError?: string
-    readonly proposalRequestsError?: string
-    readonly hostTransferRequestsError?: string
-  }> => {
+  loader: async () => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/' } })
-    const result = await listRecruitmentEvents()
-    const requests = await listAvailabilityRequests()
-    const proposalRequests = await listProposalRequests()
-    const hostTransferRequests = await listHostTransferRequests()
-    return result.ok
-      ? {
-          viewer,
-          parties: result.value,
-          requests: requests.ok ? requests.value : [],
-          proposalRequests: proposalRequests.ok ? proposalRequests.value : [],
-          hostTransferRequests: hostTransferRequests.ok ? hostTransferRequests.value : [],
-          ...(requests.ok ? {} : { requestsError: requests.message }),
-          ...(proposalRequests.ok ? {} : { proposalRequestsError: proposalRequests.message }),
-          ...(hostTransferRequests.ok ? {} : { hostTransferRequestsError: hostTransferRequests.message }),
-        }
-      : {
-          viewer,
-          parties: [],
-          requests: requests.ok ? requests.value : [],
-          proposalRequests: proposalRequests.ok ? proposalRequests.value : [],
-          hostTransferRequests: hostTransferRequests.ok ? hostTransferRequests.value : [],
-          error: result.message,
-          ...(requests.ok ? {} : { requestsError: requests.message }),
-          ...(proposalRequests.ok ? {} : { proposalRequestsError: proposalRequests.message }),
-          ...(hostTransferRequests.ok ? {} : { hostTransferRequestsError: hostTransferRequests.message }),
-        }
+    const [open, mine, availability, proposals, transfers, dm] = await Promise.all([
+      listRecruitmentEvents().catch(sectionFailure),
+      listMyRecruitmentEvents().catch(sectionFailure),
+      listAvailabilityRequests().catch(sectionFailure),
+      listProposalRequests().catch(sectionFailure),
+      listHostTransferRequests().catch(sectionFailure),
+      getDiscordReadiness().catch(() => undefined),
+    ])
+    const now = new Date()
+    const myParties = mine.ok ? mine.value
+      .filter(party => party.phase !== 'cancelled' && (!party.finalSchedule || Date.parse(party.finalSchedule.endsAt) > now.getTime()))
+      .sort((a, b) => {
+        if (a.finalSchedule && b.finalSchedule) return a.finalSchedule.startsAt.localeCompare(b.finalSchedule.startsAt)
+        return Number(Boolean(b.finalSchedule)) - Number(Boolean(a.finalSchedule))
+      }) : []
+    return {
+      showDmNudge: dm?.status === 'awaiting-consent',
+      viewer, myParties, defaults: kstPeriodDefaults(now), myError: mine.ok ? undefined : mine.message,
+      openParties: open.ok ? open.value.filter(party => !mine.ok || !party.joined).slice(0, previewLimit) : [],
+      anyOpen: open.ok && open.value.length > 0, error: open.ok ? undefined : open.message,
+      requests: availability.ok ? availability.value : [], requestsError: availability.ok ? undefined : availability.message,
+      proposalRequests: proposals.ok ? proposals.value : [], proposalRequestsError: proposals.ok ? undefined : proposals.message,
+      hostTransferRequests: transfers.ok ? transfers.value : [], hostTransferRequestsError: transfers.ok ? undefined : transfers.message,
+    }
   },
   component: Home,
 })
@@ -68,7 +62,7 @@ export const Route = createFileRoute('/')({
 function Home() {
   const {
     error,
-    parties,
+    openParties, anyOpen, myParties, myError, defaults, showDmNudge,
     requests: initialRequests,
     requestsError: initialRequestsError,
     proposalRequests: initialProposalRequests,
@@ -77,6 +71,8 @@ function Home() {
     hostTransferRequestsError: initialHostTransferRequestsError,
     viewer,
   } = Route.useLoaderData()
+  const workspaceName = viewer.workspaces.find(server => server.id === viewer.workspaceId)?.name ?? 'Discord 서버'
+  const router = useRouter()
   const [requests, setRequests] = useState(initialRequests)
   const [requestsError, setRequestsError] = useState(initialRequestsError)
   const [retryingRequests, setRetryingRequests] = useState(false)
@@ -128,27 +124,21 @@ function Home() {
       setRetryingHostTransferRequests(false)
     }
   }
+  const requestedIds = new Set([...requests, ...proposalRequests, ...hostTransferRequests].map(request => request.eventId))
+  const upcoming = myParties.filter(party => !requestedIds.has(party.id)).slice(0, previewLimit)
   return (
     <AppShell viewer={viewer}>
       <main className="page stack">
         <header className="app-header home-hero">
           <div className="home-hero-copy">
             <h1 className="page-title">어셈블</h1>
+            <div className="party-host" aria-label="현재 서버"><Avatar name={workspaceName} src={viewer.workspaceIconUrl ?? undefined} initialCount={1} /><span>{workspaceName}</span></div>
             <Link className="guide-link" to="/guide">이용 가이드</Link>
           </div>
           <Link className="button button-primary home-create-action" to="/parties/new">
             <Icon name="plus" size={19} /> 모집 만들기
           </Link>
         </header>
-        {error ? (
-          <Card className="state-panel state-panel-error">
-            <h2 className="section-title">모집을 불러오지 못했습니다</h2>
-            <p className="support-text">{error}</p>
-            <Link className="button button-secondary" to="/">
-              다시 시도
-            </Link>
-          </Card>
-        ) : null}
         {requestsError ? (
           <section aria-label="시간 입력 요청" className="stack-small">
             <Card className="state-panel state-panel-error">
@@ -210,27 +200,42 @@ function Home() {
             })}
           </section>
         ) : null}
-        {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인 대기 중</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>제안된 시간을 확인하십시오</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}
+        {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인 대기 중</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>{myParties.find(party => party.id === request.eventId)?.game.name ?? '제안된 시간을 확인하십시오'}</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}
         {hostTransferRequests.length ? <section aria-label="방장 요청" className="stack-small"><h2 className="section-title">내 방장 요청</h2>{hostTransferRequests.map((request) => <Card className="party-card" key={request.transferId}><div className="stack-small"><h3 className="section-title">{request.gameName ?? '게임 약속'}</h3><p className="support-text">{request.fromDisplayName}님이 방장을 맡아 달라고 요청했습니다.</p><p className="support-text">요청 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.createdAt))}</p></div><Link className="button button-primary" params={{ eventId: request.eventId, transferId: request.transferId }} to="/parties/$eventId/transfers/$transferId">방장 요청 보기</Link></Card>)}</section> : null}
-        {!error && parties.length === 0 ? (
-          <Card className="state-panel">
-            <h2 className="section-title">열린 모집이 없습니다</h2>
-            <p className="support-text">
-              새 약속을 만들고 친구에게 링크를 보내십시오.
-            </p>
-            <Link className="button button-secondary" to="/parties/new">
-              모집 만들기
-            </Link>
-          </Card>
-        ) : null}
-        {parties.length ? (
-          <section aria-label="열린 모집" className="stack-small">
-            <div className="home-section-header">
-              <div className="home-section-copy"><h2 className="section-title">열린 모집</h2></div>
-            </div>
-            <div className="party-list">{parties.map((party) => <PartyCard key={party.id} party={party} />)}</div>
-          </section>
-        ) : null}
+        {showDmNudge && <Card className="request-card" aria-labelledby="home-dm-nudge">
+          <span className="request-card-icon"><Icon name="invite" size={24} /></span>
+          <div className="request-card-copy">
+            <h2 className="section-title" id="home-dm-nudge">Discord로 알림 받기</h2>
+            <p className="support-text">이 서버의 모집 초대와 일정 알림을 DM으로 받을 수 있습니다.</p>
+          </div>
+          <Link className="button button-secondary request-card-action" to="/settings" hash="discord-delivery-title">
+            DM 수신 설정 <Icon name="arrow-right" size={18} />
+          </Link>
+        </Card>}
+        <section aria-label="내 약속" className="stack-small">
+          <div className="home-section-header">
+            <h2 className="section-title">내 약속</h2>
+            <Link className="guide-link" to="/me/parties">내 약속 전체 보기</Link>
+          </div>
+          {myError ? <Card className="state-panel state-panel-error"><h3 className="section-title">내 약속을 불러오지 못했습니다</h3>
+            <p className="support-text">{myError}</p><Button variant="secondary" onClick={() => void router.invalidate()}>다시 시도</Button>
+          </Card> : upcoming.length ? <div className="party-list">{upcoming.map(party =>
+            <PartyCard key={party.id} party={party}>
+              <PartyNextActions eventId={party.id} actions={party.nextActions} defaults={defaults} disabled={!hydrated} />
+            </PartyCard>)}</div> : <Card className="state-panel"><p>미리 볼 약속이 없습니다.</p></Card>}
+        </section>
+        <section aria-label="열린 모집" className="stack-small">
+          <div className="home-section-header">
+            <h2 className="section-title">열린 모집</h2>
+            <Link className="guide-link" to="/parties">모집 전체 보기</Link>
+          </div>
+          {error ? <Card className="state-panel state-panel-error"><h3 className="section-title">모집을 불러오지 못했습니다</h3>
+            <p className="support-text">{error}</p><Button variant="secondary" onClick={() => void router.invalidate()}>다시 시도</Button>
+          </Card> : openParties.length ? <div className="party-list">{openParties.map(party =>
+            <PartyCard key={party.id} party={party} />)}</div> : <Card className="state-panel">
+            <h3 className="section-title">{anyOpen ? '현재 열린 모집에 모두 참가하고 있습니다' : '열린 모집이 없습니다'}</h3>
+          </Card>}
+        </section>
       </main>
     </AppShell>
   )

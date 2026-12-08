@@ -24,7 +24,7 @@ for (const width of viewports) {
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('link', { name: '모집 만들기' }).first()])
     await openAccountMenu(page)
-    await assertTouchTargets(page, [page.getByRole('link', { name: '내 약속' })])
+    await assertTouchTargets(page, [page.getByRole('link', { name: '내 약속', exact: true })])
 
     await page.goto('/me/parties')
     await expect(page.getByRole('heading', { name: '내 약속' })).toBeVisible()
@@ -177,10 +177,9 @@ for (const width of viewports) {
     await assertTouchTargets(page, [page.getByRole('button', { name: 'Discord로 로그인' })])
 
     await page.goto('/invite/not-a-real-invitation')
-    await expect(page).toHaveURL(/\/login\?enrollment=invalid$/)
-    await expect(page.getByRole('alert')).toContainText('초대 링크가 만료되었거나 이미 사용할 수 없습니다.')
+    await expect(page.getByRole('heading', { name: '사용할 수 없는 초대입니다' })).toBeVisible()
     await assertPageFitsViewport(page)
-    await assertTouchTargets(page, [page.getByRole('button', { name: 'Discord로 로그인' })])
+    await assertTouchTargets(page, [page.getByRole('link', { name: '로그인으로 이동' })])
 
     const viewer = await seedBrowserMember({ displayName: '알림 확인 화면 사용자', role: 'member' })
     await applySessionCookie({ cookie: viewer.cookie, page })

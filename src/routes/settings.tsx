@@ -1,5 +1,6 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
+import { workspaceNumber } from '../lib/workspace'
 import { AppShell, type Viewer } from '../components/layout/app-shell'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -60,12 +61,17 @@ function notificationFailureTime(occurredAt: string): string {
 }
 
 export const Route = createFileRoute('/settings')({
-  validateSearch: (search: Record<string, unknown>): { party?: string } => typeof search.party === 'string' && /^[0-9a-f-]{36}$/i.test(search.party) ? { party: search.party } : {},
+  validateSearch: (search: Record<string, unknown>): { party?: string; welcome?: number } => ({
+    ...(typeof search.party === 'string' && /^[0-9a-f-]{36}$/i.test(search.party) ? { party: search.party } : {}),
+    welcome: workspaceNumber(String(search.welcome ?? '')),
+  }),
+  loaderDeps: ({ search }) => ({ welcome: search.welcome }),
   loader: {
     staleReloadMode: 'blocking',
-    handler: async (): Promise<SettingsData> => {
+    handler: async ({ deps }): Promise<SettingsData> => {
       const viewer = await getViewer()
-      if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/settings' } })
+      if (!viewer) throw redirect({ to: '/login', search: { returnTo: deps.welcome ? '/settings?welcome=' + deps.welcome : '/settings' } })
+      if (deps.welcome && viewer.workspaceId !== deps.welcome) throw redirect({ to: '/' })
       const [readiness, recentNotificationFailure] = await Promise.all([getDiscordReadiness(), getRecentNotificationFailure()])
       return { readiness, recentNotificationFailure, viewer }
     },
@@ -75,13 +81,17 @@ export const Route = createFileRoute('/settings')({
 
 function Settings() {
   const initial = Route.useLoaderData()
-  const { party } = Route.useSearch()
+  const { party, welcome } = Route.useSearch()
+  const serverName = initial.viewer.workspaces?.find(server => server.id === welcome)?.name
   const [readiness, setReadiness] = useState(initial.readiness)
   const [message, setMessage] = useState<string>()
   const [error, setError] = useState<string>()
   const [pendingAction, setPendingAction] = useState<'consent' | 'test'>()
   const current = presentation(readiness)
   const consented = readiness.status !== 'awaiting-consent'
+  const welcomeMessage = readiness.confirmedAt ? '이 서버의 테스트 DM 수신을 이미 확인했습니다.'
+    : consented ? 'Discord로 테스트 DM을 보내고, 받은 메시지의 링크를 열어 수신을 확인하십시오.'
+    : '서버 가입이 완료됐습니다. 모집 초대와 일정 알림을 DM으로 받으려면 수신에 동의하십시오.'
 
   async function changeConsent(next: boolean) {
     setError(undefined)
@@ -120,26 +130,27 @@ function Settings() {
     <AppShell viewer={initial.viewer}>
       <main className="page stack settings-page">
         <header className="stack-small">
-          <p className="eyebrow">내 계정</p>
-          <h1 className="page-title">내 설정</h1>
-          <p className="support-text">친구들에게는 내 Discord 이름과 프로필 사진이 보입니다.</p>
+          <p className="eyebrow">{welcome ? serverName : '내 계정'}</p>
+          <h1 className="page-title">{welcome ? 'DM 수신 확인' : '내 설정'}</h1>
+          <p className="support-text">{welcome ? welcomeMessage : '친구들에게는 내 Discord 이름과 프로필 사진이 보입니다.'}</p>
           {party ? <Link className="button button-secondary" to="/parties/$eventId" params={{ eventId: party }}>초대받은 모집으로 돌아가기</Link> : null}
-          <Link className="guide-link" to="/guide">이용 가이드</Link>
+          {!welcome && <Link className="guide-link" to="/guide">이용 가이드</Link>}
         </header>
-        <Card className="stack-small">
+        {!welcome && <Card className="stack-small">
           <CardHeader><h2 className="section-title">Discord 프로필</h2><p className="support-text">{initial.viewer.displayName}</p></CardHeader>
           <Badge tone="success">Discord 로그인 연결됨</Badge>
-        </Card>
+        </Card>}
         <Card aria-labelledby="discord-delivery-title" className="stack-small">
           <CardHeader><div className="settings-title-row"><h2 className="section-title" id="discord-delivery-title">이 서버의 DM 알림</h2><Badge tone={current.tone}>{current.label}</Badge></div><p className="support-text">{current.description}</p></CardHeader>
           {error ? <p aria-live="polite" className="field-error" role="alert">{error}</p> : null}
           {message ? <p aria-live="polite" className="support-text">{message}</p> : null}
           <div className="settings-actions">
             {!consented ? <Button disabled={pendingAction !== undefined} onClick={() => changeConsent(true)}>{pendingAction === 'consent' ? '동의 저장 중' : 'DM 수신에 동의'}</Button> : null}
-            {consented ? <Button disabled={pendingAction !== undefined} onClick={() => changeConsent(false)} variant="secondary">{pendingAction === 'consent' ? '철회 중' : '수신 동의 철회'}</Button> : null}
-            {consented ? <Button disabled={pendingAction !== undefined} onClick={requestTest} variant="secondary">{pendingAction === 'test' ? '테스트 DM 요청 중' : readiness.status === 'delivery-failed' ? '테스트 DM 재시도' : readiness.confirmedAt ? '테스트 DM 다시 보내기' : '테스트 DM 보내기'}</Button> : null}
+            {consented && !welcome ? <Button disabled={pendingAction !== undefined} onClick={() => changeConsent(false)} variant="secondary">{pendingAction === 'consent' ? '철회 중' : '수신 동의 철회'}</Button> : null}
+            {consented && (!welcome || !readiness.confirmedAt) ? <Button disabled={pendingAction !== undefined} onClick={requestTest} variant={welcome ? 'primary' : 'secondary'}>{pendingAction === 'test' ? '테스트 DM 요청 중' : readiness.status === 'delivery-failed' ? '테스트 DM 재시도' : readiness.confirmedAt ? '테스트 DM 다시 보내기' : '테스트 DM 보내기'}</Button> : null}
           </div>
         </Card>
+        {welcome && <Link className="button button-secondary" to="/">{readiness.confirmedAt ? '홈으로' : '나중에 하고 홈으로'}</Link>}
         {initial.recentNotificationFailure ? <Card aria-labelledby="notification-failure-title" className="stack-small">
           <CardHeader><div className="settings-title-row"><h2 className="section-title" id="notification-failure-title">최근 Discord 알림 실패</h2><Badge tone="error">확인 필요</Badge></div><p className="support-text">{notificationFailureMessage(initial.recentNotificationFailure.code)}</p></CardHeader>
           <p className="support-text">발생 시각: {notificationFailureTime(initial.recentNotificationFailure.occurredAt)}</p>

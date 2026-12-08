@@ -1,3 +1,4 @@
+import { validGuildIcon } from '../../lib/guild-icon.js'
 import { failureFromResponse, type DiscordDeliveryFailure } from '../notifications/discord-client.js'
 import type { PoolClient } from 'pg'
 
@@ -91,7 +92,7 @@ export async function refreshWorkspaceName(client: PoolClient, signal?: AbortSig
   const token = process.env.DISCORD_BOT_TOKEN
   if (!token || signal?.aborted) return
   const claimed = await client.query<{ guildId: string }>(`WITH due AS (
-    SELECT id FROM guild_workspaces WHERE guild_id IS NOT NULL AND name=guild_id
+    SELECT id FROM guild_workspaces WHERE guild_id IS NOT NULL
       AND (name_checked_at IS NULL OR name_checked_at<now()-interval '1 day')
     ORDER BY name_checked_at NULLS FIRST, id LIMIT 1 FOR UPDATE SKIP LOCKED)
     UPDATE guild_workspaces w SET name_checked_at=now() FROM due WHERE w.id=due.id RETURNING w.guild_id AS "guildId"`)
@@ -102,8 +103,10 @@ export async function refreshWorkspaceName(client: PoolClient, signal?: AbortSig
     headers: { authorization: `Bot ${token}` }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   }).catch(() => undefined)
   if (!response?.ok) return
-  const record = await response.json() as { id?: string; name?: string }
-  if (record.id === guild && typeof record.name === 'string' && record.name.trim()) {
-    await client.query('UPDATE guild_workspaces SET name=$2 WHERE guild_id=$1 AND name=guild_id', [guild, record.name.trim().slice(0, 100)])
+  const record = await response.json().catch(() => null) as { id?: string; name?: string; icon?: unknown } | null
+  if (record?.id === guild && typeof record.name === 'string' && record.name.trim()) {
+    const hasIcon = record.icon === null || validGuildIcon(guild, record.icon)
+    await client.query('UPDATE guild_workspaces SET name=$2,icon_hash=CASE WHEN $3 THEN $4 ELSE icon_hash END WHERE guild_id=$1',
+      [guild, record.name.trim().slice(0, 100), hasIcon, hasIcon ? record.icon : null])
   }
 }

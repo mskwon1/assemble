@@ -21,9 +21,9 @@ test('starts each invitation with its own workspace and retries the correct tab 
     const b = await context.newPage()
     await page.goto('/invite/' + invites[0])
     await b.goto('/invite/' + invites[1])
-    const flows = [page,b].map(tab => new URL(tab.url()).searchParams.get('flow'))
-    expect(flows[0]).toMatch(/^[a-f0-9]{64}$/)
-    expect(flows[0]).not.toBe(flows[1])
+    const flows: string[] = []
+    await expect(b).toHaveTitle('초대 B - 어셈블')
+    expect((await db.query('SELECT count(*)::int AS n FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id WHERE v.token_hash=ANY($1)', [invites.map(token => createHash('sha256').update(token).digest('hex'))])).rows[0]?.n).toBe(0)
     await context.route('https://discord.com/**', route => route.fulfill({contentType:'text/html',body:'<main>Discord fixture</main>'}))
     const states: string[] = []
     for (const [index,tab] of [page,b].entries()) {
@@ -32,6 +32,8 @@ test('starts each invitation with its own workspace and retries the correct tab 
         tab.getByRole('button',{name:'Discord로 로그인'}).click(),
       ])
       expect(start.status()).toBe(200)
+      flows.push((await start.request().allHeaders())['x-assemble-enrollment-flow']!)
+      expect(flows[index]).toMatch(/^[a-f0-9]{64}$/)
       await expect(tab).toHaveURL(/^https:\/\/discord\.com\//)
       const state = new URL(tab.url()).searchParams.get('state')!
       states.push(state)
@@ -40,6 +42,7 @@ test('starts each invitation with its own workspace and retries the correct tab 
         JOIN invitations v ON v.id=i.invitation_id WHERE state.value::jsonb->>'oauthState'=$1`,[state])
       expect(result.rows).toEqual([{workspace_id:index === 0 ? 1 : second}])
     }
+    expect(flows[0]).not.toBe(flows[1])
     for (const [index,tab] of [page,b].entries()) {
       const response = tab.waitForResponse(result => result.url().includes('/api/auth/callback/discord?'))
       await tab.goto('/api/auth/callback/discord?error=access_denied&state=' + states[index])
@@ -67,6 +70,8 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
   try {
     await client.query(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status,role)
       SELECT $2,auth_user_id,discord_subject,display_name,'active','member' FROM members WHERE id=$1`, [seeded.member.id, second])
+    await client.query(`INSERT INTO discord_delivery_preferences(member_id,generation,consent_at)
+      SELECT id,1,now() FROM members WHERE workspace_id=$1`, [second])
     await client.query("INSERT INTO steam_games(app_id,name) VALUES(30119119,'서버 선택 테스트 게임') ON CONFLICT DO NOTHING")
     const party = (await client.query<{ id: string }>(`INSERT INTO events(workspace_id,game_app_id,host_member_id,period_kind,minimum,capacity,duration_minutes)
       VALUES(1,30119119,$1,'undecided',1,3,30) RETURNING id`, [seeded.member.id])).rows[0]!.id
@@ -86,6 +91,7 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
     await expect(picker).toBeHidden()
     const other = await context.newPage()
     await other.goto('/')
+    await expect(other.getByRole('link', { name: 'DM 수신 설정' })).toBeVisible()
     await openAccountMenu(other)
     const failSwitch = (route: import('@playwright/test').Route) => route.request().method() === 'POST' ? route.abort() : route.continue()
     await other.route('**/*', failSwitch)
@@ -95,6 +101,7 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
     await other.unroute('**/*', failSwitch)
     await other.getByLabel('현재 Discord 서버').selectOption(String(second))
     await expect(other.locator('.app-shell')).toHaveAttribute('data-workspace-id', String(second))
+    await expect(other.getByRole('link', { name: 'DM 수신 설정' })).toHaveCount(0)
     await openAccountMenu(other)
     await expect(other.getByLabel('현재 Discord 서버')).toHaveValue(String(second))
     await expect(other.getByRole('link', { name: '회원·초대 관리', exact: true })).toHaveCount(0)

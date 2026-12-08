@@ -59,6 +59,7 @@ export const guildWorkspaces = pgTable('guild_workspaces', {
   name: text().notNull(),
   setupSubject: text('setup_subject'),
   recruitmentRateLimitedUntil: timestamp('recruitment_rate_limited_until', { withTimezone: true }),
+  iconHash: text('icon_hash'),
   nameCheckedAt: timestamp('name_checked_at', { withTimezone: true }),
 }, (table) => [check('guild_workspaces_bound_target', sql`(${table.guildId} IS NOT NULL AND ${table.channelId} IS NOT NULL) OR (${table.id}=1 AND ${table.guildId} IS NULL AND ${table.channelId} IS NULL)`)])
 
@@ -74,6 +75,8 @@ export const invitations = pgTable('invitations', {
   adminSubject: text('admin_subject'),
   issuedByMemberId: uuid('issued_by_member_id').references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   selfJoinSubject: text('self_join_subject'),
+  serverShared: boolean('server_shared').notNull().default(false),
+  joinedCount: integer('joined_count').notNull().default(0),
   replacedEventId: uuid('replaced_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
   replacedTargetSubject: text('replaced_target_subject'),
   replacedTargetName: text('replaced_target_name'),
@@ -87,6 +90,7 @@ export const invitations = pgTable('invitations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
+  check('invitations_shared_scope', sql`(NOT ${table.serverShared} AND ${table.joinedCount} = 0) OR (${table.serverShared} AND ${table.joinedCount} >= 0 AND ${table.adminSubject} IS NULL AND ${table.selfJoinSubject} IS NULL AND NOT ${table.guildRecruitmentOnly} AND ${table.consumedAt} IS NULL AND ${table.consumedByUserId} IS NULL)`),
   check('invitations_self_join_scope', sql`${table.selfJoinSubject} IS NULL OR (${table.selfJoinSubject} ~ '^[0-9]{1,20}$' AND ${table.adminSubject} IS NULL AND NOT ${table.guildRecruitmentOnly})`),
 ])
 

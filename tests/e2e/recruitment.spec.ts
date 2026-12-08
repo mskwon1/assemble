@@ -36,7 +36,7 @@ test('ready host creates a party, refreshes it, and navigates back from the home
   await capture(page, 't07-web-desktop-detail.png')
 
   await page.getByRole('link', { name: '모집 목록으로' }).click()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/parties')
   await expect(page.getByRole('link', { name: game.name, exact: true }).first()).toBeVisible()
   await capture(page, 't07-web-desktop-home.png')
   await page.getByRole('link', { name: game.name, exact: true }).first().click()
@@ -98,7 +98,7 @@ test('recruitment consistently shows the Korean Steam price and sale state', asy
   const store = await popup
   await expect(store).toHaveURL(`https://store.steampowered.com/app/${game.appId}/?cc=kr`)
   await store.close()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/parties')
 
   await setCatalogPrice({ kind: 'paid', currentWon: 16_000, originalWon: 16_000, discountPercent: 0 })
   await page.goto(`/parties/${eventId}`)
@@ -640,7 +640,7 @@ test('guest cancellation notifies the host and a host can close below minimum th
   await expect(page.getByText('이 모집은 전체 취소되었습니다. 새 참가나 시간 입력은 할 수 없습니다.')).toBeVisible()
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   await openAccountMenu(page)
-  await page.getByRole('link', { name: '내 약속' }).click()
+  await page.getByRole('link', { name: '내 약속', exact: true }).click()
   await expect(page.getByRole('heading', { name: '종료된 약속' })).toBeVisible()
   await expect(page.getByRole('link', { name: game.name, exact: true })).toBeVisible()
 })
