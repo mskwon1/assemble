@@ -3,7 +3,7 @@
 - **상태**: 완료
 - **갱신일**: 2026-12-08
 - **대상 레포**: assemble (개인 github.com)
-- **브랜치**: feature/server-join-links
+- **브랜치**: feature/invite-landing-profile
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#192](https://github.com/mskwon1/assemble/issues/192)
 
@@ -11,6 +11,6 @@
 
 ## 한 줄 요약
 
-서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 공유 미리보기와 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다.
+서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 초대 페이지와 공유 미리보기, 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다.
 
 [요구사항](PRD.md) · [결정](ADR-0001-enrollment.md) · [설계](TDD.md) · [작업](TASKS.md) · [검증](VERIFICATION.md)

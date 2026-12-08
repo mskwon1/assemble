@@ -137,7 +137,13 @@ export function invitationPreview(token: string) {
   return withPool(async client => {
     const row = await findAvailableInvitation(client, token, false)
     if (!row) return null
-    return { card: guildIconUrl(row.guildId, row.iconHash) ? `v1-${row.guildId}-${row.iconHash}.png` : null, workspaceName: row.workspaceName?.trim() || 'Discord 서버', kind: row.eventId ? 'recruitment' : row.selfJoin ? 'self' : row.sharedWorkspaceId ? 'server' : 'general' }
+    const iconUrl = guildIconUrl(row.guildId, row.iconHash)
+    return {
+      iconUrl,
+      card: iconUrl ? `v1-${row.guildId}-${row.iconHash}.png` : null,
+      workspaceName: row.workspaceName?.trim() || 'Discord 서버',
+      kind: row.eventId ? 'recruitment' : row.selfJoin ? 'self' : row.sharedWorkspaceId ? 'server' : 'general',
+    }
   })
 }
 
