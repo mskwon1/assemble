@@ -134,7 +134,7 @@ async function slash(command: InteractionCommand): Promise<InteractionReceipt> {
       '`/약속 만들기` — 게임, 인원, 소요시간(예: 2는 2시간)을 정해 모집을 엽니다. 모집기간은 `오늘`, `내일` 또는 `다음 주`를 고를 수 있습니다. 날짜를 검색하면 하루와 해당 주가 표시됩니다. 오류가 나오면 수정 버튼을 누르십시오.',
       '`/약속 내일정` — 내가 참가한 약속을 확인합니다.',
       '`/약속 마감` — 방장인 내가 마감할 수 있는 모집을 확인합니다.',
-      origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
+      origin ? `[스크린샷으로 보는 이용 가이드](${new URL('/guide?tab=discord', origin)})` : '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.',
     ]) }
   }
   if (action === '목록') return eventPage(command, 'all')

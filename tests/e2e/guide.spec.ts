@@ -149,19 +149,7 @@ for (const width of [360, 1280] as const) {
     await expect(page.locator('#guide-availability')).toBeInViewport()
     const steps = page.getByRole('list', { name: '약속을 잡는 순서' }).getByRole('listitem')
     await expect(steps).toHaveCount(3)
-    const discord = page.getByRole('region', { name: 'Discord로 모집·참가하기' })
-    await page.getByRole('link', { name: 'Discord 명령어로 모집하는 방법' }).click()
-    await expect(page).toHaveURL(/#guide-discord$/)
-    const heading = discord.getByRole('heading', { level: 2 })
-    await expect(heading).toBeInViewport()
-    await expect.poll(() => heading.evaluate(el => {
-      const box = el.getBoundingClientRect()
-      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
-    })).toBe(true)
-    for (const command of ['/약속 만들기', '/약속 목록', '/약속 내일정', '/약속 마감']) {
-      await expect(discord.getByText(command, { exact: true }).first()).toBeVisible()
-    }
-    for (const step of [...await steps.all(), discord, page.getByRole('region', { name: 'Discord DM 알림' })]) {
+    for (const step of [...await steps.all(), page.getByRole('region', { name: 'Discord DM 알림' })]) {
       const examples = step.getByRole('link', { name: /원본 보기/ })
       await expect(examples).toHaveCount(2)
       for (const link of await examples.all()) {
@@ -183,7 +171,90 @@ for (const width of [360, 1280] as const) {
     await page.keyboard.press('Enter')
     await expect(details).not.toHaveAttribute('open', '')
     await expectViewportFit(page)
-    await discord.screenshot({ path: testInfo.outputPath('discord-recruitment.png'), style: '.shell-header { visibility: hidden }' })
     await page.screenshot({ path: testInfo.outputPath('guide.png'), fullPage: true })
+  })
+}
+
+test('Discord guide return destination, server-rendered panel and web fallback', async ({ page }) => {
+  await page.goto('/guide?tab=discord')
+  const destination = new URL(page.url()).searchParams.get('returnTo')
+  expect(destination).toBe('/guide?tab=discord')
+  const member = await seedBrowserMember({ displayName: '가이드 복귀', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  const response = await page.goto(destination!)
+  expect(await response!.text()).toContain('<code>/약속 만들기</code>')
+  await expect(page.getByRole('tabpanel', { name: 'Discord' })).toBeVisible()
+  await page.goto('/guide?tab=unknown')
+  await expect(page.getByRole('tab', { name: '웹' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('guide tabs support keyboard selection, refresh and browser history', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '가이드 키보드', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/guide')
+  const web = page.getByRole('tab', { name: '웹' })
+  const discord = page.getByRole('tab', { name: 'Discord' })
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await web.focus()
+  await web.press('ArrowRight')
+  await expect(discord).toBeFocused()
+  await expect(discord).toHaveAttribute('aria-selected', 'true')
+  await discord.press('Home')
+  await expect(web).toBeFocused()
+  await expect(web).toHaveAttribute('aria-selected', 'true')
+  await web.press('End')
+  await expect(discord).toHaveAttribute('aria-selected', 'true')
+  await discord.press('ArrowLeft')
+  await expect(web).toHaveAttribute('aria-selected', 'true')
+  await page.goBack()
+  await expect(discord).toHaveAttribute('aria-selected', 'true')
+  await page.reload()
+  await expect(discord).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('link', { name: '웹 시간표 입력 방법' }).click()
+  await expect(page).toHaveURL(/\/guide#guide-availability$/)
+  await expect(web).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#guide-availability')).toBeInViewport()
+})
+
+for (const width of [320, 360, 390, 1280]) {
+  test.describe(`guide tabs at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: width < 600 })
+
+    test('switches input mode and shows readable commands and full-size screenshots', async ({ page }, testInfo) => {
+      const member = await seedBrowserMember({ displayName: '가이드 접근', role: 'member' })
+      await applySessionCookie({ cookie: member.cookie, page })
+      await page.goto('/guide')
+      const tab = page.getByRole('tab', { name: 'Discord' })
+      const web = page.getByRole('tab', { name: '웹' })
+      const tabBox = await tab.boundingBox()
+      const webBox = await web.boundingBox()
+      expect(tabBox!.height).toBeGreaterThanOrEqual(44)
+      if (width < 600) expect(Math.abs(tabBox!.width - webBox!.width)).toBeLessThan(2)
+      await expectViewportFit(page)
+      await page.screenshot({ path: testInfo.outputPath('web.png') })
+      if (width < 600) await tab.tap()
+      else await tab.click()
+      await expect(page).toHaveURL(/tab=discord$/)
+      await expect(page.getByRole('tabpanel', { name: '웹' })).toHaveCount(0)
+      const panel = page.getByRole('tabpanel', { name: 'Discord' })
+      const recruitment = panel.getByRole('region', { name: 'Discord로 모집·참가하기' })
+      for (const command of ['/약속', '/약속 만들기', '/약속 목록', '/약속 내일정', '/약속 마감', '/약속 도움말']) {
+        const code = recruitment.locator('code').filter({ hasText: new RegExp('^' + command + '$') }).first()
+        await expect(code).toHaveCSS('white-space', 'nowrap')
+        await expect(code).toHaveCSS('font-family', /monospace/)
+      }
+      const originals = recruitment.getByRole('link', { name: /원본 보기/ })
+      await expect(originals).toHaveCount(2)
+      for (const link of await originals.all()) {
+        const img = link.getByRole('img')
+        await img.scrollIntoViewIfNeeded()
+        await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+        expect(await img.evaluate(el => (el as HTMLImageElement).currentSrc.includes('-mobile'))).toBe(width < 600)
+        await expect(link).toHaveAttribute('href', (await img.getAttribute('src'))!)
+      }
+      await expectViewportFit(page)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.screenshot({ path: testInfo.outputPath('discord.png') })
+    })
   })
 }
