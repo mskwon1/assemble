@@ -4,7 +4,7 @@
 
 웹과 Discord에서 상태와 동작은 “저장했습니다”, “모집이 마감되었습니다”처럼 존댓말로 안내한다. 결정을 확인할 때는 “취소하시겠습니까?”처럼 묻고, 버튼에는 “취소”, “달력 열기”처럼 짧은 행동 이름을 쓴다. 모집 주 선택기에서는 날짜 구분자의 간격을 좁히고, 44px 이상의 조작 영역 중앙에 선형 화살표를 표시한다.
 
-Status: Active design contract; the Discord-inspired dark theme and Steam covers are implemented and verified in issue #55. Version: 0.5. Date: 2026-11-17.
+Status: Active design contract; the Discord-inspired dark and light palettes share semantic roles. Version: 0.6. Date: 2026-12-08.
 
 사용자 선택: Discord를 연상시키는 어두운 일정 도구, 게임 커버와 Discord 프로필 활용, 모바일 우선, Stitch 시안, 반복 UI 공통화. 2026-11-16 추가 요청은 더 부드럽고 귀여운 느낌과 일관된 여백이며, 밝은 초안 확인 후 어두운 계열로 변경하고 미리보기 승인 없이 구현하도록 지시했다. 웹과 Discord에 표시하는 서비스 이름은 **어셈블**다.
 
@@ -23,7 +23,7 @@ Status: Active design contract; the Discord-inspired dark theme and Steam covers
 - 휴대폰에서 30분 구간을 입력하고 수정·제출할 수 있다.
 - 화면이 늘어나도 동일한 용어·상태·조작·시각 토큰을 재사용한다.
 
-첫 버전은 관리자 초대 회원만 이용한다. 외부 공개 커뮤니티, 자체 채팅, Steam 보유 게임 조회, 실시간 게임 상태, 여러 디자인 테마는 범위에 포함하지 않는다.
+첫 버전은 관리자 초대 회원만 이용한다. 외부 공개 커뮤니티, 자체 채팅, Steam 보유 게임 조회, 실시간 게임 상태는 범위에 포함하지 않는다.
 
 성공 판단: 사용성 확인에서 사용자가 현재 일정과 자기 응답 상태를 설명하고, 도움 없이 가능 시간 제출·동의·거절을 마친다. 아직 사용성 시험을 수행하지 않았으며 완료율을 주장하지 않는다.
 
@@ -140,28 +140,30 @@ A cozy, softly playful Korean-first scheduling space for invited gaming friends,
 
 ### 2. Color Palette & Roles
 
+기본 다크 테마와 선택형 라이트 테마를 제공한다. 라이트는 밝은 회색 페이지에 흰 카드, 짙은 회색 글자와 블루 바이올렛 주 동작을 사용한다. 회원은 프로필 메뉴, 비회원은 초대·로그인 화면에서 변경한다. 브라우저가 저장한 선택을 서버에서 첫 화면에 적용한다. [Discord 화면 설정](https://support.discord.com/hc/en-us/articles/207260127)
+
 <!-- tokens:colors -->
-| CSS token | Value | Role |
-| --- | --- | --- |
-| background | #1E1F22 | Charcoal page canvas |
-| surface | #2B2D31 | Cards, fields and calendar |
-| surface-muted | #35373C | Secondary surfaces and quiet controls |
-| foreground | #F2F3F5 | Main Korean text and headings |
-| muted-foreground | #B5BAC1 | Supporting readable text |
-| border | #41434A | Decorative dividers and card edges |
-| control-border | #80848E | Visible input and control boundaries |
-| primary | #5966F3 | Primary actions |
-| primary-hover | #4752C4 | Primary hover and pressed emphasis |
-| primary-foreground | #FFFFFF | Text on primary actions |
-| selection | #353965 | Personal availability block fill |
-| selection-foreground | #C9CEFF | Personal availability text, links and focus |
-| success | #8BD9AB | Confirmed and common-window text |
-| success-soft | #223D32 | Confirmed and common-window fill |
-| warning | #F4C781 | Pending response or deadline text |
-| warning-soft | #493823 | Pending response surface |
-| destructive | #F4A1AE | Cancellation or submission failure text and button fill |
-| destructive-soft | #4A2933 | Failure surface |
-| destructive-foreground | #251419 | Text on destructive actions |
+| CSS token | Dark | Light | Role |
+| --- | --- | --- | --- |
+| background | #1E1F22 | #F2F3F5 | Charcoal page canvas |
+| surface | #2B2D31 | #FFFFFF | Cards, fields and calendar |
+| surface-muted | #35373C | #E8EBF0 | Secondary surfaces and quiet controls |
+| foreground | #F2F3F5 | #24262C | Main Korean text and headings |
+| muted-foreground | #B5BAC1 | #4E5562 | Supporting readable text |
+| border | #41434A | #CFD3DB | Decorative dividers and card edges |
+| control-border | #80848E | #747B89 | Visible input and control boundaries |
+| primary | #5966F3 | #4752C4 | Primary actions |
+| primary-hover | #4752C4 | #39429E | Primary hover and pressed emphasis |
+| primary-foreground | #FFFFFF | #FFFFFF | Text on primary actions |
+| selection | #353965 | #E2E5FF | Personal availability block fill |
+| selection-foreground | #C9CEFF | #353E96 | Personal availability text, links and focus |
+| success | #8BD9AB | #166347 | Confirmed and common-window text |
+| success-soft | #223D32 | #DDF3E8 | Confirmed and common-window fill |
+| warning | #F4C781 | #784600 | Pending response or deadline text |
+| warning-soft | #493823 | #FFF0CD | Pending response surface |
+| destructive | #F4A1AE | #A42843 | Cancellation or submission failure text and button fill |
+| destructive-soft | #4A2933 | #FCE6EB | Failure surface |
+| destructive-foreground | #251419 | #FFFFFF | Text on destructive actions |
 <!-- tokens:colors:end -->
 
 Status colors always accompany literal labels. Selection means an editable personal draft; common availability is a computed read-only highlight. Confirmation requires text, not green alone. Do not place muted text on a colored fill without checking contrast.

@@ -76,7 +76,29 @@ A cozy, softly playful Korean-first scheduling space for invited gaming friends,
 
 ## 2. Color Palette & Roles
 
-Use the named colors in the frontmatter for their semantic roles.
+기본 다크 테마와 선택형 라이트 테마를 제공한다. 라이트는 밝은 회색 페이지에 흰 카드, 짙은 회색 글자와 블루 바이올렛 주 동작을 사용한다. 회원은 프로필 메뉴, 비회원은 초대·로그인 화면에서 변경한다. 브라우저가 저장한 선택을 서버에서 첫 화면에 적용한다. [Discord 화면 설정](https://support.discord.com/hc/en-us/articles/207260127)
+
+| CSS token | Dark | Light | Role |
+| --- | --- | --- | --- |
+| background | #1E1F22 | #F2F3F5 | Charcoal page canvas |
+| surface | #2B2D31 | #FFFFFF | Cards, fields and calendar |
+| surface-muted | #35373C | #E8EBF0 | Secondary surfaces and quiet controls |
+| foreground | #F2F3F5 | #24262C | Main Korean text and headings |
+| muted-foreground | #B5BAC1 | #4E5562 | Supporting readable text |
+| border | #41434A | #CFD3DB | Decorative dividers and card edges |
+| control-border | #80848E | #747B89 | Visible input and control boundaries |
+| primary | #5966F3 | #4752C4 | Primary actions |
+| primary-hover | #4752C4 | #39429E | Primary hover and pressed emphasis |
+| primary-foreground | #FFFFFF | #FFFFFF | Text on primary actions |
+| selection | #353965 | #E2E5FF | Personal availability block fill |
+| selection-foreground | #C9CEFF | #353E96 | Personal availability text, links and focus |
+| success | #8BD9AB | #166347 | Confirmed and common-window text |
+| success-soft | #223D32 | #DDF3E8 | Confirmed and common-window fill |
+| warning | #F4C781 | #784600 | Pending response or deadline text |
+| warning-soft | #493823 | #FFF0CD | Pending response surface |
+| destructive | #F4A1AE | #A42843 | Cancellation or submission failure text and button fill |
+| destructive-soft | #4A2933 | #FCE6EB | Failure surface |
+| destructive-foreground | #251419 | #FFFFFF | Text on destructive actions |
 
 Status colors always accompany literal labels. Selection means an editable personal draft; common availability is a computed read-only highlight. Confirmation requires text, not green alone. Do not place muted text on a colored fill without checking contrast.
 

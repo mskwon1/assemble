@@ -7,7 +7,7 @@ export function browserConfig(mode: 'production' | 'development') {
   const production = mode === 'production'
   const port = production ? 3101 : 3100
   const baseURL = `http://127.0.0.1:${port}`
-  const canary = 'production-canary.spec.ts'
+  const canary = 'production-*.spec.ts'
   return defineConfig({
     testDir: './tests/e2e',
     ...(production ? { testMatch: canary } : { testIgnore: canary }),
@@ -17,6 +17,9 @@ export function browserConfig(mode: 'production' | 'development') {
     reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
     use: {
       baseURL,
+      ...(process.env.ASSEMBLE_E2E_THEME === 'light' && {
+        storageState: { cookies: [{ name: 'assemble_theme', value: 'light', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const }], origins: [] },
+      }),
       trace: process.env.CI ? 'on-first-retry' : 'off',
       screenshot: process.env.CI ? 'only-on-failure' : 'off',
     },

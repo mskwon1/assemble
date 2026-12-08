@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@tanstack/react-start-client@1.168.44':
+    hash: 02b8bdf56ec2ead7cb8821d03ead8e204a48ec31dfc7362b2f86e0375f78b38f
+    path: patches/@tanstack__react-start-client@1.168.44.patch
+
 importers:
 
   .:
@@ -3221,7 +3226,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tanstack/react-start-client@1.168.44(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-start-client@1.168.44(patch_hash=02b8bdf56ec2ead7cb8821d03ead8e204a48ec31dfc7362b2f86e0375f78b38f)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/react-router': 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/router-core': 1.171.39
@@ -3265,7 +3270,7 @@ snapshots:
   '@tanstack/react-start@1.169.4(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.16)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0))':
     dependencies:
       '@tanstack/react-router': 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/react-start-client': 1.168.44(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-start-client': 1.168.44(patch_hash=02b8bdf56ec2ead7cb8821d03ead8e204a48ec31dfc7362b2f86e0375f78b38f)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-start-rsc': 0.1.65(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.16)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0))
       '@tanstack/react-start-server': 1.167.52(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/router-utils': 1.162.4

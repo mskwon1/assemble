@@ -27,13 +27,13 @@ def main():
     theme_source = section(source, "<!-- tokens:theme -->", "<!-- tokens:theme:end -->")
     theme = json.loads(theme_source.removeprefix("```json").removesuffix("```").strip())
     table = section(brief, "<!-- tokens:colors -->", "<!-- tokens:colors:end -->")
-    colors = re.findall(r"^\| ([a-z][a-z-]*) \| (#[0-9A-Fa-f]{6}) \|", table, re.M)
-    if not colors or len({name for name, _ in colors}) != len(colors):
+    colors = re.findall(r"^\| ([a-z][a-z-]*) \| (#[0-9A-Fa-f]{6}) \| (#[0-9A-Fa-f]{6}) \|", table, re.M)
+    if not colors or len({name for name, _, _ in colors}) != len(colors):
         raise ValueError("Color table must have unique named six-digit colors")
     digest = hashlib.sha256((theme_source + brief).encode()).hexdigest()
     css = "/* Generated from DESIGN.md by scripts/sync_design.py; do not edit. */\n"
     css += f"/* Source block SHA-256: {digest} */\n:root {{\n"
-    css += "".join(f"  --{name}: {value};\n" for name, value in colors)
+    css += "".join(f"  --{name}: {value};\n" for name, value, _ in colors)
     for group, prefix in [("rounded", "radius"), ("spacing", "space"), ("sizes", "size")]:
         css += "".join(f"  --{prefix}-{name}: {value};\n" for name, value in theme[group].items())
     for name, values in theme["typography"].items():
@@ -43,7 +43,10 @@ def main():
                 value = json.dumps(value) + ', system-ui, sans-serif'
             css += f"  --type-{name}-{suffix}: {value};\n"
     css += "}\n"
-    palette = dict(colors)
+    css += '\n:root[data-theme="light"] {\n'
+    css += "".join(f"  --{name}: {light};\n" for name, _, light in colors)
+    css += "}\n"
+    palette = {name: dark for name, dark, _ in colors}
     aliases = {
         "background": "background", "on-background": "foreground",
         "surface": "surface", "on-surface": "foreground",
@@ -69,7 +72,7 @@ def main():
     stitch += f"# Design System: {theme['name']}\n\n"
     stitch += "<!-- Generated from DESIGN.md; do not edit. -->\n\n"
     color_block = "<!-- tokens:colors -->\n" + table + "\n<!-- tokens:colors:end -->"
-    stitch += brief.replace("### ", "## ").replace(color_block, "Use the named colors in the frontmatter for their semantic roles.") + "\n"
+    stitch += brief.replace("### ", "## ").replace(color_block, table) + "\n"
     outputs = {ROOT / "design/tokens.css": css, ROOT / ".stitch/DESIGN.md": stitch}
     stale = []
     for path, content in outputs.items():

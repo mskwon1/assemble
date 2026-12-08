@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar } from '../ui/avatar'
 import { selectWorkspace } from '../../server/identity.functions.js'
 import { Icon } from '../ui/icon'
+import { ThemePicker } from './theme-preference'
 import { Brand } from './brand'
 
 export type Viewer = {
@@ -96,6 +97,7 @@ function AccountMenu({ viewer, hydrated }: { readonly viewer: Viewer; readonly h
         </label>
         {scopeError && <p className="field-error" role="alert">{scopeError}</p>}
       </div>}
+      <div className="account-group"><span className="account-caption">화면 테마</span><ThemePicker /></div>
       {viewer.role === 'admin' && <div className="account-group">
         <span className="account-caption">서버 관리</span>
         <Link className="account-item" to="/admin/recruitments"><Icon name="people" />모집 관리</Link>
@@ -135,5 +137,6 @@ export function AppShell({ children, focusBack, focusTitle, showNavigation = tru
       </div>
     </header>}
     {children}
+    {!viewer && <div className="public-theme"><ThemePicker /></div>}
   </div>
 }

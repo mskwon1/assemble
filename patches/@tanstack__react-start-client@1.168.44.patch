@@ -1,0 +1,33 @@
+diff --git a/dist/esm/hydrateStart.js b/dist/esm/hydrateStart.js
+index a313a5217c2691e1811139fc55b263384672ecef..bf8768200c9ef3b9358206655a7bd5f5462369f1 100644
+--- a/dist/esm/hydrateStart.js
++++ b/dist/esm/hydrateStart.js
+@@ -4,7 +4,11 @@ import { hydrateStart } from "@tanstack/start-client-core/client";
+ * React-specific wrapper for hydrateStart that signals hydration completion
+ */
+ function hydrateStart$1() {
+-	return hydrateStart().finally(() => window.$_TSR?.h());
++	const owner = document;
++	const stream = window.$_TSR;
++	return hydrateStart().finally(() => {
++		if (document === owner && window.$_TSR === stream) stream?.h();
++	});
+ }
+ //#endregion
+ export { hydrateStart$1 as hydrateStart };
+diff --git a/src/hydrateStart.ts b/src/hydrateStart.ts
+index 21f1fa2039251d8d1871c7af91db437812de475a..c40365882b2b95aac8c28bf200ebc22a0353636e 100644
+--- a/src/hydrateStart.ts
++++ b/src/hydrateStart.ts
+@@ -5,5 +5,10 @@ import type { AnyRouter } from '@tanstack/router-core'
+  * React-specific wrapper for hydrateStart that signals hydration completion
+  */
+ export function hydrateStart(): Promise<AnyRouter> {
+-  return coreHydrateStart().finally(() => window.$_TSR?.h())
++  const owner = document
++  const stream = window.$_TSR
++  return coreHydrateStart().finally(() => {
++    // A fast full navigation can finish the old hydration in a new document on WebKit.
++    if (document === owner && window.$_TSR === stream) stream?.h()
++  })
+ }
