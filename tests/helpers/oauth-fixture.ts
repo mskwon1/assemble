@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { bindTestWorkspace } from './workspace-fixture.js'
 import { Client } from 'pg'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
@@ -35,6 +35,14 @@ export async function query<T extends Record<string, unknown> = Record<string, u
 
 export async function execute(sql: string, values: unknown[] = []): Promise<void> {
   await query(sql, values)
+}
+
+export async function seedEnrollmentInvitation(workspaceId: number) {
+  const token = randomBytes(32).toString('base64url')
+  const [invitation] = await query<{ id: string }>(
+    "INSERT INTO invitations(workspace_id, token_hash, expires_at) VALUES ($1,$2,now() + interval '7 days') RETURNING id",
+    [workspaceId, createHash('sha256').update(token).digest('hex')])
+  return { id: invitation!.id, token }
 }
 
 export async function resetIdentityTables(): Promise<void> {

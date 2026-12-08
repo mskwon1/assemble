@@ -48,3 +48,27 @@ test('admin can find members, review invite use and page through historical reco
   await expect(page.getByRole('heading',{name:'모집 초대 0건'})).toBeVisible()
   await expect(page.getByLabel('방금 발급한 초대 링크')).toHaveCount(0)
 })
+
+test('an open admin page loses invitation access when the member role changes', async ({page}) => {
+  const admin = await seedReadyBrowserMember({displayName:'서버 관리자',role:'admin'})
+  await applySessionCookie({cookie:admin.cookie,page})
+  await page.goto('/admin/invitations')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-app-ready','true')
+  await page.getByRole('button', {name:'초대 발급',exact:true}).click()
+  await expect(page.getByLabel('방금 발급한 초대 링크')).toBeVisible()
+  const revoke = page.getByRole('button', {name:'회수',exact:true})
+  await expect(revoke).toBeEnabled()
+  const db = new Client({connectionString:testDatabaseUrl})
+  await db.connect()
+  try {
+    await db.query("UPDATE members SET role='member' WHERE id=$1", [admin.member.id])
+    await revoke.click()
+    await expect(page.getByRole('alert')).toContainText('회수하지 못했습니다')
+    await page.getByRole('button', {name:'초대 발급',exact:true}).click()
+    await expect(page.getByRole('alert')).toContainText('발급 결과를 확인할 수 없습니다')
+    const records = await db.query('SELECT revoked_at FROM invitations WHERE issued_by_member_id=$1', [admin.member.id])
+    expect(records.rows).toEqual([{revoked_at:null}])
+    await page.reload()
+    await expect(page).toHaveURL(/\/$/)
+  } finally { await db.end() }
+})

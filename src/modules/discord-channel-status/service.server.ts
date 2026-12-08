@@ -2,7 +2,7 @@ import { Pool, type PoolClient } from 'pg'
 import { commitWorkerChanges } from '../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { adminWorkspace, type PublicationWorkspace } from '../discord-events/workspace.server.js'
-import { EventError } from '../events/internal/command.server.js'
+import { EventError, withEventRead } from '../events/internal/command.server.js'
 import { channelStatusConfiguration } from './config.server.js'
 import { createDiscordChannelStatusClient } from './client.server.js'
 import type { DiscordChannelStatusClient } from './types.js'
@@ -65,7 +65,7 @@ function dto(workspace: PublicationWorkspace, row: SettingsRow, value: readonly 
   return { revision: row.revision, enabled: row.enabled, enabledAt: row.enabledAt?.toISOString() ?? null, configuration: configuration(workspace), bindings: value }
 }
 export async function getChannelStatusSettings(context: Context): Promise<ChannelStatusSettings> {
-  return withClient(context, async (client) => {
+  return withEventRead(context, async (client) => {
     const workspace = await adminWorkspace(client, context.actorMemberId)
     await ensureChannelStatusSettings(client, workspace.id)
     const row = await client.query<SettingsRow>('SELECT revision,enabled,enabled_at AS "enabledAt",guild_id AS "guildId",channel_id AS "channelId",public_origin AS "publicOrigin" FROM discord_channel_status_settings WHERE id=$1', [workspace.id])

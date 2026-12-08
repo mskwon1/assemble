@@ -2,7 +2,7 @@ import { Pool, type PoolClient } from 'pg'
 import { commitWorkerChanges } from '../../db/worker-commit.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { adminWorkspace, type PublicationWorkspace } from './workspace.server.js'
-import { EventError } from '../events/internal/command.server.js'
+import { EventError, withEventRead } from '../events/internal/command.server.js'
 import { publicationConfiguration } from './config.server.js'
 import { ensurePublicationSettings } from './storage.server.js'
 import type { DiscordEventAction, EventPublication, PublicationBinding, PublicationSettings } from './types.js'
@@ -35,7 +35,7 @@ function settingsDto(workspace: PublicationWorkspace, row: { readonly revision: 
 }
 
 export async function getPublicationSettings(context: Context): Promise<PublicationSettings> {
-  return withClient(context, async (client) => {
+  return withEventRead(context, async (client) => {
     const workspace = await adminWorkspace(client, context.actorMemberId)
     await ensurePublicationSettings(client, workspace.id)
     const row = await client.query<{ readonly revision: number; readonly enabled: boolean; readonly guildId: string | null; readonly publicOrigin: string | null; readonly verifiedBotUserId: string | null; readonly exposureAcknowledgedAt: Date | null; readonly rateLimitedUntil: Date | null }>('SELECT revision,enabled,guild_id AS "guildId",public_origin AS "publicOrigin",verified_bot_user_id AS "verifiedBotUserId",exposure_acknowledged_at AS "exposureAcknowledgedAt",rate_limited_until AS "rateLimitedUntil" FROM discord_event_publication_settings WHERE id=$1', [workspace.id])

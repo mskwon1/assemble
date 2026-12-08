@@ -1,3 +1,6 @@
+import { createBootstrapInvitation, createInvitation, listInvitations, revokeInvitation } from '../src/modules/identity/service.js'
+import { getChannelStatusSettings } from '../src/modules/discord-channel-status/service.server.js'
+import { getPublicationSettings } from '../src/modules/discord-events/service.js'
 import { readAdminDirectory } from '../src/modules/identity/admin-directory.server.js'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
@@ -52,6 +55,36 @@ describe('the same Discord account participates separately in two servers', () =
     expect((await readAdminDirectory({tab:'members',page:1,query:'B 회원'},{actorMemberId:a})).total).toBe(0)
     expect((await readAdminDirectory({tab:'members',page:1,query:'A 회원'},{actorMemberId:a})).items)
       .toEqual([expect.objectContaining({name:'A 회원',role:'admin',status:'active'})])
+  })
+  it('keeps invitation administration in the actor’s server and rechecks changed roles', async () => {
+    const initial = await createBootstrapInvitation(workspace)
+    const issued = await createInvitation(a)
+    try {
+      await expect(createBootstrapInvitation(1)).rejects.toThrow('administrator exists')
+      const idsA = (await listInvitations(a)).map(link => link.id)
+      expect(idsA).toContain(issued.id)
+      expect(idsA).not.toContain(initial.id)
+      await expect(revokeInvitation(initial.id, a)).rejects.toThrow('not available')
+
+      for (const [role, status] of [['admin', 'inactive'], ['member', 'active']]) {
+        await pool.query('UPDATE members SET role=$2,status=$3 WHERE id=$1', [b, role, status])
+        await expect(listInvitations(b)).rejects.toThrow('administrator')
+        await expect(createInvitation(b)).rejects.toThrow('administrator')
+        await expect(revokeInvitation(initial.id, b)).rejects.toThrow('administrator')
+        await expect(readAdminDirectory({tab:'links',page:1,query:''},{actorMemberId:b})).rejects.toThrow('administrator')
+        await expect(getPublicationSettings({actorMemberId:b})).rejects.toThrow('administrator')
+        await expect(getChannelStatusSettings({actorMemberId:b})).rejects.toThrow('administrator')
+      }
+
+      await pool.query("UPDATE members SET role='admin' WHERE id=$1", [b])
+      expect(await listInvitations(b)).toEqual([expect.objectContaining({id:initial.id,revokedAt:null})])
+      await expect(createBootstrapInvitation(workspace)).rejects.toThrow('administrator exists')
+      await revokeInvitation(initial.id, b)
+      expect((await listInvitations(b))[0]?.revokedAt).toEqual(expect.any(String))
+    } finally {
+      await pool.query("UPDATE members SET role='member',status='active' WHERE id=$1", [b])
+      await pool.query('DELETE FROM invitations WHERE id=ANY($1::uuid[])', [[initial.id, issued.id]])
+    }
   })
   it('scopes feed, detail, join, candidates and direct invitations to the selected membership', async () => {
     expect((await listEvents(b)).map(e=>e.id)).toContain(eventId)
