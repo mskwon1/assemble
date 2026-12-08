@@ -1,3 +1,4 @@
+import { readAdminDirectory } from '../src/modules/identity/admin-directory.server.js'
 import { bindTestWorkspace } from './helpers/workspace-fixture.js'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -178,6 +179,24 @@ describe('recruitment invitations (real PostgreSQL)', () => {
       const another = await event(host)
       const retry = () => inviteGuildPerson({ eventId:another.eventId, commandId:randomUUID(), subject:person.subject },context,async()=>person)
       expect(await retry()).toEqual({kind:'dm'})
+      await db(c => c.query("UPDATE members SET role='admin' WHERE id=$1",[host.id]))
+      const adminList = await readAdminDirectory({tab:'recruitment',page:1,query:'existing'}, context)
+      expect(adminList.items).toEqual(expect.arrayContaining([
+        expect.objectContaining({eventId, channel:'link',state:'linked',participation:'current',issuer:'issuer'}),
+        expect.objectContaining({eventId:another.eventId,channel:'dm',state:'scheduled',participation:'none',issuer:'issuer'}),
+      ]))
+      expect(adminList.total).toBe(2)
+      const guest = {subject:'123456789012345690', displayName:'미가입 친구'}
+      const issueGuest = () => inviteGuildPerson({eventId,commandId:randomUUID(),subject:guest.subject}, context,async()=>guest)
+      await issueGuest()
+      await db(c => c.query(`UPDATE invitations SET expires_at=now()-interval '1 second' WHERE id IN
+        (SELECT invitation_id FROM guild_recruitment_invites WHERE event_id=$1 AND subject=$2)`,[eventId,guest.subject]))
+      await issueGuest()
+      for (const tab of ['links','recruitment'] as const) {
+        const history = await readAdminDirectory({tab,page:1,query:guest.displayName},context)
+        expect(history.total).toBe(2)
+        expect(history.items.every(row=>'target' in row && row.target===guest.displayName && row.issuer==='issuer')).toBe(true)
+      }
       await db(c => c.query('UPDATE discord_delivery_preferences SET consent_at=NULL,confirmed_at=NULL WHERE member_id=$1',[target.id]))
       expect(await retry()).toEqual({kind:'dm'})
       expect(await db(async c => (await c.query('SELECT 1 FROM guild_recruitment_invites WHERE event_id=$1',[another.eventId])).rowCount)).toBe(0)

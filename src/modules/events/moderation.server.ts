@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg'
+import { adminWorkspace } from '../identity/admin-workspace.server.js'
 import { playPeriodLabel } from './play-period-label.js'
 import { applyEventCancellation, type EventPhase, type EventRow } from './service.js'
 import { EventError, existingCommand, saveResult, stablePayload, withEventRead, withEventTransaction, type EventCommandContext } from './internal/command.server.js'
@@ -13,13 +13,6 @@ export type ManagedRecruitment = {
   periodLabel: string
   handledAt: string | null
   handledBy: string | null
-}
-
-async function adminWorkspace(client: PoolClient, actor: string): Promise<number> {
-  const row = await client.query<{ workspaceId: number }>(`SELECT m.workspace_id AS "workspaceId" FROM members m
-    WHERE m.id=$1 AND m.status='active' AND m.role='admin' FOR SHARE OF m`, [actor])
-  if (!row.rowCount) throw new EventError('An active administrator is required.')
-  return row.rows[0]!.workspaceId
 }
 
 export async function listManagedRecruitments(input: { state: ManagedState; page: number }, context: EventCommandContext) {

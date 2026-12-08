@@ -45,7 +45,7 @@ async function transaction<T>(operation: (client: PoolClient) => Promise<T>): Pr
   })
 }
 
-export async function createInvitation({ workspaceId, bootstrap = false }: { workspaceId: number; bootstrap?: boolean }): Promise<{ id: string; token: string; expiresAt: string }> {
+export async function createInvitation({ workspaceId, bootstrap = false, issuerId }: { workspaceId: number; bootstrap?: boolean; issuerId?: string }): Promise<{ id: string; token: string; expiresAt: string }> {
   return transaction(async client => {
     if (bootstrap) {
       const workspace = await client.query('SELECT id FROM guild_workspaces WHERE id=$1 FOR UPDATE', [workspaceId])
@@ -53,9 +53,13 @@ export async function createInvitation({ workspaceId, bootstrap = false }: { wor
       const admin = await client.query("SELECT 1 FROM members WHERE workspace_id=$1 AND role='admin' AND status='active' LIMIT 1", [workspaceId])
       if (admin.rowCount) throw new IdentityError('Bootstrap invitations are unavailable after an administrator exists.')
     }
+    if (issuerId) {
+      const issuer = await client.query("SELECT id FROM members WHERE id=$1 AND workspace_id=$2 AND status='active' AND role='admin' FOR SHARE", [issuerId, workspaceId])
+      if (!issuer.rowCount) throw new IdentityError('An active administrator is required.')
+    }
     const token = randomBytes(32).toString('base64url')
     const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds)
-    const invitation = await client.query<{ id: string }>('INSERT INTO invitations (workspace_id,token_hash,expires_at) VALUES ($1,$2,$3) RETURNING id', [workspaceId, hashToken(token), expiresAt])
+    const invitation = await client.query<{ id: string }>('INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id) VALUES ($1,$2,$3,$4) RETURNING id', [workspaceId, hashToken(token), expiresAt, issuerId ?? null])
     return { id: invitation.rows[0]!.id, token, expiresAt: expiresAt.toISOString() }
   })
 }
