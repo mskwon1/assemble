@@ -17,3 +17,13 @@
 - 키보드 전환, 저장된 테마로 그린 첫 HTML, 자바스크립트가 꺼진 페이지의 최초 색, 새 탭과 기존 탭의 선택 동기화, 차단되거나 유효하지 않은 쿠키, 모집 작성 중 초안 유지 동작을 검사했다.
 
 [홈 비교](screenshots/home-comparison.jpg) · [모바일 프로필](screenshots/light-390-profile-menu.png) · [공통 시간 제안](screenshots/light-1280-common-selected.png) · [캘린더 일정 상세](screenshots/light-1280-calendar-event.png)
+
+## 운영 배포 · 2026-12-09
+
+[제품 변경 PR #205](https://github.com/mskwon1/assemble/pull/205)의 리비전 `70e9f4d`로 AWS 패키지를 빌드했다. 배포 후 웹·워커·Steam Lambda 세 개의 활성 코드 해시, 공개 자산 매니페스트와 주요 자산 네 개를 실제 HTTPS 응답과 대조했다.
+
+- 라이트·다크에서 전체 브라우저 시나리오 각 216개가 통과했다. 빌드한 Nitro에 대한 회원 전환·저장 검사 및 WebKit 초기화 회귀 검사 2개도 통과했다.
+- 타입 검사, 린트, 디자인 동기화, 테스트 DB 기반 단위·통합 검사, 운영 SSR·AWS 패키지 검사, Terraform 테스트 4개를 로컬에서 실행했다. GitHub Actions는 계정 결제·사용 한도 문제로 시작 전에 중단됐다. [GitHub 실행 기록](https://github.com/mskwon1/assemble/actions/runs/48089444582)
+- 운영에서 새 브라우저의 기본 다크, 라이트로 전환한 후 첫 HTML, 1년 유효한 Secure 호스트 쿠키, 다크로 재전환을 PC와 모바일 크기에서 확인했다. 자바스크립트를 끈 로그인·설치·만료 초대·상태 페이지에서도 저장된 색을 확인했다. 개인화 응답은 `Vary: Cookie`를 사용하고 로그인·초대는 `no-store`를 유지한다.
+
+[운영 모바일 로그인 화면](screenshots/live-login-mobile.png)
