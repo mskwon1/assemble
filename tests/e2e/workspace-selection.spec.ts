@@ -61,8 +61,9 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
   const client = new Client({ connectionString: testDatabaseUrl })
   const seeded = await seedBrowserMember({ displayName: '두 서버 회원', role: 'admin' })
   await client.connect()
+  const guildId = '60000' + Date.now().toString()
   const second = (await client.query<{ id: number }>(
-    "INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('600000000000000131','600000000000000132','두 번째 테스트 서버') RETURNING id")).rows[0]!.id
+    "INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ($1,'600000000000000132','두 번째 테스트 서버') RETURNING id", [guildId])).rows[0]!.id
   try {
     await client.query(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status,role)
       SELECT $2,auth_user_id,discord_subject,display_name,'active','member' FROM members WHERE id=$1`, [seeded.member.id, second])
@@ -81,6 +82,8 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
     await expect(picker).toBeFocused()
     if (process.env.CAPTURE_147) await page.locator('.account-panel').screenshot({ path: testInfo.outputPath('server-picker.png') })
     if (process.env.GNB_EVIDENCE) await page.locator('.account-panel').screenshot({ path: `${process.env.GNB_EVIDENCE}/gnb-server-menu.png` })
+    await picker.press('Escape')
+    await expect(picker).toBeHidden()
     const other = await context.newPage()
     await other.goto('/')
     await openAccountMenu(other)
@@ -94,7 +97,7 @@ test('keeps old-tab mutations in A and opens an A party link after switching to 
     await expect(other.locator('.app-shell')).toHaveAttribute('data-workspace-id', String(second))
     await openAccountMenu(other)
     await expect(other.getByLabel('현재 Discord 서버')).toHaveValue(String(second))
-    await expect(other.getByRole('link', { name: '초대 관리' })).toHaveCount(0)
+    await expect(other.getByRole('link', { name: '회원·초대 관리', exact: true })).toHaveCount(0)
     await other.reload()
     await expect(other.locator('.app-shell')).toHaveAttribute('data-workspace-id', String(second))
     await context.clearCookies({ name: 'assemble_workspace' })
