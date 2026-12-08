@@ -8,6 +8,7 @@ import { participantMentions } from './participant-mentions.js'
 
 export type PublicRecruitment = {
   name: string
+  removed?: boolean
   hostName: string
   appId: number
   imageUrl: string | null
@@ -47,7 +48,12 @@ function coverUrl(party: PublicRecruitment): string | undefined {
   return undefined
 }
 
+export function removedRecruitmentMessage(): ChannelStatusMessage {
+  return { content: '관리자가 제거한 모집입니다.', embeds: [], components: [], allowed_mentions: { parse: [] } }
+}
+
 export function publicRecruitmentCard(party: PublicRecruitment, detailUrl: string, refill: boolean, subjects: readonly string[] = []): ChannelStatusMessage {
+  if (party.removed) return removedRecruitmentMessage()
   const state = cardState(party, refill)
   const title = takeText(plainText(party.name.replace(/\s+/g, ' ').trim()), 255) || '게임 모집'
   const host = party.hostName.replace(/\s+/g, ' ').trim().replaceAll('@', '@\u200b').replaceAll('<', '‹').replaceAll('>', '›')

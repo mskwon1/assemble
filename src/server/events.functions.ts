@@ -57,6 +57,8 @@ async function memberId(): Promise<string> {
 
 function publicError(error: unknown): string {
   if (!(error instanceof Error)) return '요청을 처리하지 못했습니다. 잠시 후 다시 시도하십시오.'
+  if (error.message === 'An active administrator is required.') return '이 서버의 관리자만 모집을 관리할 수 있습니다.'
+  if (error.message === 'Event is unavailable.') return '현재 서버에서 해당 모집을 찾을 수 없습니다.'
   if (error.message === 'An active member is required.') return '현재 사용할 수 없는 계정입니다. 다시 로그인하십시오.'
   if (error.message === 'Current participation is unavailable.') return '참가 상태가 변경되었습니다. 새로고침한 뒤 다시 확인하십시오.'
   if (error.message === 'Recruitment needs at least two people.') return '방장을 포함해 최소 2명부터 모집할 수 있습니다.'
@@ -243,6 +245,30 @@ export const acceptRecruitmentFinalTime = createServerFn({ method: 'POST' })
     const id = await memberId(); const { acceptFinalTime } = await eventModule()
     return execute(() => acceptFinalTime(data, { actorMemberId: id }))
   })
+
+const moderationModule = createServerOnlyFn(() => import('../modules/events/moderation.server.js'))
+
+export const getManagedRecruitments = createServerFn({ method: 'GET' }).validator((value: unknown) => {
+  const input = record(value)
+  const state = input?.state
+  const page = number(input?.page)
+  if ((state !== 'active' && state !== 'cancelled' && state !== 'removed') || !page || page < 1 || page > 1_000_000) throw new Error('목록 조건을 확인하십시오.')
+  return { state, page } as const
+}).handler(async ({ data }) => {
+  const id = await memberId()
+  const { listManagedRecruitments } = await moderationModule()
+  return execute(() => listManagedRecruitments(data, { actorMemberId: id }))
+})
+
+export const moderateServerRecruitment = createServerFn({ method: 'POST' }).validator((value: unknown) => {
+  const action = record(value)?.action
+  if (action !== 'cancel' && action !== 'remove') throw new Error('모집 관리 동작을 확인하십시오.')
+  return { ...command(value), action } as const
+}).handler(async ({ data }) => {
+  const id = await memberId()
+  const { moderateRecruitment } = await moderationModule()
+  return execute(() => moderateRecruitment(data, { actorMemberId: id }))
+})
 
 const eventModule = createServerOnlyFn(() => import('../modules/events/service.js'))
 const invitationModule = createServerOnlyFn(() => import('../modules/events/invitations.server.js'))

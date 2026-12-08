@@ -99,7 +99,9 @@ export function ConfirmAction({
   error,
   title,
   hint,
+  destructive = title === '전체 취소',
 }: {
+  readonly destructive?: boolean
   readonly action: () => Promise<boolean | void>
   readonly children: ReactNode
   readonly description: string
@@ -118,14 +120,14 @@ export function ConfirmAction({
   }
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <Button disabled={disabled} title={hint} onClick={() => setOpen(true)} variant={hint ? 'secondary' : title === '전체 취소' ? 'destructive' : 'secondary'}>{children}</Button>
+      <Button disabled={disabled} title={hint} onClick={() => setOpen(true)} variant={hint ? 'secondary' : destructive ? 'destructive' : 'secondary'}>{children}</Button>
       <DialogContent>
         <DialogTitle className="section-title">{title}</DialogTitle>
         <DialogDescription className="support-text">{hint ? hint + ' ' : ''}{description}</DialogDescription>
         {error ? <p className="field-error" role="alert">{error}</p> : null}
         <div className="dialog-actions">
           <DialogClose className="button button-secondary">돌아가기</DialogClose>
-          <Button disabled={pending} onClick={confirm} variant={title === '전체 취소' ? 'destructive' : 'primary'}>{pending ? '처리 중' : title}</Button>
+          <Button disabled={pending} onClick={confirm} variant={destructive ? 'destructive' : 'primary'}>{pending ? '처리 중' : title}</Button>
         </div>
       </DialogContent>
     </Dialog>

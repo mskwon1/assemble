@@ -76,10 +76,10 @@
 - `완료` [issue-11-recruitment-reopen](issue-11-recruitment-reopen/README.md) — 참가 취소로 생긴 빈자리를 방장 선택에 따라 다시 채운다. · 2026-11-05
 - `구현중` [issue-10-calendar-reminders](issue-10-calendar-reminders/README.md) — 월·주간 캘린더에서 약속을 누르면 요약을 열고, 겹치는 일정도 각각 확인한다. · 2026-12-05
 - `운영` [issue-9-proposal-consent](issue-9-proposal-consent/README.md) — 제안한 일정과 참가자별 동의·미응답을 확인하고, 재조율로 종료된 제안에서는 당시 응답을 확인한다. · 2026-12-04
-- `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다. · 2026-11-05
+- `완료` [issue-7-recruitment](issue-7-recruitment/README.md) — 게임 모집·참가·시간 조율과 서버 관리자 전용 모집 취소·제거를 지원한다. · 2026-12-08
 - `완료` [issue-6-notification-worker](issue-6-notification-worker/README.md) — 업무 변경과 함께 저장된 알림을 재시작 후에도 안전하게 처리한다. · 2026-11-05
 - `완료` [issue-5-steam-search](issue-5-steam-search/README.md) — 공고에 사용할 게임을 실제 Steam 목록에서 찾는다. · 2026-11-05
-- `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — Discord 초대 가입과 서버별 회원 이름·사진의 자동 갱신을 관리한다. · 2026-12-04
+- `구현중` [issue-3-invited-kakao-members](issue-3-invited-kakao-members/README.md) — 로그인 전 서비스 소개, Discord 초대 가입과 서버별 회원 프로필 갱신을 관리한다. · 2026-12-08
 - `완료` [issue-20-discord-first-plan](issue-20-discord-first-plan/README.md) — Discord 로그인과 빠른 명령을 도입하되 모든 핵심 흐름을 웹에서 완결하도록 개발 계획을 조정한다. · 2026-11-04
 - `완료` [issue-1-runtime-foundation](issue-1-runtime-foundation/README.md) — 다음 기능을 같은 환경에서 만들고 확인할 수 있는 최소 실행 기반을 만든다. · 2026-11-04
 - `완료` [20261104-repository-foundation](20261104-repository-foundation/README.md) — 개인 private 저장소에 기존 설계·시안을 보존하고, 작업별 PRD·ADR·TDD·TASKS와 독립 검토를 이력으로 관리한다. · 2026-11-04

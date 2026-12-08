@@ -1,7 +1,7 @@
 # issue-3-invited-kakao-members — 관리자 초대·Discord 단일 로그인
 
 - **상태**: 구현중
-- **갱신일**: 2026-12-04
+- **갱신일**: 2026-12-08
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-3-discord-profile-sync` (base `main`)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-Discord 초대 가입과 서버별 회원 이름·사진의 자동 갱신을 관리한다.
+로그인 전 서비스 소개, Discord 초대 가입과 서버별 회원 프로필 갱신을 관리한다.
 
 ## 문서
 

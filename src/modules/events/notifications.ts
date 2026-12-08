@@ -192,11 +192,12 @@ export const eventNotificationHandlers: readonly NotificationHandler[] = [
     kind: 'event-cancelled.v1', payloadVersion: 1,
     resolve: async ({ client, payload, recipientKey }) => {
       if (!isRecord(payload) || typeof payload.cancellationId !== 'string' || typeof payload.participationId !== 'string') return { status: 'cancel', reason: 'invalid_payload' }
-      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string }>(`SELECT r.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId" FROM event_cancellation_recipients r
+      const row = await client.query<{ readonly memberId: string; readonly gameName: string | null; readonly eventId: string; readonly removed: boolean }>(`SELECT r.member_id AS "memberId",g.name AS "gameName",e.id AS "eventId",e.removed_at IS NOT NULL AS removed FROM event_cancellation_recipients r
         JOIN event_cancellations c ON c.id=r.cancellation_id JOIN events e ON e.id=c.event_id
         JOIN game_catalog g ON g.app_id=e.game_app_id WHERE r.cancellation_id=$1 AND r.participation_id=$2`, [payload.cancellationId, payload.participationId])
       const value = row.rows[0]
       if (!value || recipientKey !== `member:${value.memberId}`) return { status: 'cancel', reason: 'missing_cancellation_recipient' }
+      if (value.removed) return { status: 'send', recipientMemberId: value.memberId, content: '참가 중이던 모집이 관리자에 의해 제거되었습니다.' }
       const origin = configuredOrigin()
       if (!origin) return { status: 'defer', reason: 'configuration' }
       return { status: 'send', recipientMemberId: value.memberId, content: `${gameName(value.gameName)} 모집이 취소되었습니다.\n${partyUrl(origin, value.eventId)}` }

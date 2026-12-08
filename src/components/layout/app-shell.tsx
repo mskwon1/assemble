@@ -98,6 +98,7 @@ function AccountMenu({ viewer, hydrated }: { readonly viewer: Viewer; readonly h
       </div>}
       {viewer.role === 'admin' && <div className="account-group">
         <span className="account-caption">서버 관리</span>
+        <Link className="account-item" to="/admin/recruitments"><Icon name="people" />모집 관리</Link>
         <Link className="account-item" to="/admin/invitations"><Icon name="invite" />초대 관리</Link>
         <Link className="account-item" to="/admin/discord-events"><Icon name="calendar" />Discord 이벤트</Link>
       </div>}

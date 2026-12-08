@@ -22,6 +22,7 @@ import { Route as UiRouteImport } from './routes/ui'
 import { Route as AdminDiscordChannelStatusRouteImport } from './routes/admin/discord-channel-status'
 import { Route as AdminDiscordEventsRouteImport } from './routes/admin/discord-events'
 import { Route as AdminInvitationsRouteImport } from './routes/admin/invitations'
+import { Route as AdminRecruitmentsRouteImport } from './routes/admin/recruitments'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
 import { Route as NotificationsConfirmRouteImport } from './routes/notifications/confirm'
@@ -100,6 +101,11 @@ const AdminInvitationsRoute = AdminInvitationsRouteImport.update({
   path: '/admin/invitations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRecruitmentsRoute = AdminRecruitmentsRouteImport.update({
+  id: '/admin/recruitments',
+  path: '/admin/recruitments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
+  '/admin/recruitments': typeof AdminRecruitmentsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
+  '/admin/recruitments': typeof AdminRecruitmentsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/admin/discord-channel-status': typeof AdminDiscordChannelStatusRoute
   '/admin/discord-events': typeof AdminDiscordEventsRoute
   '/admin/invitations': typeof AdminInvitationsRoute
+  '/admin/recruitments': typeof AdminRecruitmentsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/me/parties': typeof MePartiesRoute
   '/notifications/confirm': typeof NotificationsConfirmRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
+    | '/admin/recruitments'
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
+    | '/admin/recruitments'
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/admin/discord-channel-status'
     | '/admin/discord-events'
     | '/admin/invitations'
+    | '/admin/recruitments'
     | '/invite/$token'
     | '/me/parties'
     | '/notifications/confirm'
@@ -333,6 +345,7 @@ export interface RootRouteChildren {
   AdminDiscordChannelStatusRoute: typeof AdminDiscordChannelStatusRoute
   AdminDiscordEventsRoute: typeof AdminDiscordEventsRoute
   AdminInvitationsRoute: typeof AdminInvitationsRoute
+  AdminRecruitmentsRoute: typeof AdminRecruitmentsRoute
   InviteTokenRoute: typeof InviteTokenRoute
   MePartiesRoute: typeof MePartiesRoute
   NotificationsConfirmRoute: typeof NotificationsConfirmRoute
@@ -439,6 +452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInvitationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/recruitments': {
+      id: '/admin/recruitments'
+      path: '/admin/recruitments'
+      fullPath: '/admin/recruitments'
+      preLoaderRoute: typeof AdminRecruitmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -533,6 +553,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDiscordChannelStatusRoute: AdminDiscordChannelStatusRoute,
   AdminDiscordEventsRoute: AdminDiscordEventsRoute,
   AdminInvitationsRoute: AdminInvitationsRoute,
+  AdminRecruitmentsRoute: AdminRecruitmentsRoute,
   InviteTokenRoute: InviteTokenRoute,
   MePartiesRoute: MePartiesRoute,
   NotificationsConfirmRoute: NotificationsConfirmRoute,

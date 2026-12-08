@@ -21,6 +21,7 @@ test('Discord login becomes available when client scripts are ready to handle th
   const login = page.getByRole('button', { name: 'Discord로 로그인' })
   try {
     await page.goto('/login', { waitUntil: 'commit' })
+    await expect(page.getByText('Discord 서버에서 함께 게임할 친구를 모으고, 모두 가능한 시간에 약속을 잡습니다.', { exact: true })).toBeVisible()
     await expect(login).toBeDisabled()
   } finally {
     resumeScripts()

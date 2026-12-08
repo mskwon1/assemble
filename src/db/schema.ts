@@ -296,10 +296,13 @@ export const events = pgTable('events', {
   currentRoundId: uuid('current_round_id'),
   currentProposalId: uuid('current_proposal_id'),
   participantVersion: integer('participant_version').notNull().default(1),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+  removedByMemberId: uuid('removed_by_member_id').references(() => members.id),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check('events_removal_check', sql`(${table.removedAt} IS NULL AND ${table.removedByMemberId} IS NULL) OR (${table.removedAt} IS NOT NULL AND ${table.removedByMemberId} IS NOT NULL AND ${table.phase} = 'cancelled')`),
   check('events_catalog_id_nonzero', sql`${table.gameAppId} <> 0`),
   uniqueIndex('events_next_active_unique').on(table.previousEventId).where(sql`${table.previousEventId} IS NOT NULL AND ${table.phase} <> 'cancelled'`),
   check('events_recruitment_mode_check', sql`${table.recruitmentMode} IN ('open', 'invite')`),

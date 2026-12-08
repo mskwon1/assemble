@@ -1,5 +1,5 @@
 import type { ChannelStatusMessage, DiscordLinkButton, StatusSnapshot } from './types.js'
-import { publicRecruitmentCard } from '../discord/public-recruitment-card.js'
+import { publicRecruitmentCard, removedRecruitmentMessage } from '../discord/public-recruitment-card.js'
 import { formatSteamPrice, steamStoreUrl } from '../games/store-price.js'
 
 const maxParticipants = 40
@@ -51,6 +51,7 @@ function terminalLabel(snapshot: StatusSnapshot): string {
 function noMentions(): ChannelStatusMessage['allowed_mentions'] { return { parse: [] } }
 
 export function renderChannelStatus(snapshot: StatusSnapshot, options: { readonly publicOrigin: string; readonly now?: Date; readonly notify?: boolean }): RenderResult {
+  if (snapshot.recruitment?.removed) return { ok: true, message: removedRecruitmentMessage() }
   if (!snapshot.enabled) {
     return { ok: true, message: { content: 'Discord 응답 현황 공유를 중지했습니다.', embeds: [], components: [], allowed_mentions: noMentions() } }
   }
