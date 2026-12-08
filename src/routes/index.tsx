@@ -1,3 +1,4 @@
+import { Avatar } from '../components/ui/avatar'
 import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { AppShell } from '../components/layout/app-shell'
@@ -9,6 +10,7 @@ import { PartyNextActions } from '../components/parties/party-next-actions'
 import { kstPeriodDefaults } from '../components/parties/party-date'
 import { listMyRecruitmentEvents, listRecruitmentEvents } from '../server/events.functions'
 import { getViewer } from '../server/identity.functions'
+import { getDiscordReadiness } from '../server/discord.functions'
 import { listAvailabilityRequests } from '../server/availability.functions'
 import { listProposalRequests } from '../server/proposals.functions'
 import { listHostTransferRequests } from '../server/transfers.functions'
@@ -29,12 +31,13 @@ export const Route = createFileRoute('/')({
   loader: async () => {
     const viewer = await getViewer()
     if (!viewer) throw redirect({ to: '/login', search: { returnTo: '/' } })
-    const [open, mine, availability, proposals, transfers] = await Promise.all([
+    const [open, mine, availability, proposals, transfers, dm] = await Promise.all([
       listRecruitmentEvents().catch(sectionFailure),
       listMyRecruitmentEvents().catch(sectionFailure),
       listAvailabilityRequests().catch(sectionFailure),
       listProposalRequests().catch(sectionFailure),
       listHostTransferRequests().catch(sectionFailure),
+      getDiscordReadiness().catch(() => undefined),
     ])
     const now = new Date()
     const myParties = mine.ok ? mine.value
@@ -44,6 +47,7 @@ export const Route = createFileRoute('/')({
         return Number(Boolean(b.finalSchedule)) - Number(Boolean(a.finalSchedule))
       }) : []
     return {
+      showDmNudge: dm?.status === 'awaiting-consent',
       viewer, myParties, defaults: kstPeriodDefaults(now), myError: mine.ok ? undefined : mine.message,
       openParties: open.ok ? open.value.filter(party => !mine.ok || !party.joined).slice(0, previewLimit) : [],
       anyOpen: open.ok && open.value.length > 0, error: open.ok ? undefined : open.message,
@@ -58,7 +62,7 @@ export const Route = createFileRoute('/')({
 function Home() {
   const {
     error,
-    openParties, anyOpen, myParties, myError, defaults,
+    openParties, anyOpen, myParties, myError, defaults, showDmNudge,
     requests: initialRequests,
     requestsError: initialRequestsError,
     proposalRequests: initialProposalRequests,
@@ -67,6 +71,7 @@ function Home() {
     hostTransferRequestsError: initialHostTransferRequestsError,
     viewer,
   } = Route.useLoaderData()
+  const workspaceName = viewer.workspaces.find(server => server.id === viewer.workspaceId)?.name ?? 'Discord 서버'
   const router = useRouter()
   const [requests, setRequests] = useState(initialRequests)
   const [requestsError, setRequestsError] = useState(initialRequestsError)
@@ -127,6 +132,7 @@ function Home() {
         <header className="app-header home-hero">
           <div className="home-hero-copy">
             <h1 className="page-title">어셈블</h1>
+            <div className="party-host" aria-label="현재 서버"><Avatar name={workspaceName} src={viewer.workspaceIconUrl ?? undefined} initialCount={1} /><span>{workspaceName}</span></div>
             <Link className="guide-link" to="/guide">이용 가이드</Link>
           </div>
           <Link className="button button-primary home-create-action" to="/parties/new">
@@ -196,6 +202,16 @@ function Home() {
         ) : null}
         {proposalRequests.length ? <section aria-label="일정 동의 요청" className="request-list stack-small"><div className="home-section-header"><div className="home-section-copy"><p className="eyebrow">확인 대기 중</p><h2 className="section-title">내 일정 동의 요청</h2></div></div>{proposalRequests.map((request) => <Card className="request-card" key={request.proposalId}><span className="request-card-icon"><Icon name="clock" size={24} /></span><div className="request-card-copy"><strong>{myParties.find(party => party.id === request.eventId)?.game.name ?? '제안된 시간을 확인하십시오'}</strong><p className="support-text request-card-deadline">응답 기한 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.deadlineAt))}</p></div><Link className="button button-primary request-card-action" params={{ eventId: request.eventId, proposalId: request.proposalId }} to="/parties/$eventId/proposals/$proposalId">일정 동의 <Icon name="arrow-right" size={18} /></Link></Card>)}</section> : null}
         {hostTransferRequests.length ? <section aria-label="방장 요청" className="stack-small"><h2 className="section-title">내 방장 요청</h2>{hostTransferRequests.map((request) => <Card className="party-card" key={request.transferId}><div className="stack-small"><h3 className="section-title">{request.gameName ?? '게임 약속'}</h3><p className="support-text">{request.fromDisplayName}님이 방장을 맡아 달라고 요청했습니다.</p><p className="support-text">요청 {new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(request.createdAt))}</p></div><Link className="button button-primary" params={{ eventId: request.eventId, transferId: request.transferId }} to="/parties/$eventId/transfers/$transferId">방장 요청 보기</Link></Card>)}</section> : null}
+        {showDmNudge && <Card className="request-card" aria-labelledby="home-dm-nudge">
+          <span className="request-card-icon"><Icon name="invite" size={24} /></span>
+          <div className="request-card-copy">
+            <h2 className="section-title" id="home-dm-nudge">Discord로 알림 받기</h2>
+            <p className="support-text">이 서버의 모집 초대와 일정 알림을 DM으로 받을 수 있습니다.</p>
+          </div>
+          <Link className="button button-secondary request-card-action" to="/settings" hash="discord-delivery-title">
+            DM 수신 설정 <Icon name="arrow-right" size={18} />
+          </Link>
+        </Card>}
         <section aria-label="내 약속" className="stack-small">
           <div className="home-section-header">
             <h2 className="section-title">내 약속</h2>

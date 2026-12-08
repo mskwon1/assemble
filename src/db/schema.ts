@@ -59,6 +59,7 @@ export const guildWorkspaces = pgTable('guild_workspaces', {
   name: text().notNull(),
   setupSubject: text('setup_subject'),
   recruitmentRateLimitedUntil: timestamp('recruitment_rate_limited_until', { withTimezone: true }),
+  iconHash: text('icon_hash'),
   nameCheckedAt: timestamp('name_checked_at', { withTimezone: true }),
 }, (table) => [check('guild_workspaces_bound_target', sql`(${table.guildId} IS NOT NULL AND ${table.channelId} IS NOT NULL) OR (${table.id}=1 AND ${table.guildId} IS NULL AND ${table.channelId} IS NULL)`)])
 

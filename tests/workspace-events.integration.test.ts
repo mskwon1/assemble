@@ -1,10 +1,10 @@
-import { createBootstrapInvitation, createInvitation, listInvitations, revokeInvitation } from '../src/modules/identity/service.js'
+import { beginEnrollment, createBootstrapInvitation, createInvitation, listInvitations, readSharedInvitation, revokeInvitation } from '../src/modules/identity/service.js'
 import { getChannelStatusSettings } from '../src/modules/discord-channel-status/service.server.js'
 import { getPublicationSettings } from '../src/modules/discord-events/service.js'
 import { readAdminDirectory } from '../src/modules/identity/admin-directory.server.js'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { databaseUrlFromEnvironment } from '../src/db/database-url.js'
 import { migrateDatabase } from '../src/db/migrate.js'
 import { createEvent, editEvent, getEventDetail, joinEvent, listEvents, listMyEvents } from '../src/modules/events/service.js'
@@ -86,6 +86,38 @@ describe('the same Discord account participates separately in two servers', () =
       await pool.query('DELETE FROM invitations WHERE id=ANY($1::uuid[])', [[initial.id, issued.id]])
     }
   })
+  it('reopens only live shared invites for their server administrators, including earlier links', async () => {
+    const legacy = await createInvitation(a)
+    const single = await createInvitation(a)
+    await pool.query('UPDATE invitations SET server_shared=true WHERE id=$1', [legacy.id])
+    vi.stubEnv('BETTER_AUTH_SECRET', 'workspace-shared-invite-test-secret')
+    try {
+      const token = await readSharedInvitation(legacy.id, a)
+      expect(token).not.toEqual(legacy.token)
+      const first = await beginEnrollment(legacy.token)
+      const again = await beginEnrollment(token)
+      const intents = await pool.query('SELECT DISTINCT invitation_id FROM enrollment_intents WHERE id=ANY($1::uuid[])', [[first.intentId, again.intentId]])
+      expect(intents.rows).toEqual([{invitation_id:legacy.id}])
+      await expect(readSharedInvitation(single.id, a)).rejects.toThrow('unavailable')
+      await expect(readSharedInvitation(legacy.id, b)).rejects.toThrow('administrator')
+      await pool.query("UPDATE members SET role='admin' WHERE id=$1", [b])
+      await expect(readSharedInvitation(legacy.id, b)).rejects.toThrow('unavailable')
+      await pool.query("UPDATE invitations SET expires_at=now()-interval '1 minute' WHERE id=$1", [legacy.id])
+      await expect(readSharedInvitation(legacy.id, a)).rejects.toThrow('unavailable')
+      await expect(beginEnrollment(token)).rejects.toThrow('unavailable')
+      await pool.query("UPDATE invitations SET expires_at=now()+interval '1 day' WHERE id=$1", [legacy.id])
+      await revokeInvitation(legacy.id, a)
+      await expect(readSharedInvitation(legacy.id, a)).rejects.toThrow('unavailable')
+      await expect(beginEnrollment(legacy.token)).rejects.toThrow('unavailable')
+      await expect(beginEnrollment(token)).rejects.toThrow('unavailable')
+    } finally {
+      vi.unstubAllEnvs()
+      await pool.query("UPDATE members SET role='member' WHERE id=$1", [b])
+      await pool.query('DELETE FROM enrollment_intents WHERE invitation_id=$1', [legacy.id])
+      await pool.query('DELETE FROM invitations WHERE id=ANY($1::uuid[])', [[legacy.id,single.id]])
+    }
+  })
+
   it('scopes feed, detail, join, candidates and direct invitations to the selected membership', async () => {
     expect((await listEvents(b)).map(e=>e.id)).toContain(eventId)
     expect((await listEvents(a)).map(e=>e.id)).not.toContain(eventId)

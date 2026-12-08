@@ -1,5 +1,6 @@
+import { guildIconUrl } from '../../lib/guild-icon.js'
 import { nextDiscordProfileDay } from '../discord/member-profile-day.server.js'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { adminWorkspace } from './admin-workspace.server.js'
@@ -46,19 +47,46 @@ async function transaction<T>(operation: (client: PoolClient) => Promise<T>): Pr
   })
 }
 
+function sharedToken(id: string): string {
+  const secret = process.env.BETTER_AUTH_SECRET
+  if (!secret) throw new IdentityError('Shared invitation configuration is unavailable.')
+  const signature = createHmac('sha256', secret).update('assemble:server-shared:v1:' + id).digest('base64url')
+  return `s1.${id}.${signature}`
+}
+
+function signedSharedId(token: string): string | null {
+  const match = /^s1\.([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\.[A-Za-z0-9_-]{43}$/.exec(token)
+  if (!match || match[0] !== token) return null
+  const id = match[1]!
+  return timingSafeEqual(Buffer.from(token), Buffer.from(sharedToken(id))) ? id : null
+}
+
 async function insertInvitation(client: PoolClient, workspaceId: number, issuerId: string | null, serverShared = false) {
-  const token = randomBytes(32).toString('base64url')
+  const id = randomUUID()
+  const token = serverShared ? sharedToken(id) : randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds)
-  const invitation = await client.query<{ id: string }>(
-    'INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id,server_shared) VALUES ($1,$2,$3,$4,$5) RETURNING id',
-    [workspaceId, hashToken(token), expiresAt, issuerId, serverShared])
-  return { id: invitation.rows[0]!.id, token, expiresAt: expiresAt.toISOString() }
+  await client.query(
+    'INSERT INTO invitations (id,workspace_id,token_hash,expires_at,issued_by_member_id,server_shared) VALUES ($1,$2,$3,$4,$5,$6)',
+    [id, workspaceId, hashToken(token), expiresAt, issuerId, serverShared])
+  return { id, token, expiresAt: expiresAt.toISOString() }
 }
 
 export async function createInvitation(actorMemberId: string, serverShared = false) {
   return transaction(async client => {
     const workspaceId = await adminWorkspace(client, actorMemberId)
     return insertInvitation(client, workspaceId, actorMemberId, serverShared)
+  })
+}
+
+export async function readSharedInvitation(invitationId: string, actorMemberId: string): Promise<string> {
+  return transaction(async client => {
+    const workspaceId = await adminWorkspace(client, actorMemberId)
+    const result = await client.query<{ id: string }>(
+      `SELECT id FROM invitations WHERE id=$1 AND workspace_id=$2 AND server_shared
+       AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`,
+      [invitationId, workspaceId])
+    if (!result.rows[0]) throw new IdentityError('Shared invitation is unavailable.')
+    return sharedToken(result.rows[0].id)
   })
 }
 
@@ -90,15 +118,32 @@ export async function redeemedRecruitmentForMember(token: string, memberId: stri
      WHERE v.token_hash=$1 AND viewer.id=$2 AND viewer.status='active' AND m.status='active' AND v.consumed_at IS NOT NULL AND v.revoked_at IS NULL`, [hashToken(token), memberId])).rows[0]?.eventId)
 }
 
-export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string; selfJoin?: true; sharedWorkspaceId?: number }> {
-  return transaction(async client => {
-    const invitation = await client.query<{ id: string; eventId: string | null; selfJoin: boolean; sharedWorkspaceId: number | null }>(
-      `SELECT v.id,g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin",CASE WHEN v.server_shared THEN w.id END AS "sharedWorkspaceId" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
+async function findAvailableInvitation(client: PoolClient, token: string, lock: boolean) {
+  return (await client.query<{ id: string; guildId: string | null; iconHash: string | null; workspaceName: string | null; eventId: string | null; selfJoin: boolean; sharedWorkspaceId: number | null }>(
+    `SELECT v.id,w.guild_id AS "guildId",w.icon_hash AS "iconHash",NULLIF(NULLIF(w.name,w.guild_id),'') AS "workspaceName",g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin",CASE WHEN v.server_shared THEN w.id END AS "sharedWorkspaceId" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
        LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
        LEFT JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id AND e.removed_at IS NULL
-       WHERE v.token_hash=$1 AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
-       AND (NOT v.guild_recruitment_only OR e.id IS NOT NULL) FOR UPDATE OF v`, [hashToken(token)])
-    const row = invitation.rows[0]
+       WHERE (v.token_hash=$1 OR (v.server_shared AND v.id=$2::uuid))
+       AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
+       AND (NOT v.guild_recruitment_only OR e.id IS NOT NULL) ${lock ? 'FOR UPDATE OF v' : ''}`, [hashToken(token), signedSharedId(token)])).rows[0]
+}
+
+export function isCurrentWorkspaceIcon(guild: string, icon: string): Promise<boolean> {
+  return withPool(async client => Boolean((await client.query(
+    'SELECT 1 FROM guild_workspaces WHERE guild_id=$1 AND icon_hash=$2', [guild, icon])).rowCount))
+}
+
+export function invitationPreview(token: string) {
+  return withPool(async client => {
+    const row = await findAvailableInvitation(client, token, false)
+    if (!row) return null
+    return { card: guildIconUrl(row.guildId, row.iconHash) ? `v1-${row.guildId}-${row.iconHash}.png` : null, workspaceName: row.workspaceName?.trim() || 'Discord 서버', kind: row.eventId ? 'recruitment' : row.selfJoin ? 'self' : row.sharedWorkspaceId ? 'server' : 'general' }
+  })
+}
+
+export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string; selfJoin?: true; sharedWorkspaceId?: number }> {
+  return transaction(async client => {
+    const row = await findAvailableInvitation(client, token, true)
     if (!row) throw new IdentityError('Invitation is unavailable.')
     const intent = await client.query<{ id: string }>('INSERT INTO enrollment_intents (invitation_id,expires_at) VALUES ($1,$2) RETURNING id', [row.id, new Date(Date.now() + intentLifetimeMilliseconds)])
     return { intentId: intent.rows[0]!.id, ...(row.eventId ? { eventId: row.eventId } : {}), ...(row.sharedWorkspaceId ? { sharedWorkspaceId: row.sharedWorkspaceId } : {}), ...(row.selfJoin ? { selfJoin: true as const } : {}) }
@@ -128,11 +173,11 @@ export async function assertEnrollmentIntent(intentId: string, discordSubject?: 
 const memberColumns = `m.id,m.auth_user_id AS "authUserId",m.discord_subject AS "discordSubject",m.display_name AS "displayName",
    m.profile_image_url AS "profileImageUrl",m.role,w.id AS "workspaceId",COALESCE(NULLIF(w.name,''),w.guild_id) AS "workspaceName"`
 
-type MembershipWithPreference = ActiveMember & { readonly preferredWorkspaceId: number | null }
+type MembershipWithPreference = ActiveMember & { readonly guildId: string | null; readonly iconHash: string | null; readonly preferredWorkspaceId: number | null }
 
 export async function membershipsForAuthUser(authUserId: string): Promise<MembershipWithPreference[]> {
   return withPool(async client => (await client.query<MembershipWithPreference>(
-    `SELECT ${memberColumns},p.workspace_id AS "preferredWorkspaceId"
+    `SELECT ${memberColumns},w.guild_id AS "guildId",w.icon_hash AS "iconHash",p.workspace_id AS "preferredWorkspaceId"
      FROM members m JOIN guild_workspaces w ON w.id=m.workspace_id
      LEFT JOIN account_workspace_preferences p ON p.auth_user_id=m.auth_user_id
      WHERE m.auth_user_id=$1 AND m.status='active' ORDER BY w.id`, [authUserId])).rows)

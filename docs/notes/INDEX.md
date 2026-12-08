@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `완료` [issue-192-self-join](issue-192-self-join/README.md) — 지정 채널 직접 가입을 지원한다. 서버 공용 가입 링크와 DM 수신 확인 안내를 추가했다. · 2026-12-08
+- `완료` [issue-192-self-join](issue-192-self-join/README.md) — 서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 공유 미리보기와 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다. · 2026-12-08
 
 - `운영` [issue-190-rich-announcements](issue-190-rich-announcements/README.md) — 지정 채널의 공개 모집 카드에서 게임 표지, 일정과 참가 인원을 확인한다. · 2026-12-06
 

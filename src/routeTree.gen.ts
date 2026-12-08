@@ -29,6 +29,7 @@ import { Route as NotificationsConfirmRouteImport } from './routes/notifications
 import { Route as PartiesIndexRouteImport } from './routes/parties/index'
 import { Route as PartiesEventIdRouteImport } from './routes/parties/$eventId'
 import { Route as PartiesNewRouteImport } from './routes/parties/new'
+import { Route as ShareCardRouteImport } from './routes/share/$card'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDiscordInteractionsRouteImport } from './routes/api/discord/interactions'
 import { Route as PartiesEventIdAvailabilityRouteImport } from './routes/parties_.$eventId.availability'
@@ -137,6 +138,11 @@ const PartiesNewRoute = PartiesNewRouteImport.update({
   path: '/parties/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShareCardRoute = ShareCardRouteImport.update({
+  id: '/share/$card',
+  path: '/share/$card',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/share/$card': typeof ShareCardRoute
   '/parties/': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByTo {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/share/$card': typeof ShareCardRoute
   '/parties': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/share/$card': typeof ShareCardRoute
   '/parties/': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
@@ -278,6 +287,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/share/$card'
     | '/parties/'
     | '/api/auth/$'
     | '/api/discord/interactions'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/share/$card'
     | '/parties'
     | '/api/auth/$'
     | '/api/discord/interactions'
@@ -334,6 +345,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/share/$card'
     | '/parties/'
     | '/api/auth/$'
     | '/api/discord/interactions'
@@ -363,6 +375,7 @@ export interface RootRouteChildren {
   NotificationsConfirmRoute: typeof NotificationsConfirmRoute
   PartiesEventIdRoute: typeof PartiesEventIdRoute
   PartiesNewRoute: typeof PartiesNewRoute
+  ShareCardRoute: typeof ShareCardRoute
   PartiesIndexRoute: typeof PartiesIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDiscordInteractionsRoute: typeof ApiDiscordInteractionsRoute
@@ -514,6 +527,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartiesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/share/$card': {
+      id: '/share/$card'
+      path: '/share/$card'
+      fullPath: '/share/$card'
+      preLoaderRoute: typeof ShareCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -579,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsConfirmRoute: NotificationsConfirmRoute,
   PartiesEventIdRoute: PartiesEventIdRoute,
   PartiesNewRoute: PartiesNewRoute,
+  ShareCardRoute: ShareCardRoute,
   PartiesIndexRoute: PartiesIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDiscordInteractionsRoute: ApiDiscordInteractionsRoute,
