@@ -10,7 +10,9 @@ test.beforeAll(prepareBrowserDatabase)
 test('starts each invitation with its own workspace and retries the correct tab after Discord cancellation', async ({ page, context }) => {
   const db = new Client({ connectionString:testDatabaseUrl })
   await db.connect()
-  const second = (await db.query<{ id: number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name) VALUES ('600000000000000198','600000000000000199','초대 B') RETURNING id")).rows[0]!.id
+  const hash = 'ab'.repeat(16)
+  const icon = 'https://cdn.discordapp.com/icons/600000000000000198/' + hash + '.png?size=128'
+  const second = (await db.query<{ id: number }>("INSERT INTO guild_workspaces(guild_id,channel_id,name,icon_hash) VALUES ('600000000000000198','600000000000000199','초대 B',$1) RETURNING id", [hash])).rows[0]!.id
   const invites: string[] = []
   try {
     for (const workspace of [1,second]) {
@@ -19,10 +21,18 @@ test('starts each invitation with its own workspace and retries the correct tab 
       await db.query("INSERT INTO invitations(workspace_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')",[workspace,createHash('sha256').update(token).digest('hex')])
     }
     const b = await context.newPage()
+    await b.route(icon, route => route.fulfill({ path: 'src/assets/brand/fox-favicon.png', contentType: 'image/png' }))
     await page.goto('/invite/' + invites[0])
     await b.goto('/invite/' + invites[1])
     const flows: string[] = []
     await expect(b).toHaveTitle('초대 B - 어셈블')
+    const avatar = b.locator('.invite-server-heading img')
+    await expect(avatar).toHaveAttribute('src', icon)
+    await expect.poll(() => avatar.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    await expect(page.locator('.invite-server-heading [role="img"]')).toBeVisible()
+    await b.route(icon, route => route.abort())
+    await b.reload()
+    await expect(b.locator('.invite-server-heading [role="img"]')).toHaveText('초')
     expect((await db.query('SELECT count(*)::int AS n FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id WHERE v.token_hash=ANY($1)', [invites.map(token => createHash('sha256').update(token).digest('hex'))])).rows[0]?.n).toBe(0)
     await context.route('https://discord.com/**', route => route.fulfill({contentType:'text/html',body:'<main>Discord fixture</main>'}))
     const states: string[] = []

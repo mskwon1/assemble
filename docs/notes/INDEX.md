@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `완료` [issue-192-self-join](issue-192-self-join/README.md) — 서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 공유 미리보기와 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다. · 2026-12-08
+- `완료` [issue-192-self-join](issue-192-self-join/README.md) — 서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 초대 페이지와 공유 미리보기, 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다. · 2026-12-08
 
 - `운영` [issue-190-rich-announcements](issue-190-rich-announcements/README.md) — 지정 채널의 공개 모집 카드에서 게임 표지, 일정과 참가 인원을 확인한다. · 2026-12-06
 

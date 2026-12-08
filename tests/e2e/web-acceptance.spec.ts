@@ -178,6 +178,7 @@ for (const width of viewports) {
 
     await page.goto('/invite/not-a-real-invitation')
     await expect(page.getByRole('heading', { name: '사용할 수 없는 초대입니다' })).toBeVisible()
+    await expect(page.locator('.invite-server-heading')).toHaveCount(0)
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('link', { name: '로그인으로 이동' })])
 

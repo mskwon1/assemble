@@ -4,6 +4,7 @@ import { AppShell } from '../../components/layout/app-shell.js'
 import { Card, CardHeader } from '../../components/ui/card.js'
 import { getRequest } from '@tanstack/react-start/server'
 import { DiscordLoginButton } from '../../components/discord-login-button'
+import { Avatar } from '../../components/ui/avatar'
 import { Brand } from '../../components/layout/brand'
 import shareImage from '../../assets/brand/invitation-share.png?url&no-inline'
 
@@ -131,7 +132,10 @@ function Invite() {
   return <AppShell showNavigation={false}><main className="page stack login-page">
     <Card className="stack-small"><CardHeader>
       <div className="app-brand login-brand"><Brand /></div>
-      <h1 className="page-title">{invite ? invite.workspaceName : '사용할 수 없는 초대입니다'}</h1>
+      {invite ? <div className="invite-server-heading">
+        <span aria-hidden="true"><Avatar name={invite.workspaceName} src={invite.iconUrl ?? undefined} initialCount={1} /></span>
+        <h1 className="page-title">{invite.workspaceName}</h1>
+      </div> : <h1 className="page-title">사용할 수 없는 초대입니다</h1>}
       <p>{invite ? '게임 약속에 초대받았습니다. 이 서버의 Discord 계정으로 로그인하십시오.' : '초대한 사람에게 새 링크를 요청하십시오.'}</p>
       {invite?.kind === 'server' && <p className="support-text">가입 후 테스트 DM으로 알림 수신을 확인할 수 있습니다.</p>}
     </CardHeader>{invite ? <DiscordLoginButton prepare={prepare} /> : <Link className="button button-secondary" to="/login">로그인으로 이동</Link>}</Card>
