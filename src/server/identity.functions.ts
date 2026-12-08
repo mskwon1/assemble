@@ -84,6 +84,21 @@ export const getViewer = createServerFn({ method: 'GET' }).handler(async () => g
 
 export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(() => ({ discordConfigured: configured() }))
 
+export const getAdminDirectory = createServerFn({ method: 'GET' }).validator((input: unknown) => {
+  if (!input || typeof input !== 'object') throw new Error('목록 조건을 확인하십시오.')
+  const { tab, page, query, status } = input as Record<string, unknown>
+  if ((tab !== 'members' && tab !== 'links' && tab !== 'recruitment') ||
+    typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1 || page > 1_000_000 ||
+    typeof query !== 'string' || query.length > 100 || (status !== undefined && (typeof status !== 'string' || status.length > 16))) throw new Error('목록 조건을 확인하십시오.')
+  return { tab, page, query: query.trim(), ...(typeof status === 'string' ? { status } : {}) } as const
+}).handler(async ({ data }) => {
+  const viewer = await requireAdministrator(getRequest())
+  const { readAdminDirectory } = await directoryModule()
+  return readAdminDirectory(data, { actorMemberId: viewer.id })
+})
+
+const directoryModule = createServerOnlyFn(() => import('../modules/identity/admin-directory.server.js'))
+
 export const listInvitations = createServerFn({ method: 'GET' }).handler(async () => {
   const viewer = await requireAdministrator(getRequest())
   const [, { listInvitations: readInvitations }] = await identityModules()
@@ -94,7 +109,7 @@ export const issueInvitation = createServerFn({ method: 'POST' }).handler(async 
   const request = getRequest()
   const viewer = await requireAdministrator(request)
   const [, { createInvitation }] = await identityModules()
-  const invitation = await createInvitation({ workspaceId: viewer.workspaceId })
+  const invitation = await createInvitation({ workspaceId: viewer.workspaceId, issuerId: viewer.id })
   const url = new URL(`/invite/${invitation.token}`, request.url).toString()
   return { id: invitation.id, url, expiresAt: invitation.expiresAt }
 })

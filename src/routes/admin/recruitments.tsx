@@ -52,6 +52,7 @@ function RecruitmentAdmin() {
       <header className="stack-small">
         <p className="eyebrow">{serverName ?? '현재 서버'} · 관리자 전용</p>
         <h1 className="page-title">모집 관리</h1>
+        <Link className="directory-crosslink" to="/admin/invitations" search={{tab:'members'}}>회원·초대 현황</Link>
       </header>
       <nav aria-label="모집 관리 상태" className="moderation-filters">
         {(['active','cancelled','removed'] as const).map(filter => <Link key={filter} to="/admin/recruitments" search={filter === 'active' ? {} : {state:filter}} aria-current={filter === state ? 'page' : undefined} className={`button button-compact button-${filter === state ? 'primary' : 'secondary'}`}>{labels[filter]}</Link>)}

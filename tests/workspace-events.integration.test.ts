@@ -1,3 +1,4 @@
+import { readAdminDirectory } from '../src/modules/identity/admin-directory.server.js'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -43,6 +44,14 @@ describe('the same Discord account participates separately in two servers', () =
       await pool.query('DELETE FROM steam_games WHERE app_id=$1', [gameId])
       await pool.query('DELETE FROM guild_workspaces WHERE guild_id=$1', [guildId])
     } finally { await pool.end() }
+  })
+  it('scopes administrator directory reads to the selected membership', async () => {
+    for (const tab of ['members','links','recruitment'] as const) {
+      await expect(readAdminDirectory({tab,page:1,query:''},{actorMemberId:b})).rejects.toThrow('administrator')
+    }
+    expect((await readAdminDirectory({tab:'members',page:1,query:'B 회원'},{actorMemberId:a})).total).toBe(0)
+    expect((await readAdminDirectory({tab:'members',page:1,query:'A 회원'},{actorMemberId:a})).items)
+      .toEqual([expect.objectContaining({name:'A 회원',role:'admin',status:'active'})])
   })
   it('scopes feed, detail, join, candidates and direct invitations to the selected membership', async () => {
     expect((await listEvents(b)).map(e=>e.id)).toContain(eventId)

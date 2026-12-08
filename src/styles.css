@@ -104,6 +104,22 @@ a { color: inherit; }
 
 .moderation-filters, .moderation-actions { display: flex; flex-wrap: wrap; gap: var(--space-small); }
 .moderation-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-medium); }
+.directory-crosslink { justify-self: start; }
+.directory-search { display: flex; flex-wrap: wrap; gap: var(--space-small); }
+.directory-search input { flex: 1 1 10rem; width: auto; min-width: 0; }
+.directory-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-small); }
+.directory-statuses a { padding: .45rem .65rem; border-radius: var(--radius-control); color: var(--muted-foreground); font-size: var(--type-support-font-size); text-decoration: none; }
+.directory-statuses a[aria-current="page"], .directory-statuses a:hover { color: var(--selection-foreground); background: var(--selection); }
+.directory-list { list-style: none; margin: 0; padding: 0; }
+.directory-item, .directory-person, .directory-badges { display: flex; gap: var(--space-small); align-items: center; }
+.directory-item { flex-wrap: wrap; justify-content: space-between; padding-block: var(--space-medium); }
+.directory-item + .directory-item { border-top: 1px solid var(--control-border); }
+.directory-item:first-child { padding-top: 0; }
+.directory-item:last-child { padding-bottom: 0; }
+.directory-person, .directory-copy { min-width: 0; overflow-wrap: anywhere; }
+.directory-person .avatar { flex: none; }
+.directory-copy { display: grid; gap: 3px; }
+.directory-badges { flex-wrap: wrap; }
 .moderation-row .stack-small { min-width: 0; overflow-wrap: anywhere; }
 .home-hero { display: grid; gap: var(--space-card); }
 .home-create-action { justify-self: start; }

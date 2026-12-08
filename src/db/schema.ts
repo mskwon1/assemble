@@ -72,7 +72,11 @@ export const discordWorkspaceSetupReceipts = pgTable('discord_workspace_setup_re
 export const invitations = pgTable('invitations', {
   workspaceId: integer('workspace_id').notNull().default(1).references(() => guildWorkspaces.id),
   adminSubject: text('admin_subject'),
+  issuedByMemberId: uuid('issued_by_member_id').references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   selfJoinSubject: text('self_join_subject'),
+  replacedEventId: uuid('replaced_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
+  replacedTargetSubject: text('replaced_target_subject'),
+  replacedTargetName: text('replaced_target_name'),
   guildRecruitmentOnly: boolean('guild_recruitment_only').notNull().default(false),
   id: uuid().defaultRandom().primaryKey(),
   tokenHash: text('token_hash').notNull(),

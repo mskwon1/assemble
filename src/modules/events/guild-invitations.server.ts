@@ -79,8 +79,10 @@ export async function inviteGuildPerson(input: { eventId: string; commandId: str
       id = randomUUID()
       expires = new Date(Date.now() + 7 * 86400000)
       const hash = createHash('sha256').update(tokenFor(id, expires)).digest('hex')
-      if (previous) await client.query('UPDATE invitations SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1', [previous.id])
-      await client.query('INSERT INTO invitations(id,token_hash,expires_at,guild_recruitment_only,workspace_id) SELECT $1,$2,$3,true,workspace_id FROM events WHERE id=$4', [id, hash, expires, event.id])
+      if (previous) await client.query(`UPDATE invitations i SET revoked_at=COALESCE(i.revoked_at,now()),
+        replaced_event_id=g.event_id, replaced_target_subject=g.subject, replaced_target_name=g.display_name
+        FROM guild_recruitment_invites g WHERE g.invitation_id=i.id AND i.id=$1`, [previous.id])
+      await client.query('INSERT INTO invitations(id,token_hash,expires_at,guild_recruitment_only,workspace_id,issued_by_member_id) SELECT $1,$2,$3,true,workspace_id,$5 FROM events WHERE id=$4', [id, hash, expires, event.id, context.actorMemberId])
       await client.query(`INSERT INTO guild_recruitment_invites(invitation_id,event_id,guild_id,subject,display_name) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT(event_id,subject) DO UPDATE SET invitation_id=EXCLUDED.invitation_id,guild_id=EXCLUDED.guild_id,display_name=EXCLUDED.display_name`, [id,event.id,guild,person.subject,person.displayName])
     }
