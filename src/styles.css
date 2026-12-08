@@ -105,7 +105,31 @@ dialog { color: var(--foreground); }
 .guide-flow-outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-small); }
 .guide-flow-outcomes li:first-child { background: var(--selection); }
 .guide-flow-outcomes a { color: var(--selection-foreground); font-weight: 600; text-underline-offset: .2em; }
-#guide-availability { scroll-margin-top: var(--space-card); }
+#guide-availability, #guide-discord { scroll-margin-top: var(--space-card); }
+.guide-discord h3 { font-weight: 700; }
+.guide-discord .guide-example a { width: fit-content; max-width: 100%; }
+.guide-discord .guide-example img { width: auto; max-width: 100%; }
+.guide-page code {
+  white-space: nowrap; padding: .06em .35em; border: 1px solid var(--border); border-radius: 5px;
+  background: var(--surface-muted); color: var(--foreground);
+  font-family: ui-monospace, Consolas, monospace; font-size: .94em; font-weight: 600;
+}
+.guide-tabs {
+  display: inline-flex; align-self: flex-start; justify-self: start; width: fit-content; max-width: 100%;
+  padding: 3px; gap: 4px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-control);
+}
+.guide-tabs a {
+  display: grid; place-items: center; min-height: var(--size-touch-min); min-width: 6rem;
+  padding-inline: var(--space-compact); border: 1px solid transparent; border-radius: 10px;
+  color: var(--muted-foreground); font-weight: 600; text-decoration: none;
+}
+.guide-tabs [aria-selected="true"] { color: var(--selection-foreground); background: var(--selection); border-color: var(--selection-foreground); }
+.guide-tabs a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 1px; }
+@media (max-width: 600px) {
+  .guide-tabs { width: 100%; }
+  .guide-tabs a { flex: 1; min-width: 0; }
+  .guide-page p { word-break: keep-all; overflow-wrap: anywhere; }
+}
 @media (min-width: 830px) {
   .guide-flow-track { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); }
   .guide-flow-node::after { left: auto; bottom: auto; right: -1.08rem; top: calc(50% - .275rem); transform: rotate(-45deg); }
@@ -488,6 +512,7 @@ textarea.field-input { min-height: 7rem; padding-block: var(--space-medium); res
 }
 @media (max-width: 599px) {
   .shell-header:has(.primary-nav) { position: sticky; top: 0; }
+  #guide-availability, #guide-discord { scroll-margin-top: calc(64px + var(--space-compact)); }
   html:has(.primary-nav) { scroll-padding-block-start: 72px; }
   .shell-header-inner { width: calc(100% - 24px); min-height: 56px; justify-content: space-between; gap: 4px; }
   .shell-header .app-brand-name { display: none; }

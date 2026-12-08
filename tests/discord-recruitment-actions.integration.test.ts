@@ -24,7 +24,7 @@ beforeAll(async () => { process.env.DATABASE_URL = connectionString; await migra
 
 describe('Discord recruitment actions', () => {
   it.each([
-    ['https://guide.example', '[스크린샷으로 보는 이용 가이드](https://guide.example/guide)'],
+    ['https://guide.example', '[스크린샷으로 보는 이용 가이드](https://guide.example/guide?tab=discord)'],
     ['invalid-origin', '웹의 모집 홈이나 내 설정에서 이용 가이드를 열 수 있습니다.'],
   ])('answers help privately in the configured channel with origin %s', async (origin, expectedGuide) => {
     const previous = process.env.BETTER_AUTH_URL
