@@ -71,7 +71,7 @@ export async function redeemedRecruitmentForMember(token: string, memberId: stri
   return withPool(async client => (await client.query<{ eventId: string }>(
     `SELECT g.event_id AS "eventId" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
      JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
-     JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id
+     JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id AND e.removed_at IS NULL
      JOIN members m ON m.auth_user_id=v.consumed_by_user_id AND m.discord_subject=g.subject AND m.workspace_id=w.id
      JOIN members viewer ON viewer.auth_user_id=m.auth_user_id AND viewer.discord_subject=m.discord_subject
      WHERE v.token_hash=$1 AND viewer.id=$2 AND viewer.status='active' AND m.status='active' AND v.consumed_at IS NOT NULL AND v.revoked_at IS NULL`, [hashToken(token), memberId])).rows[0]?.eventId)
@@ -82,7 +82,7 @@ export async function beginEnrollment(token: string): Promise<{ intentId: string
     const invitation = await client.query<{ id: string; eventId: string | null; selfJoin: boolean }>(
       `SELECT v.id,g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
        LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
-       LEFT JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id
+       LEFT JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id AND e.removed_at IS NULL
        WHERE v.token_hash=$1 AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
        AND (NOT v.guild_recruitment_only OR e.id IS NOT NULL) FOR UPDATE OF v`, [hashToken(token)])
     const row = invitation.rows[0]
@@ -140,7 +140,7 @@ export async function selectWorkspaceForUser(authUserId: string, workspaceId: nu
 
 export async function workspaceForParty(authUserId: string, eventId: string): Promise<number | undefined> {
   return withPool(async client => (await client.query<{ id: number }>(
-    "SELECT e.workspace_id AS id FROM events e JOIN members m ON m.workspace_id=e.workspace_id WHERE e.id=$1 AND m.auth_user_id=$2 AND m.status='active'", [eventId, authUserId])).rows[0]?.id)
+    "SELECT e.workspace_id AS id FROM events e JOIN members m ON m.workspace_id=e.workspace_id WHERE e.id=$1 AND e.removed_at IS NULL AND m.auth_user_id=$2 AND m.status='active'", [eventId, authUserId])).rows[0]?.id)
 }
 
 export async function workspaceForConfirmation(authUserId: string, token: string): Promise<number | undefined> {

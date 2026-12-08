@@ -102,6 +102,9 @@ a { color: inherit; }
 }
 .login-page, .settings-page, .party-detail-page, .party-create-page { max-width: 48rem; }
 
+.moderation-filters, .moderation-actions { display: flex; flex-wrap: wrap; gap: var(--space-small); }
+.moderation-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-medium); }
+.moderation-row .stack-small { min-width: 0; overflow-wrap: anywhere; }
 .home-hero { display: grid; gap: var(--space-card); }
 .home-create-action { justify-self: start; }
 .home-hero-copy, .home-section-copy { display: grid; gap: var(--space-small); max-width: 42rem; }

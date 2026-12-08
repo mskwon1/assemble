@@ -83,7 +83,7 @@ function Login() {
         <Card className="stack-small">
           <CardHeader>
             <div className="app-brand login-brand"><Brand /></div>
-            <p className="eyebrow">{enrollment === 'self' ? 'Discord 서버 회원 가입' : 'Discord 서버 멤버용'}</p>
+            <p>Discord 서버에서 함께 게임할 친구를 모으고, 모두 가능한 시간에 약속을 잡습니다.</p>
             <h1 className="page-title">Discord로 로그인</h1>
             <p className="support-text">{enrollment === 'self' ? '가입 명령을 실행한 Discord 계정으로 로그인하면 해당 서버의 일반 회원으로 가입됩니다.' : enrollment === 'recruitment' ? '초대받은 Discord 계정으로 어셈블에 가입하면 초대받은 모집으로 이동합니다. 참가 여부는 거기서 직접 정할 수 있습니다.' : '처음이라면 서버의 지정 채널에서 /어셈블 가입을 실행하거나 받은 초대 링크를 여십시오. 이미 가입했다면 바로 로그인할 수 있습니다.'}</p>
           </CardHeader>

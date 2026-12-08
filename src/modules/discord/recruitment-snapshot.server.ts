@@ -13,7 +13,7 @@ type CardData = Omit<PublicRecruitment, 'participantCount'> & {
 }
 
 export async function recruitmentCardData(client: PoolClient, eventId: string): Promise<CardData | undefined> {
-  const result = await client.query<CardData>(`SELECT g.name,h.display_name AS "hostName",g.app_id AS "appId",g.image_url AS "imageUrl",
+  const result = await client.query<CardData>(`SELECT g.name,e.removed_at IS NOT NULL AS removed,h.display_name AS "hostName",g.app_id AS "appId",g.image_url AS "imageUrl",
     CASE WHEN a.share_description THEN e.description END AS description,
     e.recruitment_mode AS mode,e.minimum,e.capacity,e.phase,e.recruitment_status AS status,p.starts_at AS "finalStart",
     e.period_kind AS "periodKind",e.period_starts_at AS "startsAt",e.period_ends_at AS "endsAt",e.duration_minutes AS "durationMinutes",

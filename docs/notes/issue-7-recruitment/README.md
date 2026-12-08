@@ -1,7 +1,7 @@
 # issue-7-recruitment — 모집 만들기·참가·마감·취소
 
 - **상태**: 완료
-- **갱신일**: 2026-11-05
+- **갱신일**: 2026-12-08
 - **대상 레포**: [mskwon1/game-schedule-arrange](https://github.com/mskwon1/assemble) (이 저장소 루트)
 - **브랜치**: `feature/issue-7-recruitment-web` (base `main`) · **커밋**: [3b074b4](https://github.com/mskwon1/assemble/commit/3b074b4a0ec0771b1e6828006f55af90fae5d340) · **PR**: T07a [#32](https://github.com/mskwon1/assemble/pull/32), T07b [#33](https://github.com/mskwon1/assemble/pull/33)
 - **FE 업무**: — (—) · **마일스톤**: —
@@ -9,7 +9,7 @@
 
 ## 한 줄 요약
 
-게임 공고를 만들고 정원 안에서 참가자를 받아 시간 조율을 시작한다.
+게임 모집·참가·시간 조율과 서버 관리자 전용 모집 취소·제거를 지원한다.
 
 ## 문서
 

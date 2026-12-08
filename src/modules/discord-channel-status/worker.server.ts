@@ -31,7 +31,7 @@ async function discover(client: PoolClient): Promise<void> {
     SELECT e.id,s.guild_id,s.channel_id,s.public_origin,s.revision FROM discord_channel_status_settings s
     JOIN guild_workspaces w ON w.id=s.id AND w.guild_id=s.guild_id AND w.channel_id=s.channel_id
     JOIN events e ON e.workspace_id=s.id JOIN availability_rounds r ON r.id=e.current_round_id
-    WHERE s.enabled AND s.public_origin IS NOT NULL AND r.created_at >= s.enabled_at
+    WHERE s.enabled AND e.removed_at IS NULL AND s.public_origin IS NOT NULL AND r.created_at >= s.enabled_at
     ORDER BY s.id,e.id FOR SHARE OF s
     ON CONFLICT (event_id) DO UPDATE SET settings_revision=EXCLUDED.settings_revision,channel_id=EXCLUDED.channel_id,
       public_origin=EXCLUDED.public_origin,sync_state='pending',error_code=NULL,next_attempt_at=now(),updated_at=now(),
@@ -116,7 +116,7 @@ async function runBinding(client: PoolClient, binding: Binding, discord: Discord
   if (!rendered.ok) { await finish(client, binding, { state: 'needs_attention', errorCode: rendered.code }); return }
   const desired = fingerprint({ ...rendered.message, allowed_mentions: { parse: [] } })
   if (binding.messageId && binding.appliedFingerprint === desired) { await finish(client, binding, { state: current.enabled ? 'succeeded' : 'disabled', appliedFingerprint: desired, resetAttempts: true }); return }
-  if (!binding.messageId && !current.enabled) {
+  if (!binding.messageId && (!current.enabled || view.recruitment?.removed)) {
     if (binding.createUnknownAt || binding.createStartedAt) { await finish(client, binding, { state: 'needs_attention', errorCode: 'create_outcome_unknown' }); return }
     await finish(client, binding, { state: 'disabled', appliedFingerprint: desired }); return
   }

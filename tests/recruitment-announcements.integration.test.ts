@@ -1,3 +1,4 @@
+import { listManagedRecruitments, moderateRecruitment } from '../src/modules/events/moderation.server.js'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Pool } from 'pg'
@@ -6,7 +7,7 @@ import { migrateDatabase } from '../src/db/migrate.js'
 import { publishRecruitmentAnnouncements } from '../src/modules/discord/recruitment-announcements.server.js'
 import type { DiscordChannelStatusClient } from '../src/modules/discord-channel-status/types.js'
 import { requestHostTransfer, respondHostTransfer } from '../src/modules/events/transfers.js'
-import { cancelEvent, closeEvent, createEvent, editEvent, getEventDetail, joinEvent, leaveEvent, reopenRecruitment } from '../src/modules/events/service.js'
+import { cancelEvent, closeEvent, createEvent, editEvent, getEventDetail, joinEvent, leaveEvent, listMyEvents, reopenRecruitment } from '../src/modules/events/service.js'
 
 const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 const pool = new Pool({ connectionString })
@@ -63,6 +64,44 @@ describe('public recruitment announcements', () => {
     await pool.query('DELETE FROM guild_workspaces WHERE id=$1', [workspace])
     await pool.end()
     vi.unstubAllEnvs()
+  })
+
+  it('only a local administrator can cancel another host’s recruitment and remove the published card', async () => {
+    const { eventId } = await createEvent(inputs(), { actorMemberId })
+    const discord = transport()
+    await batch(discord)
+    const user = randomUUID()
+    await pool.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [user,'관리자',user+'@fixture.invalid'])
+    const {rows} = await pool.query(`INSERT INTO members(workspace_id,auth_user_id,discord_subject,display_name,status,role)
+      VALUES ($1,$2,$2,'관리자','active','admin'),(1,$2,$2,'다른 서버 관리자','active','admin') RETURNING id,workspace_id`,[workspace,user])
+    const admin = { actorMemberId: rows.find(r=>r.workspace_id===workspace).id }
+    const external = { actorMemberId: rows.find(r=>r.workspace_id!==workspace).id }
+    const command = { eventId, action:'cancel' as const, commandId:randomUUID() }
+    await expect(listManagedRecruitments({state:'active',page:1},{actorMemberId})).rejects.toThrow('administrator')
+    await expect(moderateRecruitment(command,{actorMemberId})).rejects.toThrow('administrator')
+    await expect(moderateRecruitment(command,external)).rejects.toThrow('unavailable')
+    expect((await listManagedRecruitments({state:'active',page:1},external)).items.map(r=>r.id)).not.toContain(eventId)
+    await Promise.all([moderateRecruitment(command,admin),moderateRecruitment(command,admin)])
+    expect((await listManagedRecruitments({state:'cancelled',page:1},admin)).items).toEqual([expect.objectContaining({id:eventId,handledBy:'관리자'})])
+    expect((await getEventDetail(actorMemberId,eventId))?.phase).toBe('cancelled')
+    await batch(discord)
+    expect((await job(eventId)).next_attempt_at).toBeNull()
+    const remove = { ...command,action:'remove' as const,commandId:randomUUID() }
+    await moderateRecruitment(remove,admin)
+    await moderateRecruitment({...remove,commandId:randomUUID()},admin)
+    await batch(discord)
+    expect(discord.edit.mock.calls.at(-1)?.[0].message).toEqual({ content:'관리자가 제거한 모집입니다.', embeds:[], components:[], allowed_mentions:{parse:[]} })
+    expect((await pool.query('SELECT cancelled_by_member_id FROM event_cancellations WHERE event_id=$1',[eventId])).rows)
+      .toEqual([{cancelled_by_member_id:admin.actorMemberId}])
+    expect(await getEventDetail(actorMemberId,eventId)).toBeUndefined()
+    expect((await listMyEvents(actorMemberId)).map(r=>r.id)).not.toContain(eventId)
+    expect((await listManagedRecruitments({state:'removed',page:1},admin)).items).toEqual([expect.objectContaining({id:eventId,handledBy:'관리자'})])
+    const fresh = await createEvent(inputs(), {actorMemberId})
+    await moderateRecruitment({eventId:fresh.eventId,commandId:randomUUID(),action:'remove'},admin)
+    expect(await getEventDetail(actorMemberId,fresh.eventId)).toBeUndefined()
+    expect((await pool.query('SELECT count(*)::int AS n FROM event_cancellations WHERE event_id=$1',[fresh.eventId])).rows[0].n).toBe(1)
+    await pool.query("UPDATE members SET role='member' WHERE id=$1",[admin.actorMemberId])
+    await expect(moderateRecruitment(remove,admin)).rejects.toThrow('administrator')
   })
 
   it('publishes once across command replays and parallel workers, then edits the same public message', async () => {
