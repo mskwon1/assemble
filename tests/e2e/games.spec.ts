@@ -459,7 +459,7 @@ test('a late tag refresh keeps the interest just submitted from the selected gam
     await page.getByRole('button', { name: '검색' }).click()
     await page.getByRole('option', { name: /Portal 2/ }).click()
     const tagUrl = await firstPost
-    const selected = page.locator('button[aria-pressed]').first()
+    const selected = page.getByRole('region', { name: '선택한 게임' }).getByRole('button', { name: '관심 게임' })
     await selected.click()
     await expect(selected).toHaveAttribute('aria-pressed', 'true')
     const delivered = page.waitForResponse((response) => response.url() === tagUrl)

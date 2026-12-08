@@ -1,5 +1,5 @@
 /* Generated from DESIGN.md by scripts/sync_design.py; do not edit. */
-/* Source block SHA-256: 58439d6904ccf6eb9e3b80238134a685c0cc55f3d116da133b2a7454ef7e39df */
+/* Source block SHA-256: fb3593ecc0eef106463ab89d4e5803dcee96c840f1d7051658f1f5a2eff0112f */
 :root {
   --background: #1E1F22;
   --surface: #2B2D31;
@@ -56,4 +56,26 @@
   --type-label-font-size: 12px;
   --type-label-font-weight: 500;
   --type-label-line-height: 18px;
+}
+
+:root[data-theme="light"] {
+  --background: #F2F3F5;
+  --surface: #FFFFFF;
+  --surface-muted: #E8EBF0;
+  --foreground: #24262C;
+  --muted-foreground: #4E5562;
+  --border: #CFD3DB;
+  --control-border: #747B89;
+  --primary: #4752C4;
+  --primary-hover: #39429E;
+  --primary-foreground: #FFFFFF;
+  --selection: #E2E5FF;
+  --selection-foreground: #353E96;
+  --success: #166347;
+  --success-soft: #DDF3E8;
+  --warning: #784600;
+  --warning-soft: #FFF0CD;
+  --destructive: #A42843;
+  --destructive-soft: #FCE6EB;
+  --destructive-foreground: #FFFFFF;
 }
