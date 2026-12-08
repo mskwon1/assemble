@@ -27,6 +27,33 @@ test('member can save Discord DM consent and receives a clear missing-bot result
   await expect(page.getByRole('alert')).toHaveText('Discord 봇 설정이 아직 완료되지 않았습니다. 운영자에게 알려 주십시오.')
 })
 
+test('shared signup guides consent and test confirmation for the intended server', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '신규 회원', role: 'member' })
+  await applySessionCookie({ cookie: member.cookie, page })
+  await page.goto('/settings?welcome=2')
+  await expect(page).toHaveURL('/')
+  await page.goto('/settings?welcome=1')
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'DM 수신 확인' })).toBeVisible()
+  if (process.env.CAPTURE_SHARED_JOIN) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: '.artifacts/shared-join-dm.png' })
+  }
+  await expect(page.getByRole('link', { name: '나중에 하고 홈으로' })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('button', { name: '테스트 DM 보내기' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'DM 수신에 동의' }).click()
+  await expect(page.getByRole('button', { name: '테스트 DM 보내기' })).toBeVisible()
+  const token = 'b'.repeat(43)
+  await seedChallenge(member.member.id!, token)
+  await page.goto('/notifications/confirm?token=' + token)
+  await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
+  await page.getByRole('button', { name: '수신 확인 완료' }).click()
+  await expect(page).toHaveURL('/settings')
+  await page.goto('/settings?welcome=1')
+  await expect(page.getByRole('link', { name: '홈으로', exact: true })).toBeVisible()
+  await expect(page.getByText('이 서버의 테스트 DM 수신을 이미 확인했습니다.')).toBeVisible()
+})
+
 test('returning from the guide shows consent revoked in another tab', async ({ page, context }) => {
   const member = await seedReadyBrowserMember({ displayName: '알림 설정 친구', role: 'member' })
   await applySessionCookie({ cookie: member.cookie, page })
@@ -113,8 +140,8 @@ async function seedChallenge(memberId: string, token: string): Promise<void> {
   const client = new Client({ connectionString })
   await client.connect()
   try {
-    await client.query('INSERT INTO discord_delivery_preferences (member_id, generation, consent_at) VALUES ($1, 1, now())', [memberId])
-    await client.query("INSERT INTO discord_delivery_challenges (member_id, generation, token_hash, expires_at) VALUES ($1, 1, $2, now() + interval '30 minutes')", [memberId, createHash('sha256').update(token).digest('hex')])
+    await client.query('INSERT INTO discord_delivery_preferences (member_id, generation, consent_at) VALUES ($1, 1, now()) ON CONFLICT (member_id) DO NOTHING', [memberId])
+    await client.query("INSERT INTO discord_delivery_challenges (member_id, generation, token_hash, expires_at) SELECT member_id, generation, $2, now() + interval '30 minutes' FROM discord_delivery_preferences WHERE member_id=$1", [memberId, createHash('sha256').update(token).digest('hex')])
   } finally {
     await client.end()
   }

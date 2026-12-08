@@ -5,6 +5,31 @@ import { testDatabaseUrl } from './test-database'
 
 test.beforeAll(prepareBrowserDatabase)
 
+test('admin can share one server signup link and revoke it for all future visitors', async ({ page, browser }) => {
+  const admin = await seedReadyBrowserMember({ displayName: '별빛', role: 'admin' })
+  await applySessionCookie({ cookie: admin.cookie, page })
+  await page.goto('/admin/invitations')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-app-ready', 'true')
+  if (process.env.CAPTURE_SHARED_JOIN) await page.screenshot({ path: '.artifacts/shared-join-admin.png' })
+  await page.getByRole('button', { name: '공용 링크 발급' }).click()
+  const issued = page.getByLabel('방금 발급한 초대 링크')
+  await expect(issued).toHaveValue(/\/invite\//)
+  const url = await issued.inputValue()
+  const row = page.getByRole('listitem').filter({ hasText: '모든 서버 멤버' })
+  await expect(row).toContainText('신규 가입 0명')
+  const visitor = await browser.newContext()
+  try {
+    const tab = await visitor.newPage()
+    await tab.goto(url)
+    expect(new URL(tab.url()).searchParams.get('returnTo')).toBe('/settings?welcome=1')
+    await expect(tab.getByText(/가입 후 테스트 DM/)).toBeVisible()
+    await row.getByRole('button', { name: '회수', exact: true }).click()
+    await expect(row).toContainText('회수됨')
+    await tab.goto(url)
+    await expect(tab).toHaveURL(/enrollment=invalid/)
+  } finally { await visitor.close() }
+})
+
 test('admin can find members, review invite use and page through historical records', async ({page}) => {
   const admin = await seedReadyBrowserMember({displayName:'별빛',role:'admin'})
   await seedAdditionalReadyBrowserMember({displayName:'단풍',role:'member'})

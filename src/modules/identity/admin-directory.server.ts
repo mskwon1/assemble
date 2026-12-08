@@ -8,7 +8,7 @@ export type MemberRow = {
   id: string; name: string; image: string | null; role: string; status: string; createdAt: string
 }
 export type JoinLinkRow = {
-  id: string; kind: 'general' | 'self' | 'admin' | 'recruitment'; issuer: string | null; target: string | null
+  id: string; joinedCount: number; kind: 'shared' | 'general' | 'self' | 'admin' | 'recruitment'; issuer: string | null; target: string | null
   game: string | null; createdAt: string; expiresAt: string; revokedAt: string | null; consumedAt: string | null
 }
 export type RecruitmentRow = {
@@ -19,12 +19,12 @@ export type RecruitmentRow = {
 const members = `SELECT m.id, m.display_name AS name, m.profile_image_url AS image, m.role, m.status, m.status AS bucket, m.created_at AS "createdAt"
   FROM members m WHERE m.workspace_id=$1`
 
-const links = `SELECT i.id, i.created_at AS "createdAt", i.expires_at AS "expiresAt",
+const links = `SELECT i.id, i.joined_count AS "joinedCount", i.created_at AS "createdAt", i.expires_at AS "expiresAt",
     i.revoked_at AS "revokedAt", i.consumed_at AS "consumedAt", issuer.display_name AS issuer,
     CASE WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.consumed_at IS NOT NULL THEN 'used'
       WHEN i.expires_at <= now() THEN 'expired' ELSE 'available' END AS bucket,
     CASE WHEN i.admin_subject IS NOT NULL THEN 'admin' WHEN i.self_join_subject IS NOT NULL THEN 'self'
-      WHEN i.guild_recruitment_only THEN 'recruitment' ELSE 'general' END AS kind,
+      WHEN i.guild_recruitment_only THEN 'recruitment' WHEN i.server_shared THEN 'shared' ELSE 'general' END AS kind,
     COALESCE(consumer.display_name, CASE WHEN e.id IS NOT NULL THEN COALESCE(g.display_name,i.replaced_target_name) END, named.display_name) AS target, catalog.name AS game
   FROM invitations i
   LEFT JOIN members issuer ON issuer.id=i.issued_by_member_id AND issuer.workspace_id=i.workspace_id

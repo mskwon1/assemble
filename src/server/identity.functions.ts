@@ -105,14 +105,17 @@ export const listInvitations = createServerFn({ method: 'GET' }).handler(async (
   return readInvitations(viewer.id)
 })
 
-export const issueInvitation = createServerFn({ method: 'POST' }).handler(async () => {
+async function issueServerInvitation(shared: boolean) {
   const request = getRequest()
   const viewer = await requireAdministrator(request)
   const [, { createInvitation }] = await identityModules()
-  const invitation = await createInvitation(viewer.id)
+  const invitation = await createInvitation(viewer.id, shared)
   const url = new URL(`/invite/${invitation.token}`, request.url).toString()
   return { id: invitation.id, url, expiresAt: invitation.expiresAt }
-})
+}
+
+export const issueInvitation = createServerFn({ method: 'POST' }).handler(() => issueServerInvitation(false))
+export const issueSharedInvitation = createServerFn({ method: 'POST' }).handler(() => issueServerInvitation(true))
 
 export const revokeInvitation = createServerFn({ method: 'POST' })
   .validator((data: unknown) => {

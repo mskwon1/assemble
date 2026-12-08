@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `운영` [issue-192-self-join](issue-192-self-join/README.md) — 지정 채널에서 직접 가입하고 모집 목록의 참가자 사진과 Discord 공개 카드의 방장을 확인한다. · 2026-12-07
+- `완료` [issue-192-self-join](issue-192-self-join/README.md) — 지정 채널 직접 가입을 지원한다. 서버 공용 가입 링크와 DM 수신 확인 안내를 추가했다. · 2026-12-08
 
 - `운영` [issue-190-rich-announcements](issue-190-rich-announcements/README.md) — 지정 채널의 공개 모집 카드에서 게임 표지, 일정과 참가 인원을 확인한다. · 2026-12-06
 

@@ -49,6 +49,46 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(response.headers.has('location')).toBe(false)
   })
 
+  it('admits multiple guild members through one shared link and counts each new member once', async () => {
+    const invite = await seedEnrollmentInvitation(1)
+    await execute('UPDATE invitations SET server_shared=true WHERE id=$1', [invite.id])
+    const start = async () => startDiscordOAuth((await beginEnrollment(invite.token)).intentId)
+    const first = '100000000000000033'
+    const second = '100000000000000034'
+    const responses = await completeDiscordOAuthConcurrently([
+      { start: await start(), discordSubject: first }, { start: await start(), discordSubject: second },
+    ])
+    for (const response of responses) expect(sessionCookie(response)).toContain('session_token=')
+    expect(await query('SELECT workspace_id,role FROM members ORDER BY discord_subject')).toEqual([
+      { workspace_id: 1, role: 'member' }, { workspace_id: 1, role: 'member' },
+    ])
+    expect(await query('SELECT 1 FROM discord_delivery_preferences WHERE consent_at IS NOT NULL')).toEqual([])
+    await execute("UPDATE members SET role='admin' WHERE discord_subject=$1", [first])
+    expect(sessionCookie(await completeDiscordOAuth(await start(), first))).toContain('session_token=')
+    expect(await query('SELECT role FROM members WHERE discord_subject=$1', [first])).toEqual([{role:'admin'}])
+    const outsider = await completeDiscordOAuth(await start(), '100000000000000035', 404, 10007)
+    expect(sessionCookie(outsider)).not.toContain('session_token=')
+    await execute("UPDATE members SET status='inactive' WHERE discord_subject=$1", [second])
+    expect(sessionCookie(await completeDiscordOAuth(await start(), second))).not.toContain('session_token=')
+    expect(await query('SELECT joined_count,consumed_at FROM invitations WHERE id=$1', [invite.id])).toEqual([{joined_count:2,consumed_at:null}])
+    const pending = await start()
+    await execute('UPDATE invitations SET revoked_at=now() WHERE id=$1', [invite.id])
+    expect(sessionCookie(await completeDiscordOAuth(pending, '100000000000000036'))).not.toContain('session_token=')
+    await expect(beginEnrollment(invite.token)).rejects.toThrow()
+  })
+
+  it('rejects a shared invite expiring between OAuth start and callback', async () => {
+    const invite = await seedEnrollmentInvitation(1)
+    await execute('UPDATE invitations SET server_shared=true WHERE id=$1', [invite.id])
+    const intent = await beginEnrollment(invite.token)
+    expect(intent.sharedWorkspaceId).toBe(1)
+    const pending = await startDiscordOAuth(intent.intentId)
+    await execute("UPDATE invitations SET expires_at=now()-interval '1 second' WHERE id=$1", [invite.id])
+    expect(sessionCookie(await completeDiscordOAuth(pending, '100000000000000037'))).not.toContain('session_token=')
+    await expect(beginEnrollment(invite.token)).rejects.toThrow()
+    await expectCounts({ accounts: 0, members: 0, sessions: 0 })
+  })
+
   it('allows a self-join only for the invoking Discord account and consumes it as a regular membership', async () => {
     const target = '100000000000000031'
     const invite = await seedEnrollmentInvitation(1)

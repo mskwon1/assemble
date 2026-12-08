@@ -18,6 +18,10 @@ export async function handleInvitationRequest(request: Request, token: string): 
     const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
     const search = new URLSearchParams({ flow: intent.flow })
     if (intent.selfJoin) search.set('enrollment', 'self')
+    if (intent.sharedWorkspaceId) {
+      search.set('enrollment', 'server')
+      search.set('returnTo', '/settings?welcome=' + intent.sharedWorkspaceId)
+    }
     if (intent.eventId) {
       search.set('enrollment', 'recruitment')
       search.set('returnTo', '/parties/' + intent.eventId)

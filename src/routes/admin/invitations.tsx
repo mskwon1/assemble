@@ -6,7 +6,7 @@ import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import type { DirectoryTab, JoinLinkRow, RecruitmentRow } from '../../modules/identity/admin-directory.server'
-import { getAdminDirectory, getViewer, issueInvitation, revokeInvitation } from '../../server/identity.functions'
+import { getAdminDirectory, getViewer, issueInvitation, issueSharedInvitation, revokeInvitation } from '../../server/identity.functions'
 
 const tabs = { members: '어셈블 회원', links: '가입 링크', recruitment: '모집 초대' }
 const statusLabels: Record<DirectoryTab,Record<string,string>> = {
@@ -14,7 +14,7 @@ const statusLabels: Record<DirectoryTab,Record<string,string>> = {
   links: {available:'사용 가능',used:'사용·연결',expired:'만료',revoked:'회수'},
   recruitment: {none:'미참가',current:'참가 중',left:'참가 후 이탈'},
 }
-const linkKinds = { general: '일반 초대', self: '직접 가입', admin: '서버 관리자 설정', recruitment: '모집 연계 초대' }
+const linkKinds = { shared: '서버 공용', general: '일반 초대', self: '직접 가입', admin: '서버 관리자 설정', recruitment: '모집 연계 초대' }
 const date = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 const formatDate = (value: string) => date.format(new Date(value))
 const delivery: Record<string,string> = {
@@ -74,10 +74,10 @@ function DirectoryContent() {
   const [pending, setPending] = useState<string>()
   const workspace = viewer.workspaces.find(w => w.id === viewer.workspaceId)?.name
   const filters = { tab, q:query || undefined, status:filterStatus }
-  async function issue() {
-    setPending('issue'); setMessage(undefined); setError(undefined)
+  async function issue(shared = false) {
+    setPending(shared ? 'shared' : 'issue'); setMessage(undefined); setError(undefined)
     try {
-      const invitation = await issueInvitation()
+      const invitation = shared ? await issueSharedInvitation() : await issueInvitation()
       setIssued(invitation)
       setMessage('새 초대를 발급했습니다. 링크는 지금 한 번만 표시됩니다.')
       if (page > 1 || query || filterStatus) await navigate({search:{}})
@@ -108,7 +108,10 @@ function DirectoryContent() {
         className={`button button-compact button-${key === tab ? 'primary' : 'secondary'}`}>{tabs[key]}</Link>)}</nav>
     {tab === 'links' && <Card className="stack-small">
       <div className="moderation-row"><div><h2 className="section-title">새 친구 초대</h2><p className="support-text">7일 동안 한 번 사용할 수 있습니다.</p></div>
-        <Button disabled={Boolean(pending)} onClick={issue}>{pending === 'issue' ? '초대 발급 중' : '초대 발급'}</Button></div>
+        <Button disabled={Boolean(pending)} onClick={() => issue()}>{pending === 'issue' ? '초대 발급 중' : '초대 발급'}</Button></div>
+      <div className="moderation-row"><div><h2 className="section-title">서버 공용 가입 링크</h2>
+        <p className="support-text">{workspace ?? '이 서버'}의 Discord 멤버가 7일 동안 같은 링크로 가입할 수 있습니다.</p></div>
+        <Button variant="secondary" disabled={Boolean(pending)} onClick={() => issue(true)}>{pending === 'shared' ? '공용 링크 발급 중' : '공용 링크 발급'}</Button></div>
       {issued && <div className="issued-invitation"><label className="field"><span className="field-label">방금 발급한 초대 링크</span>
         <input className="field-input" value={issued.url} readOnly/></label><Button onClick={copy} variant="secondary">링크 복사</Button></div>}
     </Card>}
@@ -140,10 +143,10 @@ function DirectoryContent() {
               <Badge tone={member.status === 'active' ? 'success' : 'neutral'}>{member.status === 'active' ? '활성' : member.status === 'inactive' ? '비활성' : member.status === 'pending' ? '가입 대기' : '상태 미확인'}</Badge></div></li>)}
           {data.tab === 'links' && data.items.map(link=>{
             const status = linkStatus(link)
-            const target = link.target ?? (link.kind === 'general' ? '대상 미지정' : link.kind === 'self' ? '가입 명령 실행자' : link.kind === 'admin' ? '서버 설정자' : '대상 기록 없음')
+            const target = link.target ?? (link.kind === 'shared' ? '모든 서버 멤버' : link.kind === 'general' ? '대상 미지정' : link.kind === 'self' ? '가입 명령 실행자' : link.kind === 'admin' ? '서버 설정자' : '대상 기록 없음')
             const issuer = link.kind === 'self' ? '직접 가입' : link.kind === 'admin' ? '서버 설치' : link.issuer ?? '기록 없음'
             return <li key={link.id} className="directory-item"><div className="directory-copy"><strong>{target} · {linkKinds[link.kind]}</strong>
-              {link.game && <span>{link.game}</span>}<span className="support-text">발급자 {issuer} · 발급 {formatDate(link.createdAt)}</span>
+              {link.kind === 'shared' && <span>신규 가입 {link.joinedCount}명</span>}{link.game && <span>{link.game}</span>}<span className="support-text">발급자 {issuer} · 발급 {formatDate(link.createdAt)}</span>
               <span className="support-text">{link.revokedAt ? '회수 '+formatDate(link.revokedAt) : link.consumedAt ? status+' '+formatDate(link.consumedAt) : '만료 '+formatDate(link.expiresAt)}</span></div>
               <div className="directory-badges"><Badge tone={status === '사용 가능' ? 'success' : 'neutral'}>{status}</Badge>
                 {status === '사용 가능' && <Button compact variant="destructive" disabled={Boolean(pending)} onClick={()=>revoke(link.id)}>회수</Button>}</div></li>

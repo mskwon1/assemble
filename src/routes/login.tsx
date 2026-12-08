@@ -54,7 +54,7 @@ function Login() {
     setIsStarting(true)
     try {
       const retry = new URLSearchParams({ returnTo: safeReturnTo(returnTo) })
-      if (enrollment === 'recruitment' || enrollment === 'self') retry.set('enrollment', enrollment)
+      if (enrollment === 'recruitment' || enrollment === 'self' || enrollment === 'server') retry.set('enrollment', enrollment)
       if (flow !== undefined) retry.set('flow', flow)
       const response = await fetch('/api/auth/sign-in/social', {
         body: JSON.stringify({ callbackURL: safeReturnTo(returnTo), errorCallbackURL: '/login?' + retry, provider: 'discord' }),
@@ -85,7 +85,7 @@ function Login() {
             <div className="app-brand login-brand"><Brand /></div>
             <p>Discord 서버에서 함께 게임할 친구를 모으고, 모두 가능한 시간에 약속을 잡습니다.</p>
             <h1 className="page-title">Discord로 로그인</h1>
-            <p className="support-text">{enrollment === 'self' ? '가입 명령을 실행한 Discord 계정으로 로그인하면 해당 서버의 일반 회원으로 가입됩니다.' : enrollment === 'recruitment' ? '초대받은 Discord 계정으로 어셈블에 가입하면 초대받은 모집으로 이동합니다. 참가 여부는 거기서 직접 정할 수 있습니다.' : '처음이라면 서버의 지정 채널에서 /어셈블 가입을 실행하거나 받은 초대 링크를 여십시오. 이미 가입했다면 바로 로그인할 수 있습니다.'}</p>
+            <p className="support-text">{enrollment === 'server' ? '초대한 서버의 Discord 계정으로 로그인하십시오. 가입 후 테스트 DM으로 알림 수신을 확인할 수 있습니다.' : enrollment === 'self' ? '가입 명령을 실행한 Discord 계정으로 로그인하면 해당 서버의 일반 회원으로 가입됩니다.' : enrollment === 'recruitment' ? '초대받은 Discord 계정으로 어셈블에 가입하면 초대받은 모집으로 이동합니다. 참가 여부는 거기서 직접 정할 수 있습니다.' : '처음이라면 서버의 지정 채널에서 /어셈블 가입을 실행하거나 받은 초대 링크를 여십시오. 이미 가입했다면 바로 로그인할 수 있습니다.'}</p>
           </CardHeader>
           <a href="/install">Discord 서버에 어셈블 추가</a>
           {enrollmentInvalid ? <p className="field-error" role="alert">초대 링크가 만료되었거나 이미 사용할 수 없습니다. 서버 지정 채널에서 /어셈블 가입을 다시 실행하거나 초대를 보낸 사람에게 새 링크를 요청하십시오.</p> : null}

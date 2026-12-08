@@ -46,19 +46,19 @@ async function transaction<T>(operation: (client: PoolClient) => Promise<T>): Pr
   })
 }
 
-async function insertInvitation(client: PoolClient, workspaceId: number, issuerId: string | null) {
+async function insertInvitation(client: PoolClient, workspaceId: number, issuerId: string | null, serverShared = false) {
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds)
   const invitation = await client.query<{ id: string }>(
-    'INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id) VALUES ($1,$2,$3,$4) RETURNING id',
-    [workspaceId, hashToken(token), expiresAt, issuerId])
+    'INSERT INTO invitations (workspace_id,token_hash,expires_at,issued_by_member_id,server_shared) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+    [workspaceId, hashToken(token), expiresAt, issuerId, serverShared])
   return { id: invitation.rows[0]!.id, token, expiresAt: expiresAt.toISOString() }
 }
 
-export async function createInvitation(actorMemberId: string) {
+export async function createInvitation(actorMemberId: string, serverShared = false) {
   return transaction(async client => {
     const workspaceId = await adminWorkspace(client, actorMemberId)
-    return insertInvitation(client, workspaceId, actorMemberId)
+    return insertInvitation(client, workspaceId, actorMemberId, serverShared)
   })
 }
 
@@ -90,10 +90,10 @@ export async function redeemedRecruitmentForMember(token: string, memberId: stri
      WHERE v.token_hash=$1 AND viewer.id=$2 AND viewer.status='active' AND m.status='active' AND v.consumed_at IS NOT NULL AND v.revoked_at IS NULL`, [hashToken(token), memberId])).rows[0]?.eventId)
 }
 
-export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string; selfJoin?: true }> {
+export async function beginEnrollment(token: string): Promise<{ intentId: string; eventId?: string; selfJoin?: true; sharedWorkspaceId?: number }> {
   return transaction(async client => {
-    const invitation = await client.query<{ id: string; eventId: string | null; selfJoin: boolean }>(
-      `SELECT v.id,g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
+    const invitation = await client.query<{ id: string; eventId: string | null; selfJoin: boolean; sharedWorkspaceId: number | null }>(
+      `SELECT v.id,g.event_id AS "eventId",v.self_join_subject IS NOT NULL AS "selfJoin",CASE WHEN v.server_shared THEN w.id END AS "sharedWorkspaceId" FROM invitations v JOIN guild_workspaces w ON w.id=v.workspace_id
        LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
        LEFT JOIN events e ON e.id=g.event_id AND e.workspace_id=w.id AND e.removed_at IS NULL
        WHERE v.token_hash=$1 AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
@@ -101,15 +101,15 @@ export async function beginEnrollment(token: string): Promise<{ intentId: string
     const row = invitation.rows[0]
     if (!row) throw new IdentityError('Invitation is unavailable.')
     const intent = await client.query<{ id: string }>('INSERT INTO enrollment_intents (invitation_id,expires_at) VALUES ($1,$2) RETURNING id', [row.id, new Date(Date.now() + intentLifetimeMilliseconds)])
-    return { intentId: intent.rows[0]!.id, ...(row.eventId ? { eventId: row.eventId } : {}), ...(row.selfJoin ? { selfJoin: true as const } : {}) }
+    return { intentId: intent.rows[0]!.id, ...(row.eventId ? { eventId: row.eventId } : {}), ...(row.sharedWorkspaceId ? { sharedWorkspaceId: row.sharedWorkspaceId } : {}), ...(row.selfJoin ? { selfJoin: true as const } : {}) }
   })
 }
 
-type Enrollment = { invitationId: string; workspaceId: number; guildId: string; eventId: string | null; adminSubject: string | null; selfJoinSubject: string | null }
+type Enrollment = { serverShared: boolean; invitationId: string; workspaceId: number; guildId: string; eventId: string | null; adminSubject: string | null; selfJoinSubject: string | null }
 
 async function readEnrollment(client: PoolClient, intentId: string, subject?: string, lock = false): Promise<Enrollment> {
   const row = (await client.query<Enrollment>(
-    `SELECT v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject",v.self_join_subject AS "selfJoinSubject"
+    `SELECT v.server_shared AS "serverShared",v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject",v.self_join_subject AS "selfJoinSubject"
      FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id JOIN guild_workspaces w ON w.id=v.workspace_id
      LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
      WHERE i.id=$1 AND i.completed_at IS NULL AND i.expires_at>now() AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
@@ -208,7 +208,9 @@ export async function activateMember(input: Activation, lookup = lookupGuildPers
     }
     if (invitation.eventId) await client.query('INSERT INTO event_recruitment_invitations(event_id,member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [invitation.eventId, memberId])
     // A current member following a general invite leaves the single-use link available to its recipient.
-    if (!existing.rowCount || invitation.eventId || invitation.adminSubject || invitation.selfJoinSubject) {
+    if (invitation.serverShared) {
+      if (!existing.rowCount) await client.query('UPDATE invitations SET joined_count=joined_count+1 WHERE id=$1', [invitation.invitationId])
+    } else if (!existing.rowCount || invitation.eventId || invitation.adminSubject || invitation.selfJoinSubject) {
       await client.query('UPDATE invitations SET consumed_at=now(),consumed_by_user_id=$1 WHERE id=$2', [input.authUserId, invitation.invitationId])
     }
     await saveWorkspacePreference(client, input.authUserId, scope.workspaceId)
