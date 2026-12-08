@@ -39,6 +39,8 @@ async function expectInvitationDenial({ label, response }: { readonly label: str
 test('anonymous product routes redirect to login while the data-free UI gallery remains inspectable', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login\?returnTo=%2F$/)
+  await page.goto('/parties')
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fparties$/)
   await page.goto('/calendar')
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fcalendar$/)
   await page.goto('/me/parties')

@@ -24,7 +24,7 @@ for (const width of viewports) {
     await assertPageFitsViewport(page)
     await assertTouchTargets(page, [page.getByRole('link', { name: '모집 만들기' }).first()])
     await openAccountMenu(page)
-    await assertTouchTargets(page, [page.getByRole('link', { name: '내 약속' })])
+    await assertTouchTargets(page, [page.getByRole('link', { name: '내 약속', exact: true })])
 
     await page.goto('/me/parties')
     await expect(page.getByRole('heading', { name: '내 약속' })).toBeVisible()

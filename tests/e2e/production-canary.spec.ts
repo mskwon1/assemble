@@ -24,7 +24,13 @@ test('built Nitro serves an authenticated SSR page, client navigation, and a per
   await expect(page.locator('[data-app-ready="true"]')).toBeAttached()
   expect(documentNavigations).toBe(1)
 
-  await page.getByRole('navigation', { name: '주요 탐색' }).getByRole('link', { name: '게임', exact: true }).click()
+  const navigation = page.getByRole('navigation', { name: '주요 탐색' })
+  await navigation.getByRole('link', { name: '모집', exact: true }).click()
+  await expect(page).toHaveURL('/parties')
+  await expect(page.getByRole('heading', { name: '열린 모집', exact: true })).toBeVisible()
+  expect(documentNavigations).toBe(1)
+
+  await navigation.getByRole('link', { name: '게임', exact: true }).click()
   await expect(page.getByRole('combobox', { name: '게임 이름' })).toBeVisible()
   await expect(page.getByRole('region', { name: '친구들의 관심 게임' })).toHaveCount(0)
   expect(documentNavigations).toBe(1)

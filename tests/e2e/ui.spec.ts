@@ -17,8 +17,9 @@ for (const width of viewports) {
     const nav = page.getByRole('navigation', { name: '주요 탐색' })
     const trigger = page.getByLabel(/^계정 및 서버 메뉴,/)
     await expect(nav.getByRole('link')).toHaveText(['모집', '게임', '캘린더'])
-    await expect(nav.getByRole('link', { name: '모집' })).toHaveAttribute('aria-current', 'page')
-    const controls = [page.getByRole('link', { name: '어셈블 모집' }), ...await nav.getByRole('link').all(), trigger]
+    await expect(page.getByRole('link', { name: '어셈블 홈', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: '모집' })).toHaveAttribute('href', '/parties')
+    const controls = [page.getByRole('link', { name: '어셈블 홈' }), ...await nav.getByRole('link').all(), trigger]
     const boxes = await Promise.all(controls.map(control => control.boundingBox()))
     const center = boxes[0]!.y + boxes[0]!.height / 2
     for (const box of boxes) {
@@ -28,17 +29,17 @@ for (const width of viewports) {
     }
     await expect(page.locator('.app-shell')).toHaveAttribute('data-app-ready', 'true')
     await trigger.press('Enter')
-    await expect(page.getByRole('link', { name: '내 약속' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '내 약속', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: '초대 관리' })).toHaveCount(0)
     await trigger.press('Escape')
     await expect(trigger).toBeFocused()
-    await expect(page.getByRole('link', { name: '내 약속' })).toBeHidden()
+    await expect(page.getByRole('link', { name: '내 약속', exact: true })).toBeHidden()
     await trigger.click()
     if (process.env.GNB_EVIDENCE && (width === 360 || width === 1280)) {
       await page.screenshot({ path: `${process.env.GNB_EVIDENCE}/gnb-${width}.png`, clip: { x: 0, y: 0, width, height: 360 } })
     }
-    await page.getByRole('link', { name: '어셈블 모집' }).click()
-    await expect(page.getByRole('link', { name: '내 약속' })).toBeHidden()
+    await page.getByRole('link', { name: '어셈블 홈' }).click()
+    await expect(page.getByRole('link', { name: '내 약속', exact: true })).toBeHidden()
     await expect(page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth)).resolves.toBe(true)
   })
 }

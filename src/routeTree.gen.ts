@@ -26,6 +26,7 @@ import { Route as AdminRecruitmentsRouteImport } from './routes/admin/recruitmen
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as MePartiesRouteImport } from './routes/me/parties'
 import { Route as NotificationsConfirmRouteImport } from './routes/notifications/confirm'
+import { Route as PartiesIndexRouteImport } from './routes/parties/index'
 import { Route as PartiesEventIdRouteImport } from './routes/parties/$eventId'
 import { Route as PartiesNewRouteImport } from './routes/parties/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -121,6 +122,11 @@ const NotificationsConfirmRoute = NotificationsConfirmRouteImport.update({
   path: '/notifications/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartiesIndexRoute = PartiesIndexRouteImport.update({
+  id: '/parties/',
+  path: '/parties/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PartiesEventIdRoute = PartiesEventIdRouteImport.update({
   id: '/parties/$eventId',
   path: '/parties/$eventId',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/parties/': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/parties': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/notifications/confirm': typeof NotificationsConfirmRoute
   '/parties/$eventId': typeof PartiesEventIdRoute
   '/parties/new': typeof PartiesNewRoute
+  '/parties/': typeof PartiesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/discord/interactions': typeof ApiDiscordInteractionsRoute
   '/parties_/$eventId/availability': typeof PartiesEventIdAvailabilityRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/parties/'
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties/$eventId/availability'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/parties'
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties/$eventId/availability'
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/notifications/confirm'
     | '/parties/$eventId'
     | '/parties/new'
+    | '/parties/'
     | '/api/auth/$'
     | '/api/discord/interactions'
     | '/parties_/$eventId/availability'
@@ -351,6 +363,7 @@ export interface RootRouteChildren {
   NotificationsConfirmRoute: typeof NotificationsConfirmRoute
   PartiesEventIdRoute: typeof PartiesEventIdRoute
   PartiesNewRoute: typeof PartiesNewRoute
+  PartiesIndexRoute: typeof PartiesIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDiscordInteractionsRoute: typeof ApiDiscordInteractionsRoute
   PartiesEventIdAvailabilityRoute: typeof PartiesEventIdAvailabilityRoute
@@ -480,6 +493,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parties/': {
+      id: '/parties/'
+      path: '/parties'
+      fullPath: '/parties/'
+      preLoaderRoute: typeof PartiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/parties/$eventId': {
       id: '/parties/$eventId'
       path: '/parties/$eventId'
@@ -559,6 +579,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsConfirmRoute: NotificationsConfirmRoute,
   PartiesEventIdRoute: PartiesEventIdRoute,
   PartiesNewRoute: PartiesNewRoute,
+  PartiesIndexRoute: PartiesIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDiscordInteractionsRoute: ApiDiscordInteractionsRoute,
   PartiesEventIdAvailabilityRoute: PartiesEventIdAvailabilityRoute,

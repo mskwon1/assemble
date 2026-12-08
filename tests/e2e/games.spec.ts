@@ -51,7 +51,7 @@ test('Unified Minecraft can be selected, saved and recruited from the game page'
   await expect(page.locator('main > :last-child')).toHaveText('모집 목록으로')
   await back.focus()
   await back.press('Enter')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL('/parties')
   expect(steamRequests).toEqual([])
 })
 

@@ -10,6 +10,27 @@ const connectionString = testDatabaseUrl
 test.beforeAll(prepareBrowserDatabase)
 test.beforeEach(resetBrowserDatabase)
 
+test('home lists ongoing and upcoming confirmed schedules in start order', async ({ page }) => {
+  const viewer = await seedReadyBrowserMember({ displayName: '별빛', role: 'member' })
+  const now = Date.now()
+  for (const [index, [name, startsIn, endsIn]] of ([
+    ['진행 중', -1, 1], ['다음 주', 168, 170], ['종료됨', -24, -22], ['오늘 저녁', 6, 8],
+  ] as const).entries()) {
+    await seedFinalSchedule(viewer.member.id!, {
+      name, appId: 984010 + index,
+      startsAt: new Date(now + startsIn * 3_600_000).toISOString(),
+      endsAt: new Date(now + endsIn * 3_600_000).toISOString(),
+    })
+  }
+  await applySessionCookie({ cookie: viewer.cookie, page })
+  await page.goto('/')
+  const cards = page.getByRole('region', { name: '내 약속', exact: true }).locator('.card-detail-link')
+  await expect(cards).toHaveText(['진행 중', '오늘 저녁', '다음 주'])
+  await page.getByRole('link', { name: '내 약속 전체 보기' }).click()
+  await expect(page).toHaveURL('/me/parties')
+  await expect(page.getByRole('link', { name: '종료됨', exact: true })).toBeVisible()
+})
+
 test('confirmed calendar mounts after hydration without a calendar mismatch', async ({ page }) => {
   const viewer = await seedReadyBrowserMember({ displayName: '수화 검증 회원', role: 'member' })
   const hydrationErrors: string[] = []
