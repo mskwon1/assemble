@@ -149,7 +149,19 @@ for (const width of [360, 1280] as const) {
     await expect(page.locator('#guide-availability')).toBeInViewport()
     const steps = page.getByRole('list', { name: '약속을 잡는 순서' }).getByRole('listitem')
     await expect(steps).toHaveCount(3)
-    for (const step of [...await steps.all(), page.getByRole('region', { name: 'Discord DM 알림' })]) {
+    const discord = page.getByRole('region', { name: 'Discord로 모집·참가하기' })
+    await page.getByRole('link', { name: 'Discord 명령어로 모집하는 방법' }).click()
+    await expect(page).toHaveURL(/#guide-discord$/)
+    const heading = discord.getByRole('heading', { level: 2 })
+    await expect(heading).toBeInViewport()
+    await expect.poll(() => heading.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    })).toBe(true)
+    for (const command of ['/약속 만들기', '/약속 목록', '/약속 내일정', '/약속 마감']) {
+      await expect(discord.getByText(command, { exact: true }).first()).toBeVisible()
+    }
+    for (const step of [...await steps.all(), discord, page.getByRole('region', { name: 'Discord DM 알림' })]) {
       const examples = step.getByRole('link', { name: /원본 보기/ })
       await expect(examples).toHaveCount(2)
       for (const link of await examples.all()) {
@@ -171,6 +183,7 @@ for (const width of [360, 1280] as const) {
     await page.keyboard.press('Enter')
     await expect(details).not.toHaveAttribute('open', '')
     await expectViewportFit(page)
+    await discord.screenshot({ path: testInfo.outputPath('discord-recruitment.png'), style: '.shell-header { visibility: hidden }' })
     await page.screenshot({ path: testInfo.outputPath('guide.png'), fullPage: true })
   })
 }

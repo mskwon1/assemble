@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `완료` [issue-73-guide](issue-73-guide/README.md) — 웹과 Discord의 실제 화면으로 모집 생성·참가, 시간 제출, 일정 확정과 DM 알림을 안내한다. · 2026-12-09
+
 - `운영` [issue-204-light-theme](issue-204-light-theme/README.md) — 웹 전체에서 다크·라이트 테마를 전환하고 브라우저에 선택을 저장한다. · 2026-12-09
 
 - `완료` [issue-192-self-join](issue-192-self-join/README.md) — 서버 공용 가입 링크를 관리자 화면에서 다시 복사할 수 있다. 초대 페이지와 공유 미리보기, 홈에 서버 프로필을 표시하고 가입 후 DM 수신을 안내한다. · 2026-12-08
@@ -56,7 +58,6 @@
 
 - `완료` [issue-77-main-review](issue-77-main-review/README.md) — Discord 워커가 처리할 작업만 선점하고 배포 빌드에서 회원의 화면 이동과 변경 요청을 검증한다. · 2026-11-23
 
-- `완료` [issue-73-guide](issue-73-guide/README.md) — 회원이 실제 화면을 보며 DM 수신 준비부터 모집, 시간 제출, 일정 확정까지 다음 행동을 찾는다. · 2026-11-30
 
 - `완료` [issue-70-korean-copy](issue-70-korean-copy/README.md) — 웹과 Discord에서 겹치는 안내를 덜고 다음 행동을 쉽게 알아볼 수 있도록 문구를 다듬는다. · 2026-11-19
 

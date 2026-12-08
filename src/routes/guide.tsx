@@ -3,6 +3,8 @@ import consentImage from '../assets/guide/dm-consent.webp'
 import dmImage from '../assets/guide/dm.webp'
 import joinImage from '../assets/guide/join.webp'
 import createImage from '../assets/guide/create.webp'
+import discordCreateImage from '../assets/guide/discord-create.webp'
+import discordJoinImage from '../assets/guide/discord-join.webp'
 import timeEntryImage from '../assets/guide/time-entry.webp'
 import availabilityImage from '../assets/guide/availability.webp'
 import agreeImage from '../assets/guide/agree.webp'
@@ -30,6 +32,8 @@ type GuideImage = {
 }
 
 const examples = {
+  discordCreate: { src: discordCreateImage, width: 491, height: 56, title: '게임과 인원 입력', alt: 'Discord의 /약속 만들기 입력칸에 Portal 2를 입력하고 그 옆에 최소인원과 최대인원 옵션이 보이는 화면' },
+  discordJoin: { src: discordJoinImage, width: 469, height: 103, title: '목록에서 내 참가 버튼 찾기', alt: '나에게만 보이는 Discord 응답에 ‘참가 · 3번 Portal 2’ 버튼과 15분 만료 안내가 표시된 화면' },
   consent: { src: consentImage, width: 768, height: 166, title: '모집 완료 후 DM 알림 선택', alt: '모집 완료 메시지 아래에 이 서버의 DM 알림 켜기와 나중에 버튼이 표시된 화면' },
   dm: { src: dmImage, width: 768, height: 170, title: '내 설정에서 DM 알림 관리', alt: 'DM 알림이 켜진 서버의 설정에서 수신 동의를 철회하거나 테스트 DM을 보낼 수 있는 화면' },
   join: { src: joinImage, width: 636, height: 716, title: '열린 모집에 참가', alt: '모집 인원 2명 중 1명이 참가한 상태에서 ‘참가하기’ 버튼이 보이는 화면' },
@@ -51,6 +55,22 @@ function GuideImages({ examples: images }: { readonly examples: readonly GuideIm
       </figure>
     ))}
   </div>
+}
+
+function DiscordRecruitmentGuide() {
+  return <Card className="stack-small guide-discord" aria-labelledby="guide-discord">
+    <h2 className="section-title" id="guide-discord">Discord로 모집·참가하기</h2>
+    <p>서버의 어셈블 지정 채널에서 시작합니다. 처음 사용하는 서버라면 <code>/어셈블 가입</code>을 먼저 실행합니다.</p>
+    <h3>방장 · 모집 만들기</h3>
+    <p><code>/약속 만들기</code>를 고르고 게임 이름을 입력한 뒤 검색 결과에서 선택합니다. 둘이 Portal 2를 두 시간 할 계획이라면 방장을 포함해 ‘최소인원’과 ‘최대인원’에 각각 <strong>2</strong>, ‘소요시간’에 <strong>2</strong>를 입력합니다.</p>
+    <GuideImages examples={[examples.discordCreate]} />
+    <p>플레이할 기간은 ‘모집기간’에서 고릅니다. 비워 두면 일정 미정으로 시작합니다. 초대한 멤버끼리 하려면 ‘모집방식’에서 ‘초대 모집’을 고릅니다. 전송하면 내 화면에 생성 확인이 뜨고 지정 채널에는 모집 카드가 게시됩니다.</p>
+    <h3>참가자 · 모집 찾아 참가하기</h3>
+    <p><code>/약속 목록</code>을 실행합니다. 나에게만 보이는 목록에서 원하는 게임과 번호를 확인하고, 같은 번호의 ‘참가’ 버튼을 누릅니다. ‘모집에 참가했습니다.’가 뜨면 완료입니다.</p>
+    <GuideImages examples={[examples.discordJoin]} />
+    <p>초대 모집은 초대받은 회원만 참가할 수 있습니다. 버튼이 만료되면 <code>/약속 목록</code>을 다시 실행합니다. 공개 카드의 ‘모집 보기’를 누르면 웹 상세에서 참가할 수도 있습니다.</p>
+    <p>참가한 약속은 <code>/약속 내일정</code>에서 확인합니다. 방장은 <code>/약속 마감</code>으로 마감할 모집을 고를 수 있습니다.</p>
+  </Card>
 }
 
 function ScheduleFlow() {
@@ -120,8 +140,9 @@ function Guide() {
           <ol className="guide-steps" role="list" aria-label="약속을 잡는 순서">
             <li><Card className="stack-small">
               <h2 className="section-title">모집에 참가하거나 만들기</h2>
-              <p>열린 모집에서 게임과 플레이 기간을 확인하고 ‘참가하기’를 누릅니다. Discord에서는 <code>/약속 목록</code>으로 찾을 수 있습니다.</p>
-              <p>게임을 고르고 모집 방식과 플레이 기간을 선택합니다. 하루만 플레이하려면 ‘일 단위’를 눌러 날짜를 고릅니다. 희망 인원은 방장을 포함해 2~20명 사이에서 두 손잡이로 정합니다. 플레이 시간은 다섯 가지 중 하나를 선택합니다. Discord에서는 <code>/약속 만들기</code>로 시작합니다.</p>
+              <Link className="guide-link" to="/guide" hash="guide-discord" preload={false}>Discord 명령어로 모집하는 방법</Link>
+              <p>웹에서 참가하려면 열린 모집에서 게임과 플레이 기간을 확인하고 ‘참가하기’를 누릅니다.</p>
+              <p>직접 만들 때는 게임을 고르고 모집 방식과 플레이 기간을 선택합니다. 하루만 플레이하려면 ‘일 단위’를 눌러 날짜를 고릅니다. 희망 인원은 방장을 포함해 2~20명 사이에서 두 손잡이로 정합니다. 플레이 시간은 다섯 가지 중 하나를 선택합니다.</p>
               <GuideImages examples={[examples.join, examples.create]} />
               <p>자유 모집은 서버 회원 누구나 참가할 수 있습니다. 초대 모집은 모든 회원이 볼 수 있고 초대받은 회원만 참가합니다. 방장은 모집 상세의 ‘친구 초대하기’에서 프로필 사진을 보고 여러 명을 고를 수 있습니다. ‘서버에서 찾기’를 열면 최대 10명이 먼저 보이고, 이름이나 Discord ID를 입력하면 결과가 바뀝니다. DM을 받을 수 없는 멤버에게는 초대 링크를 직접 전달합니다.</p>
               <p>모집 중에는 방장이 상세의 ‘모집 수정’에서 게임과 모집 조건을 바꿀 수 있습니다. 새 모집은 게임 표지, 모집 설명, 플레이 기간·시간, 참가 인원과 함께 서버의 지정 Discord 채널에 게시됩니다. 정원이 차면 모집이 마감됩니다. 방장이 먼저 마감할 수도 있습니다. 기간을 미정으로 두었다면 마감 후 플레이 기간을 선택합니다.</p>
@@ -147,6 +168,7 @@ function Guide() {
             </Card></li>
           </ol>
           <div className="stack">
+            <DiscordRecruitmentGuide />
             <Card className="stack-small" aria-labelledby="guide-alerts">
               <h2 className="section-title" id="guide-alerts">Discord DM 알림</h2>
               <p>첫 모집을 만들거나 참가한 뒤 ‘이 서버의 DM 알림 켜기’를 선택하면 시간 입력 요청과 일정 제안을 DM으로 받습니다. 내 설정에서 서버별로 알림을 켜거나 끄고 테스트 DM을 보낼 수 있습니다.</p>
