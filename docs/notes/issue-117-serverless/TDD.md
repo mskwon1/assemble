@@ -1,7 +1,7 @@
 # Lambda 배포 설계
 
 ## 1. 개요 / 범위 (Overview)
-A1–A5. 기존 PostgreSQL 스키마와 웹·워커 서비스 함수를 재사용한다.
+A1–A6. 기존 PostgreSQL 스키마와 웹·워커 서비스 함수를 재사용한다.
 ## 2. 기술 목표 (Goals)
 동일 버전의 두 패키지, SQS 신호와 분당 복구, 안전한 계정 연결 및 실행 근거를 제공한다.
 ## 3. 배경 / 제약 (Context)
@@ -13,10 +13,12 @@ CloudFront에서 /assets/*는 S3 OAC로, 나머지는 HTTP API로 전달한다. 
 ## 6. 상태 · 캐시 · 데이터 설계 (Data / State Design)
 기존 작업 선점·lease와 Steam 커서를 유지한다. 정적 파일에만 공개 캐시를 사용한다. 웹 쿠키·인증·Discord POST는 캐시하지 않는다.
 ## 7. API / 상호작용 (API & Interaction)
+A6 [300ms 결정](ADR-0004-discord-response-delay.md). type 5 기동 신호는 즉시 발행한다. 접수 INSERT의 statement_timestamp()를 created_at과 updated_at에 사용한다. 전달 직전 기존 조회에서 DB 시각 기준 경과 시간을 구하고 300ms 중 남은 시간만 트랜잭션 밖에서 기다린다. 기동 신호와 분당 복구가 같은 함수를 사용한다. Worker 로그에는 전달 시도별 경과 시간, 대기 시간, HTTP 상태와 초기 404 여부를 기록한다.
 HTTP API v2의 원본 바디와 쿠키를 Nitro에 전달한다. Discord의 지연 응답을 알리는 type 5는 빠르게 큐로 전달하며 PING·자동완성은 그대로 돌려준다. 메시지 유실·큐 실패 시 1분 스윕, 중복 시 DB 선점을 사용한다.
 ## 8. 보안 · 성능 고려 (Security / Performance)
 SSM Standard SecureString 단일 JSON을 런타임 IAM으로 가져오고 프로세스에 캐시한다. 공개 origin은 IaC가 제공한다. 워커 횟수와 동시 실행을 제한하고 DLQ와 유한 로그 보관을 둔다. 운영 표준의 postgres TLS와 Data API 노출을 점검한다.
 ## 9. 테스트 전략 (Testing)
+A6 패키지에서 Discord와 웹의 큐 지연 0초 및 즉시 응답 경로를 확인한다. PostgreSQL 통합 시험으로 빠른 명령의 전달 시각과 오래된 명령의 추가 대기 여부, 404 재전달 시 업무 실행 횟수를 확인한다. 운영은 배포 전후의 지연 분포와 실패 건수, 배포 후 초기 404 로그를 확인하고 표본 부족을 구분한다.
 A1 실제 Lambda 패키지로 가상 HTTP v2 로그인 화면·서명 PING. A2 성공·실패·중복 기동·복구 경로와 ACK 시간 예산. A3 독립 Steam과 분당 워커 경로, DB 작업 회귀. A4 Terraform fmt·validate·모의 plan, 배포 절차와 설정 전제. A5 클라우드 확인은 계정 준비 후 기록한다.
 ### 독립 검토 후 보강하는 경계
 

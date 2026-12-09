@@ -154,7 +154,7 @@ try {
   }
   ping.requestContext.timeEpoch = Date.now()
   assert.equal(await web.serve(ping, context, async () => ack, send), ack)
-  assert.deepEqual(wakeDelays, [0, 1])
+  assert.deepEqual(wakeDelays, [0, 0])
   const jobs = []
   const fake = [async () => {}, async (_, mode) => jobs.push(mode), async () => jobs.push('steam'), async () => { jobs.push('profiles') }]
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())

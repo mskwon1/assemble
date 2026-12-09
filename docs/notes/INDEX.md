@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — Discord 최종 응답의 대기 기준을 300ms로 줄이고 1분 주기로 작업을 복구한다. · 2026-12-09
+
 - `완료` [issue-73-guide](issue-73-guide/README.md) — 웹과 Discord의 실제 화면으로 모집 생성·참가, 시간 제출, 일정 확정과 DM 알림을 안내한다. · 2026-12-09
 
 - `운영` [issue-204-light-theme](issue-204-light-theme/README.md) — 웹 전체에서 다크·라이트 테마를 전환하고 브라우저에 선택을 저장한다. · 2026-12-09
@@ -39,8 +41,6 @@
 - `완료` [어셈블 단일 이름 전환](assemble-cutover/README.md) — 운영·개발 환경을 어셈블로 전환하고 이전 AWS 스택과 로컬 폴더를 정리했다. · 2026-12-01
 
 - `리뷰` [issue-119-multi-guild](issue-119-multi-guild/README.md) — 회원·모집·일정은 Discord 서버별로 분리하고, 웹은 사용자가 마지막으로 선택한 서버를 기억한다. · 2026-12-06
-
-- `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — 웹과 Discord 작업을 AWS Lambda에서 실행하고 1분 주기로 예약 작업을 복구한다. · 2026-11-30
 
 - `완료` [issue-111-follow-up](issue-111-follow-up/README.md) — 최종 확정된 약속의 방장이 같은 멤버로 다음 회차를 만들고 새 시간을 조율한다. · 2026-11-30
 
