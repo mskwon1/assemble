@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqual, verify } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { selfJoinCommandName, selfJoinResponse } from './self-join.server.js'
@@ -14,6 +15,7 @@ const leaseSeconds = 60
 const expiredDraftMessage = '이미 처리했거나 수정 시간이 지났습니다. 새 모집은 /약속 만들기에서 시작하십시오.'
 const maxAttempts = 6
 const acknowledgementCleanupReserveMilliseconds = 25
+const minimumResponseAgeMilliseconds = 300
 
 export type InteractionConfiguration = {
   readonly applicationId: string
@@ -377,8 +379,9 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
   const createdAt = interactionCreatedAt(interaction.id, receivedAt)
   if (!createdAt) return 'forbidden'
   const tokenExpiresAt = new Date(createdAt.getTime() + tokenLifetimeMilliseconds)
-  const inserted = await client.query(`INSERT INTO discord_interaction_inbox (application_id,interaction_id,actor_member_id,actor_subject,source_kind,guild_id,channel_id,source_message_id,action_binding_id,command_name,normalized_payload,payload_digest,encrypted_webhook_token,token_expires_at,component_mode)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (application_id,interaction_id) DO NOTHING`, [interaction.applicationId, interaction.id, member.id, interaction.subject, sourceKind, interaction.guildId ?? null, interaction.channelId ?? null, interaction.messageId ?? null, actionBindingId ?? null, commandName, normalizedPayload, payloadDigest, seal(interaction.token, configuration, interaction.id), tokenExpiresAt, componentMode])
+  const inserted = await client.query(`INSERT INTO discord_interaction_inbox (application_id,interaction_id,actor_member_id,actor_subject,source_kind,guild_id,channel_id,source_message_id,action_binding_id,command_name,normalized_payload,payload_digest,encrypted_webhook_token,token_expires_at,component_mode,created_at,updated_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,statement_timestamp(),statement_timestamp())
+    ON CONFLICT (application_id,interaction_id) DO NOTHING`, [interaction.applicationId, interaction.id, member.id, interaction.subject, sourceKind, interaction.guildId ?? null, interaction.channelId ?? null, interaction.messageId ?? null, actionBindingId ?? null, commandName, normalizedPayload, payloadDigest, seal(interaction.token, configuration, interaction.id), tokenExpiresAt, componentMode])
   if (inserted.rowCount === 1) return 'accepted'
   const raced = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
   const row = raced.rows[0]
@@ -597,12 +600,28 @@ export function createInteractionWebhook(): InteractionWebhook {
 }
 
 async function deliver(client: PoolClient, job: InboxJob, configuration: InteractionConfiguration, webhook: InteractionWebhook, sourceMessageUpdater?: SourceMessageUpdater, signal?: AbortSignal, webhookTimeoutMilliseconds = 30_000): Promise<void> {
-  const row = await client.query<{ readonly receipt: string | null; readonly encryptedWebhookToken: string | null; readonly tokenExpiresAt: Date; readonly createdAt: Date }>("SELECT created_at AS \"createdAt\",receipt,encrypted_webhook_token AS \"encryptedWebhookToken\",token_expires_at AS \"tokenExpiresAt\" FROM discord_interaction_inbox WHERE id=$1 AND state='leased' AND lease_token=$2 AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
+  const row = await client.query<{ receipt: string | null; encryptedWebhookToken: string | null; tokenExpiresAt: Date; ageMs: number }>(`
+    SELECT receipt, encrypted_webhook_token AS "encryptedWebhookToken", token_expires_at AS "tokenExpiresAt",
+      GREATEST(0, EXTRACT(EPOCH FROM clock_timestamp() - created_at) * 1000)::float8 AS "ageMs"
+    FROM discord_interaction_inbox WHERE id=$1 AND state='leased' AND lease_token=$2 AND lease_expires_at > clock_timestamp()`, [job.id, job.leaseToken])
+  const checkedAt = performance.now()
   const current = row.rows[0]; if (!current || !current.receipt || !current.encryptedWebhookToken || current.tokenExpiresAt <= new Date()) return
   const parsedReceipt = safeReceipt(current.receipt); if (!parsedReceipt) { await fail(client, job, 'invalid_receipt'); return }
   const token = open(current.encryptedWebhookToken, configuration, job.interactionId); if (!token) { await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='token_unavailable',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken]); return }
+  // A wake or a concurrent sweep can finish before Discord publishes the initial reply.
+  // Count work already done, and never hold the command transaction open while waiting.
+  const waitMs = Math.max(0, minimumResponseAgeMilliseconds - Math.floor(current.ageMs))
+  if (waitMs > 0) await sleep(waitMs, undefined, { signal })
+  signal?.throwIfAborted()
+  if (current.tokenExpiresAt <= new Date()) return
   const timeout = AbortSignal.timeout(Math.max(1, Math.min(webhookTimeoutMilliseconds, leaseSeconds * 1000 - 1)))
   const response = await webhook.editOriginal({ applicationId: job.applicationId, token, receipt: parsedReceipt, content: parsedReceipt.content ?? '', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  const elapsedMs = current.ageMs + performance.now() - checkedAt
+  const early404 = response.status === 404 && elapsedMs < 15_000
+  if (process.env.AWS_LAMBDA_FUNCTION_NAME) process.stdout.write(JSON.stringify({
+    event: 'discord_interaction_delivery', source: job.sourceKind, elapsed_ms: Math.round(elapsedMs),
+    wait_ms: waitMs, http_status: response.status ?? 0, early_404: early404,
+  }) + '\n')
   let clearSource = false
   if (response.ok && response.messageId) {
     await transaction(client, async () => {
@@ -623,7 +642,7 @@ async function deliver(client: PoolClient, job: InboxJob, configuration: Interac
     const completed = await client.query("UPDATE discord_interaction_inbox SET state='completed',delivery_state='delivered',delivered_at=clock_timestamp(),encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
     if (completed.rowCount !== 1) throw new Error('Lost interaction lease.')
     })
-  } else if (response.status === 404 && Date.now() - current.createdAt.getTime() < 15_000) {
+  } else if (early404) {
     // A sweep can reach @original before Discord has published its initial acknowledgement.
     await client.query("UPDATE discord_interaction_inbox SET state='retry',delivery_state='retry',delivery_failure_code='webhook_failed',next_attempt_at=LEAST(token_expires_at,clock_timestamp()+interval '2 seconds'),lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])
   } else if (response.status === 401 || response.status === 404) await client.query("UPDATE discord_interaction_inbox SET state='failed',delivery_state='failed',delivery_failure_code='webhook_unavailable',encrypted_webhook_token=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE id=$1 AND lease_token=$2 AND state='leased' AND lease_expires_at > clock_timestamp()", [job.id, job.leaseToken])

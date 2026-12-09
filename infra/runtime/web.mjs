@@ -77,7 +77,7 @@ export async function serve(event, context, invoke, wake = sendWake, configure =
     let timer
     try {
       await Promise.race([
-        wake(controller.signal, discord ? 1 : 0),
+        wake(controller.signal, 0),
         new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('wake timeout')) }, wait) }),
       ])
     } catch {

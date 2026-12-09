@@ -273,6 +273,36 @@ describe('Discord interaction resilience', () => {
     })
   })
 
+  it('counts elapsed work toward the 300ms guard and skips waiting for older receipts', async () => {
+    await seedMember()
+    const registry: InteractionRegistry = new Map([['fixture', async () => ({ version: 1, content: 'private fixture' })]])
+    await withClient(async client => {
+      vi.stubEnv('AWS_LAMBDA_FUNCTION_NAME', 'assemble-worker')
+      const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+      try {
+        for (const elapsed of [120, 2_000]) {
+          const id = interactionId()
+          expect((await receiveCommand(id)).status).toBe(200)
+          await client.query("UPDATE discord_interaction_inbox SET created_at=clock_timestamp()-$2*interval '1 millisecond' WHERE interaction_id=$1", [id, elapsed])
+          const webhook = { editOriginal: async () => {
+            const age = await client.query("SELECT clock_timestamp()-created_at >= interval '300 milliseconds' AS ready FROM discord_interaction_inbox WHERE interaction_id=$1", [id])
+            expect(age.rows[0].ready).toBe(true)
+            return { ok: true, status: 200, messageId: '123' }
+          } }
+          await runDiscordInteractionBatch({ client, configuration, registry, webhook })
+          const log = JSON.parse(String(output.mock.calls.at(-1)?.[0]))
+          expect(log).toEqual({ event: 'discord_interaction_delivery', source: 'guild_command',
+            elapsed_ms: expect.any(Number), wait_ms: expect.any(Number), http_status: 200, early_404: false })
+          expect(log.wait_ms).toBeLessThanOrEqual(Math.max(0, 300 - elapsed))
+          expect(log.wait_ms).toBeGreaterThanOrEqual(0)
+        }
+      } finally {
+        output.mockRestore()
+        vi.unstubAllEnvs()
+      }
+    })
+  })
+
   it('retries a fresh webhook 404 using the stored receipt without repeating the command', async () => {
     await seedMember()
     const id = interactionId()
