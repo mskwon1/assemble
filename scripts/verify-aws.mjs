@@ -33,6 +33,7 @@ try {
   Object.assign(process.env, {
     AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_REGION: 'ap-northeast-2',
     AWS_EC2_METADATA_DISABLED: 'true', AWS_ENDPOINT_URL_SSM: endpoint, AWS_ENDPOINT_URL_SQS: endpoint,
+    AWS_LAMBDA_FUNCTION_NAME: 'fixture-web',
     CONFIG_PARAMETER: '/fixture', CONFIG_VERSION: '7', BETTER_AUTH_URL: 'https://fixture.invalid', WAKE_QUEUE_URL: endpoint + '/000000000000/fixture',
   })
   delete process.env.AWS_PROFILE
@@ -94,6 +95,23 @@ try {
   assert.ok(cleared.cookies?.length >= 2, 'OAuth session cookie clearing must preserve multiple Set-Cookie headers')
 
   assert.equal(reads, 2, 'Each Lambda execution environment must cache its SSM configuration')
+
+  // Exercise the packaged Nitro error path before server function middleware is reached.
+  const unknown = event('GET', '/_serverFn/do-not-log-this-id')
+  unknown.headers['x-tsr-serverfn'] = 'true'
+  unknown.headers.origin = process.env.BETTER_AUTH_URL
+  unknown.headers['sec-fetch-site'] = 'same-origin'
+  const output = spy.method(process.stdout, 'write', () => true)
+  const warnings = spy.method(process.stderr, 'write', () => true)
+  try {
+    assert.equal((await web.handler(unknown, context)).statusCode, 500)
+    const lines = output.mock.calls.map(call => String(call.arguments[0]))
+    assert.doesNotMatch([...lines, ...warnings.mock.calls.map(call => String(call.arguments[0]))].join(''), /do-not-log-this-id/)
+    const reports = lines.filter(line => line.includes('"event":"api_error"')).map(line => JSON.parse(line))
+    assert.equal(reports.length, 1)
+    assert.equal(reports[0].operation, 'server_function')
+    assert.equal(reports[0].cause, 'server_function_unknown')
+  } finally { output.mock.restore(); warnings.mock.restore() }
 
   const wakeDelays = []
   const send = async (_signal, delaySeconds) => { wakeDelays.push(delaySeconds) }

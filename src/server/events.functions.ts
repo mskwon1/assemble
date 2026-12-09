@@ -91,8 +91,8 @@ const noteFailure = createServerOnlyFn(async (error: unknown) => {
   recordRequestCause(error)
 })
 
-async function execute<T>(operation: () => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {
-  try { return { ok: true, value: await operation() } } catch (error) { await noteFailure(error); return { ok: false, message: publicError(error) } }
+async function execute<T>(operation: () => Promise<T>, report: (error: unknown) => void | Promise<void> = noteFailure): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }> {
+  try { return { ok: true, value: await operation() } } catch (error) { await report(error); return { ok: false, message: publicError(error) } }
 }
 
 export const listRecruitmentEvents = createServerFn({ method: 'GET' }).handler(async () => {
@@ -195,7 +195,8 @@ export const createFollowUp = createServerFn({ method: 'POST' }).validator(comma
 
 export const joinRecruitmentEvent = createServerFn({ method: 'POST' }).validator(command).handler(async ({ data }) => {
   const id = await memberId(); const { joinEvent } = await eventModule()
-  return execute(() => joinEvent(data, { actorMemberId: id }))
+  const { recordJoinFailure } = await import('../observability/join.server.js')
+  return execute(() => joinEvent(data, { actorMemberId: id }), recordJoinFailure)
 })
 
 export const leaveRecruitmentEvent = createServerFn({ method: 'POST' })

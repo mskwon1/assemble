@@ -1,6 +1,6 @@
 import { channel } from 'node:diagnostics_channel'
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs'
-import { observeWeb } from './request-log.mjs'
+import { observeWeb } from './request-log.ts'
 import { configureRuntime } from './config.mjs'
 
 const changes = channel('assemble.worker-commit')

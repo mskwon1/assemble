@@ -1,4 +1,5 @@
 import { bindTestDiscordWorkspace, type GuildFixtureConfiguration } from './helpers/discord-workspace.js'
+import { observeWeb } from '../infra/runtime/request-log.js'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,6 +69,41 @@ beforeEach(() => withClient((client) => client.query('TRUNCATE discord_interacti
 afterAll(() => withClient((client) => client.query('TRUNCATE discord_interaction_inbox, discord_interaction_action_bindings, event_commands, members, account, session, verification, "user" CASCADE').then(() => undefined)))
 
 describe('Discord interaction resilience', () => {
+  it('keeps signed Discord refusal causes internal and separate from conflicts and signup guidance', async () => {
+    const actor = 'private-canary'
+    const owner = await seedMember(actor)
+    await seedBinding(owner, 'fixture-button', 'fixture-message')
+    const log = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    try {
+      async function invoke(body: object, status: number, cause?: string) {
+        log.mockClear()
+        const reply = await observeWeb({ rawPath: '/api/discord/interactions' }, async () => {
+          const response = await handleDiscordInteraction({ request: signedRequest(body), configuration, allowedCommands })
+          return { statusCode: response.status, body: await response.text() }
+        })
+        expect(reply.statusCode).toBe(status)
+        if (status === 403) expect(reply.body).toBe('')
+        expect(log).toHaveBeenCalledTimes(cause ? 1 : 0)
+        if (cause) {
+          const line = String(log.mock.calls[0]![0])
+          expect(line).not.toContain(actor)
+          expect(JSON.parse(line)).toMatchObject({ event: 'api_error', cause, status, category: status === 403 ? 'rejection' : 'client' })
+        }
+      }
+      await invoke(autocomplete(interactionId(), 'unknown'), 403, 'discord_autocomplete_member')
+      await invoke({ ...autocomplete(interactionId(), actor), channel_id: 'other' }, 403, 'discord_autocomplete_scope')
+      await invoke({ ...command(interactionId(), actor), channel_id: 'other' }, 403, 'discord_command_scope')
+      await invoke(component(interactionId(), actor, 'missing', 'fixture-message'), 403, 'discord_dm_binding')
+      await invoke(component(interactionId(), actor, 'fixture-button', 'fixture-message'), 403, 'discord_binding_purpose')
+      await invoke(command('invalid', actor), 403, 'discord_interaction_time')
+      await invoke(command(interactionId(), 'unknown'), 200)
+      await invoke(autocomplete(interactionId(), actor), 200)
+      const id = interactionId()
+      await invoke(command(id, actor), 200)
+      await invoke(command(id, actor, { value: 'changed' }), 409, 'client_response')
+    } finally { log.mockRestore() }
+  })
+
   it('acknowledges simultaneous exact deliveries once and stores one inbox row', async () => {
     await seedMember()
     const id = interactionId()

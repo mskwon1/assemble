@@ -2,6 +2,18 @@
 
 API Gateway와 Lambda 로그는 서울 CloudWatch에 7일간 보관한다. 어셈블 운영 대시보드의 오류 표에서 요청 ID, 작업, 상태, 배포 커밋을 조회한다. Discord 작업은 DB에 반영된 재시도와 운영 조치 필요 상태를 구분한다.
 
+CloudWatch Logs Insights에서 `/aws/lambda/assemble-web`과 `/aws/lambda/assemble-steam`을 함께 선택하면 아래 쿼리로 원인별 건수를 확인할 수 있다.
+
+```
+filter event in ["api_error", "steam_work"]
+| stats count(*) as occurrences by event, operation, cause
+| sort occurrences desc
+```
+
+웹의 `category=rejection`은 확인된 업무상 거절이다. 예를 들어 `join_closed`는 이미 마감된 모집이고 `join_already_participating`은 이미 참가한 회원이다. 참가 결과는 HTTP 200에도 실패할 수 있어 `category=system`을 별도로 확인한다. Discord 자동완성의 `discord_autocomplete_scope`는 등록된 서버·채널 조합이 없을 때, `discord_autocomplete_member`는 활성 회원을 찾지 못했을 때 기록한다. `server_function_unknown`은 배포된 함수 목록에 해당 요청의 함수가 없다는 뜻이다. 원인이 불명확하면 `unclassified`로 남긴다.
+
+Steam은 실패한 작업마다 `operation`에 가격(`price`), 카탈로그(`catalog`), 동접자(`popularity`)를 기록한다. 여러 작업이 실패할 수 있으므로 작업 건수와 Lambda 실패 횟수는 다를 수 있다.
+
 Grafana CloudWatch 데이터 소스 역할의 CloudFormation 원본은 [grafana-cloudwatch.yaml](grafana-cloudwatch.yaml)이다. 기존 스택 이름은 `assemble-grafana-metrics`이며 스택 갱신 때 기존 GrafanaAccountId와 GrafanaExternalId 파라미터를 유지한다.
 
 ## 배포
