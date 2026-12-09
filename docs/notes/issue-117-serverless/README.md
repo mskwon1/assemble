@@ -21,6 +21,6 @@ Discord 최종 응답의 대기 기준을 300ms로 줄이고 1분 주기로 작�
 
 ## 진행 / 다음 할 일
 
-12월 9일 [최종 응답 대기 조정](ADR-0004-discord-response-delay.md)의 적용과 검증을 T6에서 추적한다.
+12월 9일 [최종 응답 대기 조정](ADR-0004-discord-response-delay.md)을 [PR #208](https://github.com/mskwon1/assemble/pull/208)에서 검증한다. 배포 후 실제 명령별 대기와 초기 404 발생 여부는 Worker 로그에서 확인한다.
 
 [첫 배포 검증](FIRST-RELEASE.md)에서 운영 도메인, Discord 로그인과 목록 명령, 예약 작업 가동을 확인했다. [배포 절차](../../../infra/aws/README.md)로 후속 릴리스를 적용하고 유휴 후 지연·예약 알림·첫 주 비용을 확인한다.

@@ -32,6 +32,8 @@
 
 Node 22.18에서 타입 검사, 린트와 Discord 복구·Lambda 워커 시험 35건 통과. PostgreSQL에서 120ms 경과한 작업과 2초 지난 작업을 생성해 실제 전송 시점과 남은 대기 시간을 확인했다. 배포 후에는 Worker의 `discord_interaction_delivery`에서 `early_404`, `wait_ms`, `elapsed_ms`를 확인한다. 운영의 최종 전달 지연은 inbox의 `delivered_at - created_at`을 경로별로 집계한다.
 
+빌드한 Web·Worker 패키지와 로컬 PostgreSQL에서 서명된 도움말 요청 12건을 모의 전달했다. 최초 404를 추가로 한 번 주입하고 저장된 응답의 재전달을 확인했다. 성공 시 HTTP 상태가 누락되던 문제를 수정하고 200 상태와 원본 메시지 ID를 함께 검사한다. 실제 Discord 네트워크 시간은 이 시험에 포함되지 않는다.
+
 ## 계정 연결 후 확인
 
 서울 AWS에서 실제 IAM·OAC 직접 읽기 차단·CloudFront HTTPS, Supabase TLS/마이그레이션·백업 복구, Discord 첫 명령과 자동완성 3초 기한, OAuth 가입·승격, 지정 채널 카드 마감·두 계정 DM·일정 변경 후 기존 알림 미발송을 확인한다. 첫 주에 Lambda GB-s, SQS 수신, 정적 자산과 로그를 포함한 청구액을 대조한다.

@@ -595,7 +595,26 @@ export type SourceMessageUpdater = Readonly<{ clearMessageComponents: (input: { 
 
 export function createInteractionWebhook(): InteractionWebhook {
   return { editOriginal: async ({ applicationId, token, receipt, signal }) => {
-    try { const response = await fetch(`https://discord.com/api/v10/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(token)}/messages/@original`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(receipt.content === undefined ? {} : { content: receipt.content }), ...(receipt.embeds ? { embeds: receipt.embeds } : {}), ...(receipt.components ? { components: receipt.components } : {}), allowed_mentions: { parse: [] } }), signal }); const retry = Number(response.headers.get('retry-after')); if (!response.ok) return { ok: false, status: response.status, ...(response.status === 429 && Number.isFinite(retry) ? { retryAfterMilliseconds: retry * 1000 } : {}) }; const body = await response.json().catch(() => undefined) as { id?: unknown } | undefined; return typeof body?.id === 'string' && /^\d+$/.test(body.id) ? { ok: true, messageId: body.id } : { ok: false, status: response.status } } catch { return { ok: false } }
+    try {
+      const url = `https://discord.com/api/v10/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(token)}/messages/@original`
+      const response = await fetch(url, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, signal,
+        body: JSON.stringify({
+          content: receipt.content, embeds: receipt.embeds, components: receipt.components,
+          allowed_mentions: { parse: [] },
+        }),
+      })
+      const status = response.status
+      if (!response.ok) {
+        const retry = Number(response.headers.get('retry-after'))
+        return { ok: false, status, ...(status === 429 && Number.isFinite(retry) ? { retryAfterMilliseconds: retry * 1000 } : {}) }
+      }
+      const body = await response.json().catch(() => undefined) as { id?: unknown } | undefined
+      if (typeof body?.id !== 'string' || !/^\d+$/.test(body.id)) return { ok: false, status }
+      return { ok: true, status, messageId: body.id }
+    } catch {
+      return { ok: false }
+    }
   } }
 }
 

@@ -387,7 +387,7 @@ describe('Discord interaction resilience', () => {
     vi.stubGlobal('fetch', fetch)
     try {
       const result = await createInteractionWebhook().editOriginal({ applicationId: 'application id', token: 'secret/token', content: 'result', receipt: { version: 1, content: 'result' } })
-      expect(result).toEqual({ ok: true, messageId: '123456789012345678' })
+      expect(result).toEqual({ ok: true, status: 200, messageId: '123456789012345678' })
       expect(fetch).toHaveBeenCalledWith('https://discord.com/api/v10/webhooks/application%20id/secret%2Ftoken/messages/@original', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ content: 'result', allowed_mentions: { parse: [] } }) }))
     } finally { vi.unstubAllGlobals() }
   })
