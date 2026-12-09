@@ -5,6 +5,7 @@ import { runDiscordChannelStatusBatch } from '../modules/discord-channel-status/
 import { synchronizeSteamCatalogPage } from '../modules/games/service.js'
 import { refreshOnePopularity } from '../modules/games/popularity.server.js'
 import { refreshOneSteamKoreanPrice } from '../modules/games/store-price-cache.server.js'
+import { causeOf, writeDiagnostic } from '../observability/failure.server.js'
 
 export async function processDueWork(signal: AbortSignal, mode: 'wake' | 'sweep' = 'sweep'): Promise<void> {
   // An interactive wake delivers the new receipts immediately. A scheduled sweep starts all queues independently.
@@ -35,10 +36,20 @@ export async function drainSteamRefresh(refresh: () => Promise<RefreshResult>, s
 
 export async function processSteamPage(signal: AbortSignal): Promise<void> {
   signal = AbortSignal.any([signal, AbortSignal.timeout(90_000)])
-  const jobs: Promise<unknown>[] = [drainSteamRefresh(() => refreshOneSteamKoreanPrice({ signal }), signal)]
+  const jobs: { operation: 'price' | 'catalog' | 'popularity'; run: () => Promise<unknown> }[] = [
+    { operation: 'price', run: () => drainSteamRefresh(() => refreshOneSteamKoreanPrice({ signal }), signal) },
+  ]
   if (process.env.STEAM_API_KEY) {
-    jobs.push(synchronizeSteamCatalogPage({ signal, pageSize: 500 }), drainSteamRefresh(() => refreshOnePopularity({ signal }), signal))
+    jobs.push(
+      { operation: 'catalog', run: () => synchronizeSteamCatalogPage({ signal, pageSize: 500 }) },
+      { operation: 'popularity', run: () => drainSteamRefresh(() => refreshOnePopularity({ signal }), signal) },
+    )
   }
-  const results = await Promise.allSettled(jobs)
+  const results = await Promise.allSettled(jobs.map(async job => job.run()))
+  for (const [index, result] of results.entries()) {
+    if (result.status === 'rejected') {
+      writeDiagnostic({ event: 'steam_work', operation: jobs[index]!.operation, outcome: 'failed', cause: causeOf(result.reason) })
+    }
+  }
   if (results.some((outcome) => outcome.status === 'rejected')) throw new Error('Steam work batch failed')
 }

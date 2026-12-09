@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomUUID, timingSafeEqu
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Pool, type PoolClient } from 'pg'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
+import { recordRejection, type Rejection } from '../../observability/request.server.js'
 import { selfJoinCommandName, selfJoinResponse } from './self-join.server.js'
 import { configureWorkspace, setupCommandName } from './workspace-setup.server.js'
 import { pageNavigationHint, undecidedPeriodText } from './recruitment-card.js'
@@ -325,7 +326,14 @@ async function refreshRecruitmentCard(client: PoolClient, source: string, clicke
   return { content: status(current) + ' · ' + (pageHint ?? '최신 모집 목록은 /약속 목록에서 확인하십시오.'), components, embeds, allowed_mentions: { parse: [] } }
 }
 
-async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | 'forbidden' | 'membership-required' | CardUpdate | ReturnType<typeof correctionModal> | 'draft-expired'> {
+type DiscordRejection = Extract<Rejection, `discord_${string}`>
+
+function forbidden(reason: DiscordRejection) {
+  recordRejection(reason)
+  return new Response(null, { status: 403 })
+}
+
+async function receive(client: PoolClient, interaction: ParsedInteraction, configuration: InteractionConfiguration, receivedAt: Date, componentPurposes: ReadonlySet<string>, statusComponentPurposes: ReadonlySet<string>): Promise<'accepted' | 'conflict' | DiscordRejection | 'membership-required' | CardUpdate | ReturnType<typeof correctionModal> | 'draft-expired'> {
   const workspaceId = await guildWorkspace(client, interaction.guildId, interaction.channelId)
   const member = await interactionMember(client, interaction, workspaceId)
   const existing = await client.query<{ readonly payloadDigest: string; readonly actorSubject: string; readonly sourceKind: string; readonly commandName: string; readonly normalizedPayload: string; readonly guildId: string | null; readonly channelId: string | null; readonly sourceMessageId: string | null; readonly actionBindingId: string | null }>('SELECT payload_digest AS "payloadDigest",actor_subject AS "actorSubject",source_kind AS "sourceKind",command_name AS "commandName",normalized_payload AS "normalizedPayload",guild_id AS "guildId",channel_id AS "channelId",source_message_id AS "sourceMessageId",action_binding_id AS "actionBindingId" FROM discord_interaction_inbox WHERE application_id=$1 AND interaction_id=$2 FOR KEY SHARE', [interaction.applicationId, interaction.id])
@@ -336,48 +344,53 @@ async function receive(client: PoolClient, interaction: ParsedInteraction, confi
     const rawCustomId = interaction.type === 3 || interaction.type === 5 ? interaction.customId : null
     const expected = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName: stored.commandName, actionBindingId: stored.actionBindingId, rawCustomId, ...(interaction.type === 5 ? { submittedFields: interaction.payload } : {}), payload: interaction.type === 2 ? interaction.payload : JSON.parse(stored.normalizedPayload) })
     if (!timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(stored.payloadDigest, 'hex'))) return 'conflict'
-    return member ? 'accepted' : 'forbidden'
+    return member ? 'accepted' : 'discord_replay_access'
   }
-  if (!member) return interaction.type === 2 && workspaceId ? 'membership-required' : 'forbidden'
+  if (!member) {
+    if (interaction.type === 2) return workspaceId ? 'membership-required' : 'discord_command_scope'
+    if (!interaction.guildId) return 'discord_dm_binding'
+    return workspaceId ? 'discord_component_member' : 'discord_component_scope'
+  }
   let sourceKind: 'guild_command' | 'guild_component' | 'dm_component'; let commandName: string; let payload: unknown; let actionBindingId: string | undefined; let componentMode: 'action' | 'status' = 'action'
   if (interaction.type === 2) {
-    if (!workspaceId || !interaction.commandName) return 'forbidden'
+    if (!workspaceId || !interaction.commandName) return 'discord_command_scope'
     sourceKind = 'guild_command'; commandName = interaction.commandName; payload = interaction.payload
   } else if (interaction.type === 3 || interaction.type === 5) {
     const bindingKey = interaction.type === 5 ? modalSource(interaction.customId)?.key : interaction.customId
-    if (!bindingKey || !interaction.customId || !interaction.messageId) return 'forbidden'
+    if (!bindingKey || !interaction.customId || !interaction.messageId) return 'discord_binding_missing'
     const binding = await client.query<Binding>(`SELECT id,purpose,normalized_payload AS "normalizedPayload",message_id AS "messageId",source_kind AS "sourceKind",guild_id AS "guildId",channel_id AS "channelId",source_inbox_id AS "sourceInboxId",source_outbox_id AS "sourceOutboxId",consumed_at AS "consumedAt",expires_at AS "expiresAt" FROM discord_interaction_action_bindings WHERE action_key=$1 AND member_id=$2 AND activated_at IS NOT NULL AND message_id=$3 FOR KEY SHARE`, [bindingKey, member.id, interaction.messageId])
-    const row = binding.rows[0]; if (!row) return 'forbidden'
+    const row = binding.rows[0]; if (!row) return 'discord_binding_missing'
     const componentSourceKind = interaction.guildId ? 'guild_component' : 'dm_component'
-    if (!row.purpose || !componentPurposes.has(row.purpose) || row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'forbidden'
-    if (interaction.type === 5 && row.purpose !== editPurpose) return 'forbidden'
+    if (!row.purpose || !componentPurposes.has(row.purpose)) return 'discord_binding_purpose'
+    if (row.sourceKind !== componentSourceKind || row.guildId !== (interaction.guildId ?? null) || row.channelId !== (interaction.channelId ?? null)) return 'discord_binding_scope'
+    if (interaction.type === 5 && row.purpose !== editPurpose) return 'discord_binding_purpose'
     if (row.purpose === editPurpose || row.purpose === retryPurpose) {
-      if (!workspaceId || componentSourceKind !== 'guild_component' || !row.sourceInboxId) return 'forbidden'
+      if (!workspaceId || componentSourceKind !== 'guild_component' || !row.sourceInboxId) return 'discord_binding_scope'
       if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) return 'draft-expired'
       if (interaction.type === 3 && row.purpose === editPurpose) {
         return correctionModal(JSON.parse(row.normalizedPayload) as DraftBinding, bindingKey, interaction.messageId)
       }
     }
-    if (statusComponentPurposes.has(row.purpose) && (!row.sourceOutboxId || componentSourceKind !== 'dm_component')) return 'forbidden'
+    if (statusComponentPurposes.has(row.purpose) && (!row.sourceOutboxId || componentSourceKind !== 'dm_component')) return 'discord_binding_scope'
     if (componentSourceKind === 'guild_component' && row.sourceInboxId && row.purpose.startsWith('event.')) {
       const update = await refreshRecruitmentCard(client, row.sourceInboxId, interaction.customId, receivedAt)
       if (update) return update
     }
     if (row.consumedAt || (row.expiresAt && row.expiresAt <= receivedAt)) {
-      if (!statusComponentPurposes.has(row.purpose)) return 'forbidden'
+      if (!statusComponentPurposes.has(row.purpose)) return row.consumedAt ? 'discord_binding_used' : 'discord_binding_expired'
       componentMode = 'status'
     }
     sourceKind = componentSourceKind; commandName = row.purpose; payload = JSON.parse(row.normalizedPayload); actionBindingId = row.id
     if (interaction.type === 5) {
       const draft = applyCorrection(payload as DraftBinding, interaction.payload)
-      if (!draft) return 'forbidden'
+      if (!draft) return 'discord_modal_invalid'
       payload = { draft }
     }
-  } else return 'forbidden'
+  } else return 'discord_unsupported'
   const normalizedPayload = canonical(payload)
   const payloadDigest = digest({ actor: interaction.subject, sourceKind, guildId: interaction.guildId ?? null, channelId: interaction.channelId ?? null, sourceMessageId: interaction.messageId ?? null, commandName, actionBindingId: actionBindingId ?? null, rawCustomId: interaction.type === 3 || interaction.type === 5 ? interaction.customId : null, ...(interaction.type === 5 ? { submittedFields: interaction.payload } : {}), payload: JSON.parse(normalizedPayload) })
   const createdAt = interactionCreatedAt(interaction.id, receivedAt)
-  if (!createdAt) return 'forbidden'
+  if (!createdAt) return 'discord_interaction_time'
   const tokenExpiresAt = new Date(createdAt.getTime() + tokenLifetimeMilliseconds)
   const inserted = await client.query(`INSERT INTO discord_interaction_inbox (application_id,interaction_id,actor_member_id,actor_subject,source_kind,guild_id,channel_id,source_message_id,action_binding_id,command_name,normalized_payload,payload_digest,encrypted_webhook_token,token_expires_at,component_mode,created_at,updated_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,statement_timestamp(),statement_timestamp())
@@ -451,14 +464,15 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (!interaction.commandName || !(input.allowedCommands ?? productionInteractionCommands).has(interaction.commandName)) return new Response(null, { status: 404 })
     try {
       const autocomplete = (input.autocompleteRegistry ?? productionInteractionAutocompleteRegistry).get(interaction.commandName)
-      const member = await withAcknowledgementClient(acknowledgement, async (client) => transaction(client, async () => {
+      const result = await withAcknowledgementClient(acknowledgement, async (client) => transaction(client, async () => {
         const workspaceId = await guildWorkspace(client, interaction.guildId, interaction.channelId)
-        const active = workspaceId ? await interactionMember(client, interaction, workspaceId) : undefined
-        if (!active || !autocomplete) return { member: active, choices: [] as const }
-        return { member: active, choices: await autocomplete({ actorMemberId: active.id, client, payload: interaction.payload, guildId: interaction.guildId!, channelId: interaction.channelId! }) }
+        if (!workspaceId) return 'discord_autocomplete_scope' as const
+        const active = await interactionMember(client, interaction, workspaceId)
+        if (!active) return 'discord_autocomplete_member' as const
+        return { choices: autocomplete ? await autocomplete({ actorMemberId: active.id, client, payload: interaction.payload, guildId: interaction.guildId!, channelId: interaction.channelId! }) : [] }
       }, acknowledgement))
-      if (!member.member) return new Response(null, { status: 403 })
-      return Response.json({ type: 8, data: { choices: member.choices } })
+      if (typeof result === 'string') return forbidden(result)
+      return Response.json({ type: 8, data: result })
     } catch {
       // Discord autocomplete only accepts a choices response. The next keystroke can retry.
       return Response.json({ type: 8, data: { choices: [] } })
@@ -473,7 +487,7 @@ export async function handleDiscordInteraction(input: { readonly request: Reques
     if (outcome === 'draft-expired') return Response.json({ type: 4, data: { flags: 64, content: expiredDraftMessage, allowed_mentions: { parse: [] } } })
     if (typeof outcome === 'object') return Response.json('type' in outcome ? outcome : { type: 7, data: outcome })
     if (outcome === 'conflict') return new Response(null, { status: 409 })
-    if (outcome === 'forbidden') return new Response(null, { status: 403 })
+    if (outcome !== 'accepted') return forbidden(outcome)
     return Response.json({ type: 5, data: { flags: 64 } })
   } catch { return new Response(null, { status: 503 }) }
 }

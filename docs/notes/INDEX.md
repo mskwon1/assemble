@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-140-error-collection](issue-140-error-collection/README.md) — 모집 참가 거절, 서버 예외, Steam 작업 실패와 Discord 403의 원인을 구분한다. · 2026-12-10
+
 - `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — Discord 최종 응답의 대기 기준을 300ms로 줄이고 1분 주기로 작업을 복구한다. · 2026-12-09
 
 - `완료` [issue-73-guide](issue-73-guide/README.md) — 웹과 Discord의 실제 화면으로 모집 생성·참가, 시간 제출, 일정 확정과 DM 알림을 안내한다. · 2026-12-09
@@ -35,8 +37,6 @@
 - `운영` [issue-139-discord-oauth](issue-139-discord-oauth/README.md) — Discord 로그인에 PKCE와 발급자 검증을 적용하고 인증 응답의 저장과 참조 주소 전달을 제한한다. · 2026-12-02
 
 - `운영` [issue-142-discord-create-retry](issue-142-discord-create-retry/README.md) — Discord 모집 입력을 보존해 수정하고 한 칸에서 모집 기간을 선택한다. · 2026-12-02
-
-- `운영` [issue-140-error-collection](issue-140-error-collection/README.md) — 어셈블 API·Discord 작업·브라우저의 실패 원인을 Grafana에서 확인한다. · 2026-12-02
 
 - `완료` [어셈블 단일 이름 전환](assemble-cutover/README.md) — 운영·개발 환경을 어셈블로 전환하고 이전 AWS 스택과 로컬 폴더를 정리했다. · 2026-12-01
 
