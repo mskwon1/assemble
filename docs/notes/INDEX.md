@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-210-session-kakao](issue-210-session-kakao/README.md) — 어셈블 로그인을 30일간 유지하고 카카오톡에서 로그인이 필요한 링크를 기본 브라우저로 연다. · 2026-12-10
+
 - `리뷰` [issue-140-error-collection](issue-140-error-collection/README.md) — 모집 참가 거절, 서버 예외, Steam 작업 실패와 Discord 403의 원인을 구분한다. · 2026-12-10
 
 - `리뷰` [issue-117-serverless](issue-117-serverless/README.md) — Discord 최종 응답의 대기 기준을 300ms로 줄이고 1분 주기로 작업을 복구한다. · 2026-12-09

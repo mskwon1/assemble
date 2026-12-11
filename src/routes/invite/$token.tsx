@@ -6,6 +6,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { DiscordLoginButton } from '../../components/discord-login-button'
 import { Avatar } from '../../components/ui/avatar'
 import { Brand } from '../../components/layout/brand'
+import { isKakaoMobile } from '../../lib/kakao-browser'
 import shareImage from '../../assets/brand/invitation-share.png?url&no-inline'
 
 const preview = createServerFn({ method: 'GET' }).validator((token: string) => token).handler(async ({ data }) => {
@@ -13,7 +14,12 @@ const preview = createServerFn({ method: 'GET' }).validator((token: string) => t
   const { invitationPreview } = await import('../../modules/identity/service.js')
   const invite = await invitationPreview(data)
   const party = !invite ? await previousRecruitmentOnServer(request, data) : undefined
-  return { invite, party, origin: new URL(process.env.BETTER_AUTH_URL || request.url).origin }
+  let signedIn = false
+  if (invite && request.headers.has('cookie') && isKakaoMobile(request.headers.get('user-agent') ?? '')) {
+    const { getViewerForRequest } = await import('../../server/identity.functions.js')
+    signedIn = Boolean(await getViewerForRequest(request))
+  }
+  return { invite, party, signedIn, origin: new URL(process.env.BETTER_AUTH_URL || request.url).origin }
 })
 const description = 'Discord 서버 친구들과 함께할 게임을 고르고, 모두 가능한 시간에 약속을 잡으세요.'
 const previewHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' }
@@ -112,7 +118,7 @@ const isIdentityErrorOnServer = createServerOnlyFn(async (error: unknown) => {
 })
 
 function Invite() {
-  const { invite } = Route.useLoaderData()
+  const { invite, signedIn } = Route.useLoaderData()
   const { token } = Route.useParams()
   async function prepare() {
     const result = await fetch('/invite/' + encodeURIComponent(token), {
@@ -138,6 +144,6 @@ function Invite() {
       </div> : <h1 className="page-title">사용할 수 없는 초대입니다</h1>}
       <p>{invite ? '게임 약속에 초대받았습니다. 이 서버의 Discord 계정으로 로그인하십시오.' : '초대한 사람에게 새 링크를 요청하십시오.'}</p>
       {invite?.kind === 'server' && <p className="support-text">가입 후 테스트 DM으로 알림 수신을 확인할 수 있습니다.</p>}
-    </CardHeader>{invite ? <DiscordLoginButton prepare={prepare} /> : <Link className="button button-secondary" to="/login">로그인으로 이동</Link>}</Card>
+    </CardHeader>{invite ? <DiscordLoginButton prepare={prepare} kakaoEntry={signedIn ? undefined : { inviteToken: token }} /> : <Link className="button button-secondary" to="/login">로그인으로 이동</Link>}</Card>
   </main></AppShell>
 }

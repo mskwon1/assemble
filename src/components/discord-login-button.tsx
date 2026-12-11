@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { enrollmentFlowHeader } from '../lib/enrollment'
 import { safeReturnTo } from '../lib/safe-return-to'
+import type { KakaoEntry } from '../lib/kakao-browser'
+import { KakaoBrowserLink } from './kakao-browser-link'
 import { Button } from './ui/button'
 
 type LoginOptions = { flow?: string; enrollment?: string; returnTo?: string }
-export function DiscordLoginButton({ prepare, ...options }: LoginOptions & { prepare?: () => Promise<LoginOptions | undefined> }) {
+export function DiscordLoginButton({ prepare, kakaoEntry, ...options }: LoginOptions & { prepare?: () => Promise<LoginOptions | undefined>; kakaoEntry?: KakaoEntry }) {
   const [ready, setReady] = useState(false)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string>()
@@ -37,5 +39,6 @@ export function DiscordLoginButton({ prepare, ...options }: LoginOptions & { pre
     }
   }
   return <>{error && <p className="field-error" role="alert">{error}</p>}
+    {ready && !starting && !error && kakaoEntry && <KakaoBrowserLink entry={kakaoEntry} />}
     <Button disabled={!ready || starting} onClick={begin}>{starting ? 'Discord 로그인으로 이동 중' : 'Discord로 로그인'}</Button></>
 }

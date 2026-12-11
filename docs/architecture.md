@@ -154,6 +154,8 @@ T09의 세부 설계는 제안 기한을 현재 시각+24시간과 약속 시작
 
 ## 인증과 초대
 
+Better Auth의 DB 세션과 서명 쿠키 만료는 30일이고 갱신 간격은 24시간이다. 보호 요청마다 DB 세션과 활성 회원권을 대조한다. 모바일 카카오톡에서 로그인 전 외부 브라우저를 열 때는 허용한 같은 출처의 화면만 전달한다. 초대 의도와 OAuth 쿠키는 로그인을 시작한 브라우저에서 발급한다. [전환 및 복구 설계](notes/issue-210-session-kakao/TDD.md)
+
 Discord 단일 신원을 사용한다. 사용자명/표시명·이메일로 계정을 합치지 않고 `provider=discord + profile.id`와 앱 active member를 대응시킨다. Better Auth 1.7.16은 identify-only OAuth와 .invalid 호환 email/`emailVerified:false`, 이메일 인증·복구/다른 계정 연결 비활성화를 사용한다. 정확한 소스와 공식 근거는 [API-RESEARCH](notes/issue-20-discord-first-plan/API-RESEARCH.md)에 기록한다.
 
 회원 표시 이름·사진은 서버별 Discord guild member 응답을 기준으로 가입 시 저장하고, 한국 시간 매일 04:00에 예약 작업이 활성 회원 프로필을 확인한다. [서버 프로필 결정](notes/issue-3-invited-kakao-members/ADR-0003-guild-display-profile.md)
