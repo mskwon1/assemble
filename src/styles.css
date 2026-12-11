@@ -41,6 +41,7 @@ dialog { color: var(--foreground); }
 .app-brand { display: inline-flex; align-items: center; gap: var(--space-small); min-width: 44px; min-height: 44px; color: var(--foreground); font-weight: 800; text-decoration: none; }
 .app-brand-mark { display: block; width: 36px; height: 36px; flex: none; }
 .login-brand .app-brand-mark { width: 56px; height: 56px; }
+.login-brand .login-server-icon { margin-inline-start: auto; width: 48px; height: 48px; border: 1px solid var(--border); }
 .login-page p { word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
 .invite-server-heading { display: flex; align-items: center; gap: var(--space-small); }
 .invite-server-heading > span { display: flex; flex: none; }
