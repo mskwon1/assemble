@@ -20,7 +20,7 @@ async function currentAuthUserId(request: Request) {
     if (error instanceof Error && error.message === 'BETTER_AUTH_SECRET is required.') return undefined
     throw error
   }
-  const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true, disableRefresh: true } })
+  const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true } })
   return session?.user.id
 }
 
@@ -84,7 +84,11 @@ function configured(): boolean {
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(async () => getViewerForRequest(getRequest()))
 
-export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(() => ({ discordConfigured: configured() }))
+export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
+  const signedIn = request.headers.has('cookie') && Boolean(await getViewerForRequest(request))
+  return { discordConfigured: configured(), signedIn }
+})
 
 export const getAdminDirectory = createServerFn({ method: 'GET' }).validator((input: unknown) => {
   if (!input || typeof input !== 'object') throw new Error('목록 조건을 확인하십시오.')

@@ -191,6 +191,29 @@ describe('Better Auth Discord enrollment boundary', () => {
     expect(replayed.headers.get('location')).toBe('/login?error=state_mismatch')
   })
 
+  it('issues a 30-day cookie, renews after a day of activity and never revives an expired session', async () => {
+    const invitation = await seedEnrollmentInvitation(1)
+    const intent = await beginEnrollment(invitation.token)
+    const login = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000210')
+    const cookie = login.headers.getSetCookie().find(value => value.startsWith('better-auth.session_token='))
+    expect(cookie).toMatch(/Max-Age=2592000\b/i)
+    expect(cookie).toMatch(/HttpOnly/i)
+    const request = new Request('http://localhost:3000/', { headers: { cookie: sessionCookie(login) } })
+    const expiry = async () => (await query<{ expires_at: Date }>('SELECT expires_at FROM session'))[0]!.expires_at.getTime()
+    const day = 86_400_000
+    expect(Math.abs(await expiry() - Date.now() - 30 * day)).toBeLessThan(10_000)
+    await execute("UPDATE session SET expires_at=now()+interval '29 days 1 hour'")
+    const recent = await expiry()
+    expect(await getViewerForRequest(request)).toBeTruthy()
+    expect(await expiry()).toBe(recent)
+    await execute("UPDATE session SET expires_at=now()+interval '28 days 23 hours'")
+    expect(await getViewerForRequest(request)).toBeTruthy()
+    expect(Math.abs(await expiry() - Date.now() - 30 * day)).toBeLessThan(10_000)
+    await execute("UPDATE session SET expires_at=now()-interval '1 second'")
+    expect(await getViewerForRequest(request)).toBeNull()
+    expect(await query('SELECT 1 FROM session')).toHaveLength(0)
+  })
+
   it('activates a valid invited account and permits its later login without consuming another invitation', async () => {
     const invitation = await seedEnrollmentInvitation(1)
     const intent = await beginEnrollment(invitation.token)

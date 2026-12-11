@@ -18,7 +18,7 @@ type Auth = {
   readonly api: {
     readonly getSession: (context: {
       readonly headers: Headers
-      readonly query: { readonly disableCookieCache: boolean; readonly disableRefresh: boolean }
+      readonly query: { readonly disableCookieCache: boolean }
     }) => Promise<{ readonly user: { readonly id: string } } | null>
   }
   readonly handler: (request: Request) => Promise<Response>
@@ -26,6 +26,7 @@ type Auth = {
 
 let authInstance: Auth | undefined
 let authPool: Pool | undefined
+const dayInSeconds = 24 * 60 * 60
 
 function discordSubject(source: unknown): string | undefined {
   if (!source || typeof source !== 'object') return undefined
@@ -54,6 +55,7 @@ export function getAuth(): Auth {
   const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     secret,
+    session: { expiresIn: 30 * dayInSeconds, updateAge: dayInSeconds },
     onAPIError: { errorURL: '/login', onError: (error) => recordRequestCause(error) },
     ...(process.env.AWS_LAMBDA_FUNCTION_NAME ? { logger: { disabled: true } } : {}),
     database: drizzleAdapter(database, {
