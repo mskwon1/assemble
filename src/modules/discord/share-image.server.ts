@@ -1,10 +1,11 @@
 import { PNG } from 'pngjs'
 import { guildIconUrl } from '../../lib/guild-icon.js'
-import { isCurrentWorkspaceIcon } from '../identity/service.js'
+import { isCurrentWorkspaceIcon, partyWorkspaceIcon } from '../identity/service.js'
 import template from '../../assets/brand/invitation-share.png?inline'
 
 const base = () => Buffer.from(template.slice(template.indexOf(',') + 1), 'base64')
 const cache = new Map<string, Buffer>()
+const iconCache = new Map<string, Buffer>()
 const imageLimit = 256 * 1024
 
 async function readIcon(url: string): Promise<PNG> {
@@ -50,7 +51,32 @@ function compose(icon: PNG) {
   return PNG.sync.write(image)
 }
 
+async function partyIconResponse(eventId: string, head: boolean) {
+  const headers = new Headers({
+    'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin', 'X-Robots-Tag': 'noindex',
+  })
+  try {
+    // Resolve on every request so a removed party cannot reuse an old image.
+    const url = await partyWorkspaceIcon(eventId)
+    if (url) {
+      let icon = iconCache.get(url)
+      if (!icon) {
+        icon = PNG.sync.write(await readIcon(url))
+        if (iconCache.size >= 16) iconCache.delete(iconCache.keys().next().value!)
+        iconCache.set(url, icon)
+      }
+      headers.set('Content-Type', 'image/png')
+      headers.set('Content-Length', String(icon.length))
+      return new Response(head ? null : new Uint8Array(icon), { headers })
+    }
+  } catch { /* An optional image must not interrupt login or expose lookup errors. */ }
+  return new Response(null, { status: 204, headers })
+}
+
 export async function shareImageResponse(card: string, head: boolean) {
+  const party = /^party-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.png$/i.exec(card)
+  if (party) return partyIconResponse(party[1]!, head)
   const match = /^v1-(\d{1,20})-((?:a_)?[a-f0-9]{32})\.png$/.exec(card)
   const url = match && guildIconUrl(match[1]!, match[2]!)
   if (!match || !url) return new Response(null, { status: 404 })

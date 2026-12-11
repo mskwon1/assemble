@@ -7,6 +7,41 @@ test.beforeAll(prepareBrowserDatabase)
 const party = '/parties/68334cd0-948c-4919-909a-62aa4a12c390'
 
 for (const width of [360, 1280]) {
+  test('positions the party server icon without delaying or shifting login at ' + width, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await page.context().addCookies([{ url: baseURL!, name: 'assemble_theme', value: width === 360 ? 'light' : 'dark' }])
+    let showIcon!: () => void
+    const ready = new Promise<void>(resolve => { showIcon = resolve })
+    const imagePath = '/share/party-' + party.split('/')[2] + '.png'
+    let requests = 0
+    await page.route('**/share/party-*.png', async route => {
+      requests++
+      expect(new URL(route.request().url()).pathname).toBe(imagePath)
+      await ready
+      await route.fulfill({ path: 'src/assets/brand/fox-logo.png', contentType: 'image/png' })
+    })
+    await page.goto(party, { waitUntil: 'domcontentloaded' })
+    const action = page.getByRole('button', { name: 'Discord로 계속하기' })
+    const icon = page.locator('.login-server-icon')
+    await expect(action).toBeEnabled()
+    await expect(icon).toBeHidden()
+    const initial = await action.boundingBox()
+    showIcon()
+    await expect(icon).toBeVisible()
+    expect(await action.boundingBox()).toEqual(initial)
+    const brand = (await page.locator('.login-brand .app-brand-mark').boundingBox())!
+    const box = (await icon.boundingBox())!
+    expect(box.width).toBe(48)
+    expect(box.height).toBe(48)
+    expect(Math.abs(box.y + box.height / 2 - brand.y - brand.height / 2)).toBeLessThan(1)
+    expect(Math.abs(box.x + box.width - initial!.x - initial!.width)).toBeLessThan(1)
+    await page.goto('/login')
+    await expect(icon).toHaveCount(0)
+    await page.goto('/login?' + new URLSearchParams({ returnTo: party, flow: 'example', enrollment: 'recruitment' }))
+    await expect(icon).toHaveCount(0)
+    expect(requests).toBe(1)
+  })
+
   test('offers one explicit Discord action for party login or signup at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 })
     await page.route('https://discord.com/**', async route => {
@@ -17,6 +52,7 @@ for (const width of [360, 1280]) {
     await page.goto(party)
     const action = page.getByRole('button', { name: 'Discord로 계속하기' })
     await expect(action).toBeEnabled()
+    await expect(page.locator('.login-server-icon')).toBeHidden()
     await expect(page.getByText('처음이라면 해당 서버의 어셈블에 가입됩니다.', { exact: false })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Discord로 로그인' })).toHaveCount(0)
     await expect(page.getByText('/어셈블 가입', { exact: false })).toHaveCount(0)

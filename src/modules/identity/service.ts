@@ -138,6 +138,15 @@ export function isCurrentWorkspaceIcon(guild: string, icon: string): Promise<boo
     'SELECT 1 FROM guild_workspaces WHERE guild_id=$1 AND icon_hash=$2', [guild, icon])).rowCount))
 }
 
+export function partyWorkspaceIcon(eventId: string): Promise<string | null> {
+  return withPool(async client => {
+    const { rows: [row] } = await client.query<{ guildId: string | null; icon: string | null }>(
+      `SELECT w.guild_id AS "guildId", w.icon_hash AS icon FROM events e
+       JOIN guild_workspaces w ON w.id=e.workspace_id WHERE e.id=$1 AND e.removed_at IS NULL`, [eventId])
+    return row ? guildIconUrl(row.guildId, row.icon) : null
+  })
+}
+
 export function invitationPreview(token: string) {
   return withPool(async client => {
     const row = await findAvailableInvitation(client, token, false)

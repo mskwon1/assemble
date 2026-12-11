@@ -1,6 +1,6 @@
 # 작업 기록
 
-- `리뷰` [issue-210-session-kakao](issue-210-session-kakao/README.md) — 모집 보기에서 Discord 서버 멤버가 한 번의 인증으로 가입하거나 로그인하고, 문제가 생기면 원인과 다음 행동을 안내받는다. · 2026-12-10
+- `리뷰` [issue-210-session-kakao](issue-210-session-kakao/README.md) — 모집 보기 카드에 대상 Discord 서버 아이콘을 표시하고 한 번의 인증으로 가입과 로그인을 처리한다. · 2026-12-10
 
 - `리뷰` [issue-140-error-collection](issue-140-error-collection/README.md) — 모집 참가 거절, 서버 예외, Steam 작업 실패와 Discord 403의 원인을 구분한다. · 2026-12-10
 

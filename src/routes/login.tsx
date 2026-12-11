@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppShell } from '../components/layout/app-shell'
 import { Brand } from '../components/layout/brand'
 import { DiscordLoginButton, PartyEntryNotice } from '../components/discord-login-button'
@@ -44,6 +44,18 @@ export const Route = createFileRoute('/login')({
   component: Login,
 })
 
+function PartyServerIcon({ path }: { path: string }) {
+  const image = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => {
+    if (image.current?.complete && image.current.naturalWidth > 0) setLoaded(true)
+  }, [])
+  return <img ref={image} className="avatar login-server-icon" alt="모집 서버 아이콘"
+    src={'/share/party-' + path.slice('/parties/'.length) + '.png'} referrerPolicy="no-referrer"
+    width={48} height={48} decoding="async" onLoad={() => setLoaded(true)}
+    style={{ visibility: loaded ? 'visible' : 'hidden' }} />
+}
+
 function SignupHelp() {
   const [result, setResult] = useState('')
   async function copyCommand() {
@@ -87,7 +99,10 @@ function Login() {
       <main className="page stack login-page">
         <Card className="stack-small">
           <CardHeader>
-            <div className="app-brand login-brand"><Brand /></div>
+            <div className="app-brand login-brand">
+              <Brand />
+              {party && !unavailable && !inactive && !enrollmentInvalid && <PartyServerIcon key={party} path={party} />}
+            </div>
             {!party && !oauthFailed && !enrollmentInvalid && <p>Discord 서버에서 함께 게임할 친구를 모으고, 모두 가능한 시간에 약속을 잡습니다.</p>}
             <h1 className="page-title">{title}</h1>
             {error ? <p className={signup ? undefined : 'field-error'} role="alert">{loginFeedback(error, enrollment)}</p>

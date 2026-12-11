@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getAuth } from '../src/modules/identity/auth.js'
 import { enrollmentFlowHeader, partyEntryHeader } from '../src/lib/enrollment.js'
-import { beginEnrollment } from '../src/modules/identity/service.js'
+import { beginEnrollment, partyWorkspaceIcon } from '../src/modules/identity/service.js'
 import {
   completeDiscordOAuth, completeDiscordOAuthConcurrently, execute, installOAuthFixture, query,
   seedEnrollmentInvitation, sessionCookie, startDiscordOAuth,
@@ -23,6 +23,23 @@ async function createParty() {
 
 describe('party entry through the Discord OAuth callback', () => {
   installOAuthFixture()
+
+  it('resolves the linked workspace icon only for an existing party and a valid Discord hash', async () => {
+    const eventId = (await createParty()).split('/')[2]!
+    const original = (await query<{icon_hash: string | null}>('SELECT icon_hash FROM guild_workspaces WHERE id=1'))[0]!
+    const hash = '9f'.repeat(16)
+    try {
+      await execute('UPDATE guild_workspaces SET icon_hash=$1 WHERE id=1', [hash])
+      expect(await partyWorkspaceIcon(eventId)).toBe('https://cdn.discordapp.com/icons/600000000000000121/' + hash + '.png?size=128')
+      await execute("UPDATE guild_workspaces SET icon_hash='https://invalid.example' WHERE id=1")
+      expect(await partyWorkspaceIcon(eventId)).toBeNull()
+      await execute('UPDATE guild_workspaces SET icon_hash=$1 WHERE id=1', [hash])
+      await execute("UPDATE events SET phase='cancelled',removed_at=now(),removed_by_member_id=host_member_id WHERE id=$1", [eventId])
+      expect(await partyWorkspaceIcon(eventId)).toBeNull()
+    } finally {
+      await execute('UPDATE guild_workspaces SET icon_hash=$1 WHERE id=1', [original.icon_hash])
+    }
+  })
 
   it('uses one OAuth flow for a new member without invites and keeps roles on repeat visits', async () => {
     const path = await createParty()
