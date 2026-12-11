@@ -1,4 +1,5 @@
 import { Icon } from '../../components/ui/icon'
+import { DiscordLoginButton, PartyEntryNotice } from '../../components/discord-login-button'
 import { DmNudge, rememberCreatedOffer, takeCreatedOffer } from '../../components/parties/dm-nudge'
 import { Link, createFileRoute, isNotFound, isRedirect, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -236,4 +237,17 @@ function PartyListLink() {
   return <Link className="button button-secondary party-list-return" to="/parties"><Icon name="arrow-left" size={18} />모집 목록으로</Link>
 }
 
-function MissingParty() { return <main className="page stack party-detail-page"><Card className="state-panel"><Badge tone="warning">모집을 찾을 수 없음</Badge><h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1><p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p><PartyListLink /></Card></main> }
+function MissingParty() {
+  const { eventId } = Route.useParams()
+  return <main className="page stack party-detail-page"><Card className="state-panel">
+    <Badge tone="warning">모집을 찾을 수 없음</Badge>
+    <h1 className="page-title">이 모집은 없거나 볼 수 없습니다</h1>
+    <p className="support-text">링크가 오래되었거나 권한이 바뀌었을 수 있습니다.</p>
+    {uuidPattern.test(eventId) && <>
+      <p>다른 서버의 모집이라면 해당 Discord 서버에 가입한 계정으로 계속해 주세요.</p>
+      <PartyEntryNotice />
+      <DiscordLoginButton partyEntry returnTo={'/parties/' + eventId} />
+    </>}
+    <PartyListLink />
+  </Card></main>
+}

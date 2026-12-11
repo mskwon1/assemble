@@ -1,4 +1,4 @@
-import { recordRequestCause } from '../../observability/request.server.js'
+import { recordRejection, recordRequestCause } from '../../observability/request.server.js'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { APIError, addOAuthServerContext, getOAuthState } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
@@ -8,11 +8,15 @@ import { Pool } from 'pg'
 import * as schema from '../../db/schema.js'
 import { databaseUrlFromEnvironment } from '../../db/database-url.js'
 import { workspaceCookie } from '../../lib/workspace.js'
-import { discordMembershipRequiredCode, enrollmentFlowHeader } from '../../lib/enrollment.js'
+import { discordMembershipRequiredCode, enrollmentFlowHeader, partyDestination, partyEntryHeader, type LoginRejection } from '../../lib/enrollment.js'
 import { boundEnrollmentIntent } from './enrollment-flow.server.js'
 import { handleOAuthCookies } from './oauth-cookies.server.js'
 import { discordOAuthSecurity } from './discord-oauth.server.js'
-import { activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, verifyEnrollmentGuild, membershipsForAuthUser, enrollmentWorkspaceForUser, DiscordMembershipRequired, IdentityError } from './service.js'
+import {
+  activateMember, assertDiscordAccountBinding, assertEnrollmentIntent, verifyEnrollmentGuild, loginMembership,
+  enrollmentWorkspaceForUser, DiscordMembershipRequired, DiscordLookupUnavailable, EnrollmentAccountMismatch,
+  EnrollmentUnavailable, InactiveMember, IdentityError, PartyUnavailable, enterPartyWorkspace, verifyPartyEntry,
+} from './service.js'
 
 type Auth = {
   readonly api: {
@@ -27,6 +31,34 @@ type Auth = {
 let authInstance: Auth | undefined
 let authPool: Pool | undefined
 const dayInSeconds = 24 * 60 * 60
+
+async function loginContext() {
+  const state = await getOAuthState<{ enrollmentIntentId?: string; partyEntry?: string }>()
+  const intent = state?.serverContext?.enrollmentIntentId
+  const party = partyDestination(state?.serverContext?.partyEntry)
+  return { intentId: typeof intent === 'string' ? intent : undefined, eventId: party?.slice('/parties/'.length) }
+}
+
+function rejectLogin(reason: LoginRejection) {
+  recordRejection(reason)
+  return { error: reason === 'auth_discord_membership_required' ? discordMembershipRequiredCode : reason }
+}
+
+function loginFailure(error: unknown) {
+  if (error instanceof DiscordMembershipRequired) return rejectLogin('auth_discord_membership_required')
+  if (error instanceof InactiveMember) return rejectLogin('auth_inactive_member')
+  if (error instanceof PartyUnavailable) return rejectLogin('auth_party_unavailable')
+  if (error instanceof EnrollmentAccountMismatch) return rejectLogin('auth_invite_account_mismatch')
+  if (error instanceof EnrollmentUnavailable) return rejectLogin('auth_invite_unavailable')
+  recordRequestCause(error)
+  return { error: error instanceof DiscordLookupUnavailable ? 'auth_discord_lookup_failed' : 'validation_failed' }
+}
+
+function partyLoginTarget(body: unknown) {
+  if (!body || typeof body !== 'object' || !('provider' in body) || body.provider !== 'discord' ||
+      'idToken' in body || 'newUserCallbackURL' in body || !('callbackURL' in body)) return
+  return partyDestination(body.callbackURL)
+}
 
 function discordSubject(source: unknown): string | undefined {
   if (!source || typeof source !== 'object') return undefined
@@ -86,6 +118,16 @@ export function getAuth(): Auth {
         const requestURL = new URL(context.request.url)
         if (!requestURL.pathname.endsWith('/sign-in/social')) return
         const flow = context.request.headers.get(enrollmentFlowHeader)
+        const partyEntry = context.request.headers.get(partyEntryHeader)
+        if (partyEntry !== null) {
+          const party = partyLoginTarget(context.body)
+          const origin = new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:3000').origin
+          if (partyEntry !== 'continue' || !party || flow !== null || context.request.headers.get('origin') !== origin) {
+            throw new APIError('BAD_REQUEST', { message: 'Invalid party login.' })
+          }
+          await addOAuthServerContext({ partyEntry: party })
+          return
+        }
         if (flow === null) return
         const intentId = boundEnrollmentIntent(flow, context.request.headers.get('cookie'))
         if (!intentId) throw new APIError('BAD_REQUEST', { message: 'Invitation is unavailable for this login.' })
@@ -106,25 +148,31 @@ export function getAuth(): Auth {
         if (!subject) return { error: 'Only Discord identities are allowed.' }
         const action = oauthAction(source)
         const authUserId = typeof user.id === 'string' ? user.id : undefined
-        const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
-        const intentValue = state?.serverContext?.enrollmentIntentId
-        const intentId = typeof intentValue === 'string' ? intentValue : undefined
+        const { intentId, eventId } = await loginContext()
         try {
           if (action === 'create-user') {
-            if (!intentId) return { error: 'An invitation is required.' }
+            if (eventId) {
+              await verifyPartyEntry(eventId, subject)
+              return
+            }
+            if (!intentId) return rejectLogin('auth_signup_required')
             await verifyEnrollmentGuild(intentId, subject)
             return
           }
           if (action !== 'sign-in' || !authUserId) return { error: 'Unsupported Discord authentication action.' }
           await assertDiscordAccountBinding(authUserId, subject)
+          if (eventId) {
+            await enterPartyWorkspace({ authUserId, discordSubject: subject, eventId })
+            return
+          }
           if (!intentId) {
-            if ((await membershipsForAuthUser(authUserId)).length) return
-            return { error: 'An active membership or invitation is required.' }
+            const membership = await loginMembership(authUserId)
+            if (membership === 'active') return
+            return rejectLogin(membership === 'inactive' ? 'auth_inactive_member' : 'auth_signup_required')
           }
           await activateMember({ authUserId, discordSubject: subject, intentId })
         } catch (error) {
-          if (error instanceof DiscordMembershipRequired) return { error: discordMembershipRequiredCode }
-          throw error
+          return loginFailure(error)
         }
       },
     },
@@ -136,11 +184,19 @@ export function getAuth(): Auth {
             const authUserId = typeof account.userId === 'string' ? account.userId : undefined
             const subject = typeof account.accountId === 'string' ? account.accountId : undefined
             if (providerId !== 'discord' || !authUserId || !subject) return
-            const state = await getOAuthState<{ readonly enrollmentIntentId?: string }>()
-            const intentValue = state?.serverContext?.enrollmentIntentId
-            const intentId = typeof intentValue === 'string' ? intentValue : undefined
-            if (!intentId) throw new IdentityError('An invitation is required.')
-            await activateMember({ authUserId, discordSubject: subject, intentId })
+            const { intentId, eventId } = await loginContext()
+            try {
+              if (eventId) {
+                await enterPartyWorkspace({ authUserId, discordSubject: subject, eventId })
+              } else {
+                if (!intentId) throw new IdentityError('An invitation is required.')
+                await activateMember({ authUserId, discordSubject: subject, intentId })
+              }
+            } catch (error) {
+              // The SDK otherwise flattens failures during provisioning to unable_to_create_user.
+              const { error: code } = loginFailure(error)
+              throw new APIError('FORBIDDEN', { code, message: code })
+            }
           },
         },
       },

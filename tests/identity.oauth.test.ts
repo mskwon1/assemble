@@ -8,6 +8,11 @@ import { completeDiscordOAuth, completeDiscordOAuthConcurrently, configureOAuthE
 
 configureOAuthEnvironment()
 
+function callbackLocation(response: Response) {
+  expect(response.status).toBe(302)
+  return new URL(response.headers.get('location')!, 'http://localhost:3000')
+}
+
 describe('Better Auth Discord enrollment boundary', () => {
   installOAuthFixture()
 
@@ -94,7 +99,8 @@ describe('Better Auth Discord enrollment boundary', () => {
     const invite = await seedEnrollmentInvitation(1)
     await execute('UPDATE invitations SET self_join_subject=$2 WHERE id=$1',[invite.id,target])
     const wrong = await beginEnrollment(invite.token)
-    await completeDiscordOAuth(await startDiscordOAuth(wrong.intentId), '100000000000000032')
+    const mismatch = await completeDiscordOAuth(await startDiscordOAuth(wrong.intentId), '100000000000000032')
+    expect(callbackLocation(mismatch).searchParams.getAll('error')).toContain('auth_invite_account_mismatch')
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
     const valid = await beginEnrollment(invite.token)
     const response = await completeDiscordOAuth(await startDiscordOAuth(valid.intentId),target)
@@ -161,10 +167,15 @@ describe('Better Auth Discord enrollment boundary', () => {
   })
 
   it('allows OAuth start without intent but rejects a new callback before member or session creation', async () => {
-    const start = await startDiscordOAuth()
+    const party = '/parties/68334cd0-948c-4919-909a-62aa4a12c390'
+    const start = await startDiscordOAuth(undefined, undefined, party)
     const response = await completeDiscordOAuth(start, '100000000000000001')
 
-    expect(response.status).toBeGreaterThanOrEqual(300)
+    const location = callbackLocation(response)
+    expect(location.pathname).toBe('/login')
+    expect(location.searchParams.get('returnTo')).toBe(party)
+    expect(location.searchParams.getAll('error')).toContain('auth_signup_required')
+    expect(location.href).not.toContain('100000000000000001')
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
   })
 
@@ -310,6 +321,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     const callback = await completeDiscordOAuth(await startDiscordOAuth(intent.intentId), '100000000000000118', status, code)
     const errors = new URL(callback.headers.get('location')!, 'http://localhost:3000').searchParams.getAll('error')
     expect(errors.includes(discordMembershipRequiredCode)).toBe(code === 10007)
+    expect(errors.includes('auth_discord_lookup_failed')).toBe(code !== 10007)
     expect((await query<{ consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id=$1', [invite.id]))[0]?.consumed_at).toBeNull()
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
   })
@@ -351,7 +363,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     else await execute("UPDATE enrollment_intents SET expires_at = now() - interval '1 second' WHERE id = $1", [intent.intentId])
 
     const response = await completeDiscordOAuth(start, condition === 'revoked' ? '100000000000000003' : '100000000000000004')
-    expect(response.status).toBeGreaterThanOrEqual(300)
+    expect(callbackLocation(response).searchParams.getAll('error')).toContain('auth_invite_unavailable')
     await expectCounts({ accounts: 0, members: 0, sessions: 0 })
   })
 
@@ -391,7 +403,7 @@ describe('Better Auth Discord enrollment boundary', () => {
     await execute("INSERT INTO \"user\" (id, name, email) VALUES ('pending-user', 'pending', 'pending@discord.placeholder.invalid')")
     await execute("INSERT INTO account (id, account_id, provider_id, user_id) VALUES ('pending-account', '100000000000000006', 'discord', 'pending-user')")
     const pending = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000006')
-    expect(pending.status).toBeGreaterThanOrEqual(300)
+    expect(callbackLocation(pending).searchParams.getAll('error')).toContain('auth_signup_required')
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count).toBe('0')
 
     await execute("INSERT INTO \"user\" (id, name, email) VALUES ('inactive-user', 'inactive', 'inactive@discord.placeholder.invalid')")
@@ -399,7 +411,9 @@ describe('Better Auth Discord enrollment boundary', () => {
     await execute("INSERT INTO members (auth_user_id, discord_subject, display_name, status) VALUES ('inactive-user', '100000000000000007', 'inactive', 'inactive')")
     const invitation = await seedEnrollmentInvitation(1)
     const inactive = await completeDiscordOAuth(await startDiscordOAuth((await beginEnrollment(invitation.token)).intentId), '100000000000000007')
-    expect(inactive.status).toBeGreaterThanOrEqual(300)
+    expect(callbackLocation(inactive).searchParams.getAll('error')).toContain('auth_inactive_member')
+    const plainLogin = await completeDiscordOAuth(await startDiscordOAuth(), '100000000000000007')
+    expect(callbackLocation(plainLogin).searchParams.getAll('error')).toContain('auth_inactive_member')
     expect((await query<{ readonly count: string }>('SELECT count(*) FROM session'))[0]?.count).toBe('0')
     expect((await query<{ readonly consumed_at: Date | null }>('SELECT consumed_at FROM invitations WHERE id = $1', [invitation.id]))[0]?.consumed_at).toBeNull()
   })

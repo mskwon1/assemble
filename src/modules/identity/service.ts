@@ -22,6 +22,11 @@ export type ActiveMember = {
 
 export class IdentityError extends Error {}
 export class DiscordMembershipRequired extends IdentityError {}
+export class DiscordLookupUnavailable extends IdentityError {}
+export class EnrollmentUnavailable extends IdentityError {}
+export class EnrollmentAccountMismatch extends IdentityError {}
+export class InactiveMember extends IdentityError {}
+export class PartyUnavailable extends IdentityError {}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
@@ -159,16 +164,19 @@ export async function beginEnrollment(token: string): Promise<{ intentId: string
 type Enrollment = { serverShared: boolean; invitationId: string; workspaceId: number; guildId: string; eventId: string | null; adminSubject: string | null; selfJoinSubject: string | null }
 
 async function readEnrollment(client: PoolClient, intentId: string, subject?: string, lock = false): Promise<Enrollment> {
-  const row = (await client.query<Enrollment>(
-    `SELECT v.server_shared AS "serverShared",v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject",v.self_join_subject AS "selfJoinSubject"
+  const row = (await client.query<Enrollment & { matchesAccount: boolean }>(
+    `SELECT v.server_shared AS "serverShared",v.id AS "invitationId",w.id AS "workspaceId",w.guild_id AS "guildId",g.event_id AS "eventId",v.admin_subject AS "adminSubject",v.self_join_subject AS "selfJoinSubject",
+       ($2::text IS NULL OR ((v.self_join_subject IS NULL OR v.self_join_subject=$2)
+         AND (v.admin_subject IS NULL OR v.admin_subject=$2)
+         AND (NOT v.guild_recruitment_only OR g.subject=$2))) AS "matchesAccount"
      FROM enrollment_intents i JOIN invitations v ON v.id=i.invitation_id JOIN guild_workspaces w ON w.id=v.workspace_id
      LEFT JOIN guild_recruitment_invites g ON g.invitation_id=v.id AND g.guild_id=w.guild_id
      WHERE i.id=$1 AND i.completed_at IS NULL AND i.expires_at>now() AND v.revoked_at IS NULL AND v.consumed_at IS NULL AND v.expires_at>now()
-     AND (v.self_join_subject IS NULL OR $2::text IS NULL OR v.self_join_subject=$2)
-     AND (v.admin_subject IS NULL OR (v.admin_subject=w.setup_subject AND ($2::text IS NULL OR v.admin_subject=$2)))
-     AND (NOT v.guild_recruitment_only OR (g.event_id IS NOT NULL AND ($2::text IS NULL OR g.subject=$2)))
+     AND (v.admin_subject IS NULL OR v.admin_subject=w.setup_subject)
+     AND (NOT v.guild_recruitment_only OR g.event_id IS NOT NULL)
      ${lock ? 'FOR UPDATE OF i,v' : ''}`, [intentId, subject ?? null])).rows[0]
-  if (!row) throw new IdentityError('Enrollment intent is unavailable.')
+  if (!row) throw new EnrollmentUnavailable('Enrollment intent is unavailable.')
+  if (!row.matchesAccount) throw new EnrollmentAccountMismatch('Enrollment intent is unavailable.')
   return row
 }
 
@@ -187,6 +195,15 @@ export async function membershipsForAuthUser(authUserId: string): Promise<Member
      FROM members m JOIN guild_workspaces w ON w.id=m.workspace_id
      LEFT JOIN account_workspace_preferences p ON p.auth_user_id=m.auth_user_id
      WHERE m.auth_user_id=$1 AND m.status='active' ORDER BY w.id`, [authUserId])).rows)
+}
+
+export async function loginMembership(authUserId: string): Promise<'active' | 'inactive' | 'missing'> {
+  return withPool(async client => {
+    const result = await client.query<{ active: boolean | null }>(
+      "SELECT bool_or(status='active') AS active FROM members WHERE auth_user_id=$1", [authUserId])
+    const active = result.rows[0]?.active
+    return active == null ? 'missing' : active ? 'active' : 'inactive'
+  })
 }
 
 async function saveWorkspacePreference(client: PoolClient, authUserId: string, workspaceId: number): Promise<void> {
@@ -221,13 +238,61 @@ export async function assertDiscordAccountBinding(authUserId: string, discordSub
 
 type Activation = { authUserId: string; intentId: string; discordSubject: string }
 
+async function requireGuildMember(subject: string, guildId: string, lookup = lookupGuildPerson) {
+  if (!guildId) throw new DiscordLookupUnavailable('Discord server configuration is unavailable.')
+  const guildMember = await lookup(subject, guildId).catch(cause => {
+    throw new DiscordLookupUnavailable('Discord membership lookup failed.', { cause })
+  })
+  if (guildMember === null) throw new DiscordMembershipRequired('Discord server membership is required.')
+  if (guildMember?.subject !== subject) throw new DiscordLookupUnavailable('Discord member identity does not match.')
+  return guildMember
+}
+
 export async function verifyEnrollmentGuild(intentId: string, subject: string, lookup = lookupGuildPerson) {
   const scope = await withPool(client => readEnrollment(client, intentId, subject))
-  if (!scope.guildId) throw new IdentityError('Discord server configuration is unavailable.')
-  const guildMember = await lookup(subject, scope.guildId)
-  if (guildMember === null) throw new DiscordMembershipRequired('Discord server membership is required.')
-  if (guildMember?.subject !== subject) throw new IdentityError('Discord member identity does not match.')
-  return { ...scope, profile: guildMember }
+  return { ...scope, profile: await requireGuildMember(subject, scope.guildId, lookup) }
+}
+
+type PartyEntry = { eventId: string; discordSubject: string; authUserId: string }
+
+// Never accept a workspace, role or Discord identity from the browser.
+export async function verifyPartyEntry(eventId: string, subject: string, authUserId?: string) {
+  const target = await withPool(async client => (await client.query<{
+    workspaceId: number; guildId: string; userId: string | null; status: string | null
+  }>(`SELECT w.id AS "workspaceId",w.guild_id AS "guildId",m.auth_user_id AS "userId",m.status
+       FROM events e JOIN guild_workspaces w ON w.id=e.workspace_id
+       LEFT JOIN members m ON m.workspace_id=w.id AND m.discord_subject=$2
+       WHERE e.id=$1 AND e.removed_at IS NULL AND w.guild_id IS NOT NULL`, [eventId, subject])).rows[0])
+  if (!target) throw new PartyUnavailable('Party unavailable.')
+  if (target.userId !== null) {
+    if (target.userId !== authUserId) throw new IdentityError('Discord account binding is unavailable.')
+    if (target.status !== 'active') throw new InactiveMember('Inactive members cannot be enrolled again.')
+    return { ...target, profile: null }
+  }
+  return { ...target, profile: await requireGuildMember(subject, target.guildId) }
+}
+
+export async function enterPartyWorkspace({ eventId, discordSubject, authUserId }: PartyEntry) {
+  const { workspaceId, guildId, profile } = await verifyPartyEntry(eventId, discordSubject, authUserId)
+  if (!profile) return // Existing members keep their roles and preferred workspace.
+  await transaction(async client => {
+    const account = await client.query("SELECT 1 FROM account WHERE provider_id='discord' AND account_id=$1 AND user_id=$2 FOR UPDATE", [discordSubject, authUserId])
+    if (!account.rowCount) throw new IdentityError('Discord account binding is unavailable.')
+    const event = await client.query(`SELECT 1 FROM events e JOIN guild_workspaces w ON w.id=e.workspace_id
+      WHERE e.id=$1 AND e.workspace_id=$2 AND w.guild_id=$3 AND e.removed_at IS NULL FOR SHARE OF e,w`, [eventId, workspaceId, guildId])
+    if (!event.rowCount) throw new PartyUnavailable('Party unavailable.')
+    const existing = (await client.query<{ status: string; subject: string }>(
+      'SELECT status,discord_subject AS subject FROM members WHERE auth_user_id=$1 AND workspace_id=$2 FOR UPDATE', [authUserId, workspaceId])).rows[0]
+    if (existing) {
+      if (existing.subject !== discordSubject) throw new IdentityError('Discord account binding is unavailable.')
+      if (existing.status !== 'active') throw new InactiveMember('Inactive members cannot be enrolled again.')
+      return
+    }
+    await client.query(`INSERT INTO members (workspace_id,auth_user_id,discord_subject,display_name,profile_image_url,status,role,discord_profile_sync_after)
+      VALUES ($1,$2,$3,$4,$5,'active','member',${nextDiscordProfileDay})`,
+    [workspaceId, authUserId, discordSubject, profile.displayName, profile.profileImageUrl])
+    await saveWorkspacePreference(client, authUserId, workspaceId)
+  })
 }
 
 export async function activateMember(input: Activation, lookup = lookupGuildPerson): Promise<ActiveMember> {
@@ -242,12 +307,12 @@ export async function activateMember(input: Activation, lookup = lookupGuildPers
       const event = await client.query(`SELECT e.id FROM events e WHERE e.id=$1 AND e.workspace_id=$2 AND e.recruitment_status='open'
         AND (e.phase='uncoordinated' OR (e.phase='final' AND EXISTS (SELECT 1 FROM event_schedule_proposals p WHERE p.id=e.current_proposal_id AND p.status='final' AND p.starts_at>now())))
         AND (SELECT count(*) FROM event_participations p WHERE p.event_id=e.id AND p.left_at IS NULL)<e.capacity FOR UPDATE OF e`, [invitation.eventId, scope.workspaceId])
-      if (!event.rowCount) throw new IdentityError('Invitation is unavailable.')
+      if (!event.rowCount) throw new EnrollmentUnavailable('Invitation is unavailable.')
     }
     const existing = await client.query<{ id: string; status: string }>(
       'SELECT id,status FROM members WHERE auth_user_id=$1 AND discord_subject=$2 AND workspace_id=$3 FOR UPDATE', [input.authUserId, input.discordSubject, scope.workspaceId])
     let memberId = existing.rows[0]?.id
-    if (existing.rows[0] && existing.rows[0].status !== 'active') throw new IdentityError('Inactive members cannot be enrolled again.')
+    if (existing.rows[0] && existing.rows[0].status !== 'active') throw new InactiveMember('Inactive members cannot be enrolled again.')
     if (!memberId) {
       memberId = (await client.query<{ id: string }>(
         `INSERT INTO members (workspace_id,auth_user_id,discord_subject,display_name,profile_image_url,status,role,discord_profile_sync_after)

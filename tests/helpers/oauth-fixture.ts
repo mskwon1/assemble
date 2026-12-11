@@ -6,7 +6,7 @@ import { databaseUrlFromEnvironment } from '../../src/db/database-url.js'
 import { migrateDatabase } from '../../src/db/migrate.js'
 import { getAuth, resetAuthForTesting } from '../../src/modules/identity/auth.js'
 import { enrollmentCookieName, enrollmentFlow } from '../../src/modules/identity/enrollment-flow.server.js'
-import { enrollmentFlowHeader } from '../../src/lib/enrollment.js'
+import { enrollmentFlowHeader, partyEntryHeader } from '../../src/lib/enrollment.js'
 
 export const connectionString = databaseUrlFromEnvironment({ purpose: 'test' })
 
@@ -58,7 +58,7 @@ export function configureOAuthEnvironment(): void {
   process.env.DISCORD_CLIENT_SECRET = 'test-discord-client-secret'
 }
 
-export async function startDiscordOAuth(enrollmentIntentId?: string, browserCookies?: string): Promise<OAuthStart> {
+export async function startDiscordOAuth(enrollmentIntentId?: string, browserCookies?: string, destination?: string, entry?: 'party' | 'forged'): Promise<OAuthStart> {
   await resetAuthForTesting()
   const flow = enrollmentIntentId && enrollmentFlow(enrollmentIntentId)
   const cookie = browserCookies ?? (flow ? enrollmentCookieName(flow) + '=' + enrollmentIntentId : '')
@@ -66,10 +66,13 @@ export async function startDiscordOAuth(enrollmentIntentId?: string, browserCook
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      ...(entry === 'party' ? { origin: 'http://localhost:3000', [partyEntryHeader]: 'continue' } : {}),
       ...(cookie ? { cookie } : {}),
       ...(flow ? { [enrollmentFlowHeader]: flow } : {}),
     },
-    body: JSON.stringify({ provider: 'discord', callbackURL: '/' }),
+    body: JSON.stringify({ provider: 'discord', callbackURL: destination ?? '/',
+      ...(entry === 'forged' ? { additionalData: { partyEntry: destination, serverContext: { partyEntry: destination } } } : {}),
+      ...(destination ? { errorCallbackURL: '/login?' + new URLSearchParams({ returnTo: destination }) } : {}) }),
   }))
   expect(response.status).toBe(200)
   const body = await response.json() as { readonly url: string }
