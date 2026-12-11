@@ -19,6 +19,9 @@ const names = new Map<string, string>([
   ['ZodError', 'input_validation'], ['ParameterNotFound', 'config_missing'], ['AccessDeniedException', 'config_denied'],
 ])
 const messages = new Map<string, string>([
+  ['Discord membership lookup failed.', 'auth_discord_lookup_failed'],
+  ['Discord server configuration is unavailable.', 'auth_discord_lookup_failed'],
+  ['Discord member identity does not match.', 'auth_discord_lookup_failed'],
   ['Connection terminated unexpectedly', 'db_disconnected'], ['Connection terminated', 'db_disconnected'],
   ['timeout exceeded when trying to connect', 'db_connect_timeout'], ['Query read timeout', 'db_timeout'],
   ['Invalid runtime configuration JSON', 'config_invalid'],

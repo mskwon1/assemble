@@ -1,8 +1,10 @@
 import { channel } from 'node:diagnostics_channel'
+import { loginRejections } from '../lib/enrollment.js'
 
 const diagnostics = channel('assemble.request-diagnostic')
 
 const rejections = [
+  ...loginRejections,
   'join_closed', 'join_full', 'join_invitation_required', 'join_unavailable', 'join_inactive_member',
   'join_command_conflict', 'join_already_participating',
   'discord_autocomplete_scope', 'discord_autocomplete_member', 'discord_command_scope',

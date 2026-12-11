@@ -4,11 +4,77 @@ import { applySessionCookie, invitationCount, prepareBrowserDatabase, resetBrows
 
 test.beforeAll(prepareBrowserDatabase)
 
+const party = '/parties/68334cd0-948c-4919-909a-62aa4a12c390'
+
+for (const width of [360, 1280]) {
+  test('offers one explicit Discord action for party login or signup at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await page.route('https://discord.com/**', async route => {
+      const state = new URL(route.request().url()).searchParams.get('state')!
+      const target = 'http://127.0.0.1:3100/api/auth/callback/discord?error=access_denied&state=' + encodeURIComponent(state)
+      await route.fulfill({ contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(target) + ')</script>' })
+    })
+    await page.goto(party)
+    const action = page.getByRole('button', { name: 'Discord로 계속하기' })
+    await expect(action).toBeEnabled()
+    await expect(page.getByText('처음이라면 해당 서버의 어셈블에 가입됩니다.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Discord로 로그인' })).toHaveCount(0)
+    await expect(page.getByText('/어셈블 가입', { exact: false })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const request = page.waitForRequest('**/api/auth/sign-in/social')
+    await action.click()
+    const login = await request
+    expect(login.headers()['x-assemble-party-entry']).toBe('continue')
+    expect(login.postDataJSON().callbackURL).toBe(party)
+    await expect(page.getByRole('alert')).toContainText('Discord에서 로그인을 취소했습니다')
+    await expect(action).toBeEnabled()
+    expect(new URL(page.url()).searchParams.get('returnTo')).toBe(party)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+test('shows specific recovery actions without trusting provider text or overriding an invitation', async ({ page }) => {
+  for (const [error, message] of [
+    ['state_mismatch', '같은 브라우저'],
+    ['auth_signup_required', 'Discord 인증을 마쳤습니다'],
+    ['auth_inactive_member', '비활성 상태'],
+    ['auth_invite_account_mismatch', '초대받은 Discord 계정과'],
+    ['auth_invite_unavailable', '새 초대 링크'],
+    ['auth_discord_lookup_failed', '지금은 서버 멤버 여부를 확인할 수 없습니다'],
+    ['auth_party_unavailable', '최신 모집 링크'],
+  ]) {
+    await page.goto('/login?error=oauth&error=' + error + '&error_description=DO_NOT_RENDER')
+    await expect(page.getByRole('alert')).toContainText(message!)
+    await expect(page.getByText('DO_NOT_RENDER')).toHaveCount(0)
+    if (error === 'auth_signup_required') await expect(page.getByRole('button',{ name: '가입 명령어 복사' })).toBeVisible()
+  }
+  await page.goto('/login?' + new URLSearchParams({ returnTo: party, flow: 'missing', enrollment: 'recruitment' }))
+  await expect(page.getByRole('button', { name: 'Discord로 계속하기' })).toHaveCount(0)
+  const request = page.waitForRequest('**/api/auth/sign-in/social')
+  await page.getByRole('button', { name: 'Discord로 로그인' }).click()
+  expect((await request).headers()['x-assemble-party-entry']).toBeUndefined()
+  await expect(page.getByRole('alert')).toContainText('이 탭의 초대를 확인할 수 없습니다')
+})
+
+test('an existing session can continue directly when the linked party is outside its visible workspace', async ({ page }) => {
+  const member = await seedBrowserMember({ displayName: '다른 서버 회원', role: 'member' })
+  await applySessionCookie({ page, cookie: member.cookie })
+  await page.goto(party)
+  await expect(page.getByRole('heading', { name: '이 모집은 없거나 볼 수 없습니다' })).toBeVisible()
+  const action = page.getByRole('button', { name: 'Discord로 계속하기' })
+  await expect(action).toBeEnabled()
+  await page.route('**/api/auth/sign-in/social', route => route.fulfill({ status: 503, json: {} }))
+  const start = page.waitForRequest('**/api/auth/sign-in/social')
+  await action.click()
+  expect((await start).postDataJSON().callbackURL).toBe(party)
+  expect((await start).headers()['x-assemble-party-entry']).toBe('continue')
+})
+
 test('explains a missing Discord membership even when the OAuth fallback and provider append two error codes', async ({ page }) => {
   await page.goto('/login?error=oauth&error=discord_server_membership_required')
   await expect(page.getByRole('alert')).toContainText('해당 Discord 서버에 먼저 가입')
   await page.goto('/login?error=oauth&error=validation_failed&error_description=discord_server_membership_required')
-  await expect(page.getByRole('alert')).toContainText('Discord 로그인이 취소되었거나 완료되지 않았습니다.')
+  await expect(page.getByRole('alert')).toContainText('어셈블에서 계정을 확인하지 못했습니다')
 })
 
 test('Discord login becomes available when client scripts are ready to handle the first click', async ({ page }) => {
@@ -217,7 +283,7 @@ test('login uses the real Better Auth POST and returns from Discord provider can
   expect(request.postData()).toContain('"errorCallbackURL":"/login?returnTo=%2Fcalendar"')
   await expect(page).toHaveURL(url => url.pathname === '/login' &&
     url.searchParams.get('returnTo') === '/calendar' && url.searchParams.get('error') === 'access_denied')
-  await expect(page.getByRole('alert')).toHaveText('Discord 로그인이 취소되었거나 완료되지 않았습니다. 다시 시도하십시오.')
+  await expect(page.getByRole('alert')).toContainText('Discord에서 로그인을 취소했습니다')
   expect(consoleErrors).toEqual([])
   expect(pageErrors).toEqual([])
 })

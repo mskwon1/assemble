@@ -11,6 +11,23 @@ const secret = 'fixture-user-token'
 const event = { rawPath: '/_serverFn/' + secret, requestContext: { requestId: 'test-request-id' } }
 const ok = { statusCode: 200, body: '{"ok":false}' }
 
+it('records only verified login rejection codes on redirects and keeps system failures distinct', async () => {
+  const log = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+  const callback = { rawPath: '/api/auth/callback/discord' }
+  const redirect = { statusCode: 302, headers: { location: '/login?error=' + secret } }
+  await observeWeb(callback, async () => redirect)
+  expect(log).not.toHaveBeenCalled()
+  await observeWeb(callback, async () => { recordRejection('auth_signup_required'); return redirect })
+  await observeWeb(callback, async () => { recordRequestCause(new Error('Discord membership lookup failed.')); return redirect })
+  await observeWeb(callback, async () => { recordRejection('auth_inactive_member'); return { statusCode: 503 } })
+  expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toMatchObject([
+    { category: 'rejection', status: 302, cause: 'auth_signup_required' },
+    { category: 'system', status: 302, cause: 'auth_discord_lookup_failed' },
+    { category: 'system', status: 503, cause: 'server_response' },
+  ])
+  expect(JSON.stringify(log.mock.calls)).not.toContain(secret)
+})
+
 it.each([
   [new EventError('Event is closed.'), 'rejection', 'join_closed'],
   [new EventError('Event is full.'), 'rejection', 'join_full'],

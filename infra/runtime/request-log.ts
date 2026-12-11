@@ -57,7 +57,7 @@ export function observeWeb<T extends { statusCode: number }>(event: GatewayEvent
   const requestId = typeof id === 'string' && /^[A-Za-z0-9_+=/-]{8,64}$/.test(id) ? id : undefined
   function report(status: number) {
     // A late Discord transaction can lose the deadline race. Only the final 403 is a refusal.
-    const expectedStatus = state.rejection?.startsWith('discord_') ? 403 : 200
+    const expectedStatus = state.rejection?.startsWith('auth_') ? 302 : state.rejection?.startsWith('discord_') ? 403 : 200
     const rejection = status === expectedStatus ? state.rejection : undefined
     const category = rejection ? 'rejection' : status >= 500 || state.cause ? 'system' : 'client'
     const cause = rejection ?? state.cause ?? (status >= 500 ? 'server_response' : 'client_response')
