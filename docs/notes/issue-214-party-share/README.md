@@ -3,7 +3,7 @@
 - **상태**: 리뷰
 - **갱신일**: 2026-12-18
 - **대상 레포**: assemble
-- **브랜치**: `feature/issue-214-party-share`
+- **브랜치**: `feature/issue-214-poster-speed`
 - **FE 업무**: — · **마일스톤**: —
 - **기획 업무**: [#214](https://github.com/mskwon1/assemble/issues/214)
 
@@ -21,4 +21,4 @@
 
 ## 진행 / 다음 할 일
 
-공개 범위와 로그인 경로를 로컬에서 검증했다. CI와 운영 리소스 확인이 남았다.
+[PR #215](https://github.com/mskwon1/assemble/pull/215) 운영 반영 후 샘플의 HTML과 실제 이미지를 확인했다. 첫 이미지 생성 지연을 줄이고 다시 측정한다.
