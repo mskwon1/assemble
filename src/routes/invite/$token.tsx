@@ -1,3 +1,4 @@
+import { shareMetadata } from '../../lib/share-metadata'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { AppShell } from '../../components/layout/app-shell.js'
@@ -38,16 +39,7 @@ export const Route = createFileRoute('/invite/$token')({
     const image = new URL(invite?.card ? '/share/' + invite.card : shareImage, origin).href
     const alt = invite?.card ? invite.workspaceName + ' 서버 아이콘과 어셈블 게임 약속 초대장' : '달력과 여우가 그려진 어셈블 게임 약속 초대장'
     const content = invite ? description : '사용할 수 없는 초대입니다. 새 초대 링크를 요청하십시오.'
-    return { meta: [
-      { title }, { name: 'description', content }, { name: 'robots', content: 'noindex,nofollow' },
-      { property: 'og:type', content: 'website' }, { property: 'og:locale', content: 'ko_KR' },
-      { property: 'og:site_name', content: '어셈블' }, { property: 'og:title', content: title }, { property: 'og:description', content },
-      { property: 'og:url', content: new URL('/invite/' + encodeURIComponent(params.token), origin).href },
-      { property: 'og:image', content: image }, { property: 'og:image:type', content: 'image/png' },
-      { property: 'og:image:width', content: '1200' }, { property: 'og:image:height', content: '630' }, { property: 'og:image:alt', content: alt },
-      { name: 'twitter:card', content: 'summary_large_image' }, { name: 'twitter:title', content: title },
-      { name: 'twitter:description', content }, { name: 'twitter:image', content: image }, { name: 'twitter:image:alt', content: alt },
-    ] }
+    return shareMetadata({ title, content, image, alt, url: new URL('/invite/' + encodeURIComponent(params.token), origin).href })
   },
   component: Invite,
   server: {

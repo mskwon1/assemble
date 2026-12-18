@@ -84,6 +84,14 @@ function configured(): boolean {
 
 export const getViewer = createServerFn({ method: 'GET' }).handler(async () => getViewerForRequest(getRequest()))
 
+export const getPartyShare = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => typeof value === 'string' && value.length === 36 ? value : '')
+  .handler(async ({ data }) => {
+    const { partyShareMetadata } = await import('../modules/discord/party-share.server.js')
+    const origin = new URL(process.env.BETTER_AUTH_URL || getRequest().url).origin
+    return { ...await partyShareMetadata(data), origin, discordConfigured: configured() }
+  })
+
 export const getLoginAvailability = createServerFn({ method: 'GET' }).handler(async () => {
   const request = getRequest()
   const signedIn = request.headers.has('cookie') && Boolean(await getViewerForRequest(request))

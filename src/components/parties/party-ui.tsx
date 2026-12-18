@@ -134,11 +134,13 @@ export function ConfirmAction({
   )
 }
 
-export function CopyPartyLink({ disabled = false, eventId }: { readonly disabled?: boolean; readonly eventId: string }) {
+export function CopyPartyLink({ disabled = false, eventId, version }: { readonly disabled?: boolean; readonly eventId: string; readonly version?: string | null }) {
   const [message, setMessage] = useState<string>()
   async function copy() {
     try {
-      await navigator.clipboard.writeText(new URL(`/parties/${eventId}`, window.location.origin).href)
+      const url = new URL(`/parties/${eventId}`, window.location.origin)
+      if (version) url.searchParams.set('v', version)
+      await navigator.clipboard.writeText(url.href)
       setMessage('링크를 복사했습니다.')
     } catch { setMessage('복사할 수 없습니다. 브라우저 주소창에서 복사해 주십시오.') }
   }

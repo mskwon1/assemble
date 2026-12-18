@@ -1,5 +1,7 @@
 # 작업 기록
 
+- `리뷰` [issue-214-party-share](issue-214-party-share/README.md) — 공유한 모집 링크에 게임 표지, 서버 프로필, 상태와 인원을 표시하고 자유 모집에만 일정을 표시한다. · 2026-12-18
+
 - `리뷰` [issue-210-session-kakao](issue-210-session-kakao/README.md) — 모집 보기 카드에 대상 Discord 서버 아이콘을 표시하고 한 번의 인증으로 가입과 로그인을 처리한다. · 2026-12-10
 
 - `리뷰` [issue-140-error-collection](issue-140-error-collection/README.md) — 모집 참가 거절, 서버 예외, Steam 작업 실패와 Discord 403의 원인을 구분한다. · 2026-12-10

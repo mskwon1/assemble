@@ -8,20 +8,24 @@ const cache = new Map<string, Buffer>()
 const iconCache = new Map<string, Buffer>()
 const imageLimit = 256 * 1024
 
-async function readIcon(url: string): Promise<PNG> {
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) })
+async function readImageBytes(url: string, limit: number, timeout: number) {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) })
   const reader = response.body?.getReader()
-  if (!response.ok || !reader) throw new Error('Icon unavailable')
+  if (!response.ok || !reader) throw new Error('Image unavailable')
   const chunks: Uint8Array[] = []
   let size = 0
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
     size += value.length
-    if (size > imageLimit) { await reader.cancel(); throw new Error('Oversized icon') }
+    if (size > limit) { await reader.cancel(); throw new Error('Oversized image') }
     chunks.push(value)
   }
-  const bytes = Buffer.concat(chunks)
+  return Buffer.concat(chunks)
+}
+
+async function readIcon(url: string): Promise<PNG> {
+  const bytes = await readImageBytes(url, imageLimit, 3000)
   if (bytes.length < 33 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes.toString('ascii', 12, 16) !== 'IHDR') throw new Error('Invalid icon')
   const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20)
   if (!width || width > 128 || !height || height > 128) throw new Error('Invalid icon size')
@@ -75,6 +79,19 @@ async function partyIconResponse(eventId: string, head: boolean) {
 }
 
 export async function shareImageResponse(card: string, head: boolean) {
+  const recruit = /^recruit-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})-([\da-f]{16})\.png$/i.exec(card)
+  if (recruit) {
+    let bytes: Uint8Array | undefined
+    try {
+      const { recruitmentImage } = await import('./party-image.server.js')
+      bytes = await recruitmentImage(recruit[1]!, recruit[2]!, readImageBytes)
+    } catch { /* A preview must still work if the catalogue or renderer is unavailable. */ }
+    const image = bytes ?? base()
+    return new Response(head ? null : new Uint8Array(image), { headers: {
+      'Content-Type': 'image/png', 'Content-Length': String(image.byteLength),
+      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex',
+    } })
+  }
   const party = /^party-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.png$/i.exec(card)
   if (party) return partyIconResponse(party[1]!, head)
   const match = /^v1-(\d{1,20})-((?:a_)?[a-f0-9]{32})\.png$/.exec(card)
