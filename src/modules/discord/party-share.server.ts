@@ -51,7 +51,7 @@ export function publicCard(row: Row) {
     date: row.mode === 'open' ? when(row) : null,
     duration: row.mode === 'open' && row.minutes ? durationLabel(row.minutes) : null,
   }
-  const version = createHash('sha256').update('recruit-v1:' + JSON.stringify(card)).digest('hex').slice(0, 16)
+  const version = createHash('sha256').update('recruit-v2:' + JSON.stringify(card)).digest('hex').slice(0, 16)
   return { ...card, version }
 }
 

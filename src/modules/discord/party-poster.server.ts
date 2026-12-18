@@ -36,6 +36,25 @@ function heading(game: string) {
     ${second ? `<text x="585" y="330" font-size="${size}" fill="#fff">${escape(second)}</text>` : ''}`
 }
 
+function rasterize(svg: InstanceType<typeof Resvg>) {
+  try {
+    const rendered = svg.render()
+    try { return rendered.asPng() } finally { rendered.free() }
+  } finally { svg.free() }
+}
+
+// Only the out-of-focus background needs a blur. At 1/5 scale the filter
+// touches 1/25 as many pixels. The foreground still uses the source cover.
+function blurredBackdrop(cover: string) {
+  try {
+    const pixels = rasterize(new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="126">
+      <defs><filter id="blur"><feGaussianBlur stdDeviation="5.8"/></filter></defs>
+      <image x="-16" y="-16" width="272" height="158" preserveAspectRatio="xMidYMid slice" xlink:href="${cover}" filter="url(#blur)"/>
+    </svg>`))
+    return `<image width="1200" height="630" image-rendering="optimizeSpeed" xlink:href="data:image/png;base64,${Buffer.from(pixels).toString('base64')}"/>`
+  } catch { return '' }
+}
+
 function poster(card: PartyCardData, cover?: string, icon?: string) {
   const active = card.status === '모집 중' || card.status === '추가 모집'
   const accent = active ? '#80EDBD' : card.status === '모집 마감' ? '#D0D5E4' : card.status === '일정 확정' ? '#8FCEFF' : '#C7BBFF'
@@ -50,12 +69,11 @@ function poster(card: PartyCardData, cover?: string, icon?: string) {
     <defs>
       <linearGradient id="base" x2="1" y2="1"><stop stop-color="#393864"/><stop offset="1" stop-color="#171826"/></linearGradient>
       <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#111424" stop-opacity=".68"/><stop offset="1" stop-color="#0E101D" stop-opacity=".96"/></linearGradient>
-      <filter id="blur"><feGaussianBlur stdDeviation="29"/></filter>
       <clipPath id="cover"><rect x="64" y="153" width="470" height="222" rx="21"/></clipPath>
       <clipPath id="icon"><circle cx="1113" cy="76" r="26"/></clipPath>
     </defs>
     <rect width="1200" height="630" fill="url(#base)"/>
-    ${cover ? `<image x="-80" y="-80" width="1360" height="790" preserveAspectRatio="xMidYMid slice" xlink:href="${cover}" filter="url(#blur)"/>
+    ${cover ? `${blurredBackdrop(cover)}
       <rect width="1200" height="630" fill="url(#shade)"/>` : ''}
     <image x="59" y="42" width="64" height="64" xlink:href="${fox}"/>
     <text x="137" y="89" font-size="34" fill="#FFF">어셈블</text>
@@ -84,11 +102,7 @@ function poster(card: PartyCardData, cover?: string, icon?: string) {
 export async function renderPoster(card: PartyCardData, cover?: string, icon?: string) {
   ready ??= initWasm(new Uint8Array(decode(wasm))).catch(error => { ready = undefined; throw error })
   await ready
-  const svg = new Resvg(poster(card, cover, icon), {
+  return rasterize(new Resvg(poster(card, cover, icon), {
     font: { fontBuffers: [fontBytes], defaultFontFamily: 'NanumGothic' },
-  })
-  try {
-    const rendered = svg.render()
-    try { return rendered.asPng() } finally { rendered.free() }
-  } finally { svg.free() }
+  }))
 }
