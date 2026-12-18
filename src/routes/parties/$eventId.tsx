@@ -22,7 +22,10 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { AppShell, type Viewer } from '../../components/layout/app-shell'
 import { acceptRecruitmentFinalTime, cancelRecruitmentEvent, closeRecruitmentEvent, createFollowUp, getRecruitmentEvent, joinRecruitmentEvent, leaveRecruitmentEvent, listRecruitmentInvites, reopenRecruitmentEvent } from '../../server/events.functions'
-import { getViewer } from '../../server/identity.functions'
+import { getPartyShare, getViewer } from '../../server/identity.functions'
+import { LoginCard } from '../../components/login-card'
+import { shareMetadata } from '../../lib/share-metadata'
+import shareImage from '../../assets/brand/invitation-share.png?url&no-inline'
 import { requestHostTransfer } from '../../server/transfers.functions'
 import { getEventPublication } from '../../server/discord-events.functions'
 import type { EventPublication } from '../../modules/discord-events/types.js'
@@ -42,6 +45,7 @@ type DetailParty = Party & {
 }
 
 type PartyDetailData = {
+  readonly share?: Awaited<ReturnType<typeof getPartyShare>>
   readonly viewer?: Viewer
   readonly defaults: ReturnType<typeof kstPeriodDefaults>
   readonly party?: DetailParty
@@ -57,9 +61,13 @@ export const Route = createFileRoute('/parties/$eventId')({
     const defaults = kstPeriodDefaults(new Date())
     let viewer: Viewer | null = null
     try {
-      viewer = await getViewer()
-      if (!viewer) throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
       if (!uuidPattern.test(params.eventId)) throw notFound()
+      const [member, share] = await Promise.all([getViewer(), getPartyShare({ data: params.eventId }).catch(() => undefined)])
+      viewer = member
+      if (!viewer) {
+        if (share) return { defaults, share }
+        throw redirect({ to: '/login', search: { returnTo: `/parties/${params.eventId}` } })
+      }
       const result = await getRecruitmentEvent({ data: { eventId: params.eventId } })
       if (!result.ok) return { viewer, defaults, error: result.message }
       if (!result.value) throw notFound()
@@ -69,6 +77,7 @@ export const Route = createFileRoute('/parties/$eventId')({
         : undefined
       return {
         viewer,
+        share,
         defaults,
         party: result.value,
         ...(publication.ok ? { publication: publication.value } : { publicationError: publication.message }),
@@ -79,19 +88,31 @@ export const Route = createFileRoute('/parties/$eventId')({
       return { viewer: viewer ?? undefined, defaults, error: '요청을 처리하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도하십시오.' }
     }
   },
+  headers: () => ({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' }),
+  head: ({ loaderData, params }) => {
+    const share = loaderData?.share
+    if (!share) return {}
+    return shareMetadata({
+      title: share.title, content: share.content, alt: share.alt,
+      image: new URL(share.imagePath ?? shareImage, share.origin).href,
+      url: new URL('/parties/' + params.eventId, share.origin).href,
+    })
+  },
   component: PartyDetail,
   notFoundComponent: MissingParty,
 })
 
 function PartyDetail() {
-  const { defaults, error, invites, invitesError, party, publication, publicationError, viewer } = Route.useLoaderData()
+  const { defaults, error, invites, invitesError, party, publication, publicationError, viewer, share } = Route.useLoaderData()
   const { eventId } = Route.useParams()
+  if (!viewer && share) return <LoginCard discordConfigured={share.discordConfigured} signedIn={false} search={{ returnTo: '/parties/' + eventId }} />
   if (error || !party || !viewer) return <AppShell viewer={viewer}><main className="page stack party-detail-page"><Card className="state-panel state-panel-error"><h1 className="page-title">모집을 불러오지 못했습니다</h1><p className="support-text">{error ?? '모집을 찾을 수 없습니다.'}</p><a className="button button-secondary" href={`/parties/${eventId}`}>다시 시도</a><PartyListLink /></Card></main></AppShell>
   return <PartyDetailBody key={viewer.id + party.id} defaults={defaults} invites={invites} invitesError={invitesError} party={party} publication={publication} publicationError={publicationError} viewer={viewer} />
 }
 
 function PartyDetailBody({ defaults, invites, invitesError, party, publication, publicationError, viewer }: { readonly defaults: ReturnType<typeof kstPeriodDefaults>; readonly invites?: RecruitmentInvitesData; readonly invitesError?: string; readonly party: DetailParty; readonly publication?: EventPublication; readonly publicationError?: string; readonly viewer: Viewer }) {
   const router = useRouter()
+  const version = Route.useLoaderData().share?.version
   const command = useRef<Partial<Record<ActionKind, string>>>({})
   const [hydrated, setHydrated] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -173,7 +194,7 @@ function PartyDetailBody({ defaults, invites, invitesError, party, publication, 
                   <PartyStatusPair party={party} />
                   {party.game.appId > 0 && <GamePrice price={party.game.price} />}
                 </div>
-                <CopyPartyLink disabled={!hydrated} eventId={party.id} />
+                <CopyPartyLink disabled={!hydrated} eventId={party.id} version={version} />
               </div>
             </header>
             <PartyProgress party={party} />
